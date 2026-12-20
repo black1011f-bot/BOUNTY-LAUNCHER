@@ -118,8 +118,8 @@ private fun LauncherScreen(
                             Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp)) {
                                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Запуск игры", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                    Button(onLaunch, enabled = installed, Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = bg)) { Text("ЗАПУСТИТЬ") }
-                                    OutlinedButton(onInstall, enabled = !installed, Modifier.fillMaxWidth().height(44.dp)) { Text("ОТКРЫТЬ GOOGLE PLAY") }
+                                    Button(onClick = onLaunch, modifier = Modifier.fillMaxWidth().height(48.dp), enabled = installed, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = bg)) { Text("ЗАПУСТИТЬ") }
+                                    OutlinedButton(onClick = onInstall, modifier = Modifier.fillMaxWidth().height(44.dp), enabled = !installed) { Text("ОТКРЫТЬ GOOGLE PLAY") }
                                 }
                             }
                         }
@@ -131,7 +131,7 @@ private fun LauncherScreen(
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("Импорт Bedrock Add-ons", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 Text("Выбирай .mcpack или .mcaddon. BL передаст файл Minecraft для штатного импорта. После импорта активируй набор в настройках мира.", color = muted, fontSize = 13.sp)
-                                Button(onImport, enabled = installed, Modifier.width(250.dp).height(46.dp), colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = bg)) { Text("ИМПОРТИРОВАТЬ ПАК") }
+                                Button(onClick = onImport, modifier = Modifier.width(250.dp).height(46.dp), enabled = installed, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = bg)) { Text("ИМПОРТИРОВАТЬ ПАК") }
                             }
                         }
                         Text("Ресурс-паки меняют текстуры и интерфейс; behavior-паки могут добавлять игровые механики. Совместимость зависит от версии Bedrock.", color = muted, fontSize = 12.sp)

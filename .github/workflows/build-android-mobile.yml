@@ -19,8 +19,15 @@ jobs:
           gradle-version: '8.9'
       - name: Build release APK
         run: gradle -p BOUNTY-LAUNCHER-MOBILE :app:assembleRelease
+      - name: Find and name APK
+        run: |
+          APK="$(find BOUNTY-LAUNCHER-MOBILE/app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          mkdir -p dist
+          cp "$APK" dist/BOUNTY-LAUNCHER-BEDROCK.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BOUNTY-LAUNCHER-MOBILE-APK
-          path: BOUNTY-LAUNCHER-MOBILE/app/build/outputs/apk/release/app-release.apk
+          name: BOUNTY-LAUNCHER-BEDROCK
+          path: dist/BOUNTY-LAUNCHER-BEDROCK.apk
+          if-no-files-found: error

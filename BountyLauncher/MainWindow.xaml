@@ -31,6 +31,11 @@
           <Separator Background="#333" Margin="0,24,0,20"/>
           <TextBlock Text="Возможности" FontWeight="SemiBold" FontSize="17"/>
           <TextBlock Text="• Выбор версии Minecraft Java&#10;• Автоматическая загрузка файлов&#10;• Произвольный офлайн-ник&#10;• Настройка выделяемой RAM" Foreground="#AAA" LineHeight="25" Margin="0,12,0,0"/>
+          <Separator Background="#333" Margin="0,22,0,16"/>
+          <TextBlock Text="МОДЫ JAVA" FontWeight="SemiBold" FontSize="17"/>
+          <TextBlock Text="Импортируй .jar в папку mods выбранной сборки (для работы модов нужен совместимый загрузчик)." Foreground="#AAA" TextWrapping="Wrap" Margin="0,8,0,10"/>
+          <Button Content="ДОБАВИТЬ ФАЙЛ .JAR" Height="42" Background="#F2F2F2" Foreground="#111" BorderThickness="0" FontWeight="Bold" Click="ImportModButton_Click"/>
+          <Button Content="ОТКРЫТЬ ПАПКУ MODS" Height="38" Margin="0,8,0,0" Background="#292929" Foreground="#F2F2F2" BorderBrush="#404040" Click="OpenModsFolderButton_Click"/>
           <TextBlock Text="Для серверов с Microsoft-авторизацией потребуется лицензированный вход. Офлайн-ник работает только на серверах, где разрешён офлайн-режим." Foreground="#888" TextWrapping="Wrap" Margin="0,24,0,0"/>
         </StackPanel>
       </Border>

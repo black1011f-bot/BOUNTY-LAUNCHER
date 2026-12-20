@@ -37,8 +37,8 @@ jobs:
           unzip -tq "$APK"
           jarsigner -verify "$APK"
           mkdir -p dist
-          cp "$APK" dist/BOUNTY-LAUNCHER-BEDROCK.apk
-          sha256sum dist/BOUNTY-LAUNCHER-BEDROCK.apk
+          cp "$APK" dist/BL-Launcher-Android-1.0.apk
+          sha256sum dist/BL-Launcher-Android-1.0.apk
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -50,8 +50,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view windows-latest >/dev/null 2>&1; then
-            gh release create windows-latest --title "BOUNTY LAUNCHER downloads" --notes "Automated downloads for BOUNTY LAUNCHER."
+          if ! gh release view bl-launcher-v1.0 >/dev/null 2>&1; then
+            gh release create windows-latest --title "BL-Launcher 1.0 downloads" --notes "Automated downloads for BOUNTY LAUNCHER."
           fi
       - name: Publish direct APK download
         env:

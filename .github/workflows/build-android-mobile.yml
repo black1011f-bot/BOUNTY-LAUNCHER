@@ -18,6 +18,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Reuse the same debug signing key on future updates
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: bounty-launcher-android-debug-keystore-v1
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'

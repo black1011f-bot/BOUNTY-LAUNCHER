@@ -3,8 +3,8 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <DockPanel Grid.Row="0" Margin="0,0,0,24">
       <Image Source="/BOUNTY-LAUNCHER;component/Resources/BOUNTY-LAUNCHER.ico" Width="56" Height="56" Margin="0,0,14,0" Stretch="Uniform"/>
-      <StackPanel><TextBlock Text="BOUNTY" FontSize="30" FontWeight="Bold" /><TextBlock Text="ИГРОВОЙ ЛАУНЧЕР" Foreground="#999" FontSize="11" Margin="2,0,0,0"/></StackPanel>
-      <TextBlock Text="JAVA EDITION • WINDOWS" Foreground="#AAA" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+      <StackPanel><TextBlock Text="BOUNTY" FontSize="30" FontWeight="Bold" /><TextBlock Text="JAVA EDITION LAUNCHER" Foreground="#999" FontSize="11" Margin="2,0,0,0"/></StackPanel>
+      <TextBlock Text="WINDOWS • JAVA" Foreground="#AAA" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
     </DockPanel>
     <Grid Grid.Row="1">
       <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
@@ -13,25 +13,25 @@
           <TextBlock Text="ИГРОВОЙ ПРОФИЛЬ" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,18"/>
           <TextBlock Text="НИКНЕЙМ" Foreground="#AAA" Margin="0,0,0,7"/>
           <TextBox x:Name="NickBox" Height="42" FontSize="16" Padding="10" Background="#242424" Foreground="White" BorderBrush="#393939" CaretBrush="White" Text="Player"/>
-          <TextBlock Text="ВЕРСИЯ ИГРЫ" Foreground="#AAA" Margin="0,20,0,7"/>
+          <TextBlock Text="ВЕРСИЯ MINECRAFT" Foreground="#AAA" Margin="0,20,0,7"/>
           <ComboBox x:Name="VersionBox" Height="42" FontSize="15" Padding="8" Background="#242424" Foreground="#111"/>
-          <Button x:Name="RefreshButton" Content="ОБНОВИТЬ СПИСОК ВЕРСИЙ" Height="36" Margin="0,8,0,0" Background="#292929" Foreground="#F2F2F2" BorderBrush="#404040" Click="RefreshVersionsButton_Click"/>
-          <TextBlock Text="ВЫДЕЛИТЬ ПАМЯТЬ" Foreground="#AAA" Margin="0,20,0,7"/>
+          <Button x:Name="RefreshButton" Content="ОБНОВИТЬ ВЕРСИИ" Height="36" Margin="0,8,0,0" Background="#292929" Foreground="#F2F2F2" BorderBrush="#404040" Click="RefreshVersionsButton_Click"/>
+          <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="#AAA" Margin="0,20,0,7"/>
           <ComboBox x:Name="RamBox" Height="42" FontSize="15" Padding="8" Background="#242424" Foreground="#111">
             <ComboBoxItem Content="1024 MB"/><ComboBoxItem Content="1536 MB"/><ComboBoxItem Content="2048 MB" IsSelected="True"/><ComboBoxItem Content="2560 MB"/><ComboBoxItem Content="3072 MB"/>
           </ComboBox>
-          <Button x:Name="LaunchButton" Content="УСТАНОВИТЬ И ЗАПУСТИТЬ" Height="54" Margin="0,28,0,0" Background="#F2F2F2" Foreground="#111" FontWeight="Bold" FontSize="14" BorderThickness="0" Click="LaunchButton_Click"/>
+          <Button x:Name="LaunchButton" Content="УСТАНОВИТЬ И ЗАПУСТИТЬ ИГРУ" Height="54" Margin="0,28,0,0" Background="#F2F2F2" Foreground="#111" FontWeight="Bold" FontSize="13" BorderThickness="0" Click="LaunchButton_Click"/>
         </StackPanel>
       </Border>
       <Border Grid.Column="1" Background="#181818" CornerRadius="18" Padding="22">
         <StackPanel>
-          <TextBlock Text="Загрузка" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,18"/>
+          <TextBlock Text="ЗАГРУЗКА" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,18"/>
           <ProgressBar x:Name="DownloadProgress" Height="8" Minimum="0" Maximum="100" Background="#303030" Foreground="#F2F2F2"/>
           <TextBlock x:Name="StatusText" Text="Подготовка списка версий..." Foreground="#AAA" TextWrapping="Wrap" Margin="0,14,0,0"/>
           <Separator Background="#333" Margin="0,22,0,18"/>
           <TextBlock Text="ВОЗМОЖНОСТИ" FontWeight="SemiBold" FontSize="16"/>
-          <TextBlock Text="• Локальный офлайн-профиль&#10;• Загрузка файлов Minecraft&#10;• Выбор доступной версии&#10;• Настройка выделяемой RAM" Foreground="#AAA" LineHeight="24" Margin="0,12,0,0"/>
-          <TextBlock Text="Для серверов с лицензированной авторизацией потребуется вход Microsoft. Произвольный ник работает только там, где разрешён офлайн-режим." Foreground="#888" TextWrapping="Wrap" Margin="0,24,0,0"/>
+          <TextBlock Text="• Выбор версии Minecraft&#10;• Загрузка игровых файлов&#10;• Локальный офлайн-профиль&#10;• Настройка выделяемой памяти" Foreground="#AAA" LineHeight="24" Margin="0,12,0,0"/>
+          <TextBlock Text="Для серверов с Microsoft-авторизацией потребуется лицензированный вход. Офлайн-ник работает только там, где разрешён офлайн-режим." Foreground="#888" TextWrapping="Wrap" Margin="0,24,0,0"/>
         </StackPanel>
       </Border>
     </Grid>

@@ -46,8 +46,14 @@ jobs:
           path: dist/BOUNTY-LAUNCHER-BEDROCK.apk
           if-no-files-found: error
           compression-level: 0
-      - name: Publish direct APK download
+      - name: Ensure downloads release exists
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload windows-latest dist/BOUNTY-LAUNCHER-BEDROCK.apk --clobber
+          if ! gh release view windows-latest >/dev/null 2>&1; then
+            gh release create windows-latest --title "BOUNTY LAUNCHER downloads" --notes "Automated downloads for BOUNTY LAUNCHER."
+          fi
+      - name: Publish direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload windows-latest dist/BOUNTY-LAUNCHER-BEDROCK.apk --clobber

@@ -26,7 +26,7 @@ public partial class MainWindow : Window
             _launcher = new MinecraftLauncher();
             var versions = await _launcher.GetAllVersionsAsync();
             VersionBox.Items.Clear();
-            foreach (var version in versions.Where(v => v.GetVersionType().ToString().Equals("Release", StringComparison.OrdinalIgnoreCase)))
+            foreach (var version in versions)
                 VersionBox.Items.Add(version.Name);
 
             if (VersionBox.Items.Contains("1.14.1"))

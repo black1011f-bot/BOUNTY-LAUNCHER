@@ -136,7 +136,7 @@ public partial class MainWindow : Window
     private void OpenFolder(string folder)
     {
         Directory.CreateDirectory(folder);
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = "explorer.exe", Arguments = $"\\"{folder}\\"", UseShellExecute = true });
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + folder + "\"", UseShellExecute = true });
     }
     private void OpenModsFolderButton_Click(object sender, RoutedEventArgs e) => OpenFolder(ModsFolder);
     private void OpenPacksFolderButton_Click(object sender, RoutedEventArgs e) => OpenFolder(PacksFolder);

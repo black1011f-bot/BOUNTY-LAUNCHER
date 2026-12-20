@@ -32,7 +32,7 @@ public partial class MainWindow : Window
 
             var latestRelease = versions
                 .Where(v => string.Equals(
-                    v.Type.ToString(),
+                    v.Type?.ToString(),
                     "release",
                     StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(v => v.ReleaseTime)
@@ -69,13 +69,13 @@ public partial class MainWindow : Window
         var version = VersionBox.SelectedItem?.ToString();
         if (nick.Length is < 3 or > 16 || !nick.All(c => char.IsLetterOrDigit(c) || c == '_'))
         {
-            MessageBox.Show("Ник должен содержать 3–16 символов: латинские буквы, цифры или _.", "BOUNTY LAUNCHER");
+            MessageBox.Show("Ник должен содержать 3–16 символов: латинские буквы, цифры или _.", "BL");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(version) || _launcher is null)
         {
-            MessageBox.Show("Сначала дождись загрузки списка версий.", "BOUNTY LAUNCHER");
+            MessageBox.Show("Сначала дождись загрузки списка версий.", "BL");
             return;
         }
 

@@ -14,6 +14,7 @@
           <TextBox x:Name="NickBox" Height="42" FontSize="16" Padding="10" Background="#242424" Foreground="White" BorderBrush="#393939" CaretBrush="White" Text="Player"/>
           <TextBlock Text="Версия Minecraft" Foreground="#AAA" Margin="0,20,0,7"/>
           <ComboBox x:Name="VersionBox" Height="42" FontSize="15" Padding="8" Background="#242424" Foreground="#111"/>
+          <Button x:Name="RefreshButton" Content="ОБНОВИТЬ СПИСОК ВЕРСИЙ" Height="36" Margin="0,8,0,0" Background="#292929" Foreground="#F2F2F2" BorderBrush="#404040" Click="RefreshVersionsButton_Click"/>
           <TextBlock Text="Оперативная память" Foreground="#AAA" Margin="0,20,0,7"/>
           <ComboBox x:Name="RamBox" Height="42" FontSize="15" Padding="8" Background="#242424" Foreground="#111">
             <ComboBoxItem Content="1024 MB"/><ComboBoxItem Content="1536 MB"/><ComboBoxItem Content="2048 MB" IsSelected="True"/><ComboBoxItem Content="2560 MB"/><ComboBoxItem Content="3072 MB"/>

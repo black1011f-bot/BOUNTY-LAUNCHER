@@ -23,14 +23,19 @@ public partial class MainWindow : Window
         try
         {
             StatusText.Text = "Получаем список версий Minecraft...";
-            _launcher = new MinecraftLauncher();
+            _launcher ??= new MinecraftLauncher();
             var versions = await _launcher.GetAllVersionsAsync();
             VersionBox.Items.Clear();
             foreach (var version in versions)
                 VersionBox.Items.Add(version.Name);
 
-            if (VersionBox.Items.Contains("1.14.1"))
-                VersionBox.SelectedItem = "1.14.1";
+            var latestRelease = versions
+                .Where(v => string.Equals(v.GetVersionType().ToString(), "release", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(v => v.ReleaseTime)
+                .FirstOrDefault();
+
+            if (latestRelease is not null)
+                VersionBox.SelectedItem = latestRelease.Name;
             else if (VersionBox.Items.Count > 0)
                 VersionBox.SelectedIndex = 0;
 
@@ -38,8 +43,21 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Не удалось загрузить версии. Проверь интернет. " + ex.Message;
+            StatusText.Text = "Не удалось загрузить версии. Проверь интернет и нажми «Обновить список версий». " + ex.Message;
         }
+        finally
+        {
+            RefreshButton.IsEnabled = true;
+        }
+
+    }
+
+    private async void RefreshVersionsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        RefreshButton.IsEnabled = false;
+        await InitializeLauncherAsync();
+    }
     }
 
     private async void LaunchButton_Click(object sender, RoutedEventArgs e)

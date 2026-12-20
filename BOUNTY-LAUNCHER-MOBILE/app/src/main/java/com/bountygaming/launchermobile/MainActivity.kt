@@ -1,6 +1,8 @@
 package com.bountygaming.launchermobile
 
 import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -36,14 +38,22 @@ private val testItems = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    private var installedVersion by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installedVersion = readMinecraftVersion()
         setContent {
             BountyLauncherScreen(
-                installedVersion = readMinecraftVersion(),
+                installedVersion = installedVersion,
                 onLaunch = { launchMinecraft() }
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        installedVersion = readMinecraftVersion()
     }
 
     private fun readMinecraftVersion(): String? = try {
@@ -53,9 +63,17 @@ class MainActivity : ComponentActivity() {
 
     private fun launchMinecraft() {
         val intent = packageManager.getLaunchIntentForPackage(MINECRAFT_PACKAGE)
-        if (intent != null) {
+        if (intent == null) {
+            Toast.makeText(this, "Не удалось открыть Minecraft. Проверь, что игра установлена и включена.", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Не найден экран запуска Minecraft.", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "Android запретил запуск Minecraft.", Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -76,7 +94,7 @@ private fun BountyLauncherScreen(installedVersion: String?, onLaunch: () -> Unit
         onPrimary = dark, onBackground = white, onSurface = white
     )) {
         Column(
-            modifier = Modifier.fillMaxSize().background(dark).verticalScroll(rememberScrollState()).padding(22.dp),
+            modifier = Modifier.fillMaxSize().background(dark).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

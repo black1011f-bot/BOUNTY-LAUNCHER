@@ -26,8 +26,7 @@ import androidx.compose.ui.unit.sp
 
 private const val MINECRAFT_PACKAGE = "com.mojang.minecraftpe"
 private const val TARGET_VERSION = "1.26.51.1"
-private const val RADAR_DOWNLOAD_URL =
-    "https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/windows-latest/BOUNTY-PLAYER-RADAR.mcpack"
+private const val RADAR_DOWNLOAD_URL = "https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases"
 
 private data class TestItem(val title: String, val description: String)
 
@@ -44,13 +43,15 @@ private val testItems = listOf(
 
 class MainActivity : ComponentActivity() {
     private var installedVersion by mutableStateOf<String?>(null)
+    private var isMinecraftInstalled by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        installedVersion = readMinecraftVersion()
+        refreshMinecraftState()
         setContent {
             BountyLauncherScreen(
                 installedVersion = installedVersion,
+                isMinecraftInstalled = isMinecraftInstalled,
                 onLaunch = { launchMinecraft() },
                 onDownloadRadar = { downloadRadarAddon() }
             )
@@ -62,11 +63,19 @@ class MainActivity : ComponentActivity() {
         installedVersion = readMinecraftVersion()
     }
 
-    private fun readMinecraftVersion(): String? = try {
-        @Suppress("DEPRECATION")
-        packageManager.getPackageInfo(MINECRAFT_PACKAGE, 0).versionName
-    } catch (_: PackageManager.NameNotFoundException) {
-        null
+    private fun refreshMinecraftState() {
+        try {
+            @Suppress("DEPRECATION")
+            val info = packageManager.getPackageInfo(MINECRAFT_PACKAGE, 0)
+            isMinecraftInstalled = true
+            installedVersion = info.versionName ?: "Версия не определена"
+        } catch (_: PackageManager.NameNotFoundException) {
+            isMinecraftInstalled = false
+            installedVersion = null
+        } catch (_: Exception) {
+            isMinecraftInstalled = false
+            installedVersion = null
+        }
     }
 
     private fun launchMinecraft() {
@@ -101,6 +110,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BountyLauncherScreen(
     installedVersion: String?,
+    isMinecraftInstalled: Boolean,
     onLaunch: () -> Unit,
     onDownloadRadar: () -> Unit
 ) {
@@ -135,12 +145,12 @@ private fun BountyLauncherScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
                     painter = painterResource(id = R.mipmap.ic_launcher),
-                    contentDescription = "Иконка BH",
+                    contentDescription = "Иконка BL",
                     modifier = Modifier.size(52.dp)
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("BH", fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("BL", fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                     Text("MINECRAFT BEDROCK", fontSize = 10.sp, color = muted, letterSpacing = 2.sp)
                 }
                 Text("ANDROID", fontSize = 10.sp, color = muted, fontWeight = FontWeight.Bold)
@@ -175,7 +185,7 @@ private fun BountyLauncherScreen(
 
             Button(
                 onClick = onLaunch,
-                enabled = installedVersion != null,
+                enabled = isMinecraftInstalled,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(15.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = dark)
@@ -304,7 +314,7 @@ private fun BountyLauncherScreen(
             }
             if (showInfo) {
                 Text(
-                    "BH • Версия 1.3.0\nИгра: Minecraft Bedrock",
+                    "BL • Версия 1.3.0\nИгра: Minecraft Bedrock",
                     color = muted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
@@ -317,7 +327,7 @@ private fun BountyLauncherScreen(
                 lineHeight = 16.sp
             )
             Text(
-                "BH • BOUNTY GAMING",
+                "BL • BOUNTY GAMING",
                 modifier = Modifier.align(Alignment.CenterHorizontally),
                 color = Color(0xFF666666),
                 fontSize = 10.sp,

@@ -32,7 +32,7 @@ public partial class MainWindow : Window
 
             var latestRelease = versions
                 .Where(v => string.Equals(
-                    v.GetVersionType().ToString(),
+                    v.Type.ToString(),
                     "release",
                     StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(v => v.ReleaseTime)

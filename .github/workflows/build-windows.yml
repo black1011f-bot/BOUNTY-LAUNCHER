@@ -1,47 +1,41 @@
 name: Build Windows EXE
-
 on:
   workflow_dispatch:
   push:
     paths:
       - 'BountyLauncher/**'
       - '.github/workflows/build-windows.yml'
-      - 'BountyLauncher.sln'
     tags:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: '8.0.x'
       - name: Restore
         run: dotnet restore BountyLauncher/BountyLauncher.csproj
-      - name: Publish single-file EXE
-        run: dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+      - name: Publish self-contained single-file EXE
+        run: dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish
       - name: Verify and stage EXE
         shell: pwsh
         run: |
           $exe = Get-ChildItem -Path publish -Filter '*.exe' -File | Select-Object -First 1
           if (-not $exe) { throw 'Publish did not produce an EXE file.' }
           Copy-Item $exe.FullName 'BOUNTY-LAUNCHER-Windows.exe' -Force
+          if ((Get-Item 'BOUNTY-LAUNCHER-Windows.exe').Length -lt 1000000) { throw 'EXE output is unexpectedly small.' }
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: BOUNTY-LAUNCHER-Windows-x64
           path: BOUNTY-LAUNCHER-Windows.exe
           if-no-files-found: error
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: BOUNTY-LAUNCHER-Windows.exe
-          generate_release_notes: true
+          compression-level: 0

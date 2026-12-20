@@ -40,10 +40,14 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Publish direct EXE download
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if (-not (gh release view windows-latest 2>$null)) {
+          gh release view windows-latest 1>$null 2>$null
+          if ($LASTEXITCODE -ne 0) {
             gh release create windows-latest --title "BOUNTY LAUNCHER Windows" --notes "Automated standalone Windows x64 launcher." --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create Windows release.' }
           }
           gh release upload windows-latest BOUNTY-LAUNCHER-Windows.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Could not upload the EXE release asset.' }

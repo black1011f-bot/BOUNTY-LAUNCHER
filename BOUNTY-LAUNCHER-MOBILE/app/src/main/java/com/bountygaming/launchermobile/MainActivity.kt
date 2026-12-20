@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        installedVersion = readMinecraftVersion()
+        refreshMinecraftState()
     }
 
     private fun refreshMinecraftState() {

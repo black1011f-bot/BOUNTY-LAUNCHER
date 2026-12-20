@@ -10,7 +10,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: bl-launcher-v1.0
     permissions:
       contents: write
     steps:
@@ -29,13 +29,13 @@ jobs:
         run: |
           $exe = Get-ChildItem -Path publish -Filter '*.exe' -File | Select-Object -First 1
           if (-not $exe) { throw 'Publish did not produce an EXE file.' }
-          Copy-Item $exe.FullName 'BOUNTY-LAUNCHER-Windows.exe' -Force
+          Copy-Item $exe.FullName 'BL-Launcher-Windows-1.0.exe' -Force
           if ((Get-Item 'BOUNTY-LAUNCHER-Windows.exe').Length -lt 1000000) { throw 'EXE output is unexpectedly small.' }
           Get-FileHash 'BOUNTY-LAUNCHER-Windows.exe' -Algorithm SHA256
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BOUNTY-LAUNCHER-Windows-x64
+          name: BL-Launcher-Windows-x64-1.0
           path: BOUNTY-LAUNCHER-Windows.exe
           if-no-files-found: error
           compression-level: 0
@@ -46,7 +46,7 @@ jobs:
         run: |
           gh release view windows-latest 1>$null 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create windows-latest --title "BOUNTY LAUNCHER Windows" --notes "Automated standalone Windows x64 launcher." --target $env:GITHUB_SHA
+            gh release create windows-latest --title "BL-Launcher 1.0 Windows" --notes "Automated standalone Windows x64 launcher." --target $env:GITHUB_SHA
             if ($LASTEXITCODE -ne 0) { throw 'Could not create Windows release.' }
           }
           gh release upload windows-latest BOUNTY-LAUNCHER-Windows.exe --clobber

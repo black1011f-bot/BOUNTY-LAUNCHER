@@ -1,16 +1,18 @@
 # BOUNTY LAUNCHER
 
-Two separate native launchers with a shared monochrome BOUNTY identity:
+Two native launchers with a shared monochrome BOUNTY identity:
 
 - **Windows:** Minecraft Java Edition launcher (WPF / .NET 8 / CmlLib.Core).
 - **Android:** launcher companion for an already-installed Minecraft Bedrock app (Kotlin / Jetpack Compose).
+- **Bedrock add-on:** optional player radar pack for worlds and servers where behavior packs are allowed.
 
 ## Direct downloads
 
 - [Windows x64 — BOUNTY-LAUNCHER-Windows.exe](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/windows-latest/BOUNTY-LAUNCHER-Windows.exe)
 - [Android — BOUNTY-LAUNCHER-BEDROCK.apk](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/windows-latest/BOUNTY-LAUNCHER-BEDROCK.apk)
+- [Bedrock player radar — BOUNTY-PLAYER-RADAR.mcpack](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/windows-latest/BOUNTY-PLAYER-RADAR.mcpack)
 
-The GitHub Actions artifact downloads are ZIP containers. Use the direct Release links above to get the actual EXE or APK without extracting an artifact archive.
+GitHub Actions also provides separate workflow artifacts. The direct Release links above download the actual files.
 
 ## Windows launcher
 
@@ -26,9 +28,19 @@ The first game launch still needs internet access to download Minecraft librarie
 
 - Detects the installed Minecraft Bedrock package `com.mojang.minecraftpe`.
 - Displays the installed game version and launches the installed app.
-- Uses the BOUNTY cube icon as the app icon.
-- Does not download, update, replace, downgrade, or modify Minecraft.
-- The target version shown by the app is informational; the version already installed on the phone is the version that launches.
+- Shows the BOUNTY app icon inside the launcher as well as in Android's app launcher.
+- Provides a direct download button for the BOUNTY PLAYER RADAR behavior pack.
+- Does not download, update, replace, downgrade, or modify Minecraft itself.
+
+The target version shown by the app is informational; the version already installed on the phone is the version that launches.
+
+## BOUNTY PLAYER RADAR
+
+The optional Bedrock behavior pack uses the official `@minecraft/server` API (`PlayerWaypoint` and `LocatorBar`) to show markers for other players on the in-game locator bar. It tracks players in the same dimension and respects hidden/spectator states.
+
+This is a radar marker, not a wallhack that draws player models through blocks. The add-on must be imported and activated in the world's Behavior Packs settings. On a multiplayer server, the server owner must install and enable it. It cannot be activated on public servers that do not allow behavior packs.
+
+See [BedrockRadar/README.md](BedrockRadar/README.md) for installation steps.
 
 ## Limitations
 
@@ -39,6 +51,6 @@ The first game launch still needs internet access to download Minecraft librarie
 
 ## Build and verification
 
-GitHub Actions builds both native apps on updates to their source folders and supports manual runs from the Actions tab. Each workflow checks that the output file exists; the Android workflow also checks the APK archive and signature before publishing it.
+GitHub Actions builds both native apps on updates to their source folders and supports manual runs from the Actions tab. The Bedrock radar workflow validates and packages the behavior pack as an importable `.mcpack` file.
 
 This is an unofficial third-party launcher and is not affiliated with Mojang or Microsoft.

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using CmlLib.Core;
@@ -20,17 +19,22 @@ public partial class MainWindow : Window
 
     private async Task InitializeLauncherAsync()
     {
+        RefreshButton.IsEnabled = false;
         try
         {
             StatusText.Text = "Получаем список версий Minecraft...";
             _launcher ??= new MinecraftLauncher();
             var versions = await _launcher.GetAllVersionsAsync();
+
             VersionBox.Items.Clear();
             foreach (var version in versions)
                 VersionBox.Items.Add(version.Name);
 
             var latestRelease = versions
-                .Where(v => string.Equals(v.GetVersionType().ToString(), "release", StringComparison.OrdinalIgnoreCase))
+                .Where(v => string.Equals(
+                    v.GetVersionType().ToString(),
+                    "release",
+                    StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(v => v.ReleaseTime)
                 .FirstOrDefault();
 
@@ -49,20 +53,18 @@ public partial class MainWindow : Window
         {
             RefreshButton.IsEnabled = true;
         }
-
     }
 
     private async void RefreshVersionsButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        RefreshButton.IsEnabled = false;
         await InitializeLauncherAsync();
-    }
     }
 
     private async void LaunchButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
+
         var nick = NickBox.Text.Trim();
         var version = VersionBox.SelectedItem?.ToString();
         if (nick.Length is < 3 or > 16 || !nick.All(c => char.IsLetterOrDigit(c) || c == '_'))
@@ -70,6 +72,7 @@ public partial class MainWindow : Window
             MessageBox.Show("Ник должен содержать 3–16 символов: латинские буквы, цифры или _.", "BOUNTY LAUNCHER");
             return;
         }
+
         if (string.IsNullOrWhiteSpace(version) || _launcher is null)
         {
             MessageBox.Show("Сначала дождись загрузки списка версий.", "BOUNTY LAUNCHER");
@@ -78,12 +81,15 @@ public partial class MainWindow : Window
 
         _busy = true;
         LaunchButton.IsEnabled = false;
+        RefreshButton.IsEnabled = false;
         DownloadProgress.Value = 0;
+
         try
         {
             StatusText.Text = $"Подготовка Minecraft {version}...";
             _launcher.FileProgressChanged += Launcher_FileProgressChanged;
             await _launcher.InstallAsync(version);
+
             var ramText = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "2048 MB";
             var ram = int.Parse(ramText.Split(' ')[0]);
             var options = new MLaunchOption
@@ -91,6 +97,7 @@ public partial class MainWindow : Window
                 Session = MSession.CreateOfflineSession(nick),
                 MaximumRamMb = ram
             };
+
             StatusText.Text = "Запускаем Minecraft...";
             var process = await _launcher.BuildProcessAsync(version, options);
             process.Start();
@@ -103,8 +110,11 @@ public partial class MainWindow : Window
         }
         finally
         {
-            if (_launcher is not null) _launcher.FileProgressChanged -= Launcher_FileProgressChanged;
+            if (_launcher is not null)
+                _launcher.FileProgressChanged -= Launcher_FileProgressChanged;
+
             LaunchButton.IsEnabled = true;
+            RefreshButton.IsEnabled = true;
             _busy = false;
         }
     }
@@ -114,7 +124,9 @@ public partial class MainWindow : Window
         Dispatcher.Invoke(() =>
         {
             StatusText.Text = $"{e.Name} ({e.ProgressedTasks}/{e.TotalTasks})";
-            DownloadProgress.Value = e.TotalTasks > 0 ? e.ProgressedTasks * 100.0 / e.TotalTasks : 0;
+            DownloadProgress.Value = e.TotalTasks > 0
+                ? e.ProgressedTasks * 100.0 / e.TotalTasks
+                : 0;
         });
     }
 }

@@ -7,8 +7,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>BOUNTY-LAUNCHER</AssemblyName>
     <RootNamespace>BountyLauncher</RootNamespace>
+    <ApplicationIcon>Resources\BOUNTY-LAUNCHER.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CmlLib.Core" Version="4.1.0" />
+    <Resource Include="Resources\BOUNTY-LAUNCHER.ico" />
   </ItemGroup>
 </Project>

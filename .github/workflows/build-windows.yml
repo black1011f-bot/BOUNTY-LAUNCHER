@@ -8,12 +8,11 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -32,6 +31,7 @@ jobs:
           if (-not $exe) { throw 'Publish did not produce an EXE file.' }
           Copy-Item $exe.FullName 'BOUNTY-LAUNCHER-Windows.exe' -Force
           if ((Get-Item 'BOUNTY-LAUNCHER-Windows.exe').Length -lt 1000000) { throw 'EXE output is unexpectedly small.' }
+          Get-FileHash 'BOUNTY-LAUNCHER-Windows.exe' -Algorithm SHA256
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -39,3 +39,11 @@ jobs:
           path: BOUNTY-LAUNCHER-Windows.exe
           if-no-files-found: error
           compression-level: 0
+      - name: Publish direct EXE download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not (gh release view windows-latest 2>$null)) {
+            gh release create windows-latest --title "BOUNTY LAUNCHER Windows" --notes "Automated standalone Windows x64 launcher." --target $env:GITHUB_SHA
+          }
+          gh release upload windows-latest BOUNTY-LAUNCHER-Windows.exe --clobber

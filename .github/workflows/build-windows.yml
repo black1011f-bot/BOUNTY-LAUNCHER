@@ -2,11 +2,11 @@ name: Build Windows EXE
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
       - 'BountyLauncher/**'
       - '.github/workflows/build-windows.yml'
-    tags:
-      - "v*"
 
 jobs:
   build:

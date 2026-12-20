@@ -135,13 +135,13 @@ private fun BountyLauncherScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
                     painter = painterResource(id = R.mipmap.ic_launcher),
-                    contentDescription = "Иконка BOUNTY LAUNCHER",
+                    contentDescription = "Иконка BH",
                     modifier = Modifier.size(52.dp)
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("BOUNTY", fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text("BEDROCK LAUNCHER", fontSize = 10.sp, color = muted, letterSpacing = 2.sp)
+                    Text("BH", fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("MINECRAFT BEDROCK", fontSize = 10.sp, color = muted, letterSpacing = 2.sp)
                 }
                 Text("ANDROID", fontSize = 10.sp, color = muted, fontWeight = FontWeight.Bold)
             }
@@ -304,7 +304,7 @@ private fun BountyLauncherScreen(
             }
             if (showInfo) {
                 Text(
-                    "BOUNTY LAUNCHER MOBILE • Версия 1.2.0\nЦелевая игра: Minecraft Bedrock 1.26.51.1",
+                    "BH • Версия 1.3.0\nИгра: Minecraft Bedrock",
                     color = muted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
@@ -317,7 +317,7 @@ private fun BountyLauncherScreen(
                 lineHeight = 16.sp
             )
             Text(
-                "BOUNTY GAMING",
+                "BH • BOUNTY GAMING",
                 modifier = Modifier.align(Alignment.CenterHorizontally),
                 color = Color(0xFF666666),
                 fontSize = 10.sp,

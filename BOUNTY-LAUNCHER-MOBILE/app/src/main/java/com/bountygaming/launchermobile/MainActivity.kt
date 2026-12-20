@@ -2,11 +2,13 @@ package com.bountygaming.launchermobile
 
 import android.content.Intent
 import android.content.ActivityNotFoundException
-import android.widget.Toast
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,24 +19,27 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private const val MINECRAFT_PACKAGE = "com.mojang.minecraftpe"
 private const val TARGET_VERSION = "1.26.51.1"
+private const val RADAR_DOWNLOAD_URL =
+    "https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/windows-latest/BOUNTY-PLAYER-RADAR.mcpack"
 
 private data class TestItem(val title: String, val description: String)
 
 private val testItems = listOf(
-    TestItem("Проверка KillAura", "Проверьте, фиксирует ли сервер слишком частые и автоматические удары."),
-    TestItem("Проверка Reach", "Проверьте серверную дистанцию удара на контролируемом PvP-тесте."),
-    TestItem("Проверка AimAssist", "Сравните обычное наведение и подозрительно стабильное сопровождение цели."),
-    TestItem("Проверка автокликера", "Проверьте ограничения частоты атак и реакцию защиты на ровные интервалы."),
-    TestItem("Проверка ESP и трассеров", "Проверьте, не раскрывает ли сервер лишние данные о скрытых игроках."),
-    TestItem("Проверка скорости и полёта", "Проверьте серверную валидацию перемещения и вертикальной скорости."),
-    TestItem("Проверка NoClip", "Проверьте столкновения и запрет перемещения сквозь блоки."),
-    TestItem("Проверка X-Ray", "Проверьте, не отправляет ли сервер клиенту лишние данные о скрытых блоках.")
+    TestItem("KillAura", "Проверка автоматических ударов и подозрительной частоты атак."),
+    TestItem("Reach", "Проверка допустимой дистанции между игроками во время атаки."),
+    TestItem("AimAssist", "Проверка неестественного сопровождения цели."),
+    TestItem("Автокликер", "Проверка слишком ровных и частых нажатий."),
+    TestItem("ESP и трассеры", "Проверка утечки серверных данных о скрытых игроках."),
+    TestItem("Скорость и полёт", "Проверка серверной валидации перемещения."),
+    TestItem("NoClip", "Проверка столкновений и перемещения сквозь блоки."),
+    TestItem("X-Ray", "Проверка передачи клиенту лишних данных о скрытых блоках.")
 )
 
 class MainActivity : ComponentActivity() {
@@ -46,7 +51,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             BountyLauncherScreen(
                 installedVersion = installedVersion,
-                onLaunch = { launchMinecraft() }
+                onLaunch = { launchMinecraft() },
+                onDownloadRadar = { downloadRadarAddon() }
             )
         }
     }
@@ -59,27 +65,45 @@ class MainActivity : ComponentActivity() {
     private fun readMinecraftVersion(): String? = try {
         @Suppress("DEPRECATION")
         packageManager.getPackageInfo(MINECRAFT_PACKAGE, 0).versionName
-    } catch (_: PackageManager.NameNotFoundException) { null }
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
 
     private fun launchMinecraft() {
         val intent = packageManager.getLaunchIntentForPackage(MINECRAFT_PACKAGE)
         if (intent == null) {
-            Toast.makeText(this, "Не удалось открыть Minecraft. Проверь, что игра установлена и включена.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "Minecraft не найден. Установи игру и попробуй снова.",
+                Toast.LENGTH_LONG
+            ).show()
             return
         }
         try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "Не найден экран запуска Minecraft.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Не удалось открыть Minecraft.", Toast.LENGTH_LONG).show()
         } catch (_: SecurityException) {
             Toast.makeText(this, "Android запретил запуск Minecraft.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun downloadRadarAddon() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RADAR_DOWNLOAD_URL)))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Не удалось открыть ссылку загрузки.", Toast.LENGTH_LONG).show()
         }
     }
 }
 
 @Composable
-private fun BountyLauncherScreen(installedVersion: String?, onLaunch: () -> Unit) {
+private fun BountyLauncherScreen(
+    installedVersion: String?,
+    onLaunch: () -> Unit,
+    onDownloadRadar: () -> Unit
+) {
     var showInfo by remember { mutableStateOf(false) }
     var showTests by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf(false) }
@@ -89,73 +113,146 @@ private fun BountyLauncherScreen(installedVersion: String?, onLaunch: () -> Unit
     val white = Color(0xFFF5F5F5)
     val muted = Color(0xFF9A9A9A)
 
-    MaterialTheme(colorScheme = darkColorScheme(
-        background = dark, surface = panel, primary = white,
-        onPrimary = dark, onBackground = white, onSurface = white
-    )) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            background = dark,
+            surface = panel,
+            primary = white,
+            onPrimary = dark,
+            onBackground = white,
+            onSurface = white
+        )
+    ) {
         Column(
-            modifier = Modifier.fillMaxSize().background(dark).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .background(dark)
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(id = R.mipmap.ic_launcher),
+                    contentDescription = "Иконка BOUNTY LAUNCHER",
+                    modifier = Modifier.size(52.dp)
+                )
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("BOUNTY", fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text("LAUNCHER MOBILE", fontSize = 11.sp, color = muted, letterSpacing = 3.sp)
+                    Text("BOUNTY", fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("BEDROCK LAUNCHER", fontSize = 10.sp, color = muted, letterSpacing = 2.sp)
                 }
-                Text("BEDROCK", fontSize = 11.sp, color = muted, fontWeight = FontWeight.Bold)
+                Text("ANDROID", fontSize = 10.sp, color = muted, fontWeight = FontWeight.Bold)
             }
+
             HorizontalDivider(color = Color(0xFF333333))
-            Text("ТВОЯ ИГРА. ТВОЙ ЗАПУСК.", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text("ИГРОВОЙ ЦЕНТР", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+
             Card(
                 colors = CardDefaults.cardColors(containerColor = panel),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("MINECRAFT BEDROCK", fontSize = 12.sp, color = muted, fontWeight = FontWeight.Bold)
-                    Text(TARGET_VERSION, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+                Column(
+                    Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("MINECRAFT BEDROCK", fontSize = 11.sp, color = muted, fontWeight = FontWeight.Bold)
+                    Text(TARGET_VERSION, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                     val status = when {
-                        installedVersion == null -> "Minecraft не обнаружен"
-                        installedVersion == TARGET_VERSION -> "Установлена нужная версия"
-                        else -> "Найдена версия: $installedVersion"
+                        installedVersion == null -> "Игра не найдена"
+                        installedVersion == TARGET_VERSION -> "Установлена целевая версия"
+                        else -> "Установлена версия: $installedVersion"
                     }
-                    Text(status, fontSize = 13.sp, color = if (installedVersion == TARGET_VERSION) Color(0xFFB8E6C1) else muted)
+                    Text(
+                        status,
+                        fontSize = 12.sp,
+                        color = if (installedVersion == TARGET_VERSION) Color(0xFFB8E6C1) else muted
+                    )
                 }
             }
 
             Button(
                 onClick = onLaunch,
                 enabled = installedVersion != null,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(17.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(15.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = dark)
-            ) { Text("ЗАПУСТИТЬ MINECRAFT", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp) }
+            ) {
+                Text("ЗАПУСТИТЬ MINECRAFT", fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = panel),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("РАДАР ИГРОКОВ", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("МЕТКИ НА ИГРОВОМ ЛОКАТОРЕ", fontSize = 10.sp, color = muted, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Показывает направление и позицию других игроков, даже когда между вами стены. Это метки радара, а не контуры моделей сквозь блоки.",
+                        color = muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                    Button(
+                        onClick = onDownloadRadar,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = dark)
+                    ) {
+                        Text("СКАЧАТЬ ДОПОЛНЕНИЕ РАДАРА", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    Text(
+                        "После импорта включи BOUNTY PLAYER RADAR в настройках нужного мира. На сервере дополнение должен установить владелец.",
+                        color = muted,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                }
+            }
 
             OutlinedButton(
                 onClick = { showTests = !showTests; report = false },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = white)
-            ) { Text(if (showTests) "СКРЫТЬ ТЕСТОВУЮ ПАНЕЛЬ" else "BOUNTY • ТЕСТЫ PvP И АНТИЧИТА", fontWeight = FontWeight.Bold) }
+            ) {
+                Text(
+                    if (showTests) "СКРЫТЬ ИНСТРУМЕНТЫ АНТИЧИТА" else "ИНСТРУМЕНТЫ АНТИЧИТА",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+            }
 
             if (showTests) {
-                Text("ПРОВЕРКА СВОЕГО СЕРВЕРА", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text("ТЕСТИРОВАНИЕ СВОЕГО СЕРВЕРА", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
-                    "Выберите проверки для своего сервера. Это план тестирования защиты, а не работающие читы: лаунчер не внедряется в Minecraft и не меняет игровой клиент.",
-                    color = muted, fontSize = 12.sp, lineHeight = 17.sp
+                    "Отметь проверки, которые нужно провести. Это список тестов защиты, а не включатели читов.",
+                    color = muted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
                 )
                 testItems.forEach { item ->
                     Card(
                         colors = CardDefaults.cardColors(containerColor = panel),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(13.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(item.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(item.title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Text(item.description, color = muted, fontSize = 11.sp, lineHeight = 15.sp)
                             }
                             Switch(
@@ -167,21 +264,30 @@ private fun BountyLauncherScreen(installedVersion: String?, onLaunch: () -> Unit
                 }
                 Button(
                     onClick = { report = true },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(13.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = dark)
-                ) { Text("СФОРМИРОВАТЬ ПЛАН ПРОВЕРКИ", fontWeight = FontWeight.Bold) }
+                ) {
+                    Text("СОБРАТЬ ПЛАН ПРОВЕРКИ", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
                 if (report) {
                     val chosen = testItems.filter { selected[it.title] == true }
-                    Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(14.dp)) {
-                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = panel),
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("ПЛАН ТЕСТИРОВАНИЯ", fontWeight = FontWeight.ExtraBold)
                             if (chosen.isEmpty()) {
-                                Text("Вы пока не выбрали проверки.", color = muted, fontSize = 12.sp)
+                                Text("Сначала выбери проверки.", color = muted, fontSize = 12.sp)
                             } else {
-                                Text("Выбрано проверок: ${chosen.size}", color = muted, fontSize = 12.sp)
+                                Text("Выбрано пунктов: ${chosen.size}", color = muted, fontSize = 12.sp)
                                 chosen.forEach { Text("• ${it.title}", fontSize = 12.sp) }
-                                Text("Проводите тесты только на своём сервере и фиксируйте, какие действия сервер обнаружил и заблокировал.", color = muted, fontSize = 11.sp)
+                                Text(
+                                    "Проводить проверки следует только на своём сервере.",
+                                    color = muted,
+                                    fontSize = 11.sp
+                                )
                             }
                         }
                     }
@@ -190,21 +296,33 @@ private fun BountyLauncherScreen(installedVersion: String?, onLaunch: () -> Unit
 
             OutlinedButton(
                 onClick = { showInfo = !showInfo },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(15.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(13.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = white)
-            ) { Text("О ЛАУНЧЕРЕ") }
+            ) {
+                Text("О ПРИЛОЖЕНИИ", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
             if (showInfo) {
                 Text(
-                    "BOUNTY LAUNCHER MOBILE • Версия приложения 1.1.0\nЦелевая игра: Minecraft Bedrock 1.26.51.1",
-                    color = muted, fontSize = 12.sp
+                    "BOUNTY LAUNCHER MOBILE • Версия 1.2.0\nЦелевая игра: Minecraft Bedrock 1.26.51.1",
+                    color = muted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
                 )
             }
             Text(
-                "Лаунчер запускает установленный Minecraft и не скачивает, не обновляет и не подменяет файлы игры.",
-                color = muted, fontSize = 12.sp, lineHeight = 17.sp
+                "Лаунчер открывает установленную игру. Он не меняет игровые файлы и не обновляет Minecraft автоматически.",
+                color = muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
             )
-            Text("BOUNTY GAMING", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF666666), fontSize = 10.sp, letterSpacing = 2.sp)
+            Text(
+                "BOUNTY GAMING",
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                color = Color(0xFF666666),
+                fontSize = 10.sp,
+                letterSpacing = 2.sp
+            )
         }
     }
 }

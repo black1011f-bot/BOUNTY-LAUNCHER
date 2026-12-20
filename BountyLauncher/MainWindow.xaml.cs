@@ -91,7 +91,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Launcher_FileProgressChanged(object? sender, CmlLib.Core.Installer.InstallerProgressChangedEventArgs e)
+    private void Launcher_FileProgressChanged(object? sender, CmlLib.Core.Installers.InstallerProgressChangedEventArgs e)
     {
         Dispatcher.Invoke(() =>
         {

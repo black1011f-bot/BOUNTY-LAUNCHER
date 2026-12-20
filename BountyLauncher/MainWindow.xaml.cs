@@ -1,5 +1,5 @@
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Controls;\nusing System.IO;\nusing Microsoft.Win32;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
 using CmlLib.Core.ProcessBuilder;
@@ -116,6 +116,63 @@ public partial class MainWindow : Window
             LaunchButton.IsEnabled = true;
             RefreshButton.IsEnabled = true;
             _busy = false;
+        }
+    }
+
+
+    private string GetModsFolder()
+    {
+        var folder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            ".minecraft", "mods");
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    private void ImportModButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выбери мод Minecraft Java",
+            Filter = "Java-моды (*.jar)|*.jar|Все файлы (*.*)|*.*",
+            Multiselect = true
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        try
+        {
+            var modsFolder = GetModsFolder();
+            var copied = 0;
+            foreach (var file in dialog.FileNames)
+            {
+                var destination = Path.Combine(modsFolder, Path.GetFileName(file));
+                File.Copy(file, destination, true);
+                copied++;
+            }
+            StatusText.Text = $"Добавлено файлов: {copied}. Папка: {modsFolder}";
+            MessageBox.Show($"Добавлено файлов: {copied}\\n\\nДля запуска модов установи совместимый Forge, Fabric или NeoForge и выбери соответствующий профиль.", "BL — Моды");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Не удалось импортировать мод");
+        }
+    }
+
+    private void OpenModsFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folder = GetModsFolder();
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\\"{folder}\\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL");
         }
     }
 

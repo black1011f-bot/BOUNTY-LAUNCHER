@@ -33,6 +33,20 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Apply BL branding
         run: python3 scripts/apply_bl_branding.py
+      - name: Validate patched Android manifest
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          path = Path("third_party/Xelo-Client/app/src/main/AndroidManifest.xml")
+          try:
+              ET.parse(path)
+              print("AndroidManifest.xml: XML is valid")
+          except ET.ParseError as error:
+              print(f"AndroidManifest.xml parse error: {error}")
+              print(path.read_text(encoding="utf-8"))
+              raise
+          PY
       - name: Initialize upstream native submodules
         working-directory: third_party/Xelo-Client
         run: git submodule update --init --recursive

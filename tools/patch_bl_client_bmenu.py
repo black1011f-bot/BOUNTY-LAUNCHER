@@ -77,6 +77,7 @@ object BLClientBMenuHotkey {
             consumedKeyUp = KeyEvent.KEYCODE_UNKNOWN
             return true
         }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0 && event.keyCode == mutableKeyCode.value) return true
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
 
         val waiting = capture

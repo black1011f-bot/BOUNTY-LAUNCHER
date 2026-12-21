@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import { Agent } from "undici";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { Version } from "@xmcl/core";
 import * as installerModule from "@xmcl/installer";
@@ -11,6 +12,19 @@ const installerApi = {
 const { getVersionList, installTask, installDependenciesTask } = installerApi;
 const versionId = "26.4.1";
 const signal = AbortSignal.timeout(25 * 60 * 1000);
+const dispatcher = new Agent({
+  connections: 4,
+  connect: { timeout: 60000, autoSelectFamily: true },
+  headersTimeout: 60000,
+  bodyTimeout: 120000,
+});
+const installOptions = {
+  signal,
+  agent: { dispatcher },
+  dispatcher,
+  assetsDownloadConcurrency: 4,
+  librariesDownloadConcurrency: 4,
+};
 const tempRoot = await mkdtemp(path.join(os.tmpdir(), "bounty-minecraft-smoke-"));
 
 try {
@@ -20,7 +34,7 @@ try {
   if (!entry) throw new Error("Official catalog does not contain Minecraft " + versionId);
 
   console.log("[smoke] Downloading and installing official Minecraft " + versionId + "...");
-  const install = installTask(entry, tempRoot, { signal });
+  const install = installTask(entry, tempRoot, installOptions);
   await install.startAndWait({
     onStart: () => console.log("[smoke] Installation task started."),
     onFailed: (_task, error) => console.error("[smoke] Install task failed:", error?.message || error),
@@ -37,7 +51,7 @@ try {
   }
 
   console.log("[smoke] Verifying required game libraries...");
-  const dependencies = installDependenciesTask(installed, { signal });
+  const dependencies = installDependenciesTask(installed, installOptions);
   await dependencies.startAndWait({
     onFailed: (_task, error) => console.error("[smoke] Dependency task failed:", error?.message || error),
   });
@@ -49,5 +63,6 @@ try {
     " installed; client JAR " + jarStat.size + " bytes; metadata and dependencies verified.");
 } finally {
   await rm(tempRoot, { recursive: true, force: true });
+  await dispatcher.close();
   console.log("[smoke] Temporary game files removed.");
 }

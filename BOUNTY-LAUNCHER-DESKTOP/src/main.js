@@ -52,12 +52,16 @@ const OVERLAY_JAR_SOURCE = path.join(__dirname, "overlay", OVERLAY_JAR_NAME);
 const modrinth = new ModrinthV2Client();
 const activeTasks = new Map();
 const retryTasks = new Map();
+// Keep concurrent downloads modest: some home and mobile networks cannot
+// reliably sustain XMCL's default burst of thousands of small asset requests.
 const downloadAgent = new Agent({
-  connections: 8,
+  connections: 4,
   connect: {
-    timeout: 30000,
+    timeout: 60000,
     autoSelectFamily: true,
   },
+  headersTimeout: 60000,
+  bodyTimeout: 120000,
 });
 let mainWindow;
 let minecraftChild = null;
@@ -265,7 +269,11 @@ async function installBaseMinecraft(instance, minecraftVersion, signal, taskId, 
     try {
       const rootTask = installTask(entry, instance.path, {
         signal,
+        // Both shapes are passed for compatibility across XMCL installer API revisions.
         agent: { dispatcher: downloadAgent },
+        dispatcher: downloadAgent,
+        assetsDownloadConcurrency: 4,
+        librariesDownloadConcurrency: 4,
       });
       resolved = await runInstallTaskWithProgress(
         rootTask,
@@ -306,7 +314,11 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   const baseVersion = await Version.parse(instance.path, minecraftVersion);
   if (!baseVersion) throw new Error("Minecraft скачан, но его профиль не удалось прочитать. Повтори установку версии.");
   const baseDependencies = installDependenciesTask(baseVersion, {
-    signal, agent: { dispatcher: downloadAgent },
+    signal,
+    agent: { dispatcher: downloadAgent },
+    dispatcher: downloadAgent,
+    assetsDownloadConcurrency: 4,
+    librariesDownloadConcurrency: 4,
   });
   await runInstallTaskWithProgress(baseDependencies, taskId, "Проверяем библиотеки Minecraft", signal);
   let installedVersion = minecraftVersion;

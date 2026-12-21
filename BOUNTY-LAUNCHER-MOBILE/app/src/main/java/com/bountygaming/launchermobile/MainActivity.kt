@@ -117,8 +117,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchGame() {
-        if (Settings.canDrawOverlays(this)) {
-            getSharedPreferences("bl_launcher", MODE_PRIVATE).edit().putBoolean("overlay_enabled", true).apply()
+        val prefs = getSharedPreferences("bl_launcher", MODE_PRIVATE)
+        if (Settings.canDrawOverlays(this) && prefs.getBoolean("overlay_enabled", false)) {
             try { startService(Intent(this, BLOverlayService::class.java)) } catch (_: Exception) {}
         }
         val intent = packageManager.getLaunchIntentForPackage(MC)
@@ -240,7 +240,7 @@ private fun LauncherScreen(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Text("BL-Launcher 1.4 • Android / Bedrock", color = Color(0xFF666666), fontSize = 10.sp)
+                Text("BL-Launcher 1.6 • Android / Bedrock", color = Color(0xFF666666), fontSize = 10.sp)
             }
         }
     }

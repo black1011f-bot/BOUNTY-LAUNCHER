@@ -155,7 +155,8 @@ def patch_strings(client: Path) -> None:
     replace_string(client / "app/src/main/res/values/strings_ui_misc.xml",
                    "misc_about_subtitle",
                    "BL Client — a customized Android launcher for Minecraft Bedrock.")
-    replace_string(ru, "misc_about_subtitle",
+    replace_string(client / "app/src/main/res/values-ru/strings_updates.xml",
+                   "misc_about_subtitle",
                    "BL Client — лаунчер Minecraft Bedrock для Android.")
 
     added_en = {

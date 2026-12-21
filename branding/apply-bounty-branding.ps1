@@ -118,15 +118,17 @@ QScrollBar:horizontal { background: #111111; height: 12px; margin: 2px; }
 QScrollBar::handle:horizontal { background: #555555; border-radius: 5px; min-width: 26px; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 '@
-    $insertion = @'
+    $prefix = @'
     ui->setupUi(this);
 
     // BOUNTY_STYLE_BEGIN — custom dark monochrome interface (2026-12-21).
     qApp->setStyleSheet(qApp->styleSheet() + QString::fromUtf8(R"BOUNTYQSS(
-'@ + $qss + @'
+'@
+    $suffix = @'
 )BOUNTYQSS"));
     // BOUNTY_STYLE_END
 '@
+    $insertion = $prefix + $qss + $suffix
     if (-not $mainWindow.Contains('    ui->setupUi(this);')) { throw 'MainWindow setup anchor changed upstream.' }
     $mainWindow = $mainWindow.Replace('    ui->setupUi(this);', $insertion.TrimEnd())
     Write-Utf8 $mainWindowPath $mainWindow

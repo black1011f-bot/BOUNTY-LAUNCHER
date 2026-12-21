@@ -11,6 +11,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLinearGradient>
+#include <QList>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
@@ -216,15 +217,22 @@ private:
 };
 
 class InteractionFilter final : public QObject {
+public:
+    void actionTriggered()
+    {
+        if (!m_buttonWasPressed)
+            QApplication::beep();
+    }
+
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         if (event->type() == QEvent::MouseButtonPress) {
             if (auto* button = qobject_cast<QAbstractButton*>(watched)) {
                 if (button->isEnabled()) {
-                    auto* toolButton = qobject_cast<QToolButton*>(button);
-                    if (!toolButton || toolButton->defaultAction() == nullptr)
-                        QApplication::beep();
+                    m_buttonWasPressed = true;
+                    QTimer::singleShot(420, this, [this] { m_buttonWasPressed = false; });
+                    QApplication::beep();
                     pulse(button);
                 }
             }
@@ -233,6 +241,8 @@ protected:
     }
 
 private:
+    bool m_buttonWasPressed = false;
+
     static void pulse(QAbstractButton* button)
     {
         auto* effect = qobject_cast<QGraphicsOpacityEffect*>(button->graphicsEffect());

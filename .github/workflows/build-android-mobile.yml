@@ -176,8 +176,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          chmod +x client/gradlew
-          ./client/gradlew --no-daemon --stacktrace :app:assembleDebug
+          cd client
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
       - name: Verify package identity, update signature, modules and APK size
         shell: bash

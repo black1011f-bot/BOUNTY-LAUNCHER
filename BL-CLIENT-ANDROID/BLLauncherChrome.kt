@@ -18,11 +18,13 @@ import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -46,6 +48,12 @@ fun BLLauncherSidebar(
     modifier: Modifier = Modifier,
     onNavigate: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()?.let { "v$it" } ?: "BL-CLIENT"
+    }
     val compact = width < 100.dp
     val selected = when (currentTab) {
         "instance_content" -> "instance_content"
@@ -131,7 +139,7 @@ fun BLLauncherSidebar(
             horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text("0.6.0", color = BLRailWhite, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(appVersion, color = BLRailWhite, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             if (!compact) {
                 Text("Bounty Gaming", color = BLRailMuted, fontSize = 9.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)

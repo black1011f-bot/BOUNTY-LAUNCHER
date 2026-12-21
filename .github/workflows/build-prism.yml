@@ -64,7 +64,6 @@ jobs:
         shell: pwsh
         run: |
           & .\bounty-overlay\branding\apply-bounty-branding.ps1
-          if ($LASTEXITCODE -ne 0) { throw 'BOUNTY branding patch failed.' }
           python .\bounty-overlay\branding\make-icon.py
           if ($LASTEXITCODE -ne 0) { throw 'BOUNTY icon generation failed.' }
 

@@ -51,7 +51,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume()
+        refresh()
+        val prefs = getPreferences(MODE_PRIVATE)
+        if (overlayAllowed && (prefs.getBoolean("overlay_enabled", false) || prefs.getBoolean("overlay_permission_pending", false))) {
+            prefs.edit().putBoolean("overlay_enabled", true).putBoolean("overlay_permission_pending", false).apply()
+            try { startService(Intent(this, BLOverlayService::class.java)) } catch (_: Exception) {}
+        }
+    }
 
     private fun refresh() {
         try {
@@ -72,8 +80,9 @@ class MainActivity : ComponentActivity() {
 
     private fun requestOverlayPermission() {
         if (!Settings.canDrawOverlays(this)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("overlay_permission_pending", true).apply()
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-        }
+        } else startOverlay()
     }
 
     private fun startOverlay() {
@@ -83,20 +92,28 @@ class MainActivity : ComponentActivity() {
             return
         }
         try {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("overlay_enabled", true).apply()
             startService(Intent(this, BLOverlayService::class.java))
-            Toast.makeText(this, "BL-Overlay запущен.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Кнопка BL появится поверх приложений.", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
             Toast.makeText(this, "Не удалось запустить BL-Overlay.", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun stopOverlay() { stopService(Intent(this, BLOverlayService::class.java)) }
+    private fun stopOverlay() {
+        getPreferences(MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).putBoolean("overlay_permission_pending", false).apply()
+        stopService(Intent(this, BLOverlayService::class.java))
+    }
 
     private fun openNotificationSettings() {
         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
 
     private fun launchGame() {
+        if (Settings.canDrawOverlays(this)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("overlay_enabled", true).apply()
+            try { startService(Intent(this, BLOverlayService::class.java)) } catch (_: Exception) {}
+        }
         val intent = packageManager.getLaunchIntentForPackage(MC)
         if (intent == null) { Toast.makeText(this, "Minecraft не найдена. Установи игру и вернись сюда.", Toast.LENGTH_LONG).show(); return }
         try { startActivity(intent) }

@@ -410,7 +410,6 @@ async function ensureJava(resolved, signal, taskId) {
         : major <= 21
           ? "java-runtime-delta"
           : "java-runtime-gamma";
-  const destination = path.join(RUNTIMES_ROOT, "java-" + major);
   const exeCandidates = [
     path.join(destination, "bin", "javaw.exe"),
     path.join(destination, "bin", "java.exe"),

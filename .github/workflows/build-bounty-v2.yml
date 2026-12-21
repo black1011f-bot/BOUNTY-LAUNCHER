@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-launcher-v2-windows-3-0-0
+  group: bounty-launcher-v2-windows-3-0-1
   cancel-in-progress: true
 
 jobs:
@@ -62,6 +62,10 @@ jobs:
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: node scripts/minecraft-install-smoke.mjs
 
+      - name: Test Java 25 runtime manifest and download
+        working-directory: BOUNTY-LAUNCHER-DESKTOP
+        run: node scripts/java-runtime-smoke.mjs
+
       - name: Build Windows installer
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: npm run dist:win
@@ -85,14 +89,14 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v3.0.0
-          name: BOUNTY LAUNCHER v3.0.0
+          tag_name: bounty-launcher-v3.0.1
+          name: BOUNTY LAUNCHER v3.0.1
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false
           generate_release_notes: false
           body: |
-            BOUNTY LAUNCHER v3.0.0 — исправлен выбор Java по метаданным версии Minecraft, проверяется версия пользовательской и встроенной Java, добавлена проверка игровых библиотек после установки и подробный центр помощи на русском языке. Встроенный игровой оверлей по-прежнему поддерживает Minecraft Java 26.4.1.
+            BOUNTY LAUNCHER v3.0.1 — дополнительно исправлена загрузка Java runtime: общая сетевая сессия с ограничением подключений, тайм-аут 60 секунд, повторы с возобновлением частичного файла и проверкой SHA-1. Та же защита используется для Fabric и загрузки файлов модпаков. Добавлен отдельный тест манифеста и исполняемого файла Java 25.
 
             Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe

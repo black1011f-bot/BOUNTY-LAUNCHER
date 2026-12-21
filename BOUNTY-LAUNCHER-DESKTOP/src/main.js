@@ -8,7 +8,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import os from "node:os";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 import {
   MinecraftFolder,
   Version,
@@ -336,9 +336,21 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
       if (!resolvedLoaderVersion) throw new Error("Для Minecraft " + minecraftVersion + " не найден совместимый Fabric.");
     }
     updateTask(taskId, 42, "Устанавливаем игровые компоненты");
-    installedVersion = await installFabric({ minecraftVersion, version: resolvedLoaderVersion, minecraft: instance.path, signal });
+    installedVersion = await installFabric({
+      minecraftVersion,
+      version: resolvedLoaderVersion,
+      minecraft: instance.path,
+      signal,
+      fetch: (url, init = {}) => undiciFetch(url, { ...init, dispatcher: downloadAgent }),
+    });
     const fabricVersion = await Version.parse(instance.path, installedVersion);
-    const dependencyTask = installDependenciesTask(fabricVersion, { signal, agent: { dispatcher: downloadAgent } });
+    const dependencyTask = installDependenciesTask(fabricVersion, {
+      signal,
+      agent: { dispatcher: downloadAgent },
+      dispatcher: downloadAgent,
+      assetsDownloadConcurrency: 4,
+      librariesDownloadConcurrency: 4,
+    });
     await runInstallTaskWithProgress(dependencyTask, taskId, "Зависимости Fabric", signal);
   }
 
@@ -415,9 +427,21 @@ async function prepareBountyOverlay(instance, settings, signal, taskId) {
     const selectedLoader = loaders.find((item) => item?.loader?.stable && item?.loader?.version) || loaders.find((item) => item?.loader?.version);
     loaderVersion = selectedLoader?.loader?.version || "";
     if (!loaderVersion) throw new Error("Для встроенного оверлея не удалось найти совместимый Fabric.");
-    installedVersion = await installFabric({ minecraftVersion: instance.mcVersion, version: loaderVersion, minecraft: instance.path, signal });
+    installedVersion = await installFabric({
+      minecraftVersion: instance.mcVersion,
+      version: loaderVersion,
+      minecraft: instance.path,
+      signal,
+      fetch: (url, init = {}) => undiciFetch(url, { ...init, dispatcher: downloadAgent }),
+    });
     const fabricVersion = await Version.parse(instance.path, installedVersion);
-    const dependencyTask = installDependenciesTask(fabricVersion, { signal, agent: { dispatcher: downloadAgent } });
+    const dependencyTask = installDependenciesTask(fabricVersion, {
+      signal,
+      agent: { dispatcher: downloadAgent },
+      dispatcher: downloadAgent,
+      assetsDownloadConcurrency: 4,
+      librariesDownloadConcurrency: 4,
+    });
     await runInstallTaskWithProgress(dependencyTask, taskId, "Подготавливаем библиотеки встроенного клиента", signal);
   }
   signal.throwIfAborted();
@@ -526,24 +550,40 @@ async function installRuntimeManifest(manifest, destination, signal, taskId, maj
       if (!valid) {
         const temporary = target + ".bounty-partial";
         try {
-          const result = await downloadWithProgress(
-            raw.url,
-            temporary,
-            signal,
-            taskId,
-            "Загружаем Java " + major,
-            true,
-          );
-          if (expectedSize && result.size !== expectedSize) {
-            throw new Error("Размер файла Java не совпадает с манифестом: " + relative);
+          let lastError = null;
+          for (let attempt = 1; attempt <= 4; attempt += 1) {
+            try {
+              const result = await downloadWithProgress(
+                raw.url,
+                temporary,
+                signal,
+                taskId,
+                "Загружаем Java " + major,
+                true,
+              );
+              if (expectedSize && result.size !== expectedSize) {
+                throw new Error("Размер файла Java не совпадает с манифестом: " + relative);
+              }
+              if (expectedSha1 && result.sha1.toLowerCase() !== expectedSha1) {
+                throw new Error("Проверка Java SHA-1 не пройдена: " + relative);
+              }
+              await fs.rename(temporary, target);
+              lastError = null;
+              break;
+            } catch (error) {
+              if (signal.aborted) throw error;
+              lastError = error;
+              if (/размер файла|SHA-1/i.test(error?.message || "")) {
+                await fs.rm(temporary, { force: true }).catch(() => undefined);
+              }
+              if (attempt < 4) {
+                updateTask(taskId, 80, "Повторяем загрузку Java " + major + " (" + (attempt + 1) + "/4)");
+                await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
+                signal.throwIfAborted();
+              }
+            }
           }
-          if (expectedSha1 && result.sha1.toLowerCase() !== expectedSha1) {
-            throw new Error("Проверка Java SHA-1 не пройдена: " + relative);
-          }
-          await fs.rename(temporary, target);
-        } catch (error) {
-          if (!signal.aborted) await fs.rm(temporary, { force: true }).catch(() => undefined);
-          throw error;
+          if (lastError) throw lastError;
         }
       }
 
@@ -628,7 +668,11 @@ async function ensureJava(resolved, signal, taskId) {
   // Repair only the launcher's own runtime directory if it is incomplete or stale.
   await fs.rm(destination, { recursive: true, force: true });
   updateTask(taskId, 78, "Java " + major + " не найдена. Загружаем " + runtimeTarget);
-  const runtimeManifest = await fetchJavaRuntimeManifest({ target: runtimeTarget, signal });
+  const runtimeManifest = await fetchJavaRuntimeManifest({
+    target: runtimeTarget,
+    signal,
+    dispatcher: downloadAgent,
+  });
   await installRuntimeManifest(runtimeManifest, destination, signal, taskId, major);
 
   const relativeExecutable = Object.entries(runtimeManifest.files || {}).find(([file, info]) =>
@@ -688,8 +732,9 @@ async function downloadWithProgress(url, destination, signal, taskId, label, sil
     existing = 0;
   }
 
-  const request = (offset) => fetch(url, {
+  const request = (offset) => undiciFetch(url, {
     signal,
+    dispatcher: downloadAgent,
     headers: offset > 0 ? { Range: "bytes=" + offset + "-" } : {},
   });
   let response = await request(existing);

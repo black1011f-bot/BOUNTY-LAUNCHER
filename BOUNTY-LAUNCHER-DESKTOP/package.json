@@ -1,6 +1,6 @@
 {
   "name": "bounty-launcher-desktop",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "description": "BOUNTY LAUNCHER — original desktop Minecraft launcher",
   "type": "module",

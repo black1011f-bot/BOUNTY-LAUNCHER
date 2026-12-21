@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -106,19 +108,23 @@ fun BLLauncherSidebar(
             RailItem("Настройки", "settings", Icons.Outlined.Settings)
         )
 
-        items.forEach { item ->
-            val active = selected == item.route ||
-                (selected == "instance_content" && item.route == "instance_content")
-            BLRailItem(
-                item = item,
-                compact = compact,
-                selected = active,
-                onClick = { onNavigate(item.route) }
-            )
-            Spacer(Modifier.height(4.dp))
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            items.forEach { item ->
+                val active = selected == item.route ||
+                    (selected == "instance_content" && item.route == "instance_content")
+                BLRailItem(
+                    item = item,
+                    compact = compact,
+                    selected = active,
+                    onClick = { onNavigate(item.route) }
+                )
+                Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+            }
         }
-
-        Spacer(Modifier.weight(1f))
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(BLRailLine))
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 13.dp),
@@ -154,13 +160,13 @@ private fun BLRailItem(
     if (compact) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 5.dp)
-                .height(56.dp).clip(shape).background(background).clickable(onClick = onClick),
+                .height(45.dp).clip(shape).background(background).clickable(onClick = onClick),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Icon(item.icon, contentDescription = item.title, tint = foreground, modifier = Modifier.size(19.dp))
             Spacer(Modifier.height(3.dp))
-            Text(item.title, color = foreground, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+            Text(item.title, color = foreground, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Clip)
         }
     } else {

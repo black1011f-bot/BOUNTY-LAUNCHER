@@ -457,6 +457,7 @@ def patch_java(client: Path) -> None:
             performActualLaunch();
             return;
         }
+        versionManager.setInstanceModMenuEnabled(selected, true);
         if (!isBedrockToolsCompatible(selected)) {
             Toast.makeText(this,
                     getString(R.string.bl_client_core_version_unsupported,
@@ -491,8 +492,7 @@ def patch_java(client: Path) -> None:
         if (!blAutoModMenuOpened) {
             blAutoModMenuOpened = true
             window.decorView.postDelayed({
-                if (!isFinishing && !isDestroyed &&
-                    org.levimc.launcher.core.mods.inbuilt.ExternalModBridge.getExternalModCount() > 0) {
+                if (!isFinishing && !isDestroyed) {
                     overlayManager?.showModMenu()
                 }
             }, 1400L)

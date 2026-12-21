@@ -32,6 +32,7 @@ const {
 } = installerApi;
 import { ModrinthV2Client } from "@xmcl/modrinth";
 import { unzipSync } from "fflate";
+import { resolveJavaRuntimeTarget } from "./java-runtime-target.js";
 
 const APP_NAME = "BOUNTY LAUNCHER";
 app.setName(APP_NAME);
@@ -300,6 +301,14 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   if (!instance) throw new Error("Сборка не найдена.");
   await fs.mkdir(instance.path, { recursive: true });
   await installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader);
+  signal.throwIfAborted();
+  updateTask(taskId, 34, "Проверяем установленную версию Minecraft");
+  const baseVersion = await Version.parse(instance.path, minecraftVersion);
+  if (!baseVersion) throw new Error("Minecraft скачан, но его профиль не удалось прочитать. Повтори установку версии.");
+  const baseDependencies = installDependenciesTask(baseVersion, {
+    signal, agent: { dispatcher: downloadAgent },
+  });
+  await runInstallTaskWithProgress(baseDependencies, taskId, "Проверяем библиотеки Minecraft", signal);
   let installedVersion = minecraftVersion;
   let resolvedLoaderVersion = loaderVersion || "";
   const overlayManaged = minecraftVersion === OVERLAY_SUPPORTED_MINECRAFT_VERSION;
@@ -425,11 +434,15 @@ function offlineUuid(username) {
 
 function getJavaMajor(javaPath) {
   try {
-    const result = spawnSync(javaPath, ["-version"], {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: 5000,
+    if (!javaPath) return 0;
+    // javaw.exe has no console on Windows; probe its sibling java.exe instead.
+    const probePath = path.basename(javaPath).toLowerCase() === "javaw.exe"
+      ? path.join(path.dirname(javaPath), "java.exe")
+      : javaPath;
+    const result = spawnSync(probePath, ["-version"], {
+      encoding: "utf8", windowsHide: true, timeout: 7000,
     });
+    if (result.error || result.status === null) return 0;
     const output = String(result.stderr || "") + "\n" + String(result.stdout || "");
     const match = output.match(/version\s+"(?:1\.)?(\d+)/i);
     return match ? Number(match[1]) : 0;
@@ -559,17 +572,27 @@ async function installRuntimeManifest(manifest, destination, signal, taskId, maj
 }
 
 async function ensureJava(resolved, signal, taskId) {
-  const major = Number(resolved.javaVersion?.majorVersion || 21);
+  const major = Number(resolved.javaVersion?.majorVersion || 0);
+  if (!major) throw new Error("В метаданных Minecraft не указана требуемая версия Java. Обнови каталог версий.");
+  const versionId = String(resolved.id || resolved.version || "Minecraft");
   const settings = await getSettings();
   const destination = path.join(RUNTIMES_ROOT, "java-" + major);
-  if (settings.javaPath && existsSync(settings.javaPath)) {
-    const configured = path.resolve(settings.javaPath).toLowerCase();
-    const managedRoot = path.resolve(RUNTIMES_ROOT).toLowerCase() + path.sep.toLowerCase();
-    const expectedRoot = path.resolve(destination).toLowerCase() + path.sep.toLowerCase();
-    // A user-selected Java path is respected. An automatically downloaded
-    // runtime is reused only for the major version it was installed for.
-    if (!configured.startsWith(managedRoot) || configured.startsWith(expectedRoot)) {
-      return settings.javaPath;
+  const managedRoot = path.resolve(RUNTIMES_ROOT).toLowerCase() + path.sep.toLowerCase();
+
+  if (settings.javaPath) {
+    const configuredPath = path.resolve(settings.javaPath);
+    const managed = configuredPath.toLowerCase().startsWith(managedRoot);
+    if (!managed) {
+      if (!existsSync(configuredPath)) {
+        throw new Error("Указанный файл Java не найден. Очисти поле «Путь к Java» в настройках для автоматической установки.");
+      }
+      const configuredMajor = getJavaMajor(configuredPath);
+      if (configuredMajor !== major) {
+        throw new Error("Выбрана Java " + (configuredMajor || "неизвестной версии") +
+          ", а для Minecraft " + versionId + " требуется Java " + major +
+          ". Очисти поле «Путь к Java» или укажи java.exe нужной версии.");
+      }
+      return configuredPath;
     }
   }
 
@@ -578,41 +601,33 @@ async function ensureJava(resolved, signal, taskId) {
     await saveSettings({ javaPath: systemJava, javaMajor: major });
     return systemJava;
   }
-  const runtimeTarget = major <= 8
-    ? "jre-legacy"
-    : major <= 16
-      ? "java-runtime-alpha"
-      : major <= 17
-        ? "java-runtime-beta"
-        : major <= 21
-          ? "java-runtime-delta"
-          : "java-runtime-gamma";
-  const exeCandidates = [
+
+  const runtimeTarget = resolveJavaRuntimeTarget(resolved.javaVersion, versionId);
+  const candidates = [
     path.join(destination, "bin", "javaw.exe"),
     path.join(destination, "bin", "java.exe"),
   ];
-  const existing = exeCandidates.find((candidate) => existsSync(candidate));
+  const existing = candidates.find(p => existsSync(p) && getJavaMajor(p) === major);
   if (existing) {
     await saveSettings({ javaPath: existing, javaMajor: major });
     return existing;
   }
 
-  updateTask(taskId, 78, "Java " + major + " не найдена. Загружаем подходящую Java");
-  const runtimeManifest = await fetchJavaRuntimeManifest({
-    target: runtimeTarget,
-    signal,
-  });
+  // Repair only the launcher's own runtime directory if it is incomplete or stale.
+  await fs.rm(destination, { recursive: true, force: true });
+  updateTask(taskId, 78, "Java " + major + " не найдена. Загружаем " + runtimeTarget);
+  const runtimeManifest = await fetchJavaRuntimeManifest({ target: runtimeTarget, signal });
   await installRuntimeManifest(runtimeManifest, destination, signal, taskId, major);
 
   const relativeExecutable = Object.entries(runtimeManifest.files || {}).find(([file, info]) =>
     info?.type === "file" && /(^|\/)bin\/javaw?\.exe$/i.test(file)
   )?.[0];
-  if (!relativeExecutable) {
-    throw new Error("В манифесте Java не найден исполняемый файл.");
-  }
+  if (!relativeExecutable) throw new Error("В официальном манифесте Java не найден исполняемый файл для Windows.");
   const executable = path.join(destination, relativeExecutable.split("/").join(path.sep));
-  if (!existsSync(executable)) {
-    throw new Error("Java установилась, но исполняемый файл не найден.");
+  const installedMajor = existsSync(executable) ? getJavaMajor(executable) : 0;
+  if (installedMajor !== major) {
+    throw new Error("Java загрузилась, но проверка версии не пройдена. Требуется Java " + major +
+      ", обнаружена версия " + (installedMajor || "неизвестна") + ". Удали папку runtimes/java-" + major + " и повтори запуск.");
   }
   await saveSettings({ javaPath: executable, javaMajor: major });
   return executable;

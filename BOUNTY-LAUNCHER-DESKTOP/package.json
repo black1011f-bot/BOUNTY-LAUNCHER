@@ -1,6 +1,6 @@
 {
   "name": "bounty-launcher-desktop",
-  "version": "2.9.0",
+  "version": "3.0.0",
   "private": true,
   "description": "BOUNTY LAUNCHER — original desktop Minecraft launcher",
   "type": "module",
@@ -16,7 +16,8 @@
     "build": "npm run build:icon && npm run build:assets && npm run build:ui && npm run build:main",
     "dev": "npm run build:assets && concurrently \"vite --host 127.0.0.1 --port 4173\" \"wait-on http://127.0.0.1:4173 && electron .\"",
     "dist:win": "npm run build && electron-builder --win nsis",
-    "build:icon": "node scripts/prepare-icon.cjs"
+    "build:icon": "node scripts/prepare-icon.cjs",
+    "test": "node --test"
   },
   "dependencies": {
     "@xmcl/core": "2.15.1",

@@ -431,3 +431,79 @@ button:disabled{opacity:.42;cursor:not-allowed}
   .save-feedback{grid-column:auto}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+
+/* BOUNTY LAUNCHER — practical desktop layout */
+.windowbar{
+  height:62px;flex-basis:62px;grid-template-columns:1fr auto;gap:12px;
+  padding:0 18px;background:#111317;border-bottom:1px solid #292d33;
+}
+.windowbar-center{
+  position:fixed;z-index:8;top:62px;bottom:0;left:0;width:204px;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  gap:4px;padding:18px 11px;background:#111317;border-right:1px solid #292d33;
+}
+.top-navigation{flex-direction:column;align-items:stretch;gap:4px}
+.nav-item{
+  min-height:42px;justify-content:flex-start;gap:12px;padding:0 13px;
+  border-radius:7px;color:#a6abb3;font-size:12px;font-weight:600;letter-spacing:0;
+}
+.nav-item.active{background:#252a31;border-color:#353b44;box-shadow:none;color:#fff}
+.nav-symbol{width:18px;text-align:center;font-size:16px}
+.main-content{margin-left:204px;padding:0 34px 22px}
+.content-topline{min-height:50px;margin-bottom:24px}
+.breadcrumbs{font-size:10px;letter-spacing:.04em}
+.system-pill{font-size:9px;letter-spacing:.03em}
+.home-welcome h1,.page-heading h1{font-size:34px;letter-spacing:-.04em;font-weight:750}
+.heading-copy{font-size:12px;color:#a3a8b0}
+.eyebrow,.section-kicker,.field-label{font-size:9px;letter-spacing:.08em}
+.hero-card{
+  min-height:290px;border-radius:10px;padding:18px 20px 0;
+  background:#20242a;box-shadow:none;
+}
+.hero-card:after,.hero-backdrop-grid,.hero-orbit,.art-glow,.art-ring,.art-caption{display:none}
+.hero-content{min-height:205px}
+.hero-copy h2{font-size:29px;letter-spacing:-.035em}
+.hero-kicker,.hero-badge,.hero-edition,.hero-bottom{letter-spacing:.05em}
+.art-emblem{
+  width:112px;height:112px;border-radius:18px;background:#15181d;
+  border:1px solid #3c424b;box-shadow:none;transform:none;animation:none;
+}
+.art-emblem img{width:88px;height:88px;filter:none}
+.primary-button,.secondary-button{
+  min-height:39px;border-radius:7px;font-size:10px;letter-spacing:.025em;font-weight:700;
+}
+.primary-button{box-shadow:none}
+.primary-button:hover,.secondary-button:hover{transform:none;box-shadow:none}
+.secondary-button{background:#252a31}
+.instance-mini,.home-tool-card,.project-card,.instance-card,.version-row,
+.download-row,.settings-card,.skin-card,.quick-settings-card,.skin-large-card,
+.skin-help-card,.about-card{
+  border-radius:8px;background:#171b20;box-shadow:none;
+}
+.instance-mini:hover,.instance-mini.selected,.home-tool-card:hover,.project-card:hover{transform:none;background:#20252b}
+.project-card{border:1px solid #343a43}
+.project-install-button,.cancel-download,.version-install-button,
+.instance-select-button,.instance-play-button{border-radius:6px;letter-spacing:0;font-size:9px}
+.skin-view-wrap,.skin-large-view{background:#1b2026}
+.skin-empty{background:rgba(14,17,21,.78)}
+.modal-card{border-radius:10px;background:#191d22;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.toast{border-radius:7px}
+.splash{display:none}
+#snow-canvas{display:none}
+@media(max-width:1050px){
+  .windowbar{grid-template-columns:1fr auto}
+  .windowbar-center{position:fixed;top:62px;left:0;bottom:0;width:184px;display:flex;flex-direction:column}
+  .top-navigation{flex-direction:column;align-items:stretch}
+  .main-content{margin-left:184px;padding:0 22px 18px}
+  .nav-item .nav-symbol{display:inline-block}
+}
+@media(max-width:820px){
+  .windowbar{height:58px;flex-basis:58px}
+  .windowbar-center{top:58px;width:62px;padding:12px 7px}
+  .nav-item{justify-content:center;padding:0}
+  .nav-item span:not(.nav-symbol){display:none}
+  .nav-symbol{display:inline-block!important}
+  .main-content{margin-left:62px;padding:0 13px 15px}
+  .topline-right .top-settings-button{display:none}
+}

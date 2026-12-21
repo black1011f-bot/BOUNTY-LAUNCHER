@@ -212,7 +212,8 @@ fun BLHomeScene(
                         onClick = onPlay,
                         modifier = Modifier.weight(1f).height(if (compact) 48.dp else 54.dp),
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BLWhite, contentColor = BLInk)
+                        colors = ButtonDefaults.buttonColors(containerColor = BLWhite, contentColor = BLInk),
+                        enabled = instance != null
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(8.dp))

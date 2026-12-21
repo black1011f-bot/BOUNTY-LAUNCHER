@@ -28,6 +28,7 @@ if (-not (Test-Path (Join-Path $root 'CMakeLists.txt'))) {
 }
 
 Replace-Literal (Join-Path $root 'CMakeLists.txt') 'set(Launcher_APP_BINARY_NAME "prismlauncher" CACHE STRING "Name of the Launcher binary")' 'set(Launcher_APP_BINARY_NAME "bountylauncher" CACHE STRING "Name of the Launcher binary")' 'executable branding'
+Replace-Literal (Join-Path $root 'launcher/main.cpp') 'Q_INIT_RESOURCE(prismlauncher);' 'Q_INIT_RESOURCE(bountylauncher);' 'Qt resource initializer'
 
 $programCmake = Join-Path $programInfo 'CMakeLists.txt'
 $replacements = @(

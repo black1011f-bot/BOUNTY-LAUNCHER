@@ -1,56 +1,36 @@
-# BOUNTY LAUNCHER
+# BL-Client 0.0.0
 
-An independent Minecraft launcher by Bounty Gaming. The Windows edition is the main desktop launcher and uses an original monochrome interface.
+BL-Client is an Android launcher for Minecraft: Java Edition. This branch replaces the Android Bedrock companion direction with a Java Edition codebase based on the open-source PojavLauncher project.
 
-## Windows — direct download
+## Upstream source
 
-- **[Download BOUNTY-LAUNCHER-Windows.exe](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/bounty-launcher-windows-v1.0/BOUNTY-LAUNCHER-Windows.exe)**
+The upstream PojavLauncher repository is archived. This project pins the final upstream source commit so builds remain reproducible:
 
-The Windows build is a self-contained, single-file Windows x64 executable. The .NET 8 runtime is included.
+- Upstream: https://github.com/PojavLauncherTeam/PojavLauncher
+- Pinned commit: `b12ad048157b3aa255d078c235dd4571e1900309`
+- License: GNU GPL-3.0. Preserve copyright and license notices and provide corresponding source for distributed modified builds.
 
-### Windows features
+Run `scripts/get_pojav_source.sh` to place the pinned upstream source in `third_party/PojavLauncher`.
 
-- Minecraft Java Edition version catalog, including official releases and older versions.
-- Offline profile with a custom nickname (3–16 Latin letters, digits or underscores).
-- Microsoft sign-in through the CmlLib authentication flow for accounts that own Minecraft: Java Edition.
-- Automatic installation/repair of missing Minecraft files and required Java runtime.
-- RAM allocation selector.
-- PNG skin import and a 3D character preview; after Microsoft sign-in, the launcher attempts to load the account's official skin.
-- Saves the selected nickname, version and memory setting locally.
-- 16:9 desktop layout with a black-and-white BOUNTY identity.
+## BL-Client product requirements
 
-### Account limitations
+- Product name and visible branding: BL-Client; initial version: 0.0.0.
+- Android, Minecraft Java Edition only; landscape-first layout.
+- Monochrome black/white UI, rounded surfaces, readable modern typography.
+- Keep the in-game touch-control system. Add a slide-out side overlay that can be pulled in from the screen edge and dismissed again without leaving the game.
+- In the overlay, provide clear actions for editing controls: move, resize, stretch, change opacity, add/remove buttons, and save layouts/presets.
+- First-launch welcome/onboarding screen explaining the launcher, account setup, version installation, controls and performance settings. Show it only on first launch; allow reopening it from Help.
+- Minecraft version catalog and install/download progress with cancellation. Support Java runtimes and mod loaders only where compatible with the selected Minecraft version.
+- Performance settings should expose safe, device-aware RAM, FPS, resolution and renderer options. Never promise that every Minecraft version/mod works on every Android device.
 
-An offline profile is not a Microsoft account and does not grant a Minecraft licence. It works for single-player and servers configured to allow offline-mode accounts. Servers that require authenticated Microsoft sessions, Realms and other premium services require a Microsoft account that owns Minecraft: Java Edition.
+## Build status
 
-A PNG skin selected for an offline profile is used for the launcher's preview. To display a custom skin inside an offline game, the game/server must separately support a skin mod or skin service. Microsoft account skins are retrieved from the official Minecraft profile when available.
+This branch is the Java Edition migration baseline. The pinned upstream source must be fetched before Android builds can run. BL-specific UI replacement, overlay refinements, first-run onboarding and build verification are tracked as implementation work; this README does not claim those features are already complete.
 
-The first launch requires an internet connection to download Minecraft libraries, assets and Java. The launcher executable does not contain Minecraft game files. Windows Microsoft sign-in may require the Microsoft Edge WebView2 Runtime.
+## Android target
 
-## Build Windows from source
-
-Requirements:
-- Windows 10/11 x64
-- .NET 8 SDK
-
-Commands:
-
-```powershell
-dotnet restore BountyLauncher/BountyLauncher.csproj
-dotnet build BountyLauncher/BountyLauncher.csproj -c Release
-dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
-```
-
-GitHub Actions builds on `windows-latest`, uploads a workflow artifact and updates the direct Windows release asset.
-
-## Android companion
-
-The repository also contains a separate Android companion for an already-installed Minecraft Bedrock app. It detects the installed game and can pass supported add-on files to Minecraft for import. It does not install or distribute Minecraft itself.
-
-## Third-party project references
-
-The Windows launcher uses [CmlLib.Core](https://github.com/CmlLib/CmlLib.Core) for Minecraft version installation and launching, plus its Microsoft authentication package. The interface and BOUNTY-specific application code are maintained in this repository.
+Initial testing target: ARM64 Android phones, landscape orientation. Keep memory defaults conservative for devices with 6 GB RAM.
 
 ## Disclaimer
 
-BOUNTY LAUNCHER is an unofficial third-party project and is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft is a trademark of Microsoft.
+BL-Client is an unofficial third-party project and is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft is a trademark of Microsoft.

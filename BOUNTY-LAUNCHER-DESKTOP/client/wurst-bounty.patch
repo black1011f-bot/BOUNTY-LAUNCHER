@@ -1,8 +1,8 @@
 diff --git a/src/main/java/net/wurstclient/hack/Hack.java b/src/main/java/net/wurstclient/hack/Hack.java
-index 0000000..0000000 100644
 --- a/src/main/java/net/wurstclient/hack/Hack.java
 +++ b/src/main/java/net/wurstclient/hack/Hack.java
-@@ -79,6 +79,11 @@ public abstract class Hack extends Feature
+@@ -85,7 +85,12 @@
+ 	public final void setEnabled(boolean enabled)
  	{
  		if(this.enabled == enabled)
  			return;
@@ -15,12 +15,9 @@ index 0000000..0000000 100644
  		TooManyHaxHack tooManyHax = WURST.getHax().tooManyHaxHack;
  		if(enabled && tooManyHax.isEnabled() && tooManyHax.isBlocked(this))
 diff --git a/src/main/java/net/wurstclient/WurstClient.java b/src/main/java/net/wurstclient/WurstClient.java
-index 0000000..0000000 100644
 --- a/src/main/java/net/wurstclient/WurstClient.java
 +++ b/src/main/java/net/wurstclient/WurstClient.java
-@@ -86,6 +86,20 @@ public void initialize()
- 		eventManager = new EventManager(this);
- 		
+@@ -90,3 +90,17 @@
  		Path enabledHacksFile = wurstFolder.resolve("enabled-hacks.json");
  		hax = new HackList(enabledHacksFile);
 +		// Turn off active gameplay features as soon as the player leaves
@@ -41,11 +38,9 @@ index 0000000..0000000 100644
  		
  		cmds = new CmdList();
 diff --git a/src/main/java/net/wurstclient/hacks/ClickGuiHack.java b/src/main/java/net/wurstclient/hacks/ClickGuiHack.java
-index 0000000..0000000 100644
 --- a/src/main/java/net/wurstclient/hacks/ClickGuiHack.java
 +++ b/src/main/java/net/wurstclient/hacks/ClickGuiHack.java
-@@ -24,16 +24,16 @@ public final class ClickGuiHack extends Hack
- {
+@@ -27,16 +27,16 @@
  	private final ColorSetting bgColor =
 -		new ColorSetting("Background", "Background color", new Color(0x404040));
 +		new ColorSetting("Background", "Background color", new Color(0x0B0B0D));
@@ -59,20 +54,16 @@ index 0000000..0000000 100644
 +		new ColorSetting("Text", "Text color", new Color(0xF5F5F5));
  	
 -	private final SliderSetting opacity = new SliderSetting("Opacity", 0.5,
-+	private final SliderSetting opacity = new SliderSetting("Opacity", 0.88,
++	private final SliderSetting opacity = new SliderSetting("Opacity", 0.84,
  		0.15, 0.85, 0.01, ValueDisplay.PERCENTAGE);
  	
  	private final SliderSetting ttOpacity = new SliderSetting("Tooltip opacity",
 -		0.75, 0.15, 1, 0.01, ValueDisplay.PERCENTAGE);
 +		0.94, 0.15, 1, 0.01, ValueDisplay.PERCENTAGE);
 diff --git a/src/main/java/net/wurstclient/Category.java b/src/main/java/net/wurstclient/Category.java
-index 0000000..0000000 100644
 --- a/src/main/java/net/wurstclient/Category.java
 +++ b/src/main/java/net/wurstclient/Category.java
-@@ -9,14 +9,14 @@ package net.wurstclient;
- 
- public enum Category
- {
+@@ -12,14 +12,14 @@
 -	BLOCKS("Blocks"),
 -	MOVEMENT("Movement"),
 -	COMBAT("Combat"),
@@ -90,18 +81,15 @@ index 0000000..0000000 100644
 +	ITEMS("Предметы"),
 +	OTHER("Другое");
 diff --git a/src/main/java/net/wurstclient/clickgui/ClickGui.java b/src/main/java/net/wurstclient/clickgui/ClickGui.java
-index 0000000..0000000 100644
 --- a/src/main/java/net/wurstclient/clickgui/ClickGui.java
 +++ b/src/main/java/net/wurstclient/clickgui/ClickGui.java
-@@ -83,7 +83,7 @@ public void init()
+@@ -87,1 +87,1 @@
 -		Window uiSettings = new Window("UI Settings");
 +		Window uiSettings = new Window("BOUNTY CLIENT");
 diff --git a/src/main/java/net/wurstclient/keybinds/KeybindList.java b/src/main/java/net/wurstclient/keybinds/KeybindList.java
-index 0000000..0000000 100644
 --- a/src/main/java/net/wurstclient/keybinds/KeybindList.java
 +++ b/src/main/java/net/wurstclient/keybinds/KeybindList.java
-@@ -100,8 +100,8 @@ private static Set<Keybind> createDefaultKeybinds()
+@@ -129,2 +129,2 @@
 -		addKB(set, "right.shift", "navigator");
 +		addKB(set, "right.shift", "clickgui");
  		addKB(set, "right.control", "clickgui");
-+		addKB(set, "right.alt", "navigator");

@@ -1,4 +1,5 @@
-name: Build Windows EXE
+name: Build BOUNTY LAUNCHER for Windows
+
 on:
   workflow_dispatch:
   push:
@@ -8,46 +9,59 @@ on:
       - 'BountyLauncher/**'
       - '.github/workflows/build-windows.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
-    runs-on: bl-launcher-v1.0
-    permissions:
-      contents: write
+    # Use GitHub-hosted Windows. The previous custom runner label was unavailable.
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-      - name: Setup .NET
+
+      - name: Setup .NET 8
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
-      - name: Restore
+
+      - name: Restore dependencies
         run: dotnet restore BountyLauncher/BountyLauncher.csproj
-      - name: Publish self-contained single-file EXE
-        run: dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish
+
+      - name: Build
+        run: dotnet build BountyLauncher/BountyLauncher.csproj -c Release --no-restore
+
+      - name: Publish self-contained Windows x64 EXE
+        run: dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false --no-restore -o publish
+
       - name: Verify and stage EXE
         shell: pwsh
         run: |
           $exe = Get-ChildItem -Path publish -Filter '*.exe' -File | Select-Object -First 1
           if (-not $exe) { throw 'Publish did not produce an EXE file.' }
-          Copy-Item $exe.FullName 'BL-Launcher-Windows-1.0.exe' -Force
-          if ((Get-Item 'BL-Launcher-Windows-1.0.exe').Length -lt 1000000) { throw 'EXE output is unexpectedly small.' }
-          Get-FileHash 'BL-Launcher-Windows-1.0.exe' -Algorithm SHA256
+          Copy-Item $exe.FullName 'BOUNTY-LAUNCHER-Windows.exe' -Force
+          if ((Get-Item 'BOUNTY-LAUNCHER-Windows.exe').Length -lt 1000000) {
+            throw 'EXE output is unexpectedly small.'
+          }
+          Get-FileHash 'BOUNTY-LAUNCHER-Windows.exe' -Algorithm SHA256
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BL-Launcher-Windows-x64-1.0
-          path: BL-Launcher-Windows-1.0.exe
+          name: BOUNTY-LAUNCHER-Windows-x64
+          path: BOUNTY-LAUNCHER-Windows.exe
           if-no-files-found: error
           compression-level: 0
+
       - name: Publish direct EXE download
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view bl-launcher-windows-v1.0 1>$null 2>$null
+          gh release view bounty-launcher-windows-v1.0 1>$null 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create bl-launcher-windows-v1.0 --title "BL-Launcher 1.0 Windows" --notes "Automated standalone Windows x64 launcher." --target $env:GITHUB_SHA
+            gh release create bounty-launcher-windows-v1.0 --title "BOUNTY LAUNCHER Windows" --notes "Automated self-contained Windows x64 build." --target $env:GITHUB_SHA
             if ($LASTEXITCODE -ne 0) { throw 'Could not create Windows release.' }
           }
-          gh release upload bl-launcher-windows-v1.0 BL-Launcher-Windows-1.0.exe --clobber
+          gh release upload bounty-launcher-windows-v1.0 BOUNTY-LAUNCHER-Windows.exe --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Could not upload the EXE release asset.' }

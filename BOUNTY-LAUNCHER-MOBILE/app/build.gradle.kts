@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
 android {
     namespace = "com.bountygaming.launchermobile"
     compileSdk = 35
@@ -10,8 +11,8 @@ android {
         applicationId = "com.bountygaming.launchermobile"
         minSdk = 23
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.8"
+        versionCode = 13
+        versionName = "2.0"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
@@ -20,9 +21,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
+    implementation("androidx.core:core:1.15.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")

@@ -6,11 +6,11 @@ on:
       - main
     paths:
       - 'BOUNTY-LAUNCHER-MOBILE/**'
+      - 'tools/generate_assets.py.gz'
       - '.github/workflows/build-android-mobile.yml'
 concurrency:
   group: bl-launcher-android-build
-  cancel-in-progress: false
-
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,6 +30,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
+      - name: Generate the bundled Bedrock packs and intro sound
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --quiet pillow numpy
+          gzip -dc tools/generate_assets.py.gz > tools/generate_assets.py
+          python -m py_compile tools/generate_assets.py
+          python tools/generate_assets.py
+          PACK="BOUNTY-LAUNCHER-MOBILE/app/src/main/assets/addons/BL-HD-Voxel-Textures.mcpack"
+          test -s "$PACK"
+          PACK_BYTES=$(stat -c%s "$PACK")
+          echo "HD resource pack: $((PACK_BYTES / 1024 / 1024)) MiB"
+          test "$PACK_BYTES" -ge $((35 * 1024 * 1024))
       - name: Read app version
         id: app_version
         shell: bash
@@ -42,7 +55,7 @@ jobs:
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
       - name: Build installable debug APK
         run: gradle -p BOUNTY-LAUNCHER-MOBILE :app:assembleDebug
-      - name: Verify APK version, archive and signature
+      - name: Verify APK, signature, embedded content and minimum size
         shell: bash
         env:
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
@@ -55,22 +68,31 @@ jobs:
           AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | grep -F "versionName='${VERSION_NAME}'"
+          unzip -l "$APK" | grep -F 'assets/addons/BL-HD-Voxel-Textures.mcpack'
+          unzip -l "$APK" | grep -F 'assets/addons/BL-Skin-Collection.mcpack'
+          unzip -l "$APK" | grep -F 'res/raw/bl_intro.wav'
+          APK_BYTES=$(stat -c%s "$APK")
+          APK_MIB=$(awk "BEGIN { printf \\"%.2f\\", $APK_BYTES / 1048576 }")
+          echo "Final APK size: ${APK_MIB} MiB (${APK_BYTES} bytes)"
+          if [ "$APK_BYTES" -lt $((50 * 1024 * 1024)) ]; then
+            echo "APK is below 50 MiB. Refusing to publish it."
+            exit 1
+          fi
           mkdir -p dist
           cp "$APK" "dist/BL-Launcher-Android-${VERSION_NAME}.apk"
           sha256sum "dist/BL-Launcher-Android-${VERSION_NAME}.apk"
-      - name: Upload build artifact
+      - name: Upload APK backup artifact
         uses: actions/upload-artifact@v4
         with:
           name: BL-Launcher-Android-${{ steps.app_version.outputs.name }}
           path: dist/BL-Launcher-Android-${{ steps.app_version.outputs.name }}.apk
           if-no-files-found: error
           compression-level: 0
-      - name: Publish direct APK in repository downloads
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION_NAME: ${{ steps.app_version.outputs.name }}
+      - name: Publish direct APK file in downloads
+        shell: bash
         run: |
           set -euo pipefail
+          VERSION_NAME="${{ steps.app_version.outputs.name }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
@@ -79,7 +101,26 @@ jobs:
           cp "dist/BL-Launcher-Android-${VERSION_NAME}.apk" downloads/BL-Launcher-Android-latest.apk
           cp "dist/BL-Launcher-Android-${VERSION_NAME}.apk" "downloads/BL-Launcher-Android-${VERSION_NAME}.apk"
           git add downloads/
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish BL-Launcher Android ${VERSION_NAME} APK"
-            git push origin publish-apk:main
+          if git diff --cached --quiet; then
+            echo "APK files are already current."
+            exit 0
           fi
+          git commit -m "Publish BL-Launcher Android ${VERSION_NAME} APK"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              echo "Direct APK files published."
+              exit 0
+            fi
+            echo "Push attempt ${attempt} failed; rebasing onto latest main."
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              git reset --hard origin/main
+              cp "${GITHUB_WORKSPACE}/dist/BL-Launcher-Android-${VERSION_NAME}.apk" downloads/BL-Launcher-Android-latest.apk
+              cp "${GITHUB_WORKSPACE}/dist/BL-Launcher-Android-${VERSION_NAME}.apk" "downloads/BL-Launcher-Android-${VERSION_NAME}.apk"
+              git add downloads/
+              git commit -m "Publish BL-Launcher Android ${VERSION_NAME} APK"
+            fi
+          done
+          echo "Could not publish direct APK after five attempts."
+          exit 1

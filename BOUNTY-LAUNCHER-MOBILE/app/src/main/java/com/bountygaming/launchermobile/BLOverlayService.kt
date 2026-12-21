@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -30,7 +32,8 @@ class BLOverlayService : Service() {
     private var downY = 0f
     private var originX = 0
     private var originY = 0
-    
+    private var crosshairView: View? = null
+    private var crosshairEnabled = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -46,7 +49,7 @@ class BLOverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val prefs = getSharedPreferences("bl_launcher", MODE_PRIVATE)
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (!prefs.getBoolean("overlay_enabled", false)) {
             stopSelf()
             return START_NOT_STICKY
@@ -58,9 +61,7 @@ class BLOverlayService : Service() {
         }
         startAsForeground()
         if (root == null) {
-            try {
-                showBubble()
-            } catch (_: Exception) {
+            try { showBubble() } catch (_: Exception) {
                 prefs.edit().putBoolean("overlay_enabled", false).apply()
                 stopForeground(true)
                 stopSelf()
@@ -72,10 +73,8 @@ class BLOverlayService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(
-                CHANNEL_ID, "BL-Overlay", NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Показывает, что плавающая кнопка BL работает поверх Minecraft"
+            val channel = NotificationChannel(CHANNEL_ID, "BL-Overlay", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Плавающая панель BL поверх Minecraft"
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -83,63 +82,57 @@ class BLOverlayService : Service() {
     }
 
     private fun startAsForeground() {
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
+        val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else {
+            @Suppress("DEPRECATION") Notification.Builder(this)
         }.setSmallIcon(R.drawable.ic_stat_bl)
-            .setContentTitle("BL-Overlay активен")
-            .setContentText("Кнопка BL доступна поверх Minecraft")
+            .setContentTitle("BL Overlay активен")
+            .setContentText("Компактная кнопка доступна поверх Minecraft")
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .addAction(0, "Выключить BL", PendingIntent.getService(
-                this, 732,
-                Intent(this, BLOverlayService::class.java).setAction(ACTION_STOP),
+                this, 732, Intent(this, BLOverlayService::class.java).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             ))
             .build()
-
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(
-                NOTIFICATION_ID, notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else startForeground(NOTIFICATION_ID, notification)
     }
 
     private fun disableOverlayPreference() {
-        getSharedPreferences("bl_launcher", MODE_PRIVATE).edit()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putBoolean("overlay_enabled", false)
             .putBoolean("overlay_permission_pending", false)
             .apply()
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun bg(color: Int, radius: Float) = GradientDrawable().apply {
-        setColor(color); cornerRadius = radius
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun panelBackground(color: Int, radius: Float) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radius
     }
+
     @Suppress("DEPRECATION")
-    private fun overlayType(): Int {
-        return if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else WindowManager.LayoutParams.TYPE_PHONE
-    }
+    private fun overlayType(): Int = if (Build.VERSION.SDK_INT >= 26)
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
 
     private fun baseParams(width: Int, height: Int) = WindowManager.LayoutParams(
         width, height, overlayType(),
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT
-    ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(180) }
+    ).apply {
+        gravity = Gravity.TOP or Gravity.END
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        x = prefs.getInt("overlay_x", dp(12))
+        y = prefs.getInt("overlay_y", dp(180))
+    }
 
     private fun showBubble() {
-        params = baseParams(dp(42), dp(42))
-        val bubble = makeBubble()
+        params = baseParams(dp(36), dp(36))
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            addView(bubble, LinearLayout.LayoutParams(dp(42), dp(42)))
+            addView(makeBubble(), LinearLayout.LayoutParams(dp(36), dp(36)))
         }
         root?.let { wm.addView(it, params) }
     }
@@ -147,10 +140,10 @@ class BLOverlayService : Service() {
     private fun makeBubble() = TextView(this).apply {
         text = ""
         gravity = Gravity.CENTER
-        background = getDrawable(R.drawable.ic_overlay)
-        elevation = dp(9).toFloat()
+        background = getDrawable(R.drawable.bl_overlay_user)
+        elevation = dp(7).toFloat()
         setOnTouchListener(dragListener { togglePanel() })
-        contentDescription = "Открыть BL-Overlay"
+        contentDescription = "Открыть BL Overlay"
     }
 
     private fun togglePanel() {
@@ -158,9 +151,9 @@ class BLOverlayService : Service() {
         if (expanded) { collapse(); return }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = bg(Color.rgb(17, 17, 17), dp(16).toFloat())
-            elevation = dp(14).toFloat()
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = panelBackground(Color.rgb(13, 14, 17), dp(14).toFloat())
+            elevation = dp(12).toFloat()
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -168,60 +161,124 @@ class BLOverlayService : Service() {
         }
         val title = TextView(this).apply {
             text = "BL  /  OVERLAY"
-            textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
         }
         title.setOnTouchListener(dragListener { })
-        top.addView(title, LinearLayout.LayoutParams(0, dp(32), 1f))
+        top.addView(title, LinearLayout.LayoutParams(0, dp(30), 1f))
         val close = TextView(this).apply {
-            text = "×"; textSize = 25f; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); setPadding(dp(10), 0, dp(4), 0)
+            text = "×"; textSize = 22f; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
             setOnClickListener { collapse() }
         }
-        top.addView(close, LinearLayout.LayoutParams(dp(32), dp(32)))
-        val powerOff = TextView(this).apply {
-            text = "⏻"; textSize = 20f; gravity = Gravity.CENTER
-            setTextColor(Color.rgb(255, 125, 125))
-            setPadding(dp(6), 0, dp(4), 0)
-            contentDescription = "Выключить BL-Overlay"
+        top.addView(close, LinearLayout.LayoutParams(dp(30), dp(30)))
+        val power = TextView(this).apply {
+            text = "⏻"; textSize = 18f; gravity = Gravity.CENTER
+            setTextColor(Color.rgb(255, 130, 130))
+            contentDescription = "Полностью выключить BL Overlay"
             setOnClickListener { disableOverlayPreference(); stopSelf() }
         }
-        top.addView(powerOff, LinearLayout.LayoutParams(dp(32), dp(32)))
+        top.addView(power, LinearLayout.LayoutParams(dp(30), dp(30)))
         panel.addView(top)
-        panel.addView(View(this).apply { setBackgroundColor(Color.rgb(55, 55, 55)) },
+        panel.addView(View(this).apply { setBackgroundColor(Color.rgb(65, 68, 74)) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
         panel.addView(TextView(this).apply {
-            text = "ПЛАВАЮЩАЯ ПАНЕЛЬ АКТИВНА"
-            textSize = 10f; setTextColor(Color.rgb(145, 210, 160))
-            setPadding(0, dp(10), 0, dp(5))
+            text = "ПАНЕЛЬ BL АКТИВНА"
+            textSize = 9f; setTextColor(Color.rgb(165, 230, 182)); typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(7), 0, dp(5))
         })
+        val crosshairButton = TextView(this).apply {
+            textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER_VERTICAL
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), 0, dp(10), 0)
+            background = panelBackground(Color.rgb(38, 43, 51), dp(9).toFloat())
+            fun updateLabel() { text = if (crosshairEnabled) "Прицел на экране     ВКЛ" else "Прицел на экране     ВЫКЛ" }
+            updateLabel()
+            setOnClickListener {
+                crosshairEnabled = !crosshairEnabled
+                setCrosshair(crosshairEnabled)
+                updateLabel()
+            }
+        }
+        val crosshairLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
+        crosshairLp.bottomMargin = dp(6)
+        panel.addView(crosshairButton, crosshairLp)
+
+        val openGame = TextView(this).apply {
+            text = "ОТКРЫТЬ MINECRAFT"
+            textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(Color.BLACK)
+            background = panelBackground(Color.WHITE, dp(9).toFloat())
+            setOnClickListener {
+                val launch = packageManager.getLaunchIntentForPackage(MC_PACKAGE)
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { startActivity(launch) } catch (_: Exception) {}
+                }
+            }
+        }
+        val gameLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36))
+        gameLp.bottomMargin = dp(5)
+        panel.addView(openGame, gameLp)
+
         panel.addView(TextView(this).apply {
-            text = "Внешний HUD BL. Игровые данные подключаются отдельно, если функция этого требует."
-            textSize = 11f; setTextColor(Color.LTGRAY)
-            setPadding(0, 0, 0, dp(8))
-        })
-        panel.addView(TextView(this).apply {
-            text = "Игровые показатели появятся после установки совместимого HUD-аддона и его активации в мире."
-            textSize = 11f; setTextColor(Color.LTGRAY)
-            setPadding(0, dp(8), 0, dp(4))
-        })
-        panel.addView(TextView(this).apply {
-            text = "Перетащи панель за верхнюю строку"
+            text = "Перемести кнопку или панель за верхнюю строку. Положение сохранится."
             textSize = 9f; setTextColor(Color.LTGRAY)
-            setPadding(0, dp(4), 0, 0)
+            setPadding(dp(1), dp(3), dp(1), 0)
         })
         host.removeAllViews()
-        host.addView(panel, LinearLayout.LayoutParams(dp(252), ViewGroup.LayoutParams.WRAP_CONTENT))
-        params.width = dp(260)
+        host.addView(panel, LinearLayout.LayoutParams(dp(232), ViewGroup.LayoutParams.WRAP_CONTENT))
+        params.width = dp(240)
         params.height = WindowManager.LayoutParams.WRAP_CONTENT
         wm.updateViewLayout(host, params)
         expanded = true
     }
 
+    private fun setCrosshair(enabled: Boolean) {
+        if (enabled && crosshairView == null) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                strokeWidth = dp(2).toFloat()
+                style = Paint.Style.STROKE
+            }
+            val view = object : View(this) {
+                override fun onDraw(canvas: Canvas) {
+                    super.onDraw(canvas)
+                    val cx = width / 2f
+                    val cy = height / 2f
+                    val gap = dp(5).toFloat()
+                    val length = dp(12).toFloat()
+                    canvas.drawLine(cx - length, cy, cx - gap, cy, paint)
+                    canvas.drawLine(cx + gap, cy, cx + length, cy, paint)
+                    canvas.drawLine(cx, cy - length, cx, cy - gap, paint)
+                    canvas.drawLine(cx, cy + gap, cx, cy + length, paint)
+                    canvas.drawCircle(cx, cy, dp(2).toFloat(), paint)
+                }
+            }
+            val cp = WindowManager.LayoutParams(
+                dp(46), dp(46), overlayType(),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.CENTER }
+            try {
+                wm.addView(view, cp)
+                crosshairView = view
+            } catch (_: Exception) { crosshairEnabled = false }
+        } else if (!enabled) {
+            crosshairView?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+            crosshairView = null
+        }
+    }
+
     private fun collapse() {
         val host = root ?: return
         host.removeAllViews()
-        host.addView(makeBubble(), LinearLayout.LayoutParams(dp(42), dp(42)))
-        params.width = dp(42); params.height = dp(42)
+        host.addView(makeBubble(), LinearLayout.LayoutParams(dp(36), dp(36)))
+        params.width = dp(36)
+        params.height = dp(36)
         wm.updateViewLayout(host, params)
         expanded = false
     }
@@ -240,9 +297,10 @@ class BLOverlayService : Service() {
                 true
             }
             MotionEvent.ACTION_UP -> {
-                val moved = kotlin.math.abs(event.rawX - downX) > dp(8) ||
-                    kotlin.math.abs(event.rawY - downY) > dp(8)
-                if (!moved) onTap()
+                val moved = kotlin.math.abs(event.rawX - downX) > dp(7) || kotlin.math.abs(event.rawY - downY) > dp(7)
+                if (moved) getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
+                else onTap()
                 true
             }
             else -> true
@@ -251,15 +309,17 @@ class BLOverlayService : Service() {
 
     @Suppress("DEPRECATION")
     override fun onDestroy() {
+        setCrosshair(false)
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)
-        else stopForeground(true)
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
         super.onDestroy()
     }
 
     companion object {
         const val ACTION_STOP = "com.bountygaming.launchermobile.action.STOP_OVERLAY"
+        private const val PREFS = "bl_launcher"
+        private const val MC_PACKAGE = "com.mojang.minecraftpe"
         private const val CHANNEL_ID = "bl_overlay_service"
         private const val NOTIFICATION_ID = 731
     }

@@ -1214,6 +1214,180 @@ async function installModrinthProject(projectId, projectType, instanceId, signal
   return { filename: file.filename, destination, version: latest.version_number };
 }
 
+async function getCurseForgeFileDownloadUrl(modId, file, apiKey, signal) {
+  if (file?.downloadUrl) return String(file.downloadUrl);
+  const result = await curseForgeApiRequest(
+    "/v1/mods/" + Number(modId) + "/files/" + Number(file?.id) + "/download-url",
+    apiKey,
+    signal,
+  );
+  const url = typeof result?.data === "string" ? result.data : result?.data?.url || "";
+  if (!url) {
+    throw new Error("CurseForge не разрешил прямую загрузку этого файла. Открой страницу проекта и скачай его вручную.");
+  }
+  return url;
+}
+
+async function importCurseForgeArchive(archivePath, projectTitle, apiKey, signal, taskId) {
+  signal.throwIfAborted();
+  updateTask(taskId, 8, "Читаем состав CurseForge-сборки");
+  const compressed = await fs.readFile(archivePath);
+  const files = unzipSync(new Uint8Array(compressed));
+  const manifestBytes = files["manifest.json"];
+  if (!manifestBytes) throw new Error("В архиве CurseForge отсутствует manifest.json.");
+  const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
+  if (!manifest.minecraft?.version || !Array.isArray(manifest.files)) {
+    throw new Error("Манифест CurseForge повреждён или не содержит версию Minecraft.");
+  }
+
+  const loaderRecord = (manifest.minecraft.modLoaders || []).find(item => item?.primary) ||
+    (manifest.minecraft.modLoaders || [])[0];
+  const loaderId = String(loaderRecord?.id || "");
+  const loaderName = loaderId.split("-")[0].toLowerCase();
+  const loader = loaderName === "fabric" ? "fabric" : "vanilla";
+  if (loaderId && !["fabric", "vanilla"].includes(loaderName)) {
+    throw new Error("Эта CurseForge-сборка использует " + loaderName + ". Сейчас BOUNTY LAUNCHER устанавливает Vanilla и Fabric; Forge/NeoForge пока не подключены.");
+  }
+
+  const minecraftVersion = String(manifest.minecraft.version);
+  const instanceName = manifest.name || projectTitle || "CurseForge";
+  const loaderVersion = loader === "fabric" ? loaderId.slice("fabric-".length) : "latest";
+  const instance = await createImportedInstance(instanceName, minecraftVersion, loader, loaderVersion);
+  updateTask(taskId, 12, "Устанавливаем Minecraft " + minecraftVersion);
+  const installed = await installInstance(instance.id, minecraftVersion, loader, loaderVersion, signal, taskId);
+
+  const manifestFiles = manifest.files.filter(file => file?.required !== false);
+  const fileEntries = [];
+  for (let index = 0; index < manifestFiles.length; index += 4) {
+    signal.throwIfAborted();
+    const group = manifestFiles.slice(index, index + 4);
+    const resolved = await Promise.all(group.map(async entry => {
+      const projectId = Number(entry.projectID);
+      const fileId = Number(entry.fileID);
+      if (!Number.isSafeInteger(projectId) || projectId <= 0 || !Number.isSafeInteger(fileId) || fileId <= 0) {
+        throw new Error("Манифест CurseForge содержит неверный ID файла.");
+      }
+      const result = await curseForgeApiRequest("/v1/mods/" + projectId + "/files/" + fileId, apiKey, signal);
+      const file = result?.data;
+      if (!file?.fileName) throw new Error("CurseForge не вернул имя одного из файлов сборки.");
+      const downloadUrl = await getCurseForgeFileDownloadUrl(projectId, file, apiKey, signal);
+      const sha1 = (file.hashes || []).find(hash => Number(hash.algo) === 1)?.value || "";
+      return {
+        path: safeTargetPath(instance.path, safeArchivePath(file.fileName)),
+        urls: [downloadUrl],
+        size: Number(file.fileLength || 0),
+        sha1,
+        headers: getCurseForgeDownloadHeaders(downloadUrl, apiKey),
+      };
+    }));
+    fileEntries.push(...resolved);
+    updateTask(
+      taskId,
+      18 + Math.floor((fileEntries.length / Math.max(1, manifestFiles.length)) * 55),
+      "Получаем список файлов CurseForge: " + fileEntries.length + " / " + manifestFiles.length,
+    );
+  }
+
+  if (fileEntries.length) {
+    updateTask(taskId, 76, "Скачиваем файлы CurseForge-сборки");
+    await installMrpackFiles(fileEntries, signal, taskId);
+  }
+
+  const overrideEntries = Object.entries(files).filter(([archiveName, bytes]) =>
+    bytes instanceof Uint8Array && archiveName.startsWith("overrides/") && !archiveName.endsWith("/"),
+  );
+  let copied = 0;
+  for (const [archiveName, bytes] of overrideEntries) {
+    signal.throwIfAborted();
+    const relativePath = safeArchivePath(archiveName.replace(/^overrides\\//, ""));
+    const destination = safeTargetPath(instance.path, relativePath);
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    await fs.writeFile(destination, bytes);
+    copied += 1;
+  }
+  await fs.rm(archivePath, { force: true });
+  updateTask(taskId, 98, "CurseForge-сборка подготовлена к запуску");
+  return {
+    instanceId: instance.id,
+    installedVersion: installed.installedVersion,
+    name: instance.name,
+    importedFiles: fileEntries.length + copied,
+  };
+}
+
+async function installCurseForgeProject(projectId, projectType, instanceId, signal, taskId) {
+  const apiKey = await getCurseForgeApiKey();
+  if (!apiKey) throw new Error("Добавь API-ключ CurseForge в Настройки → CurseForge.");
+  const modId = Number(projectId);
+  if (!Number.isSafeInteger(modId) || modId <= 0) throw new Error("У проекта CurseForge некорректный ID.");
+
+  if (projectType === "modpack") {
+    updateTask(taskId, 4, "Получаем список версий сборки CurseForge");
+    const result = await curseForgeApiRequest(buildCurseForgeFileListUrl(modId, { pageSize: 20 }), apiKey, signal);
+    const files = Array.isArray(result?.data) ? result.data : [];
+    const file = files.find(item => item?.isAvailable !== false && /\\.zip$/i.test(item?.fileName || "")) ||
+      files.find(item => item?.isAvailable !== false);
+    if (!file?.id || !file?.fileName) throw new Error("У этой CurseForge-сборки нет доступного ZIP-файла.");
+    const project = await curseForgeApiRequest("/v1/mods/" + modId, apiKey, signal);
+    const title = project?.data?.name || "CurseForge";
+    const downloadUrl = await getCurseForgeFileDownloadUrl(modId, file, apiKey, signal);
+    const archivePath = path.join(USER_DATA, "downloads", "curseforge-modpacks", modId + "-" + file.id + ".zip");
+    try {
+      await downloadWithProgress(
+        downloadUrl,
+        archivePath,
+        signal,
+        taskId,
+        "Скачиваем CurseForge-сборку",
+        false,
+        getCurseForgeDownloadHeaders(downloadUrl, apiKey),
+      );
+      return await importCurseForgeArchive(archivePath, title, apiKey, signal, taskId);
+    } catch (error) {
+      if (!signal.aborted) await fs.rm(archivePath, { force: true }).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  const instances = await readInstances();
+  const instance = instances.find(item => item.id === instanceId);
+  if (!instance) throw new Error("Сначала выбери сборку Minecraft для установки файла.");
+  if (projectType === "mod" && instance.loader !== "fabric") {
+    throw new Error("Для модов CurseForge выбери сборку Fabric. Ресурспаки и шейдеры можно устанавливать в Vanilla.");
+  }
+  const loaderType = projectType === "mod" ? getCurseForgeLoaderType(instance.loader) : undefined;
+  updateTask(taskId, 5, "Подбираем совместимую версию CurseForge-файла");
+  const result = await curseForgeApiRequest(buildCurseForgeFileListUrl(modId, {
+    gameVersion: instance.mcVersion,
+    modLoaderType: loaderType,
+    pageSize: 50,
+  }), apiKey, signal);
+  const versions = Array.isArray(result?.data) ? result.data : [];
+  const file = versions.find(item => item?.isAvailable !== false) || null;
+  if (!file?.id || !file?.fileName) {
+    throw new Error("Для Minecraft " + instance.mcVersion + " не найден доступный файл. Проверь версию и загрузчик.");
+  }
+  const downloadUrl = await getCurseForgeFileDownloadUrl(modId, file, apiKey, signal);
+  const destination = path.join(instance.path, safeProjectFolder(projectType), path.basename(file.fileName));
+  await downloadWithProgress(
+    downloadUrl,
+    destination,
+    signal,
+    taskId,
+    "Скачиваем " + file.fileName,
+    false,
+    getCurseForgeDownloadHeaders(downloadUrl, apiKey),
+  );
+  return { filename: file.fileName, destination, version: file.displayName || String(file.id) };
+}
+
+async function installCatalogProject(projectId, projectType, instanceId, source, signal, taskId) {
+  if (source === "curseforge") {
+    return installCurseForgeProject(projectId, projectType, instanceId, signal, taskId);
+  }
+  return installModrinthProject(projectId, projectType, instanceId, signal, taskId);
+}
+
 
 async function applyGraphicsPreset(gamePath, preset) {
   const presets = {

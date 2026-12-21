@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-launcher-v2-windows-3-1-0
+  group: bounty-launcher-v2-windows-3-1-1
   cancel-in-progress: true
 
 jobs:
@@ -89,16 +89,16 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v3.1.0
-          name: BOUNTY LAUNCHER v3.1.0
+          tag_name: bounty-launcher-v3.1.1
+          name: BOUNTY LAUNCHER v3.1.1
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false
           generate_release_notes: false
           body: |
-            [**Скачать BOUNTY LAUNCHER v3.1.0 для Windows (.EXE)**](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/bounty-launcher-v3.1.0/BOUNTY-LAUNCHER-3.1.0-Setup.exe)
+            [**Скачать BOUNTY LAUNCHER v3.1.1 для Windows (.EXE)**](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/bounty-launcher-v3.1.1/BOUNTY-LAUNCHER-3.1.1-Setup.exe)
 
-            BOUNTY LAUNCHER v3.1.0 — полный официальный Minecraft Version Manifest v2 с release, snapshot, old_beta и old_alpha; поиск, фильтры Alpha/Beta и сортировка; выбор конкретной версии без автоматической подстановки последней; кэш каталога на 6 часов; определение Java для старых и новых выпусков.
+            BOUNTY LAUNCHER v3.1.1 — полный официальный Minecraft Version Manifest v2 с release, snapshot, old_beta и old_alpha; поиск, фильтры Alpha/Beta и сортировка; выбор конкретной версии без автоматической подстановки последней; кэш каталога на 6 часов; определение Java для старых и новых выпусков.
 
             Windows x64 installer. CI проверяет установку Alpha a1.2.6, Beta b1.7.3, Minecraft 1.8.9, 1.12.2, 1.16.5, 1.20.1 и последнего релиза, включая метаданные, клиентский JAR и зависимости.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe
@@ -109,12 +109,12 @@ jobs:
         run: |
           $installer = Get-ChildItem "BOUNTY-LAUNCHER-DESKTOP/release/*.exe" | Select-Object -First 1
           if (-not $installer) { throw "Windows installer is missing; cannot publish a download link." }
-          $tag = "bounty-launcher-v3.1.0"
+          $tag = "bounty-launcher-v3.1.1"
           $fileName = [uri]::EscapeDataString($installer.Name)
           $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$fileName"
           @"
           ## Direct Windows installer download
-          [**Download BOUNTY LAUNCHER v3.1.0 (.EXE)**]($downloadUrl)
+          [**Download BOUNTY LAUNCHER v3.1.1 (.EXE)**]($downloadUrl)
 
           Use this link for the installer itself. GitHub Actions Artifacts are automatically packaged as ZIP files.
           "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

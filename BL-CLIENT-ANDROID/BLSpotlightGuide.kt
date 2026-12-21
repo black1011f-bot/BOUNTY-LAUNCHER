@@ -87,10 +87,10 @@ internal class BLGuideController(
     }
 }
 
-val LocalBLGuideController = staticCompositionLocalOf<BLGuideController?> { null }
+internal val LocalBLGuideController = staticCompositionLocalOf<BLGuideController?> { null }
 
 @Composable
-fun BLSpotlightGuideOverlay(controller: BLGuideController) {
+internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
     if (!controller.visible) return
 
     val current = controller.steps[controller.index]

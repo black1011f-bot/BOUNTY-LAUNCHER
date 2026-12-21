@@ -30,7 +30,8 @@
     "electron-builder": "26.15.3",
     "esbuild": "0.28.1",
     "vite": "7.3.2",
-    "wait-on": "9.0.3"
+    "wait-on": "9.0.3",
+    "sharp": "0.35.6"
   },
   "build": {
     "appId": "com.bountygaming.launcher",

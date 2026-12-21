@@ -88,6 +88,15 @@ jobs:
           test -s "$APK"
           unzip -tq "$APK"
           jarsigner -verify "$APK"
+          APK_CERT_FILE="$RUNNER_TEMP/bl-apk-cert.rsa"
+          unzip -p "$APK" META-INF/CERT.RSA > "$APK_CERT_FILE"
+          APK_CERT_SHA=$(keytool -printcert -file "$APK_CERT_FILE" | awk '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')
+          KEY_CERT_SHA=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')
+          test -n "$APK_CERT_SHA"
+          test -n "$KEY_CERT_SHA"
+          echo "APK signer: $APK_CERT_SHA"
+          echo "Persisted debug key: $KEY_CERT_SHA"
+          test "$APK_CERT_SHA" = "$KEY_CERT_SHA"
           AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | grep -F "versionName='${VERSION_NAME}'"

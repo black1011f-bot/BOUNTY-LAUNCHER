@@ -26,34 +26,52 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
+      - name: Read app version
+        id: app_version
+        shell: bash
+        run: |
+          VERSION_NAME=$(grep -oE 'versionName = "[^"]+"' BOUNTY-LAUNCHER-MOBILE/app/build.gradle.kts | cut -d '"' -f2)
+          VERSION_CODE=$(grep -oE 'versionCode = [0-9]+' BOUNTY-LAUNCHER-MOBILE/app/build.gradle.kts | awk '{print $3}')
+          test -n "$VERSION_NAME"
+          test -n "$VERSION_CODE"
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
       - name: Build installable debug APK
         run: gradle -p BOUNTY-LAUNCHER-MOBILE :app:assembleDebug
-      - name: Verify APK archive and signature
+      - name: Verify APK version, archive and signature
         shell: bash
+        env:
+          VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
           set -euo pipefail
           APK="BOUNTY-LAUNCHER-MOBILE/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -tq "$APK"
           jarsigner -verify "$APK"
+          aapt dump badging "$APK" | grep -F "versionName='${VERSION_NAME}'"
           mkdir -p dist
-          cp "$APK" dist/BL-Launcher-Android-1.0.apk
-          sha256sum dist/BL-Launcher-Android-1.0.apk
+          cp "$APK" "dist/BL-Launcher-Android-${VERSION_NAME}.apk"
+          sha256sum "dist/BL-Launcher-Android-${VERSION_NAME}.apk"
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BL-Launcher-Android-1.0
-          path: dist/BL-Launcher-Android-1.0.apk
+          name: BL-Launcher-Android-${{ steps.app_version.outputs.name }}
+          path: dist/BL-Launcher-Android-${{ steps.app_version.outputs.name }}.apk
           if-no-files-found: error
           compression-level: 0
-      - name: Ensure downloads release exists
+      - name: Ensure versioned download release exists
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
-          if ! gh release view bl-launcher-v1.0 >/dev/null 2>&1; then
-            gh release create bl-launcher-v1.0 --title "BL-Launcher 1.0" --notes "BL-Launcher Android APK download."
+          TAG="bl-launcher-v${VERSION_NAME}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "BL-Launcher ${VERSION_NAME}" --notes "BL-Launcher Android APK download."
           fi
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload bl-launcher-v1.0 dist/BL-Launcher-Android-1.0.apk --clobber
+          VERSION_NAME: ${{ steps.app_version.outputs.name }}
+        run: |
+          TAG="bl-launcher-v${VERSION_NAME}"
+          gh release upload "$TAG" "dist/BL-Launcher-Android-${VERSION_NAME}.apk" --clobber

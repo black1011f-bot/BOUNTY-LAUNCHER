@@ -10,6 +10,13 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -164,13 +171,13 @@ private fun LauncherScreen(
             Row(Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Column(Modifier.width(220.dp).fillMaxHeight().background(panel, RoundedCornerShape(20.dp)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("BL", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Image(painter = painterResource(R.drawable.ic_launcher), contentDescription = "BL-Launcher", modifier = Modifier.size(58.dp))
                 AnimatedBrandTitle()
                 Text("ANDROID • BEDROCK", color = muted, fontSize = 10.sp)
                 HorizontalDivider(color = Color(0xFF383838))
-                NavigationRailItem(selected = page == 0, onClick = { page = 0 }, icon = { Text("▶") }, label = { Text("Играть") })
-                NavigationRailItem(selected = page == 1, onClick = { page = 1 }, icon = { Text("▦") }, label = { Text("Дополнения") })
-                NavigationRailItem(selected = page == 2, onClick = { page = 2 }, icon = { Text("⚙") }, label = { Text("BL-Overlay") })
+                NavigationRailItem(selected = page == 0, onClick = { page = 0 }, icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) }, label = { Text("Играть") })
+                NavigationRailItem(selected = page == 1, onClick = { page = 1 }, icon = { Icon(Icons.Filled.Extension, contentDescription = null) }, label = { Text("Дополнения") })
+                NavigationRailItem(selected = page == 2, onClick = { page = 2 }, icon = { Icon(Icons.Filled.Tune, contentDescription = null) }, label = { Text("BL-Overlay") })
                 Spacer(Modifier.weight(1f))
                 Text("BL GAMING", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
             }
@@ -233,7 +240,7 @@ private fun LauncherScreen(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Text("BL-Launcher 1.3 • Android / Bedrock", color = Color(0xFF666666), fontSize = 10.sp)
+                Text("BL-Launcher 1.4 • Android / Bedrock", color = Color(0xFF666666), fontSize = 10.sp)
             }
         }
     }

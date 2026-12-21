@@ -722,6 +722,8 @@ async function confirmCreateInstance() {
   }
   try {
     if (!mcVersion) throw new Error("Выбери версию Minecraft.");
+    state.settings.lastSelectedVersion = mcVersion;
+    api.saveSettings({ lastSelectedVersion: mcVersion }).catch(() => undefined);
     const instance = await api.createInstance({ name, mcVersion, loader, loaderVersion: "latest" });
     state.instances.push(instance);
     state.selectedInstanceId = instance.id;
@@ -1261,6 +1263,10 @@ function attachEvents() {
     if (event.target.id === "instance-modal") closeCreateModal();
   });
   $("#create-instance-confirm").addEventListener("click", confirmCreateInstance);
+  $("#new-instance-version").addEventListener("change", (event) => {
+    state.settings.lastSelectedVersion = event.target.value;
+    api.saveSettings({ lastSelectedVersion: event.target.value }).catch(() => undefined);
+  });
   $("#instance-search").addEventListener("input", renderInstances);
   $("#version-search").addEventListener("input", renderVersions);
   $("#version-sort")?.addEventListener("change", (event) => { state.versionSort = event.target.value || "newest"; renderVersions(); });

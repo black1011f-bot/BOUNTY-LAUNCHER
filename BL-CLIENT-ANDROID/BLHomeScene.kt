@@ -216,7 +216,15 @@ fun BLHomeScene(
                     }
                 }
 
-                BLNavigationBar(onNavigate = onNavigate, compact = compact)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("BL-CLIENT  /  MINECRAFT JAVA", color = BLMuted,
+                        fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("0.6.0", color = BLMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
             }
 
             Column(

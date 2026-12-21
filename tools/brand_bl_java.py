@@ -802,3 +802,155 @@ settings_screen.write_text(settings_text, encoding="utf-8")
 
 # Give the 0.5.9 visual build its own log marker for reproducible CI diagnostics.
 print("BL-Client 0.5.9 Russian-first UI and spotlight tutorial applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.6.0: replace the mobile tab strip with a real desktop-style shell.
+# All original launch/install/account/mod/renderer logic remains wired below it.
+# ---------------------------------------------------------------------------
+bl_chrome_source = ROOT / "BL-CLIENT-ANDROID/BLLauncherChrome.kt"
+if not bl_chrome_source.is_file():
+    raise SystemExit("BL-Client desktop navigation source is missing.")
+shutil.copy2(
+    bl_chrome_source,
+    APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLLauncherChrome.kt"
+)
+
+dashboard = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
+dashboard_text = dashboard.read_text(encoding="utf-8")
+gui_block = """    if (currentTab == "gui_editor") {
+        CustomGuiEditorScreen(
+            onNavigateBack = { currentTab = "settings" },
+            modifier = Modifier.fillMaxSize()
+        )
+    } else {"""
+gui_replacement = """    val (leftInset, rightInset) = rememberCameraSideInsets()
+    val blRailWidth = blLauncherSidebarWidth(LocalConfiguration.current.screenWidthDp)
+
+    if (currentTab == "gui_editor") {
+        Box(Modifier.fillMaxSize()) {
+            CustomGuiEditorScreen(
+                onNavigateBack = { currentTab = "settings" },
+                modifier = Modifier.fillMaxSize()
+                    .padding(start = leftInset + blRailWidth, end = rightInset)
+            )
+            BLLauncherSidebar(
+                currentTab = currentTab,
+                width = blRailWidth,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = leftInset),
+                onNavigate = { currentTab = it }
+            )
+        }
+    } else {"""
+if gui_block not in dashboard_text:
+    raise SystemExit("BL-Client dashboard editor route anchor not found")
+dashboard_text = dashboard_text.replace(gui_block, gui_replacement, 1)
+dashboard_text = dashboard_text.replace(
+    "        val (leftInset, rightInset) = rememberCameraSideInsets()",
+    "        // Insets are shared with the persistent BL navigation rail.",
+    1
+)
+dashboard_text = dashboard_text.replace(
+    ".padding(start = leftInset, end = rightInset)",
+    ".padding(start = leftInset + blRailWidth, end = rightInset)",
+    1
+)
+dashboard_text = dashboard_text.replace(
+    "        when (currentTab) {",
+    "        when (currentTab) {",
+    1
+)
+# The old DesktopScreen is not the launcher home anymore. Keep its source intact for history,
+# but always render the BL-owned home screen in the public build.
+dashboard_text = dashboard_text.replace(
+    "if (launcherSettings.desktopMode) {",
+    "if (false) {",
+    1
+)
+dashboard_text = dashboard_text.replace(
+    "startInset = leftInset,",
+    "startInset = leftInset + blRailWidth,",
+)
+sidebar_anchor = """            }
+
+            // Beberapa partikel efek di atas UI"""
+sidebar_insert = """            }
+
+            BLLauncherSidebar(
+                currentTab = currentTab,
+                width = blRailWidth,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = leftInset),
+                onNavigate = { route ->
+                    when (route) {
+                        "mods" -> {
+                            modsInitialType = "mods"
+                            modsBackTab = "home"
+                            currentTab = "mods"
+                        }
+                        "instance_content" -> currentTab = "instance_content"
+                        else -> currentTab = route
+                    }
+                }
+            )
+
+            // Beberapa partikel efek di atas UI"""
+if sidebar_anchor not in dashboard_text:
+    raise SystemExit("BL-Client dashboard sidebar insertion point not found")
+dashboard_text = dashboard_text.replace(sidebar_anchor, sidebar_insert, 1)
+
+# Remove the duplicate mobile bottom-tab row; global navigation is now the fixed PC-style rail.
+dashboard.write_text(dashboard_text, encoding="utf-8")
+
+home_scene = bl_custom / "BLHomeScene.kt"
+home_text = home_scene.read_text(encoding="utf-8")
+old_home_nav = "                BLNavigationBar(onNavigate = onNavigate, compact = compact)"
+if old_home_nav not in home_text:
+    raise SystemExit("BL-Client home bottom navigation anchor missing")
+home_text = home_text.replace(
+    old_home_nav,
+    """                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("BL-CLIENT  /  MINECRAFT JAVA", color = BLMuted,
+                        fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("0.6.0", color = BLMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }""",
+    1
+)
+home_scene.write_text(home_text, encoding="utf-8")
+
+# Make game screenshots and their dark treatment the default visual language on content pages.
+design = bl_custom / "BLDesignSystem.kt"
+design_text = design.read_text(encoding="utf-8")
+design_text = design_text.replace(".height(72.dp)", ".height(88.dp)", 1)
+design_text = design_text.replace("RoundedCornerShape(15.dp)", "RoundedCornerShape(10.dp)")
+design.write_text(design_text, encoding="utf-8")
+
+# Keep the visual identity consistent in the control editor's confirmation UI.
+editor = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
+editor_text = editor.read_text(encoding="utf-8")
+editor_text = editor_text.replace("Color(0xFFFFD60A)", "Color(0xFFE7E9ED)")
+editor_text = editor_text.replace("Color(0xFFC62828)", "Color(0xFF3A3F47)")
+editor_text = editor_text.replace("Reset Layout GUI?", "СБРОСИТЬ РАСКЛАДКУ?")
+editor_text = editor_text.replace(
+    "Semua posisi tombol dan kustomisasi akan dikembalikan ke tata letak awal standar AmberLauncher.",
+    "Все позиции кнопок и настройки вернутся к стандартной раскладке BL-Client."
+)
+editor_text = editor_text.replace("Layout direset ke standar", "Раскладка BL-Client восстановлена")
+editor.write_text(editor_text, encoding="utf-8")
+
+# Disable decorative seasonal overlays in the launcher UI: keep the interface clean and static.
+dashboard_text = dashboard.read_text(encoding="utf-8")
+dashboard_text = dashboard_text.replace(
+    "if (launcherSettings.snowEnabled) {",
+    "if (false && launcherSettings.snowEnabled) {"
+)
+dashboard_text = dashboard_text.replace(
+    "if (christmasDecor) {",
+    "if (false && christmasDecor) {"
+)
+dashboard.write_text(dashboard_text, encoding="utf-8")
+
+print("BL-Client 0.6.0 desktop-style shell and navigation applied.")

@@ -46,9 +46,9 @@ fun BLSectionHeader(
     onAction: (() -> Unit)? = null
 ) {
     Box(
-        modifier = modifier.fillMaxWidth().height(72.dp)
-            .clip(RoundedCornerShape(15.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(15.dp))
+        modifier = modifier.fillMaxWidth().height(88.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
     ) {
         Image(
             painter = painterResource(R.drawable.bl_minecraft_world),

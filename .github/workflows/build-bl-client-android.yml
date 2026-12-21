@@ -12,7 +12,7 @@ on:
       - '.github/workflows/build-bl-client-android.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
@@ -94,7 +94,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find FCL/build/outputs/apk/fordebug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          APK="$(find third_party/FoldCraftLauncher/FCL/build/outputs/apk/fordebug -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -s "$APK"
           TAG="v0.0.1"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

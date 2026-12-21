@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld("bounty", {
   hideOverlay: invoke("overlay:hide"),
   completeOverlayIntro: invoke("overlay:setup-complete"),
   setOverlayHotkey: invoke("overlay:set-hotkey"),
+  beginOverlayHotkeyCapture: invoke("overlay:begin-hotkey-capture"),
+  endOverlayHotkeyCapture: invoke("overlay:end-hotkey-capture"),
   versions: invoke("app:versions"),
   saveSettings: invoke("settings:save"),
   openInstancesFolder: invoke("settings:open-folder"),

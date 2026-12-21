@@ -58,6 +58,7 @@ let mainWindow;
 let overlayWindow = null;
 let minecraftChild = null;
 let registeredOverlayHotkey = "";
+let hotkeyCaptureSuspended = false;
 let cachedVersions = null;
 
 const defaultSettings = {
@@ -1213,31 +1214,54 @@ function toggleGameOverlay() {
 }
 
 function normalizeOverlayHotkey(value) {
-  const allowed = new Set(["F6", "F7", "F8", "F9", "F10", "F11", "F12", "Shift+F10"]);
-  return allowed.has(String(value || "")) ? String(value) : "F8";
+  const aliases = new Map([
+    ["CTRL", "Control"], ["CONTROL", "Control"],
+    ["ALT", "Alt"], ["SHIFT", "Shift"],
+    ["WIN", "Super"], ["WINDOWS", "Super"], ["SUPER", "Super"],
+  ]);
+  const modifierOrder = ["Control", "Alt", "Shift", "Super"];
+  const allowedKeys = new Set([
+    "Space", "Tab", "Capslock", "Numlock", "Scrolllock", "Backspace", "Delete", "Insert",
+    "Return", "Enter", "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "Escape",
+    "numadd", "numsub", "nummult", "numdiv", "numdec", "numlock", "numsep",
+    "VolumeUp", "VolumeDown", "VolumeMute", "MediaNextTrack", "MediaPreviousTrack", "MediaStop", "MediaPlayPause",
+  ]);
+  const parts = String(value || "").split("+").map((part) => part.trim()).filter(Boolean);
+  if (!parts.length) return "F8";
+  const modifiers = new Set();
+  let primary = "";
+  for (const rawPart of parts) {
+    const upper = rawPart.toUpperCase();
+    const modifier = aliases.get(upper);
+    if (modifier) {
+      if (modifiers.has(modifier)) return "F8";
+      modifiers.add(modifier);
+      continue;
+    }
+    if (primary) return "F8";
+    if (/^[A-Za-z]$/.test(rawPart)) primary = rawPart.toUpperCase();
+    else if (/^[0-9]$/.test(rawPart)) primary = rawPart;
+    else if (/^F([1-9]|1[0-9]|2[0-4])$/i.test(rawPart)) primary = rawPart.toUpperCase();
+    else if (/^num[0-9]$/i.test(rawPart)) primary = rawPart.toLowerCase();
+    else {
+      const match = [...allowedKeys].find((item) => item.toLowerCase() === rawPart.toLowerCase());
+      if (!match) return "F8";
+      primary = match;
+    }
+  }
+  if (!primary) return "F8";
+  return [...modifierOrder.filter((modifier) => modifiers.has(modifier)), primary].join("+");
 }
 
 function registerOverlayHotkey(value) {
   if (!app.isReady()) return false;
-  const preferred = normalizeOverlayHotkey(value);
-  const candidates = [preferred, "F8", "F7", "F6", "F9", "F10", "F11", "F12", "Shift+F10"]
-    .filter((item, index, list) => list.indexOf(item) === index);
-  let selected = "";
-  for (const accelerator of candidates) {
-    if (registeredOverlayHotkey === accelerator && globalShortcut.isRegistered(accelerator)) {
-      selected = accelerator;
-      break;
-    }
-    if (globalShortcut.register(accelerator, toggleGameOverlay)) {
-      selected = accelerator;
-      break;
-    }
-  }
-  if (!selected) return false;
-  if (registeredOverlayHotkey && registeredOverlayHotkey !== selected) {
+  const accelerator = normalizeOverlayHotkey(value);
+  if (registeredOverlayHotkey === accelerator && globalShortcut.isRegistered(accelerator)) return true;
+  if (!globalShortcut.register(accelerator, toggleGameOverlay)) return false;
+  if (registeredOverlayHotkey && registeredOverlayHotkey !== accelerator && globalShortcut.isRegistered(registeredOverlayHotkey)) {
     globalShortcut.unregister(registeredOverlayHotkey);
   }
-  registeredOverlayHotkey = selected;
+  registeredOverlayHotkey = accelerator;
   return true;
 }
 
@@ -1284,6 +1308,20 @@ ipcMain.handle("overlay:bootstrap", async () => {
   };
 });
 ipcMain.handle("overlay:hide", () => { hideGameOverlay(); return true; });
+ipcMain.handle("overlay:begin-hotkey-capture", () => {
+  hotkeyCaptureSuspended = true;
+  if (registeredOverlayHotkey && globalShortcut.isRegistered(registeredOverlayHotkey)) {
+    globalShortcut.unregister(registeredOverlayHotkey);
+  }
+  return true;
+});
+ipcMain.handle("overlay:end-hotkey-capture", async () => {
+  if (!hotkeyCaptureSuspended) return { registered: true, hotkey: registeredOverlayHotkey };
+  hotkeyCaptureSuspended = false;
+  const settings = await getSettings();
+  const registered = registerOverlayHotkey(settings.overlayHotkey || "F8");
+  return { registered, hotkey: registeredOverlayHotkey };
+});
 ipcMain.handle("overlay:setup-complete", async () => {
   await saveSettings({ overlayIntroSeen: true });
   hideGameOverlay();
@@ -1292,7 +1330,7 @@ ipcMain.handle("overlay:setup-complete", async () => {
 ipcMain.handle("overlay:set-hotkey", async (_event, value) => {
   const hotkey = normalizeOverlayHotkey(value);
   const settings = await saveSettings({ overlayHotkey: hotkey });
-  return { hotkey: settings.overlayHotkey, registered: registeredOverlayHotkey === hotkey };
+  return { hotkey: settings.overlayHotkey, registered: settings.overlayHotkeyRegistered === true && globalShortcut.isRegistered(settings.overlayHotkey) };
 });
 ipcMain.handle("app:versions", async () => {
   cachedVersions = await getVersionList();
@@ -1412,7 +1450,15 @@ app.whenReady().then(async () => {
   app.setName(APP_NAME);
   createWindow();
   const settings = await getSettings();
-  const overlayHotkeyReady = registerOverlayHotkey(settings.overlayHotkey || "F8");
+  let overlayHotkeyReady = registerOverlayHotkey(settings.overlayHotkey || "F8");
+  if (!overlayHotkeyReady) {
+    for (const fallback of ["F8", "F7", "F6", "F9", "F10", "F11", "F12", "Insert"]) {
+      if (registerOverlayHotkey(fallback)) {
+        overlayHotkeyReady = true;
+        break;
+      }
+    }
+  }
   if (overlayHotkeyReady && settings.overlayHotkey !== registeredOverlayHotkey) {
     await saveSettings({ overlayHotkey: registeredOverlayHotkey });
   }

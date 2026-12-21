@@ -24,6 +24,7 @@ const state = {
   totalRamMb: 8192,
   skinEditorReady: false,
   tourIndex: 0,
+  overlayHotkeyDraft: "F8",
 };
 
 let skinViewers = [];
@@ -62,6 +63,162 @@ function formatBytes(value) {
   if (bytes >= 1024 ** 2) return (bytes / (1024 ** 2)).toFixed(1).replace(".", ",") + " МБ";
   if (bytes >= 1024) return (bytes / 1024).toFixed(0) + " КБ";
   return bytes + " Б";
+}
+
+
+const overlayKeyNames = {
+  Control: "Ctrl",
+  Alt: "Alt",
+  Shift: "Shift",
+  Super: "Win",
+  Space: "Space",
+  Tab: "Tab",
+  Backspace: "Backspace",
+  Delete: "Delete",
+  Insert: "Insert",
+  Home: "Home",
+  End: "End",
+  PageUp: "Page Up",
+  PageDown: "Page Down",
+  Up: "↑",
+  Down: "↓",
+  Left: "←",
+  Right: "→",
+  Enter: "Enter",
+  Escape: "Esc",
+  Capslock: "Caps Lock",
+  Numlock: "Num Lock",
+  Scrolllock: "Scroll Lock",
+};
+
+let overlayHotkeyCapturing = false;
+let overlayHotkeyPreview = "";
+
+function formatOverlayHotkey(value) {
+  return String(value || "F8").split("+").map((part) => overlayKeyNames[part] || part).join(" + ");
+}
+
+function getOverlayPrimaryKey(event) {
+  const code = String(event.code || "");
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code;
+  if (/^Numpad[0-9]$/.test(code)) return "num" + code.slice(6);
+  const named = {
+    Space: "Space",
+    Tab: "Tab",
+    Backspace: "Backspace",
+    Delete: "Delete",
+    Insert: "Insert",
+    Home: "Home",
+    End: "End",
+    PageUp: "PageUp",
+    PageDown: "PageDown",
+    ArrowUp: "Up",
+    ArrowDown: "Down",
+    ArrowLeft: "Left",
+    ArrowRight: "Right",
+    Enter: "Enter",
+    NumpadEnter: "Enter",
+    Escape: "Escape",
+    CapsLock: "Capslock",
+    NumLock: "Numlock",
+    ScrollLock: "Scrolllock",
+    NumpadAdd: "numadd",
+    NumpadSubtract: "numsub",
+    NumpadMultiply: "nummult",
+    NumpadDivide: "numdiv",
+    NumpadDecimal: "numdec",
+  };
+  return named[code] || null;
+}
+
+function overlayModifiersFromEvent(event) {
+  const modifiers = [];
+  if (event.ctrlKey) modifiers.push("Control");
+  if (event.altKey) modifiers.push("Alt");
+  if (event.shiftKey) modifiers.push("Shift");
+  if (event.metaKey) modifiers.push("Super");
+  return modifiers;
+}
+
+function renderOverlayHotkeyField(status) {
+  const button = $("#overlay-hotkey-capture");
+  if (!button) return;
+  const value = $("#overlay-hotkey-value");
+  const action = $("#overlay-hotkey-action");
+  const statusElement = $("#overlay-hotkey-status");
+  button.classList.toggle("is-capturing", overlayHotkeyCapturing);
+  button.classList.toggle("has-pending", !overlayHotkeyCapturing && state.overlayHotkeyDraft !== (state.settings.overlayHotkey || "F8"));
+  button.setAttribute("aria-pressed", overlayHotkeyCapturing ? "true" : "false");
+  value.textContent = overlayHotkeyCapturing
+    ? (overlayHotkeyPreview || "НАЖМИ КЛАВИШУ")
+    : formatOverlayHotkey(state.overlayHotkeyDraft);
+  action.textContent = overlayHotkeyCapturing ? "Ожидание нажатия…" : "Нажми, чтобы изменить";
+  if (statusElement && status) statusElement.textContent = status;
+}
+
+async function startOverlayHotkeyCapture() {
+  if (overlayHotkeyCapturing) {
+    cancelOverlayHotkeyCapture();
+    return;
+  }
+  overlayHotkeyCapturing = true;
+  overlayHotkeyPreview = "";
+  renderOverlayHotkeyField("Ожидаю нажатие. Удерживай модификатор для сочетания; Escape отменяет запись.");
+  try {
+    await api.beginOverlayHotkeyCapture();
+  } catch (error) {
+    overlayHotkeyCapturing = false;
+    renderOverlayHotkeyField("Не удалось включить режим записи клавиши.");
+    showToast(error.message || "Не удалось начать запись клавиши.", "error");
+  }
+}
+
+function endOverlayHotkeyCapture() {
+  if (!overlayHotkeyCapturing) return;
+  overlayHotkeyCapturing = false;
+  overlayHotkeyPreview = "";
+  api.endOverlayHotkeyCapture().catch((error) => {
+    showToast(error.message || "Не удалось восстановить горячую клавишу.", "error");
+  });
+}
+
+function cancelOverlayHotkeyCapture() {
+  if (!overlayHotkeyCapturing) return;
+  endOverlayHotkeyCapture();
+  renderOverlayHotkeyField("Запись отменена. Текущая клавиша не изменена.");
+}
+
+function captureOverlayHotkeyKey(event) {
+  if (!overlayHotkeyCapturing) return;
+  if (["Control", "Alt", "Shift", "Meta"].includes(event.key)) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    const modifiers = overlayModifiersFromEvent(event);
+    overlayHotkeyPreview = modifiers.map((part) => overlayKeyNames[part]).join(" + ") + " + …";
+    renderOverlayHotkeyField("Удерживай комбинацию и нажми основную клавишу.");
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+  if (event.repeat) return;
+  if (event.key === "Escape") {
+    cancelOverlayHotkeyCapture();
+    return;
+  }
+  const key = getOverlayPrimaryKey(event);
+  if (!key) {
+    overlayHotkeyPreview = "";
+    renderOverlayHotkeyField("Эта клавиша не поддерживается. Нажми другую или Escape для отмены.");
+    return;
+  }
+  const accelerator = [...overlayModifiersFromEvent(event), key].join("+");
+  state.overlayHotkeyDraft = accelerator;
+  endOverlayHotkeyCapture();
+  renderOverlayHotkeyField("Клавиша выбрана. Нажми «Сохранить», чтобы применить её.");
 }
 
 function compareMinecraftVersions(a, b) {
@@ -658,7 +815,8 @@ function updateSettingsFields() {
   $("#voice-hints-toggle").checked = settings.voiceHintsEnabled !== false;
   $("#game-resolution").value = settings.gameResolution || "auto";
   $("#graphics-preset").value = settings.graphicsPreset || "low";
-  $("#overlay-hotkey-select").value = settings.overlayHotkey || "F8";
+  state.overlayHotkeyDraft = settings.overlayHotkey || "F8";
+  renderOverlayHotkeyField();
   updateRamLabel();
   document.body.classList.toggle("no-motion", settings.motionEnabled === false);
   toggleSnow(settings.snowEnabled !== false);
@@ -688,7 +846,7 @@ async function saveSettings() {
     voiceHintsEnabled: $("#voice-hints-toggle").checked,
     gameResolution: $("#game-resolution").value,
     graphicsPreset: $("#graphics-preset").value,
-    overlayHotkey: $("#overlay-hotkey-select").value,
+    overlayHotkey: state.overlayHotkeyDraft || "F8",
   };
   try {
     state.settings = await api.saveSettings(next);
@@ -1145,6 +1303,13 @@ function attachEvents() {
   $("#edit-profile-btn").addEventListener("click", () => navigate("settings"));
   $("#ram-slider").addEventListener("input", updateRamLabel);
   $("#save-settings-btn").addEventListener("click", saveSettings);
+  $("#overlay-hotkey-capture").addEventListener("click", startOverlayHotkeyCapture);
+  window.addEventListener("keydown", captureOverlayHotkeyKey, true);
+  window.addEventListener("blur", cancelOverlayHotkeyCapture);
+  document.addEventListener("pointerdown", (event) => {
+    const field = $("#overlay-hotkey-capture");
+    if (overlayHotkeyCapturing && field && !field.contains(event.target)) cancelOverlayHotkeyCapture();
+  });
   $("#open-instances-folder").addEventListener("click", () => api.openInstancesFolder().then((error) => {
     if (error) showToast(error, "error");
   }));

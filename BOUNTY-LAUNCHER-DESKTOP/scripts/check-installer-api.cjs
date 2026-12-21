@@ -1,4 +1,7 @@
-const installer = require("@xmcl/installer");
+const rawInstaller = require("@xmcl/installer");
+const installer = typeof rawInstaller.getVersionList === "function"
+  ? rawInstaller
+  : (rawInstaller.default || rawInstaller);
 const core = require("@xmcl/core");
 
 const required = [

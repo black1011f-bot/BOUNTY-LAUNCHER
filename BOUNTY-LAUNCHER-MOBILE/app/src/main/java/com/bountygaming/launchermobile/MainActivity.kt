@@ -1,6 +1,10 @@
 package com.bountygaming.launchermobile
 
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.app.DownloadManager
+import android.os.Environment
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
@@ -41,6 +45,31 @@ class MainActivity : ComponentActivity() {
     private var installed by mutableStateOf(false)
     private var overlayAllowed by mutableStateOf(false)
     private var notificationAllowed by mutableStateOf(false)
+    private var activeDownloadId: Long = -1L
+    private val addonReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (id != activeDownloadId) return
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            val uri = manager.getUriForDownloadedFile(id)
+            if (uri == null) {
+                Toast.makeText(this@MainActivity, "Не удалось скачать аддон. Проверь интернет и повтори.", Toast.LENGTH_LONG).show()
+                return
+            }
+            val open = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/octet-stream")
+                setPackage(MC)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            try {
+                startActivity(open)
+                Toast.makeText(this@MainActivity, "Файл передан Minecraft для импорта.", Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+                Toast.makeText(this@MainActivity, "Файл скачан, но Minecraft не открыл импорт. Открой файл из папки загрузок.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importAddon(uri)
     }
@@ -48,6 +77,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refresh()
+        val filter = android.content.IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(addonReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(addonReceiver, filter)
         setContent {
             var showIntro by remember { mutableStateOf(true) }
             Box(Modifier.fillMaxSize()) {
@@ -55,12 +87,49 @@ class MainActivity : ComponentActivity() {
                     version, installed, overlayAllowed, notificationAllowed,
                     ::launchGame, ::openStore, ::pickAddon,
                     ::requestOverlayPermission, ::startOverlay, ::stopOverlay,
-                    ::openNotificationSettings
+                    ::openNotificationSettings, ::downloadF3Panel, ::downloadDeathCoords
                 )
                 if (showIntro) WinterIntro(onFinished = { showIntro = false })
             }
         }
     }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(addonReceiver) } catch (_: Exception) {}
+        super.onDestroy()
+    }
+
+    private fun downloadAddon(url: String, filename: String, title: String) {
+        if (!installed) {
+            Toast.makeText(this, "Сначала установи Minecraft Bedrock.", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            val request = DownloadManager.Request(Uri.parse(url))
+                .setTitle(title)
+                .setDescription("BL-Launcher скачивает Bedrock-аддон")
+                .setMimeType("application/octet-stream")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, filename)
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            activeDownloadId = manager.enqueue(request)
+            Toast.makeText(this, "Загрузка началась. После скачивания откроется Minecraft.", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не удалось начать загрузку аддона.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun downloadF3Panel() = downloadAddon(
+        "https://www.curseforge.com/api/v1/mods/1727796/files/9125648/download",
+        "PanelF3.mcaddon", "F3 Panel"
+    )
+
+    private fun downloadDeathCoords() = downloadAddon(
+        "https://www.curseforge.com/api/v1/mods/1506127/files/8857619/download",
+        "Death-Corpse-Coords.mcaddon", "Death Corpse & Coords"
+    )
 
     override fun onResume() {
         super.onResume()
@@ -168,7 +237,7 @@ private fun LauncherScreen(
     version: String?, installed: Boolean, overlayAllowed: Boolean, notificationAllowed: Boolean,
     onLaunch: () -> Unit, onInstall: () -> Unit, onImport: () -> Unit,
     onOverlayPermission: () -> Unit, onStartOverlay: () -> Unit, onStopOverlay: () -> Unit,
-    onNotificationSettings: () -> Unit
+    onNotificationSettings: () -> Unit, onDownloadHud: () -> Unit, onDownloadDeath: () -> Unit
 ) {
     val bg = Color(0xFF080A0D)
     val card = Color(0xFF171C23)
@@ -235,10 +304,16 @@ private fun LauncherScreen(
                     PanelCard {
                         Text("Библиотека дополнений", color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Text("Аддоны Bedrock скачиваются внутри BL и передаются в Minecraft для импорта. После импорта активируй набор в настройках своего мира.", color = muted, fontSize = 13.sp)
-                        Text("HUD / F3 PANEL", color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Координаты, биом, направление, скорость, здоровье мобов и мини-карта. Совместимость зависит от версии Minecraft.", color = muted, fontSize = 12.sp)
-                        OutlinedButton(onClick = onImport, enabled = installed, modifier = Modifier.fillMaxWidth()) { Text("ИМПОРТИРОВАТЬ ФАЙЛ С УСТРОЙСТВА", color = white) }
-                        Text("Встроенная загрузка из каталога ещё подключается. Не буду показывать кнопки, которые ничего не делают.", color = Color(0xFFFFC078), fontSize = 12.sp)
+                        Text("F3 PANEL  •  BEDROCK 26.50+", color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("HUD с координатами, биомом, направлением, скоростью, здоровьем мобов и мини-картой. Требует совместимую версию игры и включение в мире.", color = muted, fontSize = 12.sp)
+                        Button(onClick = onDownloadHud, enabled = installed, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) { Text("СКАЧАТЬ И ИМПОРТИРОВАТЬ F3 HUD") }
+                        HorizontalDivider(color = card2)
+                        Text("DEATH CORPSE & COORDS  •  1.21.40–26.40", color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Сохраняет вещи в могиле после смерти и показывает координаты смерти. Перед установкой проверь совместимость со своей версией.", color = muted, fontSize = 12.sp)
+                        Button(onClick = onDownloadDeath, enabled = installed, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) { Text("СКАЧАТЬ И ИМПОРТИРОВАТЬ") }
+                        OutlinedButton(onClick = onImport, enabled = installed, modifier = Modifier.fillMaxWidth()) { Text("ИМПОРТИРОВАТЬ СВОЙ ФАЙЛ", color = white) }
                     }
                 }
                 else -> {

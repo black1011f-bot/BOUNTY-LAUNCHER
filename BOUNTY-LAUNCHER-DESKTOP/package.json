@@ -1,0 +1,69 @@
+{
+  "name": "bounty-launcher-desktop",
+  "version": "2.0.0",
+  "private": true,
+  "description": "BOUNTY LAUNCHER — original desktop Minecraft launcher",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "build:assets": "node scripts/copy-assets.cjs",
+    "build:ui": "vite build",
+    "build:main": "esbuild src/main.js --bundle --platform=node --format=cjs --target=node22 --external:electron --outfile=dist/main.cjs && node scripts/copy-main-assets.cjs",
+    "build": "npm run build:assets && npm run build:ui && npm run build:main",
+    "dev": "npm run build:assets && concurrently \"vite --host 127.0.0.1 --port 4173\" \"wait-on http://127.0.0.1:4173 && electron .\"",
+    "dist:win": "npm run build && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@xmcl/core": "2.17.2",
+    "@xmcl/installer": "6.4.3",
+    "@xmcl/modrinth": "2.5.3",
+    "fflate": "0.8.2",
+    "skinview3d": "3.4.2"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.1",
+    "electron": "43.8.1",
+    "electron-builder": "26.15.3",
+    "esbuild": "0.28.1",
+    "vite": "7.3.2",
+    "wait-on": "9.0.3"
+  },
+  "build": {
+    "appId": "com.bountygaming.launcher",
+    "productName": "BOUNTY LAUNCHER",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../BountyLauncher/Resources/BOUNTY-LAUNCHER.ico",
+        "to": "BOUNTY-LAUNCHER.ico"
+      }
+    ],
+    "win": {
+      "icon": "../BountyLauncher/Resources/BOUNTY-LAUNCHER.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "BOUNTY-LAUNCHER-\${version}-Setup.\${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BOUNTY LAUNCHER"
+    }
+  }
+}

@@ -1,32 +1,25 @@
-# BL Client — Xelo codebase integration
+# BL Client
 
-This repository tracks the upstream Xelo Client source as a Git submodule at `third_party/Xelo-Client`.
+BL Client is being developed from the open-source Xelo Client Bedrock launcher codebase, with a separate BL identity and a monochrome interface.
 
+## Source and license
+
+The Xelo source is pinned as a Git submodule at `third_party/Xelo-Client`.
 - Upstream: https://github.com/Xelo-Client/Xelo-Client
-- Upstream branch: `master`
-- Upstream license: GNU GPL v3.0 (see `third_party/Xelo-Client/LICENSE` after cloning with submodules)
-- BL Client application identity and branding are maintained separately in this repository.
+- License: GNU GPL v3.0. Keep the upstream license and copyright notices, and provide corresponding source when distributing modified builds.
 
 ## Get the complete source
 
-Clone with submodules:
-
 ```bash
-git clone --recurse-submodules https://github.com/black1011f-bot/BOUNTY-LAUNCHER.git
+git clone --recurse-submodules -b bl-client-xelo-port https://github.com/black1011f-bot/BOUNTY-LAUNCHER.git
 cd BOUNTY-LAUNCHER
 git submodule update --init --recursive
 ```
 
-If you already cloned the repository:
+## Branding and build
 
-```bash
-git submodule update --init --recursive
-```
+The reproducible BL branding patch is `scripts/apply_bl_branding.py`. It changes the package ID to `com.bountygaming.blclient`, sets the visible app name/version, applies grayscale accents, removes upstream promotional prompts, and hides upstream social/donation buttons from the ordinary UI.
 
-## BL rebrand direction
+Build workflow: **Actions → Build BL Client (Xelo base)**. The workflow initializes nested native submodules, applies the BL patch, and runs the upstream Android build with Java 21 / SDK 36 / NDK 27.2.12479018.
 
-The BL Client UI is intended to use a black / white / graphite palette, rounded cards, readable typography, and BL branding. Remove upstream promotional links and third-party branding from ordinary app screens while retaining required copyright and GPL notices. Keep upstream attribution and license texts in the distributed source.
-
-## Android build notes
-
-The upstream Android project is in `third_party/Xelo-Client`. Its current build configuration targets Android SDK 36, Java/Kotlin 21, and ARM64 native libraries; it requires a compatible Android SDK/NDK and its Git submodules. The separate `BOUNTY-LAUNCHER-MOBILE` Compose companion is not the Xelo-based launcher and must not be presented as a completed Xelo port.
+The existing `BOUNTY-LAUNCHER-MOBILE` Compose companion is separate and is not the Xelo-based BL Client APK.

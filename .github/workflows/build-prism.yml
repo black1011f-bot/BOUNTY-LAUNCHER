@@ -67,6 +67,7 @@ jobs:
           Copy-Item 'bounty-overlay\PRISM-BASE.md' 'BOUNTY-CUSTOMIZATION\PRISM-BASE.md' -Force
           Copy-Item 'bounty-overlay\LICENSE' 'BOUNTY-CUSTOMIZATION\LICENSE' -Force
           Copy-Item 'bounty-overlay\branding' 'BOUNTY-CUSTOMIZATION\branding' -Recurse -Force
+          Copy-Item 'bounty-overlay\.github\workflows\build-prism.yml' 'BOUNTY-CUSTOMIZATION\build-prism.yml' -Force
 
       - name: Setup Prism build dependencies
         uses: ./.github/actions/setup-dependencies

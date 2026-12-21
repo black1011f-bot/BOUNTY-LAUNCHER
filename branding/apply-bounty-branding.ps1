@@ -1,0 +1,148 @@
+$ErrorActionPreference = 'Stop'
+
+function Write-Utf8([string]$Path, [string]$Content) {
+    $encoding = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, $Content, $encoding)
+}
+
+function Replace-Literal([string]$Path, [string]$Old, [string]$New, [string]$Label) {
+    $content = [System.IO.File]::ReadAllText($Path)
+    if ($content.Contains($New)) { return }
+    if (-not $content.Contains($Old)) {
+        throw "Expected source marker not found while applying $Label in $Path."
+    }
+    $content = $content.Replace($Old, $New)
+    Write-Utf8 $Path $content
+}
+
+function Replace-First([string]$Content, [string]$Old, [string]$New, [string]$Label) {
+    $index = $Content.IndexOf($Old, [System.StringComparison]::Ordinal)
+    if ($index -lt 0) { throw "Expected UI marker not found: $Label" }
+    return $Content.Substring(0, $index) + $New + $Content.Substring($index + $Old.Length)
+}
+
+$root = (Get-Location).Path
+$programInfo = Join-Path $root 'program_info'
+if (-not (Test-Path (Join-Path $root 'CMakeLists.txt'))) {
+    throw 'Run this script from the Prism Launcher source root.'
+}
+
+Replace-Literal (Join-Path $root 'CMakeLists.txt') 'set(Launcher_APP_BINARY_NAME "prismlauncher" CACHE STRING "Name of the Launcher binary")' 'set(Launcher_APP_BINARY_NAME "bountylauncher" CACHE STRING "Name of the Launcher binary")' 'executable branding'
+
+$programCmake = Join-Path $programInfo 'CMakeLists.txt'
+$replacements = @(
+    @{ Old = 'set(Launcher_CommonName "PrismLauncher")'; New = 'set(Launcher_CommonName "BountyLauncher")'; Label = 'application name' },
+    @{ Old = 'set(Launcher_DisplayName "Prism Launcher")'; New = 'set(Launcher_DisplayName "BOUNTY LAUNCHER")'; Label = 'display name' },
+    @{ Old = 'set(Launcher_AppID "org.prismlauncher.PrismLauncher")'; New = 'set(Launcher_AppID "com.bountygaming.BountyLauncher")'; Label = 'application id' },
+    @{ Old = 'set(Launcher_Domain "prismlauncher.org")'; New = 'set(Launcher_Domain "github.com/black1011f-bot/BOUNTY-LAUNCHER")'; Label = 'application domain' },
+    @{ Old = 'set(Launcher_Git "https://github.com/PrismLauncher/PrismLauncher")'; New = 'set(Launcher_Git "https://github.com/black1011f-bot/BOUNTY-LAUNCHER")'; Label = 'project link' },
+    @{ Old = 'set(Launcher_ENVName "PRISMLAUNCHER" PARENT_SCOPE)'; New = 'set(Launcher_ENVName "BOUNTYLAUNCHER" PARENT_SCOPE)'; Label = 'environment name' },
+    @{ Old = 'set(Launcher_Authors "MultiMC & Prism Launcher Contributors")'; New = 'set(Launcher_Authors "Bounty Gaming, Prism Launcher and MultiMC Contributors")'; Label = 'credits' }
+)
+foreach ($entry in $replacements) {
+    Replace-Literal $programCmake $entry.Old $entry.New $entry.Label
+}
+
+$sourceAppId = 'org.prismlauncher.PrismLauncher'
+$targetAppId = 'com.bountygaming.BountyLauncher'
+$copyMap = @(
+    @{ Source = "$sourceAppId.desktop.in"; Target = "$targetAppId.desktop.in" },
+    @{ Source = "$sourceAppId.metainfo.xml.in"; Target = "$targetAppId.metainfo.xml.in" },
+    @{ Source = "$sourceAppId.mime.xml"; Target = "$targetAppId.mime.xml" },
+    @{ Source = 'prismlauncher.rc.in'; Target = 'bountylauncher.rc.in' },
+    @{ Source = 'prismlauncher.qrc.in'; Target = 'bountylauncher.qrc.in' },
+    @{ Source = 'prismlauncher.manifest.in'; Target = 'bountylauncher.manifest.in' }
+)
+foreach ($pair in $copyMap) {
+    $source = Join-Path $programInfo $pair.Source
+    $target = Join-Path $programInfo $pair.Target
+    if (-not (Test-Path $source)) { throw "Required upstream branding template is missing: $source" }
+    if (-not (Test-Path $target)) { Copy-Item $source $target }
+}
+
+$logo = Join-Path $PSScriptRoot 'bounty-logo.svg'
+if (-not (Test-Path $logo)) { throw "Missing BOUNTY logo: $logo" }
+Copy-Item $logo (Join-Path $programInfo "$targetAppId.svg") -Force
+
+foreach ($name in @("$targetAppId.desktop.in", "$targetAppId.metainfo.xml.in", "$targetAppId.mime.xml")) {
+    $path = Join-Path $programInfo $name
+    $content = [System.IO.File]::ReadAllText($path)
+    $content = $content.Replace('Prism Launcher', 'BOUNTY LAUNCHER')
+    $content = $content.Replace('PrismLauncher', 'BountyLauncher')
+    $content = $content.Replace($sourceAppId, $targetAppId)
+    Write-Utf8 $path $content
+}
+
+$mainWindowPath = Join-Path $root 'launcher/ui/MainWindow.cpp'
+$mainWindow = [System.IO.File]::ReadAllText($mainWindowPath)
+if (-not $mainWindow.Contains('// BOUNTY_STYLE_BEGIN')) {
+$qss = @'
+/* BOUNTY LAUNCHER — modified 2026-12-21 */
+QWidget { color: #F2F2F2; font-family: "Segoe UI"; font-size: 10pt; background-color: #111111; }
+QMainWindow, QDialog { background-color: #0B0B0B; }
+QLabel { color: #F2F2F2; background: transparent; }
+QToolBar { background: #151515; border: 0; spacing: 8px; padding: 8px; }
+QMenuBar { background: #151515; color: #F2F2F2; spacing: 6px; padding: 4px; }
+QMenuBar::item { padding: 7px 10px; border-radius: 6px; background: transparent; }
+QMenuBar::item:selected { background: #333333; }
+QMenu { background: #1B1B1B; color: #F2F2F2; border: 1px solid #444444; padding: 5px; }
+QMenu::item { padding: 8px 18px; border-radius: 6px; }
+QMenu::item:selected { background: #383838; color: #FFFFFF; }
+QPushButton, QToolButton { background: #242424; color: #FFFFFF; border: 1px solid #444444; border-radius: 10px; padding: 8px 13px; }
+QToolButton { padding: 7px; }
+QPushButton:hover, QToolButton:hover { background: #343434; border-color: #777777; }
+QPushButton:pressed, QToolButton:pressed { background: #F0F0F0; color: #101010; }
+QPushButton:disabled, QToolButton:disabled { background: #191919; color: #777777; border-color: #2A2A2A; }
+QPushButton:default { background: #EEEEEE; color: #101010; border-color: #EEEEEE; font-weight: 600; }
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QTimeEdit, QTextEdit, QPlainTextEdit { background: #191919; color: #F5F5F5; border: 1px solid #444444; border-radius: 8px; padding: 7px 9px; selection-background-color: #EEEEEE; selection-color: #101010; }
+QComboBox::drop-down { border: 0; width: 25px; }
+QComboBox QAbstractItemView { background: #1B1B1B; color: #FFFFFF; border: 1px solid #444444; selection-background-color: #3A3A3A; }
+QListView, QTreeView, QTableView, QListWidget, QTreeWidget, QTableWidget { background: #121212; color: #F2F2F2; alternate-background-color: #1B1B1B; border: 1px solid #333333; border-radius: 8px; gridline-color: #333333; }
+QAbstractItemView::item { padding: 6px; }
+QAbstractItemView::item:selected { background: #363636; color: #FFFFFF; border-radius: 5px; }
+QHeaderView::section { background: #202020; color: #F2F2F2; border: 0; border-bottom: 1px solid #444444; padding: 7px; }
+QGroupBox { background: #141414; border: 1px solid #373737; border-radius: 10px; margin-top: 12px; padding: 8px; }
+QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; color: #FFFFFF; }
+QProgressBar { background: #1A1A1A; color: #FFFFFF; border: 1px solid #454545; border-radius: 8px; min-height: 16px; text-align: center; }
+QProgressBar::chunk { background: #EDEDED; border-radius: 7px; }
+QTabWidget::pane { border: 1px solid #393939; border-radius: 8px; }
+QTabBar::tab { background: #191919; color: #D8D8D8; border: 1px solid #393939; padding: 8px 14px; border-top-left-radius: 8px; border-top-right-radius: 8px; }
+QTabBar::tab:selected { background: #333333; color: #FFFFFF; }
+QStatusBar { background: #151515; color: #D8D8D8; border-top: 1px solid #333333; }
+QToolTip { background: #242424; color: #FFFFFF; border: 1px solid #666666; padding: 5px; border-radius: 5px; }
+QScrollBar:vertical { background: #111111; width: 12px; margin: 2px; }
+QScrollBar::handle:vertical { background: #555555; border-radius: 5px; min-height: 26px; }
+QScrollBar::handle:vertical:hover { background: #777777; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:horizontal { background: #111111; height: 12px; margin: 2px; }
+QScrollBar::handle:horizontal { background: #555555; border-radius: 5px; min-width: 26px; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+'@
+    $insertion = @'
+    ui->setupUi(this);
+
+    // BOUNTY_STYLE_BEGIN — custom dark monochrome interface (2026-12-21).
+    qApp->setStyleSheet(qApp->styleSheet() + QString::fromUtf8(R"BOUNTYQSS(
+'@ + $qss + @'
+)BOUNTYQSS"));
+    // BOUNTY_STYLE_END
+'@
+    if (-not $mainWindow.Contains('    ui->setupUi(this);')) { throw 'MainWindow setup anchor changed upstream.' }
+    $mainWindow = $mainWindow.Replace('    ui->setupUi(this);', $insertion.TrimEnd())
+    Write-Utf8 $mainWindowPath $mainWindow
+}
+
+$mainUiPath = Join-Path $root 'launcher/ui/MainWindow.ui'
+$mainUi = [System.IO.File]::ReadAllText($mainUiPath)
+$mainUi = Replace-First $mainUi '<width>800</width>' '<width>1280</width>' 'main window width'
+$mainUi = Replace-First $mainUi '<height>600</height>' '<height>720</height>' 'main window height'
+Write-Utf8 $mainUiPath $mainUi
+
+$skinUiPath = Join-Path $root 'launcher/ui/dialogs/skins/SkinManageDialog.ui'
+Replace-Literal $skinUiPath 'stretch="3,8"' 'stretch="5,8"' 'wider 3D skin preview'
+Replace-Literal $skinUiPath 'stretch="2,1,3"' 'stretch="7,1,1"' 'taller 3D skin preview'
+
+$progressHeader = Join-Path $root 'launcher/ui/dialogs/ProgressDialog.h'
+Replace-Literal $progressHeader 'showSkipButton(const QString& label = tr("Abort"));' 'showSkipButton(const QString& label = tr("Cancel"));' 'clear download cancel label'
+
+Write-Host 'BOUNTY branding and UI patch applied successfully.'

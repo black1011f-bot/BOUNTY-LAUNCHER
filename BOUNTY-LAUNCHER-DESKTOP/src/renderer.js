@@ -14,6 +14,8 @@ const state = {
   selectedInstanceId: "",
   tasks: [],
   projectType: "mod",
+  catalogSource: "modrinth",
+  catalogSources: { curseForgeConfigured: false },
   versionFilter: "all",
   versionSort: "newest",
   hardware: {},
@@ -508,7 +510,7 @@ function renderCatalog(results = state.projects) {
       '<div class="project-title-copy"><strong>' + escapeHtml(project.title) + '</strong><span>' + escapeHtml(project.author || "Автор неизвестен") + '</span></div></div>' +
       '<p>' + escapeHtml(project.description || "Нет описания.") + '</p>' +
       '<div class="project-card-meta"><span>' + formatNumber(project.downloads) + ' загрузок</span><span>' + escapeHtml((project.categories || []).slice(0, 2).join(" · ")) + '</span></div>' +
-      '<button class="project-install-button" data-install-project="' + escapeHtml(project.id) + '" data-project-type="' + escapeHtml(project.projectType || state.projectType) + '">' +
+      '<button class="project-install-button" data-install-project="' + escapeHtml(project.id) + '" data-project-type="' + escapeHtml(project.projectType || state.projectType) + '" data-project-source="' + escapeHtml(project.source || state.catalogSource) + '">' +
       (state.projectType === "modpack" ? "Скачать сборку" : "Установить") + '</button></article>';
   }).join("");
   for (const img of container.querySelectorAll("img.project-icon")) {
@@ -610,7 +612,7 @@ function setTask(task) {
       const pending = state.pendingProject;
       if (pending && pending.instanceId === task.result.instanceId) {
         state.pendingProject = null;
-        installProject(pending.projectId, pending.projectType);
+        installProject(pending.projectId, pending.projectType, pending.source);
       }
     });
     if (task.title === "Установка Minecraft") {
@@ -747,25 +749,41 @@ async function selectInstance(instanceId) {
   renderInstanceContext();
 }
 
+function updateCatalogSourceStatus() {
+  const status = $("#catalog-source-status");
+  if (!status) return;
+  status.textContent = state.catalogSource === "curseforge"
+    ? (state.catalogSources.curseForgeConfigured
+      ? "CurseForge подключён. Выдача учитывает выбранную версию Minecraft."
+      : "Для CurseForge нужен API-ключ: добавь его в Настройки → CurseForge.")
+    : "Modrinth · поиск модов, шейдеров, ресурспаков и сборок.";
+}
+
 async function searchCatalog() {
   const query = $("#catalog-search").value.trim();
   const instance = selectedInstance();
   const container = $("#catalog-grid");
+  updateCatalogSourceStatus();
   container.innerHTML = '<div class="empty-state loading-state"><div class="loader-spinner"></div><strong>Ищем дополнения</strong><span>Получаем результаты каталога.</span></div>';
   try {
     const searchResult = await api.searchProjects({
       query,
       projectType: state.projectType,
       instanceId: instance?.id || "",
+      source: state.catalogSource,
     });
     state.projects = Array.isArray(searchResult) ? searchResult : Array.isArray(searchResult?.projects) ? searchResult.projects : [];
     renderCatalog();
   } catch (error) {
-    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">!</div><strong>Каталог недоступен</strong><span>' + escapeHtml(error.message || "Проверь подключение к интернету.") + '</span></div>';
+    const openSettings = state.catalogSource === "curseforge" && !state.catalogSources.curseForgeConfigured
+      ? '<button class="secondary-button" data-page="settings">Открыть настройки</button>'
+      : "";
+    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">!</div><strong>Каталог недоступен</strong><span>' +
+      escapeHtml(error.message || "Проверь подключение к интернету.") + '</span>' + openSettings + '</div>';
   }
 }
 
-async function installProject(projectId, projectType) {
+async function installProject(projectId, projectType, source = state.catalogSource) {
   let instance = selectedInstance();
   if (projectType !== "modpack") {
     try {
@@ -781,7 +799,7 @@ async function installProject(projectId, projectType) {
         await selectInstance(instance.id);
       }
       if (!isInstalled(instance)) {
-        state.pendingProject = { projectId, projectType, instanceId: instance.id };
+        state.pendingProject = { projectId, projectType, instanceId: instance.id, source };
         await startInstall(instance);
         showToast("Сначала устанавливаем Minecraft. Дополнение загрузится автоматически.");
         return;
@@ -796,6 +814,7 @@ async function installProject(projectId, projectType) {
       projectId,
       projectType,
       instanceId: instance?.id || "",
+      source,
     });
     navigate("downloads");
     showToast(projectType === "modpack" ? "Установка сборки началась." : "Загрузка дополнения началась.");
@@ -805,7 +824,33 @@ async function installProject(projectId, projectType) {
   }
 }
 
-function updateSettingsFields() {
+function updateSettingsFields() {function updateCurseForgeKeyStatus() {
+  const status = $("#curseforge-key-status");
+  if (!status) return;
+  status.textContent = state.catalogSources.curseForgeConfigured
+    ? "API-ключ сохранён в зашифрованном хранилище Windows."
+    : "API-ключ не добавлен. Без него CurseForge не выдаёт каталог и ссылки на файлы.";
+}
+
+async function saveCurseForgeKey(remove = false) {
+  const input = $("#curseforge-api-key");
+  const button = remove ? $("#curseforge-key-remove-btn") : $("#curseforge-key-save-btn");
+  if (button) button.disabled = true;
+  try {
+    const result = await api.saveCurseForgeApiKey(remove ? "" : input.value.trim());
+    state.catalogSources.curseForgeConfigured = !!result?.configured;
+    input.value = "";
+    updateCurseForgeKeyStatus();
+    showToast(result?.configured ? "API-ключ CurseForge проверен и сохранён." : "API-ключ CurseForge удалён.");
+    if (state.catalogSource === "curseforge" && result?.configured) searchCatalog();
+  } catch (error) {
+    showToast(error.message || "Не удалось сохранить API-ключ CurseForge.", "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+
   const settings = state.settings;
   $("#settings-nickname").value = settings.nickname || "Player";
   $("#ram-slider").max = String(state.maxRamMb || 4096);
@@ -818,6 +863,7 @@ function updateSettingsFields() {
     : "Не удалось определить объём ОЗУ. Для Windows оставлен безопасный резерв; проверь значение вручную.";
   $("#java-path-input").value = settings.javaPath || "";
   $("#instances-path-label").textContent = settings.instancesRoot || "";
+  updateCurseForgeKeyStatus();
   $("#snow-toggle").checked = settings.snowEnabled !== false;
   $("#motion-toggle").checked = settings.motionEnabled !== false;
   $("#sound-toggle").checked = settings.soundsEnabled !== false;
@@ -1201,6 +1247,8 @@ async function refreshBootstrap(showMessage = true) {
     const data = await api.bootstrap();
     state.settings = data.settings || {};
     state.hardware = data.hardware && typeof data.hardware === "object" ? data.hardware : {};
+    state.catalogSources = data.catalogSources && typeof data.catalogSources === "object" ? data.catalogSources : { curseForgeConfigured: false };
+    updateCatalogSourceStatus();
     const hardwareNote = $("#version-hardware-note");
     if (hardwareNote) {
       const ram = (Number(state.hardware.ramMb || data.memory?.totalMb || 0) / 1024).toFixed(1).replace(".", ",");
@@ -1265,7 +1313,7 @@ function attachEvents() {
     }
 
     const projectButton = event.target.closest("[data-install-project]");
-    if (projectButton) installProject(projectButton.dataset.installProject, projectButton.dataset.projectType);
+    if (projectButton) installProject(projectButton.dataset.installProject, projectButton.dataset.projectType, projectButton.dataset.projectSource || "modrinth");
 
     const cancelButton = event.target.closest("[data-cancel-task]");
     if (cancelButton) api.cancelTask(cancelButton.dataset.cancelTask).then(() => showToast("Останавливаем загрузку…"));
@@ -1324,6 +1372,13 @@ function attachEvents() {
   $("#catalog-search").addEventListener("keydown", (event) => {
     if (event.key === "Enter") searchCatalog();
   });
+  $("#catalog-source-tabs").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-source]");
+    if (!button) return;
+    state.catalogSource = button.dataset.source === "curseforge" ? "curseforge" : "modrinth";
+    for (const item of $$("#catalog-source-tabs button")) item.classList.toggle("selected", item === button);
+    searchCatalog();
+  });
   $("#catalog-type-tabs").addEventListener("click", (event) => {
     const button = event.target.closest("[data-type]");
     if (!button) return;
@@ -1351,6 +1406,9 @@ function attachEvents() {
   $("#edit-profile-btn").addEventListener("click", () => navigate("settings"));
   $("#ram-slider").addEventListener("input", updateRamLabel);
   $("#save-settings-btn").addEventListener("click", saveSettings);
+  $("#curseforge-key-save-btn").addEventListener("click", () => saveCurseForgeKey(false));
+  $("#curseforge-key-remove-btn").addEventListener("click", () => saveCurseForgeKey(true));
+  $("#curseforge-key-help-btn").addEventListener("click", () => api.openCurseForgeConsole());
   $("#overlay-hotkey-capture").addEventListener("click", startOverlayHotkeyCapture);
   window.addEventListener("keydown", captureOverlayHotkeyKey, true);
   window.addEventListener("blur", cancelOverlayHotkeyCapture);

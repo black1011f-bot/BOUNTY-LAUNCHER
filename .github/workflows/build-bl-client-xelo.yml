@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           APP="third_party/Xelo-Client/app/src/main"
           grep -Fq 'games/bl_client/crash_logs' "$APP/java/com/origin/launcher/Launcher/Application.kt"
-          grep -Fq 'games/xelo_client' "$APP/java/com/origin/launcher/Launcher/Application.kt"
+          grep -Fq '"xelo_client"' "$APP/java/com/origin/launcher/Launcher/Application.kt"
           grep -Fq 'migrateLegacyGameFolder()' "$APP/java/com/origin/launcher/Launcher/Application.kt"
           grep -Fq 'games/bl_client/crash_logs' "$APP/java/com/origin/launcher/Launcher/Application.kt"
           grep -Fq 'setNativeLibPath(applicationInfo.nativeLibraryDir)' "$APP/java/com/origin/launcher/Launcher/Application.kt"

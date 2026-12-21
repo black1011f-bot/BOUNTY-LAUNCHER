@@ -225,7 +225,7 @@ replace(
 create_instance = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CreateInstanceScreen.kt"
 replace(
     create_instance,
-    '    CiLoader(StarlingEngine.LOADER_ID, StarlingEngine.DISPLAY_NAME, Icons.Outlined.ViewInAr),\\n',
+    '    CiLoader(StarlingEngine.LOADER_ID, StarlingEngine.DISPLAY_NAME, Icons.Outlined.ViewInAr),\n',
     '',
     "Minecraft Java-only loader picker"
 )

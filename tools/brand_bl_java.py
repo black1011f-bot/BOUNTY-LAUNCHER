@@ -1139,7 +1139,7 @@ helper_import = "import com.israadev.nuxlauncher.core.resourcepack.BLRequiredRes
 if helper_import not in dashboard_text:
     dashboard_text = dashboard_text.replace(
         "package com.israadev.nuxlauncher.ui.screens",
-        "package com.israadev.nuxlauncher.ui.screens\\n\\n" + helper_import,
+        "package com.israadev.nuxlauncher.ui.screens\n\n" + helper_import,
         1
     )
 old_signature = "    fun startInstance(inst: Instance) {"

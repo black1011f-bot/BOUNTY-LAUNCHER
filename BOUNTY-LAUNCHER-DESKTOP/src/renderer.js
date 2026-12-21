@@ -134,11 +134,6 @@ function renderHome() {
   const settings = state.settings;
   $("#sidebar-nickname").textContent = settings.nickname || "Player";
   $("#skin-name").textContent = settings.nickname || "Player";
-  const avatar = $("#profile-steve-avatar");
-  if (avatar && avatar.dataset.userAvatar !== (settings.nickname || "Steve")) {
-    avatar.src = "https://mc-heads.net/avatar/Steve/64";
-    avatar.dataset.userAvatar = settings.nickname || "Steve";
-  }
   $("#home-latest-version").textContent = state.latest || "—";
   $("#home-ram-value").textContent = Math.round((settings.ramMb || 4096) / 1024) + " ГБ";
   $("#home-ram-bar").style.width = Math.min(100, ((settings.ramMb || 4096) / 16384) * 100) + "%";
@@ -200,8 +195,15 @@ function renderInstances() {
     $("#empty-create-btn")?.addEventListener("click", openCreateModal);
     return;
   }
-  const gameImage = "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-US-Bundle-Screenshot-2.png?v=1737055163597";
-  container.innerHTML = visible.map((instance) => {
+  const gameArt = [
+    "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-US-Bundle-Screenshot-2.png?v=1737055163597",
+    "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-Gallery_OV_2_16x9.jpg?v=1733855399835",
+    "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-Gallery_OV_6_16x9.jpg?v=1733855400702",
+    "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-Gallery_OV_1_16x9.jpg?v=1733855399540",
+    "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-Gallery_OV_5_16x9.jpg?v=1733855400529",
+  ];
+  container.innerHTML = visible.map((instance, index) => {
+    const gameImage = gameArt[index % gameArt.length];
     const active = instance.id === state.selectedInstanceId;
     const installed = isInstalled(instance);
     return '<article class="instance-card ' + (active ? "active-instance" : "") + '">' +
@@ -307,13 +309,19 @@ function renderDownloads() {
       : "";
     const total = Math.max(0, Number(task.totalBytes) || 0);
     const downloaded = Math.max(0, Number(task.downloadedBytes) || 0);
-    const percent = task.status === "completed" ? 100 : total > 0 ? Math.max(0, Math.min(100, downloaded / total * 100)) : Math.max(0, Math.min(100, Number(task.progress || 0)));
-    const detail = task.status === "completed" ? "Загрузка завершена" : total > 0 ? formatBytes(downloaded) + " из " + formatBytes(total) : (task.detail || "");
+    const hasByteTotal = total > 0;
+    const percent = task.status === "completed" ? 100 : hasByteTotal ? Math.max(0, Math.min(100, downloaded / total * 100)) : 0;
+    const detail = task.status === "completed"
+      ? "Загрузка завершена"
+      : hasByteTotal
+        ? formatBytes(downloaded) + " из " + formatBytes(total)
+        : (task.detail || "Подготовка загрузки…");
+    const percentLabel = task.status === "completed" ? "100%" : hasByteTotal ? Math.round(percent) + "%" : "—";
     return '<article class="download-row" data-task-id="' + escapeHtml(task.id) + '"><div class="download-main">' +
       '<div class="download-title-row"><strong>' + escapeHtml(task.title) + '</strong><span class="download-status ' + escapeHtml(task.status) + '">' + status + '</span></div>' +
       '<span class="download-detail" data-download-detail>' + escapeHtml(detail) + '</span>' +
       '<div class="download-progress"><span data-download-bar style="width:' + percent + '%"></span></div></div>' +
-      '<div class="download-percent" data-download-percent>' + Math.round(percent) + '%</div><div class="download-actions">' + cancel + resume + '</div></article>';
+      '<div class="download-percent" data-download-percent>' + percentLabel + '</div><div class="download-actions">' + cancel + resume + '</div></article>';
   }).join("");
 }
 
@@ -332,11 +340,17 @@ function setTask(task) {
       const current = state.tasks.find((item) => item.id === task.id) || task;
       const total = Math.max(0, Number(current.totalBytes) || 0);
       const downloaded = Math.max(0, Number(current.downloadedBytes) || 0);
-      const percent = current.status === "completed" ? 100 : total > 0 ? Math.max(0, Math.min(100, downloaded / total * 100)) : Math.max(0, Math.min(100, Number(current.progress || 0)));
-      const detail = current.status === "completed" ? "Загрузка завершена" : total > 0 ? formatBytes(downloaded) + " из " + formatBytes(total) : (current.detail || "");
+      const hasByteTotal = total > 0;
+      const percent = current.status === "completed" ? 100 : hasByteTotal ? Math.max(0, Math.min(100, downloaded / total * 100)) : 0;
+      const detail = current.status === "completed"
+        ? "Загрузка завершена"
+        : hasByteTotal
+          ? formatBytes(downloaded) + " из " + formatBytes(total)
+          : (current.detail || "Подготовка загрузки…");
       row.querySelector("[data-download-detail]").textContent = detail;
       row.querySelector("[data-download-bar]").style.width = percent + "%";
-      row.querySelector("[data-download-percent]").textContent = Math.round(percent) + "%";
+      row.querySelector("[data-download-percent]").textContent =
+        current.status === "completed" ? "100%" : hasByteTotal ? Math.round(percent) + "%" : "—";
     }
   }
 
@@ -1067,10 +1081,14 @@ function positionTour() {
   spotlight.style.left = Math.max(8, rect.left - 7) + "px";
   spotlight.style.width = Math.max(42, rect.width + 14) + "px";
   spotlight.style.height = Math.max(32, rect.height + 14) + "px";
-  const cardWidth = Math.min(360, window.innerWidth - 32);
+  const cardWidth = Math.min(420, window.innerWidth - 32);
   card.style.width = cardWidth + "px";
+  card.style.maxHeight = Math.max(160, window.innerHeight - 32) + "px";
   card.style.left = Math.min(Math.max(16, rect.left), window.innerWidth - cardWidth - 16) + "px";
-  card.style.top = rect.bottom + 225 < window.innerHeight ? (rect.bottom + 16) + "px" : Math.max(16, rect.top - 235) + "px";
+  const cardHeight = Math.min(card.scrollHeight || 190, window.innerHeight - 32);
+  const below = rect.bottom + 16 + cardHeight <= window.innerHeight - 16;
+  const suggestedTop = below ? rect.bottom + 16 : rect.top - cardHeight - 16;
+  card.style.top = Math.max(16, Math.min(window.innerHeight - cardHeight - 16, suggestedTop)) + "px";
   $("#tour-step-number").textContent = "ШАГ " + (state.tourIndex + 1) + " ИЗ " + tourSteps.length;
   $("#tour-title").textContent = step.title;
   $("#tour-copy").textContent = step.text;
@@ -1082,7 +1100,9 @@ function startTour(index = 0, fromHelp = false) {
   state.tourIndex = Math.max(0, Math.min(tourSteps.length - 1, index));
   navigate(tourSteps[state.tourIndex].page);
   $("#tour-overlay").hidden = false;
-  requestAnimationFrame(positionTour);
+  const target = $(tourSteps[state.tourIndex].target);
+  target?.scrollIntoView?.({ block: "center", behavior: "auto" });
+  requestAnimationFrame(() => requestAnimationFrame(positionTour));
   window.addEventListener("resize", positionTour);
 }
 
@@ -1092,7 +1112,9 @@ function moveTour(direction) {
   if (next >= tourSteps.length) return closeTour();
   state.tourIndex = next;
   navigate(tourSteps[next].page);
-  requestAnimationFrame(positionTour);
+  const target = $(tourSteps[next].target);
+  target?.scrollIntoView?.({ block: "center", behavior: "auto" });
+  requestAnimationFrame(() => requestAnimationFrame(positionTour));
 }
 
 function closeTour() {

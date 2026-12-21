@@ -22,12 +22,11 @@ const installerApi = {
 };
 const {
   getVersionList,
-  installMinecraft,
-  completeInstallation,
+  install,
+  installDependencies,
   installFabric,
   getLoaderArtifactListFor,
   fetchJavaRuntimeManifest,
-  installJavaRuntime,
 } = installerApi;
 import { ModrinthV2Client } from "@xmcl/modrinth";
 import { unzipSync } from "fflate";
@@ -180,10 +179,12 @@ async function installBaseMinecraft(instance, minecraftVersion, signal, taskId) 
 
   updateTask(taskId, 5, "Получаем описание Minecraft " + minecraftVersion);
   await fs.mkdir(instance.path, { recursive: true });
-  const resolved = await installMinecraft(
-    { id: entry.id, url: entry.url },
+  updateTask(taskId, 8, "Загружаем Minecraft " + minecraftVersion);
+  // install() downloads version metadata, client jar, libraries and assets.
+  const resolved = await install(
+    entry,
     instance.path,
-    { signal, tracker: makeInstallTracker(taskId, "Загружаем Minecraft", 8, 24) },
+    { signal, tracker: makeInstallTracker(taskId, "Устанавливаем Minecraft", 8, 84) },
   );
   return resolved;
 }
@@ -220,11 +221,13 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
     throw new Error("В этой сборке пока доступны Vanilla и Fabric.");
   }
 
-  updateTask(taskId, 54, "Устанавливаем библиотеки и игровые ресурсы");
-  await completeInstallation(resolved, {
-    signal,
-    tracker: makeInstallTracker(taskId, "Проверяем и загружаем игровые файлы", 56, 38),
-  });
+  if (loader === "fabric") {
+    updateTask(taskId, 58, "Устанавливаем библиотеки Fabric и игровые ресурсы");
+    await installDependencies(resolved, {
+      signal,
+      tracker: makeInstallTracker(taskId, "Загружаем зависимости Fabric", 60, 34),
+    });
+  }
 
   signal.throwIfAborted();
   const latestInstances = await readInstances();
@@ -271,6 +274,113 @@ function findSystemJava() {
   return "";
 }
 
+async function installRuntimeManifest(manifest, destination, signal, taskId, major) {
+  const root = path.resolve(destination);
+  const files = Object.entries(manifest?.files || {});
+  const resolveEntry = (relative) => {
+    const target = path.resolve(root, String(relative).replaceAll("/", path.sep));
+    if (target !== root && !target.startsWith(root + path.sep)) {
+      throw new Error("Манифест Java содержит недопустимый путь.");
+    }
+    return target;
+  };
+
+  await fs.mkdir(root, { recursive: true });
+  for (const [relative, entry] of files) {
+    signal.throwIfAborted();
+    if (entry?.type === "directory") {
+      await fs.mkdir(resolveEntry(relative), { recursive: true });
+    }
+  }
+
+  const fileEntries = files.filter(([, entry]) => entry?.type === "file");
+  let nextIndex = 0;
+  let completed = 0;
+  let failure = null;
+  const worker = async () => {
+    while (!failure && !signal.aborted) {
+      const index = nextIndex++;
+      if (index >= fileEntries.length) return;
+      const [relative, entry] = fileEntries[index];
+      const target = resolveEntry(relative);
+      const raw = entry.downloads?.raw;
+      if (!raw?.url) throw new Error("В манифесте Java отсутствует ссылка: " + relative);
+      const expectedSize = Number(raw.size || 0);
+      const expectedSha1 = String(raw.sha1 || "").toLowerCase();
+      await fs.mkdir(path.dirname(target), { recursive: true });
+
+      let valid = false;
+      try {
+        const stat = await fs.stat(target);
+        valid = stat.isFile() && (!expectedSize || stat.size === expectedSize);
+        if (valid && expectedSha1) {
+          const existing = await fs.readFile(target);
+          valid = createHash("sha1").update(existing).digest("hex").toLowerCase() === expectedSha1;
+        }
+      } catch {
+        valid = false;
+      }
+
+      if (!valid) {
+        const temporary = target + ".bounty-download-" + randomUUID();
+        try {
+          const result = await downloadWithProgress(
+            raw.url,
+            temporary,
+            signal,
+            taskId,
+            "Загружаем Java " + major,
+            true,
+          );
+          if (expectedSize && result.size !== expectedSize) {
+            throw new Error("Размер файла Java не совпадает с манифестом: " + relative);
+          }
+          if (expectedSha1 && result.sha1.toLowerCase() !== expectedSha1) {
+            throw new Error("Проверка Java SHA-1 не пройдена: " + relative);
+          }
+          await fs.rename(temporary, target);
+        } catch (error) {
+          await fs.rm(temporary, { force: true }).catch(() => undefined);
+          throw error;
+        }
+      }
+
+      completed += 1;
+      updateTask(
+        taskId,
+        80 + (completed / Math.max(1, fileEntries.length)) * 14,
+        "Java " + major + " · " + completed + " / " + fileEntries.length + " файлов",
+      );
+    }
+    if (signal.aborted) signal.throwIfAborted();
+  };
+
+  const workers = Array.from({ length: Math.min(6, Math.max(1, fileEntries.length)) }, () =>
+    worker().catch((error) => { failure ||= error; })
+  );
+  await Promise.all(workers);
+  if (failure) throw failure;
+
+  // Mojang manifests can contain file links. Copy their targets as a safe
+  // fallback on Windows where creating symbolic links may require elevation.
+  for (const [relative, entry] of files) {
+    if (entry?.type !== "link" || !entry.target) continue;
+    signal.throwIfAborted();
+    const target = resolveEntry(relative);
+    const source = resolveEntry(path.posix.join(path.posix.dirname(relative), entry.target));
+    try {
+      await fs.access(target);
+    } catch {
+      try {
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.copyFile(source, target);
+      } catch {
+        // Some optional links are not needed by the selected Java executable.
+      }
+    }
+  }
+}
+
 async function ensureJava(resolved, signal, taskId) {
   const settings = await getSettings();
   if (settings.javaPath && existsSync(settings.javaPath)) return settings.javaPath;
@@ -306,12 +416,7 @@ async function ensureJava(resolved, signal, taskId) {
     target: runtimeTarget,
     signal,
   });
-  await installJavaRuntime({
-    manifest: runtimeManifest,
-    destination,
-    signal,
-    tracker: makeInstallTracker(taskId, "Загружаем Java " + major, 80, 14),
-  });
+  await installRuntimeManifest(runtimeManifest, destination, signal, taskId, major);
 
   const relativeExecutable = Object.entries(runtimeManifest.files || {}).find(([file, info]) =>
     info?.type === "file" && /(^|\/)bin\/javaw?\.exe$/i.test(file)

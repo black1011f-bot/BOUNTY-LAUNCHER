@@ -3,6 +3,8 @@
 from pathlib import Path
 import shutil
 import re
+import base64
+import hashlib
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -1107,3 +1109,72 @@ for old, new in (
 game_menu.write_text(game_menu_text, encoding="utf-8")
 
 print("BL-Client 0.7.0 portrait mobile shell, versions screen and Russian in-game menu applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client required monochrome texture pack: bundle, verify, repair and force-enable.
+# ---------------------------------------------------------------------------
+pack_source = ROOT / "BL-CLIENT-ANDROID/assets/BL-Client-Required-Pack.zip.b64"
+pack_encoded = pack_source.read_text(encoding="ascii").strip()
+pack_bytes = base64.b64decode(pack_encoded, validate=True)
+pack_sha256 = hashlib.sha256(pack_bytes).hexdigest()
+if pack_sha256 != "dd805a900a60623ae920be0014bb6b4b85ccaaa0c6e3184e4bec22af93ea4080":
+    raise SystemExit(f"BL-Client required pack checksum mismatch: {pack_sha256}")
+pack_asset_dir = APP / "src/main/assets"
+pack_asset_dir.mkdir(parents=True, exist_ok=True)
+(APP / "src/main/assets/bl_required_pack.zip").write_bytes(pack_bytes)
+
+# Compile the repair/activation manager into the actual Android app.
+pack_manager_source = ROOT / "BL-CLIENT-ANDROID/BLRequiredResourcePack.kt"
+if not pack_manager_source.is_file():
+    raise SystemExit("BL-Client required resource pack manager source is missing.")
+pack_manager_target = APP / "src/main/java/com/israadev/nuxlauncher/core/resourcepack"
+pack_manager_target.mkdir(parents=True, exist_ok=True)
+shutil.copy2(pack_manager_source, pack_manager_target / "BLRequiredResourcePack.kt")
+
+# Gate every Java game start on an integrity-checked and enabled copy of the pack.
+dashboard = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
+dashboard_text = dashboard.read_text(encoding="utf-8")
+helper_import = "import com.israadev.nuxlauncher.core.resourcepack.BLRequiredResourcePack"
+if helper_import not in dashboard_text:
+    dashboard_text = dashboard_text.replace(
+        "package com.israadev.nuxlauncher.ui.screens",
+        "package com.israadev.nuxlauncher.ui.screens\\n\\n" + helper_import,
+        1
+    )
+old_signature = "    fun startInstance(inst: Instance) {"
+new_signature = "    fun startInstance(inst: Instance, requiredPackVerified: Boolean = false) {"
+if old_signature not in dashboard_text:
+    raise SystemExit("BL-Client Java game start anchor not found")
+dashboard_text = dashboard_text.replace(old_signature, new_signature, 1)
+pack_gate_anchor = "        val isFullyDownloaded = inst.isDownloaded && InstanceManager.isInstanceDownloaded(context, inst)"
+pack_gate = """        if (!requiredPackVerified) {
+            val appContext = context.applicationContext
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    BLRequiredResourcePack.ensureInstalled(
+                        appContext,
+                        InstanceManager.getInstanceGameDir(appContext, inst)
+                    )
+                }
+                if (result.isSuccess) {
+                    startInstance(inst, requiredPackVerified = true)
+                } else {
+                    Toast.makeText(
+                        appContext,
+                        "Minecraft не запущен: обязательный набор текстур не готов. " +
+                            (result.exceptionOrNull()?.localizedMessage ?: "Проверка не пройдена."),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            return
+        }
+
+"""
+if dashboard_text.count(pack_gate_anchor) != 1:
+    raise SystemExit("BL-Client required pack launch gate insertion point not unique")
+dashboard_text = dashboard_text.replace(pack_gate_anchor, pack_gate + pack_gate_anchor, 1)
+dashboard.write_text(dashboard_text, encoding="utf-8")
+
+print("BL-Client required monochrome resource pack bundled and launch-gated with SHA-256 verification.")

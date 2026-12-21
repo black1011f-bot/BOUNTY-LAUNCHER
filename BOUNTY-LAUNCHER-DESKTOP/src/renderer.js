@@ -690,17 +690,17 @@ async function playOrInstall() {
   }
 }
 
-function fillVersionSelect(select, selectedValue = state.latest) {
+function fillVersionSelect(select, selectedValue = "") {
   const available = state.versions;
   const remembered = state.settings.lastSelectedVersion || selectedValue;
-  const chosen = available.some((version) => version.id === remembered) ? remembered : (available.find((version) => version.type === "release")?.id || "");
-  select.innerHTML = available
-    .map((version) => '<option value="' + escapeHtml(version.id) + '" ' + (version.id === chosen ? "selected" : "") + '>' + escapeHtml(version.id) + '</option>')
+  const chosen = available.some((version) => version.id === remembered) ? remembered : "";
+  select.innerHTML = '<option value="" disabled ' + (chosen ? "" : "selected") + '>Выбери версию Minecraft</option>' + available
+    .map((version) => '<option value="' + escapeHtml(version.id) + '" ' + (version.id === chosen ? "selected" : "") + '>' + escapeHtml(version.id) + " · " + escapeHtml(versionTypeLabel(version.type)) + '</option>')
     .join("");
 }
 
 function openCreateModal() {
-  fillVersionSelect($("#new-instance-version"), state.latest);
+  fillVersionSelect($("#new-instance-version"), state.settings.lastSelectedVersion || "");
   $("#new-instance-name").value = "";
   $("#new-instance-loader").value = "vanilla";
   $("#instance-modal").hidden = false;
@@ -713,7 +713,7 @@ function closeCreateModal() {
 
 async function confirmCreateInstance() {
   const name = $("#new-instance-name").value.trim();
-  const mcVersion = $("#new-instance-version").value || state.latest;
+  const mcVersion = $("#new-instance-version").value;
   const loader = $("#new-instance-loader").value;
   if (!name) {
     showToast("Введи название сборки.", "error");

@@ -45,7 +45,7 @@ async function loadMinecraftVersionManifest({ force = false, signal } = {}) {
   }
   try {
     signal?.throwIfAborted();
-    const response = await undiciFetch(VERSION_MANIFEST_URL, { dispatcher: downloadAgent, signal, headers: { "user-agent": "BOUNTY-LAUNCHER/3.1.0" } });
+    const response = await undiciFetch(VERSION_MANIFEST_URL, { dispatcher: downloadAgent, signal, headers: { "user-agent": "BOUNTY-LAUNCHER/3.1.2" } });
     if (!response.ok) throw new Error("Каталог Minecraft недоступен: HTTP " + response.status);
     const manifest = await response.json();
     if (!Array.isArray(manifest?.versions) || !manifest.versions.length || !manifest.latest?.release) throw new Error("Официальный манифест Minecraft имеет неверный формат.");

@@ -271,7 +271,7 @@ def patch_java(client: Path) -> None:
     main = client / "app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java"
     text = main.read_text(encoding="utf-8")
     text = require_replace(text, "    private boolean postEulaFlowRunning;",
-                           "    private boolean postEulaFlowRunning;\\n    private boolean blCoreInstallRunning;",
+                           "    private boolean postEulaFlowRunning;\n    private boolean blCoreInstallRunning;",
                            "BL core install state")
     text = require_replace(text, "import java.util.ArrayList;",
                             "import java.io.File;\nimport java.io.FileOutputStream;\nimport java.io.IOException;\nimport java.io.InputStream;\nimport java.util.ArrayList;",
@@ -479,7 +479,7 @@ def patch_java(client: Path) -> None:
     minecraft_activity = client / "app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftActivity.kt"
     kt = minecraft_activity.read_text(encoding="utf-8")
     kt = require_replace(kt, "    private var overlayManager: InbuiltOverlayManager? = null",
-                         "    private var overlayManager: InbuiltOverlayManager? = null\\n    private var blAutoModMenuOpened = false",
+                         "    private var overlayManager: InbuiltOverlayManager? = null\n    private var blAutoModMenuOpened = false",
                          "auto mod menu state")
     old_start = """    private fun startInbuiltModServices() {
         overlayManager = InbuiltOverlayManager(this)

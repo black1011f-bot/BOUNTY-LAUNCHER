@@ -35,10 +35,6 @@ jobs:
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: npm install --no-audit --no-fund
 
-      - name: Prepare high-resolution BOUNTY icon
-        run: node ./BOUNTY-LAUNCHER-DESKTOP/scripts/prepare-icon.cjs
-
-
       - name: Build Windows installer
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: npm run dist:win

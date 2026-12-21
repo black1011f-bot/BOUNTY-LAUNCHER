@@ -186,8 +186,8 @@ def patch_strings(client: Path) -> None:
         "bl_minecraft_status_missing": "MINECRAFT NOT FOUND · INSTALL NEEDED",
         "bl_minecraft_status_unverified": "GAME FOUND · INSTALL SOURCE NOT SUPPORTED",
     }
-        "bl_client_about_body": "BL Client\\n\\nРазработчик: Bounty Gaming\\nКлиент Minecraft Bedrock для Android.\\n\\nФункции лаунчера, настройки и игровые инструменты в одном приложении.",
     added_ru = {
+        "bl_client_about_body": "BL Client\\n\\nРазработчик: Bounty Gaming\\nКлиент Minecraft Bedrock для Android.\\n\\nФункции лаунчера, настройки и игровые инструменты в одном приложении.",
         "bl_client_core": "BL CORE",
         "bl_client_packs": "BL PACKS",
         "bl_client_core_title": "Модуль BL Client",

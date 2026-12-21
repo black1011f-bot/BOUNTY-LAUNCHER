@@ -352,21 +352,76 @@ async function searchProjects({ query = "", projectType = "mod", instanceId = ""
   }));
 }
 
-async function downloadWithProgress(url, destination, signal, taskId, label) {
+async function downloadWithProgress(url, destination, signal, taskId, label, silent = false) {
   const response = await fetch(url, { signal });
   if (!response.ok || !response.body) throw new Error("Не удалось скачать файл (" + response.status + ").");
   const total = Number(response.headers.get("content-length") || 0);
   let current = 0;
+  const sha1 = createHash("sha1");
   await fs.mkdir(path.dirname(destination), { recursive: true });
   const progress = new Transform({
     transform(chunk, encoding, callback) {
       current += chunk.length;
-      const percent = total > 0 ? Math.floor((current / total) * 100) : 0;
-      updateTask(taskId, Math.min(95, percent), label + (total ? " · " + Math.round(current / 1048576) + " / " + Math.max(1, Math.round(total / 1048576)) + " МБ" : ""));
+      sha1.update(chunk);
+      if (!silent) {
+        const percent = total > 0 ? Math.floor((current / total) * 100) : 0;
+        updateTask(taskId, Math.min(95, percent), label + (total ? " · " + Math.round(current / 1048576) + " / " + Math.max(1, Math.round(total / 1048576)) + " МБ" : ""));
+      }
       callback(null, chunk);
     },
   });
   await pipeline(Readable.fromWeb(response.body), progress, createWriteStream(destination), { signal });
+  return { size: current, sha1: sha1.digest("hex") };
+}
+
+async function installMrpackFiles(entries, signal, taskId) {
+  let cursor = 0;
+  let completed = 0;
+  let failure = null;
+  const worker = async () => {
+    while (!failure && !signal.aborted) {
+      const index = cursor++;
+      if (index >= entries.length) return;
+      const entry = entries[index];
+      const temporaryPath = entry.path + ".bounty-download-" + randomUUID();
+      let lastError = null;
+      for (const url of entry.urls) {
+        try {
+          const result = await downloadWithProgress(
+            url,
+            temporaryPath,
+            signal,
+            taskId,
+            "Загружаем файлы модпака",
+            true,
+          );
+          if (entry.size > 0 && result.size !== entry.size) {
+            throw new Error("Размер файла не совпадает с манифестом: " + path.basename(entry.path));
+          }
+          if (entry.sha1 && result.sha1.toLowerCase() !== entry.sha1.toLowerCase()) {
+            throw new Error("Проверка SHA-1 не пройдена: " + path.basename(entry.path));
+          }
+          await fs.mkdir(path.dirname(entry.path), { recursive: true });
+          await fs.rename(temporaryPath, entry.path);
+          lastError = null;
+          break;
+        } catch (error) {
+          await fs.rm(temporaryPath, { force: true }).catch(() => undefined);
+          lastError = error;
+          if (signal.aborted) throw error;
+        }
+      }
+      if (lastError) throw lastError;
+      completed += 1;
+      updateTask(taskId, 82 + (completed / Math.max(1, entries.length)) * 10, "Загружено файлов модпака: " + completed + " / " + entries.length);
+    }
+    if (signal.aborted) signal.throwIfAborted();
+  };
+  const workers = Array.from({ length: Math.min(6, entries.length) }, () =>
+    worker().catch((error) => { failure ||= error; })
+  );
+  await Promise.all(workers);
+  if (failure) throw failure;
 }
 
 function safeArchivePath(value) {
@@ -464,23 +519,13 @@ async function importMrpackArchive(archivePath, projectTitle, signal, taskId) {
         path: safeTargetPath(instance.path, relativePath),
         urls: entry.downloads,
         size: Number(entry.fileSize || 0),
-        checksum: entry.hashes?.sha1
-          ? { algorithm: "sha1", value: entry.hashes.sha1 }
-          : undefined,
+        sha1: entry.hashes?.sha1 || "",
       };
     });
 
   if (fileEntries.length) {
     updateTask(taskId, 82, "Устанавливаем файлы модпака");
-    await executeFilePlan(
-      fileEntries,
-      createInstallRuntime(signal),
-      signal,
-      taskId,
-      "Загружаем файлы модпака",
-      82,
-      10,
-    );
+    await installMrpackFiles(fileEntries, signal, taskId);
   }
 
   const overrideEntries = Object.entries(files).filter(([archiveName, bytes]) =>

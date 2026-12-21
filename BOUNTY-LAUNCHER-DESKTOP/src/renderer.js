@@ -13,7 +13,8 @@ const state = {
   selectedInstanceId: "",
   tasks: [],
   projectType: "mod",
-  versionFilter: "release",
+  versionFilter: "recommended",
+  hardware: {},
   versionLoader: "vanilla",
   projects: [],
   skin: "",
@@ -51,6 +52,25 @@ function formatNumber(value) {
   if (num >= 1000000) return (num / 1000000).toFixed(1).replace(".", ",") + " млн";
   if (num >= 1000) return Math.round(num / 1000) + " тыс.";
   return String(num);
+}
+
+function formatBytes(value) {
+  const bytes = Math.max(0, Number(value) || 0);
+  if (bytes >= 1024 ** 3) return (bytes / (1024 ** 3)).toFixed(2).replace(".", ",") + " ГБ";
+  if (bytes >= 1024 ** 2) return (bytes / (1024 ** 2)).toFixed(1).replace(".", ",") + " МБ";
+  if (bytes >= 1024) return (bytes / 1024).toFixed(0) + " КБ";
+  return bytes + " Б";
+}
+
+function compareMinecraftVersions(a, b) {
+  const parse = (value) => String(value || "0").match(/^(\d+)\.(\d+)(?:\.(\d+))?/);
+  const left = parse(a), right = parse(b);
+  if (!left || !right) return 0;
+  for (let i = 1; i <= 3; i += 1) {
+    const diff = Number(left[i] || 0) - Number(right[i] || 0);
+    if (diff) return diff;
+  }
+  return 0;
 }
 
 function showToast(message, type = "normal") {
@@ -114,6 +134,11 @@ function renderHome() {
   const settings = state.settings;
   $("#sidebar-nickname").textContent = settings.nickname || "Player";
   $("#skin-name").textContent = settings.nickname || "Player";
+  const avatar = $("#profile-steve-avatar");
+  if (avatar && avatar.dataset.userAvatar !== (settings.nickname || "Steve")) {
+    avatar.src = "https://mc-heads.net/avatar/Steve/64";
+    avatar.dataset.userAvatar = settings.nickname || "Steve";
+  }
   $("#home-latest-version").textContent = state.latest || "—";
   $("#home-ram-value").textContent = Math.round((settings.ramMb || 4096) / 1024) + " ГБ";
   $("#home-ram-bar").style.width = Math.min(100, ((settings.ramMb || 4096) / 16384) * 100) + "%";
@@ -195,9 +220,16 @@ function renderInstances() {
 
 function renderVersions() {
   const query = ($("#version-search")?.value || "").trim().toLowerCase();
+  const maxRecommended = state.hardware?.recommendedMaxVersion || "1.16.5";
   const visible = state.versions.filter((version) => {
     const matchesQuery = version.id.toLowerCase().includes(query);
-    const matchesFilter = state.versionFilter === "all" || version.type === state.versionFilter;
+    const compatible = version.type === "release" &&
+      (maxRecommended === "latest" || compareMinecraftVersions(version.id, maxRecommended) <= 0);
+    const matchesFilter = state.versionFilter === "all"
+      ? true
+      : state.versionFilter === "recommended"
+        ? compatible
+        : version.type === state.versionFilter;
     return matchesQuery && matchesFilter;
   }).slice(0, 100);
   const container = $("#version-list");
@@ -208,11 +240,13 @@ function renderVersions() {
   container.innerHTML = visible.map((version) => {
     const isLatest = version.id === state.latest;
     const date = version.releaseTime ? new Date(version.releaseTime).toLocaleDateString("ru-RU") : "—";
+    const recommended = version.type === "release" &&
+      (maxRecommended === "latest" || compareMinecraftVersions(version.id, maxRecommended) <= 0);
     return '<div class="version-row"><div class="version-type-dot ' + (version.type === "release" ? "release" : "snapshot") + '"></div>' +
       '<div class="version-name"><strong>' + escapeHtml(version.id) + '</strong><span>' +
       (version.type === "release" ? "Официальный релиз" : version.type === "snapshot" ? "Тестовая версия" : "Архивная версия") + '</span></div>' +
       '<div class="version-date">' + escapeHtml(date) + '</div>' +
-      (isLatest ? '<span class="latest-pill">АКТУАЛЬНАЯ</span>' : "") +
+      (isLatest ? '<span class="latest-pill">АКТУАЛЬНАЯ</span>' : recommended ? '<span class="latest-pill">ДЛЯ ВАШЕГО ПК</span>' : "") +
       '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">' +
       (state.instances.some((item) => item.mcVersion === version.id && (item.loader || "vanilla") === state.versionLoader && isInstalled(item)) ? "ВЫБРАТЬ" : "УСТАНОВИТЬ") +
       ' <span>↓</span></button></div>';
@@ -271,21 +305,40 @@ function renderDownloads() {
     const resume = task.canResume && (task.status === "cancelled" || task.status === "failed")
       ? '<button class="resume-download" data-resume-task="' + escapeHtml(task.id) + '">ПРОДОЛЖИТЬ</button>'
       : "";
-    const percent = Math.max(0, Math.min(100, Number(task.progress || 0)));
-    return '<article class="download-row"><div class="download-main">' +
+    const total = Math.max(0, Number(task.totalBytes) || 0);
+    const downloaded = Math.max(0, Number(task.downloadedBytes) || 0);
+    const percent = total > 0 ? Math.max(0, Math.min(100, downloaded / total * 100)) : Math.max(0, Math.min(100, Number(task.progress || 0)));
+    const detail = total > 0 ? formatBytes(downloaded) + " из " + formatBytes(total) : (task.detail || "");
+    return '<article class="download-row" data-task-id="' + escapeHtml(task.id) + '"><div class="download-main">' +
       '<div class="download-title-row"><strong>' + escapeHtml(task.title) + '</strong><span class="download-status ' + escapeHtml(task.status) + '">' + status + '</span></div>' +
-      '<span class="download-detail">' + escapeHtml(task.detail || "") + '</span>' +
-      '<div class="download-progress"><span style="width:' + percent + '%"></span></div></div>' +
-      '<div class="download-percent">' + Math.round(percent) + '%</div><div class="download-actions">' + cancel + resume + '</div></article>';
+      '<span class="download-detail" data-download-detail>' + escapeHtml(detail) + '</span>' +
+      '<div class="download-progress"><span data-download-bar style="width:' + percent + '%"></span></div></div>' +
+      '<div class="download-percent" data-download-percent>' + Math.round(percent) + '%</div><div class="download-actions">' + cancel + resume + '</div></article>';
   }).join("");
 }
 
 function setTask(task) {
   const index = state.tasks.findIndex((item) => item.id === task.id);
+  const previous = index >= 0 ? state.tasks[index] : null;
   if (index >= 0) state.tasks[index] = { ...state.tasks[index], ...task };
   else state.tasks.unshift(task);
   state.tasks = state.tasks.slice(0, 14);
-  renderDownloads();
+  const statusChanged = !previous || previous.status !== task.status;
+  if (statusChanged) {
+    renderDownloads();
+  } else {
+    const row = $('#downloads-list [data-task-id="' + CSS.escape(task.id) + '"]');
+    if (row) {
+      const current = state.tasks.find((item) => item.id === task.id) || task;
+      const total = Math.max(0, Number(current.totalBytes) || 0);
+      const downloaded = Math.max(0, Number(current.downloadedBytes) || 0);
+      const percent = total > 0 ? Math.max(0, Math.min(100, downloaded / total * 100)) : Math.max(0, Math.min(100, Number(current.progress || 0)));
+      const detail = total > 0 ? formatBytes(downloaded) + " из " + formatBytes(total) : (current.detail || "");
+      row.querySelector("[data-download-detail]").textContent = detail;
+      row.querySelector("[data-download-bar]").style.width = percent + "%";
+      row.querySelector("[data-download-percent]").textContent = Math.round(percent) + "%";
+    }
+  }
 
   if (task.status === "resuming") {
     const previous = state.tasks.findIndex((item) => item.id === task.id);
@@ -382,10 +435,12 @@ async function playOrInstall() {
 }
 
 function fillVersionSelect(select, selectedValue = state.latest) {
-  select.innerHTML = state.versions
-    .filter((version) => version.type === "release")
-    .slice(0, 100)
-    .map((version) => '<option value="' + escapeHtml(version.id) + '" ' + (version.id === selectedValue ? "selected" : "") + '>' + escapeHtml(version.id) + '</option>')
+  const maxRecommended = state.hardware?.recommendedMaxVersion || "1.16.5";
+  const compatible = state.versions.filter((version) => version.type === "release" &&
+    (maxRecommended === "latest" || compareMinecraftVersions(version.id, maxRecommended) <= 0)).slice(0, 100);
+  const chosen = compatible.some((version) => version.id === selectedValue) ? selectedValue : (compatible[0]?.id || "");
+  select.innerHTML = compatible
+    .map((version) => '<option value="' + escapeHtml(version.id) + '" ' + (version.id === chosen ? "selected" : "") + '>' + escapeHtml(version.id) + '</option>')
     .join("");
 }
 
@@ -504,6 +559,8 @@ function updateSettingsFields() {
   $("#snow-toggle").checked = settings.snowEnabled !== false;
   $("#motion-toggle").checked = settings.motionEnabled !== false;
   $("#sound-toggle").checked = settings.soundsEnabled !== false;
+  $("#game-resolution").value = settings.gameResolution || "auto";
+  $("#graphics-preset").value = settings.graphicsPreset || "low";
   updateRamLabel();
   document.body.classList.toggle("no-motion", settings.motionEnabled === false);
   toggleSnow(settings.snowEnabled !== false);
@@ -530,6 +587,8 @@ async function saveSettings() {
     snowEnabled: $("#snow-toggle").checked,
     motionEnabled: $("#motion-toggle").checked,
     soundsEnabled: $("#sound-toggle").checked,
+    gameResolution: $("#game-resolution").value,
+    graphicsPreset: $("#graphics-preset").value,
   };
   try {
     state.settings = await api.saveSettings(next);
@@ -662,7 +721,8 @@ async function export3DSkin() {
 }
 
 function initSkinViewers() {
-  const canvases = [$("#skin-canvas"), $("#skin-canvas-large")].filter(Boolean);
+  // One WebGL preview is enough; the home/profile avatar is a static Steve head.
+  const canvases = [$("#skin-canvas-large")].filter(Boolean);
   skinViewers = canvases.map((canvas) => {
     try {
       const viewer = new skinview3d.SkinViewer({
@@ -671,7 +731,7 @@ function initSkinViewers() {
         height: Math.max(250, canvas.clientHeight || 360),
         preserveDrawingBuffer: true,
       });
-      viewer.autoRotate = true;
+      viewer.autoRotate = false;
       viewer.zoom = 0.78;
       return viewer;
     } catch (error) {
@@ -693,7 +753,7 @@ function loadSkinIntoViewers(dataUrl) {
 }
 
 function resizeSkinViewers() {
-  [$("#skin-canvas"), $("#skin-canvas-large")].forEach((canvas, index) => {
+  [$("#skin-canvas-large")].forEach((canvas, index) => {
     const viewer = skinViewers[index];
     if (!viewer || !canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -704,60 +764,82 @@ function resizeSkinViewers() {
   });
 }
 
+let snowEnabled = true;
+let snowFrameId = 0;
+let snowLastFrame = 0;
+
 function toggleSnow(enabled) {
   const canvas = $("#snow-canvas");
-  if (canvas) canvas.classList.toggle("snow-hidden", !enabled);
+  snowEnabled = !!enabled;
+  if (canvas) canvas.classList.toggle("snow-hidden", !snowEnabled);
+  if (!snowEnabled || document.hidden) {
+    if (snowFrameId) cancelAnimationFrame(snowFrameId);
+    snowFrameId = 0;
+  } else if (!snowFrameId) {
+    snowFrameId = requestAnimationFrame(startSnowFrame);
+  }
+}
+
+function startSnowFrame(timestamp = 0) {
+  const canvas = $("#snow-canvas");
+  if (!canvas || !snowEnabled || document.hidden) {
+    snowFrameId = 0;
+    return;
+  }
+  if (timestamp - snowLastFrame >= 33) {
+    const context = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+    const flakes = canvas._bountyFlakes || [];
+    context.clearRect(0, 0, width, height);
+    for (const flake of flakes) {
+      flake.y += flake.speed;
+      flake.x += flake.drift;
+      if (flake.y > height + 10) { flake.y = -10; flake.x = Math.random() * width; }
+      if (flake.x < -10) flake.x = width + 10;
+      if (flake.x > width + 10) flake.x = -10;
+      context.beginPath();
+      context.fillStyle = "rgba(220,220,220," + flake.alpha + ")";
+      context.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+      context.fill();
+    }
+    snowLastFrame = timestamp;
+  }
+  snowFrameId = requestAnimationFrame(startSnowFrame);
 }
 
 function startSnow() {
   const canvas = $("#snow-canvas");
   const context = canvas.getContext("2d");
-  let width = 0;
-  let height = 0;
-  let flakes = [];
+  const dpr = Math.min(1.25, window.devicePixelRatio || 1);
   function resize() {
-    width = canvas.width = window.innerWidth * devicePixelRatio;
-    height = canvas.height = window.innerHeight * devicePixelRatio;
+    const width = Math.max(1, Math.floor(window.innerWidth * dpr));
+    const height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    canvas.width = width;
+    canvas.height = height;
     canvas.style.width = window.innerWidth + "px";
     canvas.style.height = window.innerHeight + "px";
-    flakes = Array.from({ length: 68 }, () => ({
+    canvas._bountyFlakes = Array.from({ length: 24 }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      r: (1 + Math.random() * 2.2) * devicePixelRatio,
-      speed: (0.25 + Math.random() * 0.7) * devicePixelRatio,
-      drift: (-0.25 + Math.random() * 0.5) * devicePixelRatio,
-      alpha: 0.15 + Math.random() * 0.48,
+      r: (1 + Math.random() * 1.7) * dpr,
+      speed: (0.35 + Math.random() * 0.65) * dpr,
+      drift: (-0.18 + Math.random() * 0.36) * dpr,
+      alpha: 0.12 + Math.random() * 0.28,
     }));
-  }
-  function frame() {
     context.clearRect(0, 0, width, height);
-    if (!canvas.classList.contains("snow-hidden") && !document.hidden) {
-      for (const flake of flakes) {
-        flake.y += flake.speed;
-        flake.x += flake.drift;
-        if (flake.y > height + 10) {
-          flake.y = -10;
-          flake.x = Math.random() * width;
-        }
-        if (flake.x < -10) flake.x = width + 10;
-        if (flake.x > width + 10) flake.x = -10;
-        context.beginPath();
-        context.fillStyle = "rgba(55,55,55," + (flake.alpha * 0.42) + ")";
-        context.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
-        context.fill();
-      }
-    }
-    requestAnimationFrame(frame);
   }
   resize();
   window.addEventListener("resize", resize);
-  requestAnimationFrame(frame);
+  document.addEventListener("visibilitychange", () => toggleSnow(snowEnabled));
+  toggleSnow(state.settings.snowEnabled !== false);
 }
 
 async function refreshBootstrap(showMessage = true) {
   try {
     const data = await api.bootstrap();
     state.settings = data.settings || {};
+    state.hardware = data.hardware || {};
     state.maxRamMb = Number(data.memory?.maxRamMb) || 4096;
     state.totalRamMb = Number(data.memory?.totalMb) || 8192;
     state.instances = data.instances || [];
@@ -995,7 +1077,7 @@ function startTour(index = 0, fromHelp = false) {
   state.tourIndex = Math.max(0, Math.min(tourSteps.length - 1, index));
   navigate(tourSteps[state.tourIndex].page);
   $("#tour-overlay").hidden = false;
-  requestAnimationFrame(() => requestAnimationFrame(positionTour));
+  requestAnimationFrame(positionTour);
   window.addEventListener("resize", positionTour);
 }
 
@@ -1005,7 +1087,7 @@ function moveTour(direction) {
   if (next >= tourSteps.length) return closeTour();
   state.tourIndex = next;
   navigate(tourSteps[next].page);
-  requestAnimationFrame(() => requestAnimationFrame(positionTour));
+  requestAnimationFrame(positionTour);
 }
 
 function closeTour() {

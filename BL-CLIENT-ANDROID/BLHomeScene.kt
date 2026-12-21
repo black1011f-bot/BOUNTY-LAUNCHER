@@ -98,6 +98,19 @@ fun BLHomeScene(
                 )
             )
     ) {
+        Image(
+            painter = painterResource(R.drawable.bl_minecraft_world),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color(0xB008090B), Color(0xC9080A0D), Color(0xED080A0C))
+                )
+            )
+        )
         val compact = maxHeight < 390.dp || maxWidth < 720.dp
         val contentPad = if (compact) 14.dp else 24.dp
 

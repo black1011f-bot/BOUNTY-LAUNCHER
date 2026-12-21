@@ -322,3 +322,314 @@ replace(
 )
 
 print("BL-Client branding applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.5.8: complete visual pass for all major Android sections.
+# ---------------------------------------------------------------------------
+import math
+import re
+import struct
+import wave
+
+bl_custom = ROOT / "BL-CLIENT-ANDROID"
+bl_assets = bl_custom / "assets"
+bl_ui = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens"
+bl_components = APP / "src/main/java/com/israadev/nuxlauncher/ui/components"
+bl_resources = APP / "src/main/res"
+
+bl_ui.mkdir(parents=True, exist_ok=True)
+bl_components.mkdir(parents=True, exist_ok=True)
+
+font_target = bl_resources / "font/bl_manrope.ttf"
+font_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(bl_assets / "bl_manrope.ttf", font_target)
+art_target = bl_resources / "drawable-nodpi/bl_minecraft_world.webp"
+art_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(bl_assets / "bl_minecraft_world.webp", art_target)
+
+for source_name in ("BLDesignSystem.kt", "BLInstalledVersions.kt", "BLLaunchExperience.kt"):
+    shutil.copy2(bl_custom / source_name, bl_ui / source_name)
+shutil.copy2(bl_custom / "BLSoundEffects.kt", bl_components / "BLSoundEffects.kt")
+
+def write_bl_click_sound(path):
+    sample_rate = 44100
+    duration = 0.105
+    frames = int(sample_rate * duration)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        pcm = bytearray()
+        for i in range(frames):
+            t = i / sample_rate
+            phase = t / duration
+            freq = 1040.0 - 500.0 * phase
+            envelope = min(1.0, t / 0.004) * math.exp(-phase * 5.2)
+            tone = math.sin(2.0 * math.pi * freq * t)
+            overtone = 0.22 * math.sin(2.0 * math.pi * freq * 2.01 * t)
+            low = 0.12 * math.sin(2.0 * math.pi * 175.0 * t) * math.exp(-phase * 18.0)
+            sample = max(-1.0, min(1.0, (tone + overtone) * envelope * 0.34 + low))
+            pcm.extend(struct.pack("<h", int(sample * 32767)))
+        wav.writeframes(bytes(pcm))
+
+write_bl_click_sound(bl_resources / "raw/bl_ui_click.wav")
+
+accounts_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
+replace(
+    accounts_screen,
+    """    ) {
+        // Baris atas: navigasi di kiri, tambah akun di kanan""",
+    """    ) {
+        BLSectionHeader(
+            title = "АККАУНТЫ",
+            subtitle = "Профили, авторизация и оформление персонажа"
+        )
+        Spacer(Modifier.height(9.dp))
+        // Baris atas: navigasi di kiri, tambah akun di kanan""",
+    "BL accounts section redesign"
+)
+
+mods_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt"
+replace(
+    mods_screen,
+    """    ) {
+        // =========================================================================
+        // BARIS ATAS: navigasi (kembali, jenis, akun, pengaturan) | sumber | pencarian""",
+    """    ) {
+        BLSectionHeader(
+            title = "МОДЫ И КОНТЕНТ",
+            subtitle = "Моды, карты, текстуры, шейдеры и готовые сборки"
+        )
+        Spacer(Modifier.height(9.dp))
+        // =========================================================================
+        // BARIS ATAS: navigasi (kembali, jenis, akun, pengaturan) | sumber | pencarian""",
+    "BL mods section redesign"
+)
+
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+replace(
+    settings_screen,
+    """    ) {
+        // Baris atas: navigasi di kiri, kolom cari di kanan (di jendela Mode Desktop: kolom cari saja).""",
+    """    ) {
+        if (!embedded) {
+            BLSectionHeader(
+                title = "НАСТРОЙКИ",
+                subtitle = "Графика, производительность, память и управление"
+            )
+            Spacer(Modifier.height(9.dp))
+        }
+        // Baris atas: навигация и поиск настроек.""",
+    "BL settings section redesign"
+)
+
+create_instance = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CreateInstanceScreen.kt"
+ci_text = create_instance.read_text(encoding="utf-8")
+if "import androidx.compose.runtime.collectAsState" not in ci_text:
+    anchor = "import androidx.compose.runtime.Composable"
+    if anchor not in ci_text:
+        raise SystemExit("CreateInstanceScreen runtime import anchor missing")
+    ci_text = ci_text.replace(anchor, "import androidx.compose.runtime.collectAsState\n" + anchor, 1)
+if "import com.israadev.nuxlauncher.core.instance.InstanceManager" not in ci_text:
+    anchor = "import com.israadev.nuxlauncher.core.manifest.MojangManifestService"
+    if anchor in ci_text:
+        ci_text = ci_text.replace(anchor, "import com.israadev.nuxlauncher.core.instance.InstanceManager\n" + anchor, 1)
+    else:
+        anchor = "import com.israadev.nuxlauncher.core.models.Instance"
+        if anchor not in ci_text:
+            raise SystemExit("CreateInstanceScreen model import anchor missing")
+        ci_text = ci_text.replace(anchor, "import com.israadev.nuxlauncher.core.instance.InstanceManager\n" + anchor, 1)
+
+state_anchor = "    val context = LocalContext.current"
+if state_anchor not in ci_text:
+    raise SystemExit("CreateInstanceScreen context state anchor missing")
+ci_text = ci_text.replace(
+    state_anchor,
+    state_anchor + """
+    val installedInstances by InstanceManager.instances.collectAsState()
+    var showInstalledVersions by remember { mutableStateOf(false) }""",
+    1
+)
+
+create_header_anchor = """    ) {
+        // =========================================================================
+        // BARIS ATAS: navigasi | ringkasan pilihan + nama instance + tombol Install"""
+if create_header_anchor not in ci_text:
+    raise SystemExit("CreateInstanceScreen layout anchor missing")
+create_header_insert = """    ) {
+        BLSectionHeader(
+            title = "НОВАЯ СБОРКА",
+            subtitle = "Выбери версию Minecraft и загрузчик",
+            actionLabel = "УСТАНОВЛЕНО: ${installedInstances.count { it.isDownloaded }}",
+            onAction = { showInstalledVersions = true }
+        )
+        Spacer(Modifier.height(9.dp))
+        if (showInstalledVersions) {
+            BLInstalledVersionsDialog(
+                instances = installedInstances.filter { it.isDownloaded }.sortedByDescending { it.name },
+                onDismiss = { showInstalledVersions = false },
+                onSelect = { chosen ->
+                    InstanceManager.selectInstance(chosen)
+                    showInstalledVersions = false
+                    onNavigateBack()
+                }
+            )
+        }
+        // =========================================================================
+        // BARIS ATAS: navigasi | ringkasan pilihan + nama instance + tombol Install"""
+ci_text = ci_text.replace(create_header_anchor, create_header_insert, 1)
+
+old_load = """    LaunchedEffect(reloadTick) {
+        isLoadingVersions = true
+        manifestError = false
+        val manifest = MojangManifestService.getVersionManifest().getOrNull()
+        if (manifest != null) {
+            versionsList = manifest.versions
+        } else {
+            manifestError = true
+        }
+        isLoadingVersions = false
+    }"""
+new_load = """    LaunchedEffect(reloadTick) {
+        isLoadingVersions = true
+        manifestError = false
+        val cachedManifest = MojangManifestService
+            .getVersionManifest(context = context, cacheOnly = true)
+            .getOrNull()
+        if (cachedManifest != null) {
+            versionsList = cachedManifest.versions
+            isLoadingVersions = false
+        }
+        val freshManifest = MojangManifestService
+            .getVersionManifest(forceRefresh = true, context = context)
+            .getOrNull()
+        if (freshManifest != null) {
+            versionsList = freshManifest.versions
+        } else if (versionsList.isEmpty()) {
+            manifestError = true
+        }
+        isLoadingVersions = false
+    }"""
+if old_load not in ci_text:
+    raise SystemExit("Version manifest loading block not found")
+ci_text = ci_text.replace(old_load, new_load, 1)
+old_loading = "val listLoading = !isEngine && !isModpack && (isLoadingVersions || supportedPending)"
+if old_loading not in ci_text:
+    raise SystemExit("Version listLoading expression missing")
+ci_text = ci_text.replace(old_loading, "val listLoading = !isEngine && !isModpack && isLoadingVersions", 1)
+create_instance.write_text(ci_text, encoding="utf-8")
+
+manifest_path = APP / "src/main/java/com/israadev/nuxlauncher/core/manifest/MojangManifestService.kt"
+manifest_text = manifest_path.read_text(encoding="utf-8")
+if "import android.content.Context" not in manifest_text:
+    manifest_text = manifest_text.replace(
+        "import com.google.gson.Gson",
+        "import android.content.Context\nimport java.io.File\nimport com.google.gson.Gson",
+        1
+    )
+old_signature = "suspend fun getVersionManifest(forceRefresh: Boolean = false): Result<VersionManifest> = withContext(Dispatchers.IO) {"
+new_signature = "suspend fun getVersionManifest(forceRefresh: Boolean = false, context: Context? = null, cacheOnly: Boolean = false): Result<VersionManifest> = withContext(Dispatchers.IO) {"
+if old_signature not in manifest_text:
+    raise SystemExit("Mojang manifest function signature missing")
+manifest_text = manifest_text.replace(old_signature, new_signature, 1)
+old_cache_block = """        if (!forceRefresh && cachedManifest != null) {
+            return@withContext Result.success(cachedManifest!!)
+        }
+
+        try {"""
+new_cache_block = """        if (!forceRefresh && cachedManifest != null) {
+            return@withContext Result.success(cachedManifest!!)
+        }
+
+        val cacheFile = context?.let { File(it.filesDir, "bl_mojang_version_manifest_v2.json") }
+        if (!forceRefresh && cacheFile?.isFile == true) {
+            try {
+                val cached = gson.fromJson(cacheFile.readText(Charsets.UTF_8), VersionManifest::class.java)
+                if (cached != null && cached.versions.isNotEmpty()) {
+                    cachedManifest = cached
+                    return@withContext Result.success(cached)
+                }
+            } catch (_: Exception) {
+                try { cacheFile.delete() } catch (_: Exception) {}
+            }
+        }
+        if (cacheOnly) {
+            return@withContext Result.failure(IllegalStateException("Minecraft version cache is empty"))
+        }
+
+        try {"""
+if old_cache_block not in manifest_text:
+    raise SystemExit("Mojang manifest cache block anchor missing")
+manifest_text = manifest_text.replace(old_cache_block, new_cache_block, 1)
+old_parse = """            val manifest = gson.fromJson(String(bytes, Charsets.UTF_8), VersionManifest::class.java)
+            cachedManifest = manifest"""
+new_parse = """            val json = String(bytes, Charsets.UTF_8)
+            val manifest = gson.fromJson(json, VersionManifest::class.java)
+            if (manifest != null && manifest.versions.isNotEmpty()) {
+                try { cacheFile?.writeText(json, Charsets.UTF_8) } catch (_: Exception) {}
+            }
+            cachedManifest = manifest"""
+if old_parse not in manifest_text:
+    raise SystemExit("Mojang manifest parse anchor missing")
+manifest_text = manifest_text.replace(old_parse, new_parse, 1)
+manifest_path.write_text(manifest_text, encoding="utf-8")
+
+main_activity = APP / "src/main/java/com/israadev/nuxlauncher/MainActivity.kt"
+replace(
+    main_activity,
+    "import com.israadev.nuxlauncher.ui.screens.BLLaunchExperience\n",
+    "import com.israadev.nuxlauncher.ui.screens.BLLaunchExperience\nimport com.israadev.nuxlauncher.ui.screens.BLBrandFont\nimport com.israadev.nuxlauncher.ui.components.BLSoundEffects\n",
+    "BL font and sound imports"
+)
+replace(
+    main_activity,
+    "BLLaunchExperience { DashboardScreen() }",
+    "BLBrandFont { BLLaunchExperience { DashboardScreen() } }",
+    "BL Manrope font across all launcher overlays"
+)
+replace(
+    main_activity,
+    "        applySystemBars()\n        // Controller:",
+    "        applySystemBars()\n        BLSoundEffects.initialize(applicationContext)\n        // Controller:",
+    "initialize original BL click sound"
+)
+replace(
+    main_activity,
+    "        super.onResume()\n        applySystemBars()\n",
+    """        super.onResume()
+        applySystemBars()
+        window.decorView.post {
+            findViewById<android.view.ViewGroup>(android.R.id.content)
+                ?.getChildAt(0)
+                ?.let { BLSoundEffects.attach(it) }
+        }
+""",
+    "attach non-blocking tap sound to Compose"
+)
+replace(
+    main_activity,
+    "        bgExecutor.shutdown()\n",
+    "        bgExecutor.shutdown()\n        BLSoundEffects.release()\n",
+    "release BL sound pool"
+)
+
+emoji_pattern = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0E\uFE0F\u200D]")
+for path in (APP / "src/main/java").rglob("*.kt"):
+    old = path.read_text(encoding="utf-8")
+    new = emoji_pattern.sub("", old)
+    if new != old:
+        path.write_text(new, encoding="utf-8")
+for path in (APP / "src/main/res").rglob("*.xml"):
+    try:
+        old = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        continue
+    new = emoji_pattern.sub("", old)
+    if new != old:
+        path.write_text(new, encoding="utf-8")
+for path in (APP / "src/main/res").rglob("*.svg"):
+    path.unlink(missing_ok=True)
+
+print("BL-Client 0.5.8 full visual pass applied.")

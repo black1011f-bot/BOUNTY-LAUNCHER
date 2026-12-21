@@ -61,50 +61,67 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Build BL-Client APK
+      - name: Build installable BL-Client release APK
         shell: bash
         run: |
           set -euo pipefail
           cd third_party/AmberLauncher
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease
 
-      - name: Verify APK identity and package
+      - name: Verify APK installability, SDK, ABI and signature
         shell: bash
         run: |
           set -euo pipefail
-          APK="third_party/AmberLauncher/app/build/outputs/apk/debug/app-debug.apk"
+          APK="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           unzip -tq "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          test -n "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.bountygaming.blclient'"
-          "$AAPT" dump badging "$APK" | grep -F "application-label:'BL-Client'"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
+
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
+          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-Client'"
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
-          "$AAPT" dump badging "$APK" | grep -F "versionName='$VERSION'"
+          printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
+          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
+          printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
+          printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
+
+          # A release APK must be directly installable from the Android package installer.
+          if "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
+            echo "ERROR: APK is marked testOnly and cannot be installed by tapping the file."
+            exit 1
+          fi
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           mkdir -p dist
-          cp "$APK" "dist/BL-Client-Android-$VERSION-arm64-debug.apk"
-          sha256sum "dist/BL-Client-Android-$VERSION-arm64-debug.apk"
+          cp "$APK" "dist/BL-Client-Android-$VERSION-arm64.apk"
+          sha256sum "dist/BL-Client-Android-$VERSION-arm64.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BL-Client-Android-${{ steps.meta.outputs.version }}
-          path: dist/BL-Client-Android-${{ steps.meta.outputs.version }}-arm64-debug.apk
+          path: dist/BL-Client-Android-${{ steps.meta.outputs.version }}-arm64.apk
           if-no-files-found: error
           compression-level: 0
 
-      - name: Publish public APK release
+      - name: Publish public installable APK release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
-          APK="dist/BL-Client-Android-$VERSION-arm64-debug.apk"
+          APK="dist/BL-Client-Android-$VERSION-arm64.apk"
           TAG="v$VERSION"
+          NOTES="BL-Client for Android (Minecraft Java Edition). Direct-installable ARM64 Release APK; minSdk 26 (Android 8.0+), targetSdk 34. Verified package identity, ABI, APK integrity and signature in CI. If updating an older build signed with a different certificate, Android requires the old app to be uninstalled first."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "BL-Client $VERSION" --notes "$NOTES"
           else
-            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BL-Client $VERSION" --notes "BL-Client for Android (Minecraft Java Edition). ARM64 APK. Debug-signed test build; if Android refuses an update over a differently signed previous build, uninstall the old test build first."
+            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BL-Client $VERSION" --notes "$NOTES"
           fi

@@ -30,25 +30,26 @@ def replace_string(path: Path, key: str, value: str, add_if_missing: bool = True
     path.write_text(text, encoding="utf-8")
 
 def update_colors(root: Path) -> None:
+    # Strict monochrome BL Client palette: black surfaces, white accents, grey borders.
     palette = {
-        "primary": "#10B981", "on_primary": "#FFFFFF",
-        "secondary": "#34D399", "on_secondary": "#062016",
-        "primary_container": "#153A2D", "on_primary_container": "#A7F3D0",
-        "tertiary": "#22D3EE", "on_tertiary": "#06202A",
-        "background": "#080A0D", "surface": "#13181E",
-        "surface_variant": "#20262E", "on_background": "#F2F4F7",
-        "on_surface": "#F2F4F7", "on_surface_variant": "#C2CAD4",
-        "outline": "#48515D", "divider": "#2C333C",
-        "text_primary": "#F2F4F7", "text_secondary": "#AEB7C2",
-        "accent_text": "#34D399", "ui_heading": "#34D399",
-        "ui_muted": "#9DA7B3", "ui_segment": "#10B981",
-        "ui_default": "#1C2229", "ui_border": "#414A55",
-        "ui_input": "#20262E", "ui_strip": "#14191F",
-        "ui_card_surface": "#151A20", "ui_card_stroke": "#303842",
-        "ui_inner_card_stroke": "#38414C", "glow_green": "#34D399",
-        "glow_cyan": "#22D3EE", "error": "#F47777",
-        "ui_danger": "#F47777", "ui_danger_soft": "#3A2025",
-        "ui_warning_soft": "#3C321B", "ui_warning": "#F2C46D"
+        "primary": "#F5F5F5", "on_primary": "#08090B",
+        "secondary": "#D8DCE2", "on_secondary": "#08090B",
+        "primary_container": "#30343A", "on_primary_container": "#FFFFFF",
+        "tertiary": "#FFFFFF", "on_tertiary": "#08090B",
+        "background": "#08090B", "surface": "#111419",
+        "surface_variant": "#20242A", "on_background": "#F5F5F5",
+        "on_surface": "#F5F5F5", "on_surface_variant": "#C5CAD1",
+        "outline": "#555B64", "divider": "#30353D",
+        "text_primary": "#F5F5F5", "text_secondary": "#AEB4BD",
+        "accent_text": "#FFFFFF", "ui_heading": "#FFFFFF",
+        "ui_muted": "#AEB4BD", "ui_segment": "#E8EAED",
+        "ui_default": "#1A1E24", "ui_border": "#454B54",
+        "ui_input": "#20242A", "ui_strip": "#14181D",
+        "ui_card_surface": "#15191F", "ui_card_stroke": "#343A43",
+        "ui_inner_card_stroke": "#414751", "glow_green": "#BFC4CC",
+        "glow_cyan": "#DDE1E7", "error": "#D0D4DA",
+        "ui_danger": "#D0D4DA", "ui_danger_soft": "#292D33",
+        "ui_warning_soft": "#292D33", "ui_warning": "#E0E3E8"
     }
     for path in (root / "app/src/main/res").glob("values*/**/*.xml"):
         if "colors" not in path.name:

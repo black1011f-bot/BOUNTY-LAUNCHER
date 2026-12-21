@@ -33,14 +33,14 @@
       </nav>
       <div class="windowbar-actions">
         <div class="top-profile">
-          <div class="profile-avatar"><img id="profile-steve-avatar" src="https://mc-heads.net/avatar/Steve/64" alt="Голова Стива"></div>
+          <div id="profile-steve-avatar" class="steve-face" role="img" aria-label="Голова Стива"></div>
           <div class="profile-data"><strong id="sidebar-nickname">Player</strong><span>ЛОКАЛЬНЫЙ ПРОФИЛЬ</span></div>
-          <button class="profile-edit" id="edit-profile-btn" title="Изменить ник">↗</button>
+          <button class="profile-edit" id="edit-profile-btn" title="Изменить ник">НИК</button>
         </div>
         <div class="window-controls">
-          <button class="window-control" id="minimize-btn" aria-label="Свернуть">─</button>
-          <button class="window-control" id="maximize-btn" aria-label="Развернуть">□</button>
-          <button class="window-control close" id="close-btn" aria-label="Закрыть">×</button>
+          <button class="window-control" id="minimize-btn" aria-label="Свернуть" title="Свернуть">СВЕРНУТЬ</button>
+          <button class="window-control" id="maximize-btn" aria-label="Развернуть" title="Развернуть">РАЗВЕРНУТЬ</button>
+          <button class="window-control close" id="close-btn" aria-label="Закрыть" title="Закрыть">ЗАКРЫТЬ</button>
         </div>
       </div>
     </header>
@@ -52,7 +52,7 @@
           <div class="topline-right">
             <div class="system-pill"><span class="system-pill-dot"></span><span id="connection-status">ПОДКЛЮЧЕНИЕ</span></div>
             <button class="icon-button refresh-button" id="refresh-btn" title="Обновить данные">ОБНОВИТЬ</button>
-            <button class="help-button" id="help-btn" title="Показать подсказки">?</button>
+            <button class="help-button" id="help-btn" title="Открыть пошаговые подсказки">ПОМОЩЬ</button>
             <button class="top-settings-button nav-item" data-page="settings"><span class="nav-symbol">⚙</span><span>Настройки</span></button>
             <button class="top-settings-button nav-item" data-page="licenses"><span class="nav-symbol">ⓘ</span><span>О программе</span></button>
           </div>
@@ -99,8 +99,8 @@
             <aside class="home-side-column">
               <article class="skin-card">
                 <div class="card-topline"><span>ТВОЙ ПЕРСОНАЖ</span><span class="live-dot"></span></div>
-                <div class="skin-view-wrap skin-home-avatar"><img src="https://mc-heads.net/avatar/Steve/128" alt="Голова Стива" loading="lazy"><div class="skin-empty" id="skin-empty" hidden><strong>3D-ПЕРСОНАЖ</strong><span>Загрузи PNG-скин Minecraft</span></div></div>
-                <div class="skin-card-bottom"><div><strong id="skin-name">Player</strong><span>ПРОФИЛЬ ИГРОКА</span></div><button class="skin-edit-button" id="skin-edit-home" title="Загрузить скин">＋</button></div>
+                <div class="skin-view-wrap skin-home-avatar"><div class="steve-face steve-face-large" role="img" aria-label="Стандартный персонаж Стив"></div><div class="skin-empty" id="skin-empty" hidden><strong>3D-ПЕРСОНАЖ</strong><span>Загрузи PNG-скин Minecraft</span></div></div>
+                <div class="skin-card-bottom"><div><strong id="skin-name">Player</strong><span>ПРОФИЛЬ ИГРОКА</span></div><button class="skin-edit-button" id="skin-edit-home" title="Загрузить скин">ЗАГРУЗИТЬ</button></div>
               </article>
               <article class="quick-settings-card">
                 <div class="quick-card-header"><span>СИСТЕМА</span><span class="quick-card-icon">⌘</span></div>
@@ -178,7 +178,7 @@
 
         <section class="page" id="page-licenses">
           <div class="page-heading single-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> О ПРОЕКТЕ</div><h1>BOUNTY <span>LAUNCHER.</span></h1><p class="heading-copy">Игровое пространство для Minecraft Java Edition.</p></div></div>
-          <article class="about-card"><div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>DESKTOP EDITION · 2.4</span></div></div><div class="about-statement">Твои игровые профили, контент и параметры — под единым управлением.</div><div class="about-grid"><div><span>РАЗРАБОТЧИК</span><strong>BOUNTY GAMING</strong></div><div><span>ПЛАТФОРМА</span><strong>WINDOWS x64</strong></div><div><span>ИГРА</span><strong>MINECRAFT JAVA</strong></div></div><button class="secondary-button" id="show-licenses-btn">ЛИЦЕНЗИИ И СТОРОННИЕ КОМПОНЕНТЫ</button><pre class="license-output" id="license-output" hidden></pre><p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p></article>
+          <article class="about-card"><div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>DESKTOP EDITION · 2.5</span></div></div><div class="about-statement">Твои игровые профили, контент и параметры — под единым управлением.</div><div class="about-grid"><div><span>РАЗРАБОТЧИК</span><strong>BOUNTY GAMING</strong></div><div><span>ПЛАТФОРМА</span><strong>WINDOWS x64</strong></div><div><span>ИГРА</span><strong>MINECRAFT JAVA</strong></div></div><button class="secondary-button" id="show-licenses-btn">ЛИЦЕНЗИИ И СТОРОННИЕ КОМПОНЕНТЫ</button><pre class="license-output" id="license-output" hidden></pre><p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p></article>
         </section>
         <footer class="content-footer"><span>BOUNTY GAMING © 2026</span><span>YOUR GAME. YOUR SPACE. <i>·</i> BOUNTY</span></footer>
       </main>

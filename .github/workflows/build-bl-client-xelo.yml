@@ -33,6 +33,17 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Apply BL branding
         run: python3 scripts/apply_bl_branding.py
+      - name: Validate BL Client cleanup and game lifecycle
+        run: |
+          set -euo pipefail
+          APP="third_party/Xelo-Client/app/src/main"
+          grep -Fq 'games/bl_client/crash_logs' "$APP/java/com/origin/launcher/Launcher/Application.kt"
+          ! grep -Fq 'games/xelo_client' "$APP/java/com/origin/launcher/Launcher/Application.kt"
+          grep -Fq '@drawable/bounty_launcher_user' "$APP/res/layout/fragment_about.xml"
+          ! grep -Fq 'Xelo Client' "$APP/res/layout/fragment_about.xml"
+          ! grep -Fq 'Process.killProcess' "$APP/java/com/origin/launcher/Launcher/MinecraftActivity.kt"
+          echo "BL Client identity, crash-log path and normal game-exit flow verified."
+
       - name: Validate patched Android manifest
         run: |
           python3 - <<'PY'

@@ -343,6 +343,23 @@ function runInstallTaskWithProgress(rootTask, taskId, title, signal) {
   });
 }
 
+async function runInstallTaskWithRetry(createTask, taskId, title, signal) {
+  let lastError;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    signal.throwIfAborted();
+    try {
+      return await runInstallTaskWithProgress(createTask(), taskId, title, signal);
+    } catch (error) {
+      if (signal.aborted || error?.name === "AbortError") throw error;
+      lastError = error;
+      if (!isRetryableNetworkError(error) || attempt === 4) throw error;
+      publishTask(taskId, { detail: title + " · Проблема соединения. Повтор " + (attempt + 1) + " из 4…" });
+      await new Promise(resolve => setTimeout(resolve, getNetworkRetryDelay(attempt)));
+    }
+  }
+  throw lastError || new Error("Не удалось установить сетевые зависимости.");
+}
+
 async function installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader) {
   signal.throwIfAborted();
   const manifest = await loadMinecraftVersionManifest({ signal });
@@ -401,14 +418,13 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   updateTask(taskId, 34, "Проверяем установленную версию Minecraft");
   const baseVersion = await Version.parse(instance.path, minecraftVersion);
   if (!baseVersion) throw new Error("Minecraft скачан, но его профиль не удалось прочитать. Повтори установку версии.");
-  const baseDependencies = installDependenciesTask(baseVersion, {
+  await runInstallTaskWithRetry(() => installDependenciesTask(baseVersion, {
     signal,
     agent: { dispatcher: downloadAgent },
     dispatcher: downloadAgent,
     assetsDownloadConcurrency: 4,
     librariesDownloadConcurrency: 4,
-  });
-  await runInstallTaskWithProgress(baseDependencies, taskId, "Проверяем библиотеки Minecraft", signal);
+  }), taskId, "Проверяем библиотеки Minecraft", signal);
   let installedVersion = minecraftVersion;
   let resolvedLoaderVersion = loaderVersion || "";
   const overlayManaged = minecraftVersion === OVERLAY_SUPPORTED_MINECRAFT_VERSION;
@@ -429,17 +445,16 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
       version: resolvedLoaderVersion,
       minecraft: instance.path,
       signal,
-      fetch: (url, init = {}) => undiciFetch(url, { ...init, dispatcher: downloadAgent }),
+      fetch: fetchWithRetry,
     });
     const fabricVersion = await Version.parse(instance.path, installedVersion);
-    const dependencyTask = installDependenciesTask(fabricVersion, {
+    await runInstallTaskWithRetry(() => installDependenciesTask(fabricVersion, {
       signal,
       agent: { dispatcher: downloadAgent },
       dispatcher: downloadAgent,
       assetsDownloadConcurrency: 4,
       librariesDownloadConcurrency: 4,
-    });
-    await runInstallTaskWithProgress(dependencyTask, taskId, "Зависимости Fabric", signal);
+    }), taskId, "Зависимости Fabric", signal);
   }
 
   if (overlayManaged) {
@@ -520,7 +535,7 @@ async function prepareBountyOverlay(instance, settings, signal, taskId) {
       version: loaderVersion,
       minecraft: instance.path,
       signal,
-      fetch: (url, init = {}) => undiciFetch(url, { ...init, dispatcher: downloadAgent }),
+      fetch: fetchWithRetry,
     });
     const fabricVersion = await Version.parse(instance.path, installedVersion);
     const dependencyTask = installDependenciesTask(fabricVersion, {
@@ -794,7 +809,62 @@ function safeProjectFolder(projectType) {
   return "mods";
 }
 
-async function searchProjects({ query = "", projectType = "mod", instanceId = "" }) {
+async function curseForgeApiRequest(pathOrUrl, apiKey, signal, options = {}) {
+  const url = new URL(pathOrUrl, "https://api.curseforge.com");
+  const response = await fetchWithRetry(url, {
+    method: options.method || "GET",
+    headers: {
+      accept: "application/json",
+      "x-api-key": apiKey,
+      ...(options.headers || {}),
+    },
+    body: options.body,
+    signal,
+  });
+  const body = await response.text();
+  if (!response.ok) {
+    const status = response.status;
+    if (status === 401 || status === 403) {
+      throw new Error("CurseForge отклонил API-ключ (HTTP " + status + "). Проверь его в Настройки → CurseForge.");
+    }
+    const detail = body.replace(/\s+/g, " ").slice(0, 240);
+    const error = new Error("Ошибка CurseForge API: HTTP " + status + (detail ? " · " + detail : ""));
+    error.status = status;
+    throw error;
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new Error("CurseForge вернул некорректный JSON. Попробуй обновить каталог.");
+  }
+}
+
+async function searchCurseForgeProjects({ query, projectType, instanceId }) {
+  const apiKey = await getCurseForgeApiKey();
+  if (!apiKey) {
+    throw new Error("Для каталога CurseForge добавь API-ключ в Настройки → CurseForge. Ключ можно получить на console.curseforge.com.");
+  }
+  let gameVersion = "";
+  let modLoaderType;
+  if (instanceId) {
+    const instances = await readInstances();
+    const instance = instances.find(item => item.id === instanceId);
+    if (instance) {
+      gameVersion = instance.mcVersion || "";
+      modLoaderType = getCurseForgeLoaderType(instance.loader);
+    }
+  }
+  const url = buildCurseForgeSearchUrl({ query, projectType, gameVersion, modLoaderType });
+  const result = await curseForgeApiRequest(url, apiKey);
+  return (Array.isArray(result?.data) ? result.data : [])
+    .map(item => mapCurseForgeSearchResult(item, projectType))
+    .filter(Boolean);
+}
+
+async function searchProjects({ query = "", projectType = "mod", instanceId = "", source = "modrinth" }) {
+  if (source === "curseforge") {
+    return searchCurseForgeProjects({ query, projectType, instanceId });
+  }
   const facets = [["project_type:" + projectType]];
   if (instanceId) {
     const instances = await readInstances();
@@ -819,10 +889,28 @@ async function searchProjects({ query = "", projectType = "mod", instanceId = ""
     categories: item.categories || [],
     projectType: item.project_type,
     pageUrl: item.page_url,
+    source: "modrinth",
   }));
 }
 
-async function downloadWithProgress(url, destination, signal, taskId, label, silent = false) {
+async function downloadWithProgress(url, destination, signal, taskId, label, silent = false, requestHeaders = {}) {
+  let lastError;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    if (signal?.aborted) signal.throwIfAborted();
+    try {
+      return await downloadWithProgressAttempt(url, destination, signal, taskId, label, silent, requestHeaders);
+    } catch (error) {
+      if (signal?.aborted || error?.name === "AbortError") throw error;
+      lastError = error;
+      if (!isRetryableNetworkError(error) || attempt === 4) throw error;
+      publishTask(taskId, { detail: label + " · Соединение прервалось. Повтор " + (attempt + 1) + " из 4…" });
+      await new Promise(resolve => setTimeout(resolve, getNetworkRetryDelay(attempt)));
+    }
+  }
+  throw lastError || new Error("Не удалось завершить загрузку.");
+}
+
+async function downloadWithProgressAttempt(url, destination, signal, taskId, label, silent, requestHeaders) {
   await fs.mkdir(path.dirname(destination), { recursive: true });
   let existing = 0;
   try {
@@ -834,7 +922,7 @@ async function downloadWithProgress(url, destination, signal, taskId, label, sil
   const request = (offset) => undiciFetch(url, {
     signal,
     dispatcher: downloadAgent,
-    headers: offset > 0 ? { Range: "bytes=" + offset + "-" } : {},
+    headers: { ...requestHeaders, ...(offset > 0 ? { Range: "bytes=" + offset + "-" } : {}) },
   });
   let response = await request(existing);
   if (response.status === 416 && existing > 0) {
@@ -842,7 +930,13 @@ async function downloadWithProgress(url, destination, signal, taskId, label, sil
     existing = 0;
     response = await request(0);
   }
-  if (!response.ok || !response.body) throw new Error("Не удалось скачать файл (" + response.status + ").");
+  if (!response.ok || !response.body) {
+    const body = await response.text().catch(() => "");
+    const detail = body.replace(/\s+/g, " ").slice(0, 180);
+    const error = new Error(label + ": сервер вернул HTTP " + response.status + (detail ? " · " + detail : ""));
+    error.status = response.status;
+    throw error;
+  }
   if (existing > 0 && response.status !== 206) existing = 0;
 
   const responseLength = Number(response.headers.get("content-length") || 0);
@@ -915,6 +1009,7 @@ async function installMrpackFiles(entries, signal, taskId) {
             taskId,
             "Загружаем файлы модпака",
             false,
+            entry.headers || {},
           );
           if (entry.size > 0 && result.size !== entry.size) {
             throw new Error("Размер файла не совпадает с манифестом: " + path.basename(entry.path));
@@ -1041,6 +1136,7 @@ async function importMrpackArchive(archivePath, projectTitle, signal, taskId) {
         urls: entry.downloads,
         size: Number(entry.fileSize || 0),
         sha1: entry.hashes?.sha1 || "",
+        headers: entry.headers || {},
       };
     });
 

@@ -276,4 +276,49 @@ for old, new in (
     about_text = about_text.replace(old, new, 1)
 about_screen.write_text(about_text, encoding="utf-8")
 
+
+# Redirect self-update metadata to the Bounty Gaming repository and remove upstream social/donation links.
+app_links = APP / "src/main/java/com/israadev/nuxlauncher/AppLinks.kt"
+app_links_text = app_links.read_text(encoding="utf-8")
+for old, new in (
+    ('const val DONATE_URL = "https://sociabuzz.com/amberlauncher/tribe"', 'const val DONATE_URL = ""'),
+    ('const val DISCORD_URL = "https://discord.gg/NHNf9T4kuf"', 'const val DISCORD_URL = ""'),
+    ('const val TIKTOK_URL = "https://www.tiktok.com/@itsvynzz_"', 'const val TIKTOK_URL = ""'),
+    ('const val GITHUB_REPO = "ItsVynzzzz/AmberLauncher"', 'const val GITHUB_REPO = "black1011f-bot/BOUNTY-LAUNCHER"'),
+):
+    if old not in app_links_text:
+        raise SystemExit(f"BL-Client app link not found: {old}")
+    app_links_text = app_links_text.replace(old, new)
+app_links.write_text(app_links_text, encoding="utf-8")
+
+discord_composer = APP / "src/main/java/com/israadev/nuxlauncher/discord/DiscordPresenceComposer.kt"
+discord_text = discord_composer.read_text(encoding="utf-8")
+for old, new in (
+    ('const val APP_NAME = "AmberLauncher"', 'const val APP_NAME = "BL-Client"'),
+    (
+        '"https://raw.githubusercontent.com/ItsVynzzzz/AmberLauncher/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"',
+        '"https://raw.githubusercontent.com/black1011f-bot/BOUNTY-LAUNCHER/bl-client-android-amber/BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp"'
+    ),
+):
+    if old not in discord_text:
+        raise SystemExit(f"BL-Client Discord field not found: {old[:80]}")
+    discord_text = discord_text.replace(old, new)
+discord_composer.write_text(discord_text, encoding="utf-8")
+
+update_manager = APP / "src/main/java/com/israadev/nuxlauncher/core/update/UpdateManager.kt"
+replace(
+    update_manager,
+    'userAgent = "AmberLauncher/',
+    'userAgent = "BL-Client/',
+    "BL-Client update user agent"
+)
+
+update_prompt = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/AmberUpdatePrompt.kt"
+replace(
+    update_prompt,
+    "Android perlu izin agar AmberLauncher bisa memasang pembaruannya sendiri.",
+    "Android perlu izin agar BL-Client bisa memasang pembaruannya sendiri.",
+    "BL-Client update permission prompt"
+)
+
 print("BL-Client branding applied.")

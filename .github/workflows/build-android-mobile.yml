@@ -192,7 +192,7 @@ jobs:
           test -n "$APKSIGNER"
           test -n "$AAPT"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/bl-client-cert.txt"
-          APK_SHA=$(awk -F': ' '/Signer #1 certificate SHA-256 digest/ {gsub(":","",$2); print toupper($2); exit}' "$RUNNER_TEMP/bl-client-cert.txt")
+          APK_SHA=$(awk -F': ' '/certificate SHA-256 digest:/ {gsub(":","",$NF); print toupper($NF); exit}' "$RUNNER_TEMP/bl-client-cert.txt")
           KEY_SHA=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey |
             awk '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')
           test -n "$APK_SHA"

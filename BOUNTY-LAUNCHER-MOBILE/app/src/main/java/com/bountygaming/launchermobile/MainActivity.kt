@@ -452,7 +452,7 @@ private fun LauncherScreen(
                     }
                 }
             }
-            Text("BL GAMING  •  BL-Launcher 2.0", color = Color(0xFFB9C4D0), fontSize = 11.sp)
+            Text("BL GAMING  •  BL-Launcher 2.1", color = Color(0xFFB9C4D0), fontSize = 11.sp)
         }
     }
 }

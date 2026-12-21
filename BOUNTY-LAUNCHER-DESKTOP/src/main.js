@@ -57,6 +57,8 @@ const defaultSettings = {
   motionEnabled: true,
   soundsEnabled: true,
   snowEnabled: true,
+  gameResolution: "auto",
+  graphicsPreset: "low",
 };
 
 async function ensureUserFolders() {
@@ -144,6 +146,8 @@ function createBackgroundTask(title, operation, resumable = false) {
     detail: "Подготовка…",
     status: "running",
     progress: 0,
+    downloadedBytes: 0,
+    totalBytes: 0,
     canResume: !!resumable,
     createdAt: Date.now(),
   };
@@ -203,14 +207,20 @@ function makeInstallTracker(taskId, title, start, span) {
       const entries = [...(taskProgressReaders.get(taskId)?.values() || [])];
       if (!active || active.controller.signal.aborted || !entries.length) return;
       const latest = entries[entries.length - 1];
-      const sameStage = entries.filter((entry) => entry.start === latest.start && entry.span === latest.span);
-      const total = sameStage.reduce((sum, entry) => sum + Math.max(0, Number(entry.tracker.total) || 0), 0);
-      const downloaded = sameStage.reduce((sum, entry) => sum + Math.max(0, Number(entry.tracker.progress) || 0), 0);
+      const stage = entries.filter((entry) => entry.start === latest.start && entry.span === latest.span);
+      const total = stage.reduce((sum, entry) => sum + Math.max(0, Number(entry.tracker.total) || 0), 0);
+      const downloaded = stage.reduce((sum, entry) => sum + Math.max(0, Number(entry.tracker.progress) || 0), 0);
       if (total > 0) {
-        const percent = latest.start + Math.min(1, downloaded / total) * latest.span;
-        updateTask(taskId, percent, latest.title + " · " + (downloaded / 1048576).toFixed(1) + " / " + (total / 1048576).toFixed(1) + " МБ");
+        const ratio = Math.max(0, Math.min(1, downloaded / total));
+        const percent = latest.start + ratio * latest.span;
+        publishTask(taskId, {
+          progress: Math.max(0, Math.min(99, percent)),
+          downloadedBytes: downloaded,
+          totalBytes: total,
+          detail: latest.title + " · " + (downloaded / 1048576).toFixed(1) + " МБ из " + (total / 1048576).toFixed(1) + " МБ",
+        });
       }
-    }, 150);
+    }, 300);
     taskProgressTimers.set(taskId, timer);
   };
 }
@@ -226,11 +236,28 @@ async function installBaseMinecraft(instance, minecraftVersion, signal, taskId, 
   await fs.mkdir(instance.path, { recursive: true });
   updateTask(taskId, 8, "Загружаем Minecraft " + minecraftVersion);
   // install() downloads version metadata, client jar, libraries and assets.
-  const resolved = await install(
-    entry,
-    instance.path,
-    { signal, tracker: makeInstallTracker(taskId, "Устанавливаем Minecraft", 8, loader === "fabric" ? 42 : 84) },
-  );
+  let resolved;
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    signal.throwIfAborted();
+    try {
+      resolved = await install(
+        entry,
+        instance.path,
+        { signal, tracker: makeInstallTracker(taskId, "Устанавливаем Minecraft", 8, loader === "fabric" ? 42 : 84) },
+      );
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (signal.aborted || error?.name === "AbortError") throw error;
+      const transient = /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|UND_ERR|network|socket|429|5\d\d/i.test(String(error?.message || error));
+      if (!transient || attempt === 3) break;
+      publishTask(taskId, { detail: "Сбой соединения. Повторная попытка " + (attempt + 1) + " из 3…" });
+      await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+    }
+  }
+  if (lastError) throw new Error("Не удалось загрузить Minecraft " + minecraftVersion + " после повторных попыток: " + (lastError.message || lastError));
   return resolved;
 }
 
@@ -575,7 +602,12 @@ async function downloadWithProgress(url, destination, signal, taskId, label, sil
         const detail = total
           ? label + " · " + (current / 1048576).toFixed(1) + " / " + (total / 1048576).toFixed(1) + " МБ"
           : label + " · " + (current / 1048576).toFixed(1) + " МБ";
-        updateTask(taskId, total > 0 ? Math.min(98, percent) : 0, detail);
+        publishTask(taskId, {
+          progress: total > 0 ? Math.max(0, Math.min(98, percent)) : 0,
+          downloadedBytes: current,
+          totalBytes: total,
+          detail,
+        });
       }
       callback(null, chunk);
     },
@@ -825,6 +857,40 @@ async function installModrinthProject(projectId, projectType, instanceId, signal
   return { filename: file.filename, destination, version: latest.version_number };
 }
 
+
+async function applyGraphicsPreset(gamePath, preset) {
+  const presets = {
+    low: {
+      graphics: "fast", renderDistance: 4, simulationDistance: 4,
+      smoothLighting: "false", particles: "2", clouds: "false",
+      entityShadows: "false", maxFps: 60, mipmapLevels: 0,
+      biomeBlendRadius: 0,
+    },
+    balanced: {
+      graphics: "fast", renderDistance: 8, simulationDistance: 6,
+      smoothLighting: "true", particles: "1", clouds: "false",
+      entityShadows: "false", maxFps: 90, mipmapLevels: 2,
+      biomeBlendRadius: 1,
+    },
+    high: {
+      graphics: "fancy", renderDistance: 12, simulationDistance: 10,
+      smoothLighting: "true", particles: "0", clouds: "true",
+      entityShadows: "true", maxFps: 144, mipmapLevels: 4,
+      biomeBlendRadius: 2,
+    },
+  };
+  const values = presets[preset] || presets.low;
+  const file = path.join(gamePath, "options.txt");
+  let lines = [];
+  try { lines = (await fs.readFile(file, "utf8")).split(/\r?\n/).filter(Boolean); } catch {}
+  const map = new Map(lines.map((line) => {
+    const index = line.indexOf(":");
+    return index > 0 ? [line.slice(0, index), line.slice(index + 1)] : [line, ""];
+  }));
+  for (const [key, value] of Object.entries(values)) map.set(key, String(value));
+  await fs.writeFile(file, [...map.entries()].map(([key, value]) => key + ":" + value).join("\n") + "\n");
+}
+
 async function launchInstance(instanceId, signal, taskId) {
   const instances = await readInstances();
   const instance = instances.find((item) => item.id === instanceId);
@@ -838,6 +904,13 @@ async function launchInstance(instanceId, signal, taskId) {
   signal.throwIfAborted();
 
   const settings = await getSettings();
+  await applyGraphicsPreset(instance.path, settings.graphicsPreset || "low");
+  const selectedResolution = String(settings.gameResolution || "auto");
+  const resolution = selectedResolution === "fullscreen"
+    ? { fullscreen: true }
+    : selectedResolution !== "auto" && /^\d{3,5}x\d{3,5}$/.test(selectedResolution)
+      ? { width: Number(selectedResolution.split("x")[0]), height: Number(selectedResolution.split("x")[1]) }
+      : undefined;
   updateTask(taskId, 96, "Запускаем Minecraft");
   const child = await launchMinecraft({
     gamePath: instance.path,
@@ -854,6 +927,7 @@ async function launchInstance(instanceId, signal, taskId) {
     launcherBrand: "BOUNTY GAMING",
     minMemory: 1024,
     maxMemory: Math.max(2048, Number(settings.ramMb) || 4096),
+    ...(resolution ? { resolution } : {}),
     extraExecOption: {
       detached: true,
       stdio: "ignore",
@@ -920,6 +994,36 @@ async function exportSkinPreview(dataUrl) {
   return result.filePath;
 }
 
+
+async function getHardwareProfile() {
+  const cpuList = os.cpus() || [];
+  const totalMb = Math.floor(os.totalmem() / 1048576);
+  let gpuName = "Не удалось определить";
+  try {
+    const info = await app.getGPUInfo("complete");
+    const devices = Array.isArray(info?.gpuDevice) ? info.gpuDevice : [];
+    gpuName = devices.map((device) => device.deviceString || device.deviceName || device.vendorString).filter(Boolean).join(" / ") || gpuName;
+  } catch {
+    // GPU information is optional; the recommendation still uses CPU and RAM.
+  }
+  const softwareGpu = /basic render|microsoft basic|swiftshader|llvmpipe|software raster/i.test(gpuName);
+  const low = totalMb < 6144 || cpuList.length <= 4 || softwareGpu;
+  const medium = !low && (totalMb < 10240 || cpuList.length <= 6);
+  return {
+    cpu: cpuList[0]?.model || "Не удалось определить",
+    logicalCores: cpuList.length,
+    ramMb: totalMb,
+    gpu: gpuName,
+    tier: low ? "low" : medium ? "medium" : "high",
+    recommendedMaxVersion: low ? "1.16.5" : medium ? "1.20.4" : "latest",
+    recommendationNote: low
+      ? "Слабый ПК: показываем стабильные релизы до 1.16.5 и низкие настройки."
+      : medium
+        ? "Средний ПК: рекомендуются стабильные релизы до 1.20.4."
+        : "По CPU и ОЗУ доступны все стабильные релизы. Видеокарта может ограничивать производительность.",
+  };
+}
+
 async function getBootstrap() {
   await ensureUserFolders();
   const settings = await getSettings();
@@ -947,6 +1051,7 @@ async function getBootstrap() {
       totalMb: Math.floor(os.totalmem() / 1048576),
       maxRamMb: getMaxRamMb(),
     },
+    hardware: await getHardwareProfile(),
   };
 }
 
@@ -959,7 +1064,7 @@ function createWindow() {
     height: 940,
     minWidth: 1120,
     minHeight: 720,
-    backgroundColor: "#f4f4f2",
+    backgroundColor: "#090a0c",
     frame: false,
     show: false,
     icon: existsSync(iconPath) ? iconPath : undefined,

@@ -1,12 +1,5 @@
 package com.israadev.nuxlauncher.ui.screens
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -82,12 +77,9 @@ fun BLHomeScene(
 ) {
     @Suppress("UNUSED_VARIABLE")
     val keptForCompatibility = showSkin to skinScale
-    val pulse by rememberInfiniteTransition(label = "bl-home-pulse").animateFloat(
-        initialValue = 0.30f,
-        targetValue = 0.72f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing)),
-        label = "bl-home-pulse-value"
-    )
+    val guideController = LocalBLGuideController.current
+    val previewAccount = account ?: remember { UserAccount(username = "Steve") }
+
 
     BoxWithConstraints(
         modifier = modifier
@@ -114,34 +106,6 @@ fun BLHomeScene(
         val compact = maxHeight < 390.dp || maxWidth < 720.dp
         val contentPad = if (compact) 14.dp else 24.dp
 
-        Canvas(Modifier.fillMaxSize()) {
-            val step = 42.dp.toPx()
-            var x = 0f
-            while (x < size.width) {
-                drawLine(Color.White.copy(alpha = 0.025f), androidx.compose.ui.geometry.Offset(x, 0f),
-                    androidx.compose.ui.geometry.Offset(x, size.height), 1f)
-                x += step
-            }
-            var y = 0f
-            while (y < size.height) {
-                drawLine(Color.White.copy(alpha = 0.022f), androidx.compose.ui.geometry.Offset(0f, y),
-                    androidx.compose.ui.geometry.Offset(size.width, y), 1f)
-                y += step
-            }
-            drawCircle(
-                color = Color.White.copy(alpha = 0.035f * pulse),
-                radius = size.minDimension * 0.43f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.48f),
-                style = Stroke(width = 1.4.dp.toPx())
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.025f),
-                radius = size.minDimension * 0.31f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.48f),
-                style = Stroke(width = 1.dp.toPx())
-            )
-        }
-
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -154,8 +118,8 @@ fun BLHomeScene(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        modifier = Modifier.size(if (compact) 40.dp else 48.dp),
-                        shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.size(if (compact) 32.dp else 36.dp),
+                        shape = RoundedCornerShape(11.dp),
                         color = BLWhite
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -163,7 +127,7 @@ fun BLHomeScene(
                                 painter = painterResource(R.drawable.bl_client_icon),
                                 contentDescription = "BL-Client",
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize().padding(4.dp)
+                                modifier = Modifier.fillMaxSize().padding(3.dp)
                             )
                         }
                     }
@@ -174,7 +138,9 @@ fun BLHomeScene(
                         Text("MINECRAFT JAVA EDITION", color = BLMuted, fontSize = 9.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     }
-                    SmallTopAction("?", "Помощь", onOpenHelp)
+                    SmallTopAction("?", "Подсказка", {
+                        if (guideController != null) guideController.start() else onOpenHelp()
+                    })
                     Spacer(Modifier.width(7.dp))
                     SmallTopAction("i", "О проекте и лицензиях", onOpenAbout)
                 }
@@ -191,7 +157,9 @@ fun BLHomeScene(
                 }
 
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable { onPickInstance() },
+                    modifier = Modifier.fillMaxWidth()
+                        .onGloballyPositioned { guideController?.capture("version", it.boundsInRoot()) }
+                        .clickable { onPickInstance() },
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = BLSurface),
                     border = androidx.compose.foundation.BorderStroke(1.dp, BLLine)
@@ -223,7 +191,8 @@ fun BLHomeScene(
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = onPlay,
-                        modifier = Modifier.weight(1f).height(if (compact) 48.dp else 54.dp),
+                        modifier = Modifier.weight(1f).height(if (compact) 48.dp else 54.dp)
+                            .onGloballyPositioned { guideController?.capture("play", it.boundsInRoot()) },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BLWhite, contentColor = BLInk),
                         enabled = instance != null
@@ -235,7 +204,8 @@ fun BLHomeScene(
                     }
                     OutlinedButton(
                         onClick = onCreateInstance,
-                        modifier = Modifier.height(if (compact) 48.dp else 54.dp),
+                        modifier = Modifier.height(if (compact) 48.dp else 54.dp)
+                            .onGloballyPositioned { guideController?.capture("create", it.boundsInRoot()) },
                         shape = RoundedCornerShape(14.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, BLLine),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = BLWhite)
@@ -254,60 +224,80 @@ fun BLHomeScene(
                 verticalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 13.dp)
             ) {
                 Card(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                        .onGloballyPositioned { guideController?.capture("profile", it.boundsInRoot()) },
                     shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = BLSurface.copy(alpha = 0.94f)),
+                    colors = CardDefaults.cardColors(containerColor = BLSurface.copy(alpha = 0.96f)),
                     border = androidx.compose.foundation.BorderStroke(1.dp, BLLine)
                 ) {
-                    Column(Modifier.fillMaxSize().padding(if (compact) 14.dp else 18.dp),
+                    Column(Modifier.fillMaxSize().padding(if (compact) 10.dp else 14.dp),
                         verticalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("ПРОФИЛЬ", color = BLMuted, fontSize = 10.sp, letterSpacing = 1.8.sp,
+                            Text("ПРОФИЛЬ", color = BLMuted, fontSize = 9.sp, letterSpacing = 1.5.sp,
                                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             Surface(shape = CircleShape, color = if (account == null) BLSurface2 else Color(0xFF292D33)) {
-                                Text(if (account == null) "НЕ ВОШЁЛ" else "АКТИВЕН", color = BLWhite,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                    fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text(if (account == null) "ГОСТЬ" else "АКТИВЕН", color = BLWhite,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = RoundedCornerShape(15.dp), color = BLSurface2, modifier = Modifier.size(52.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.Person, contentDescription = null, tint = BLWhite, modifier = Modifier.size(27.dp))
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(account?.username ?: "Гость", color = BLWhite, fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(account?.let { if (it.isOffline) "Офлайн-профиль" else "Аккаунт Minecraft" } ?: "Войди или создай профиль",
-                                    color = BLMuted, fontSize = 10.sp)
-                            }
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 1.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AccountSkinPreview(
+                                account = previewAccount,
+                                modifier = Modifier.fillMaxSize(),
+                                forHome = true,
+                                scale = if (compact) 0.74f else 0.88f
+                            )
+                            Text(
+                                "ПОВЕРНИ ПАЛЬЦЕМ · 360°",
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xB0080A0D))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                color = Color(0xFFD4D9E1),
+                                fontSize = 6.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(account?.username ?: "Гость", color = BLWhite,
+                                fontWeight = FontWeight.Bold, fontSize = if (compact) 12.sp else 15.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(account?.let { if (it.isOffline) "Офлайн-профиль" else "Аккаунт Minecraft" } ?: "Добавь аккаунт для своего скина",
+                                color = BLMuted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                             onClick = { onNavigate("accounts") },
-                            modifier = Modifier.fillMaxWidth().height(if (compact) 38.dp else 42.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(if (compact) 32.dp else 38.dp),
+                            shape = RoundedCornerShape(11.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, BLLine),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = BLWhite)
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = BLWhite),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(7.dp))
-                            Text("УПРАВЛЕНИЕ АККАУНТОМ", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                            Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("УПРАВЛЕНИЕ АККАУНТОМ", fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.45.sp)
                         }
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                     BLQuickCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f)
+                            .onGloballyPositioned { guideController?.capture("mods", it.boundsInRoot()) },
                         title = "МОДЫ",
                         subtitle = "Fabric • Forge • NeoForge",
                         icon = { Icon(Icons.Outlined.Extension, null, tint = BLWhite, modifier = Modifier.size(19.dp)) },
                         onClick = { onNavigate("mods") }
                     )
                     BLQuickCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f)
+                            .onGloballyPositioned { guideController?.capture("controls", it.boundsInRoot()) },
                         title = "УПРАВЛЕНИЕ",
                         subtitle = "Сенсорные кнопки",
                         icon = { Icon(Icons.Outlined.Tune, null, tint = BLWhite, modifier = Modifier.size(19.dp)) },
@@ -356,7 +346,8 @@ fun BLHomeScene(
                     }
                     OutlinedButton(
                         onClick = { onNavigate("settings") },
-                        modifier = Modifier.size(width = 46.dp, height = 40.dp),
+                        modifier = Modifier.size(width = 46.dp, height = 40.dp)
+                            .onGloballyPositioned { guideController?.capture("settings", it.boundsInRoot()) },
                         shape = RoundedCornerShape(12.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, BLLine),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = BLWhite)
@@ -366,6 +357,7 @@ fun BLHomeScene(
                 }
             }
         }
+        guideController?.let { BLSpotlightGuideOverlay(it) }
     }
 }
 

@@ -1,0 +1,437 @@
+Close	Закрыть
+CLOSE	ЗАКРЫТЬ
+Cancel	Отмена
+CANCEL	ОТМЕНА
+Delete	Удалить
+Exit	Выйти
+Change	Изменить
+Later	Позже
+Settings	Настройки
+Accounts	Аккаунты
+Account	Аккаунт
+Mods	Моды
+Mod	Мод
+About & License	О программе и лицензиях
+About & license	О программе и лицензиях
+Language	Язык
+Follow system	Как в системе
+Balanced	Сбалансированный
+Default	По умолчанию
+System	Система
+Subtle	Слабый
+Medium	Средний
+Strong	Сильный
+Open folder	Открыть папку
+Open settings	Открыть настройки
+Edit instance	Изменить сборку
+Delete instance	Удалить сборку
+View log	Посмотреть журнал
+Processing file...	Обработка файла...
+Video set as background. Sound and ambient are set in Settings > Display > Background & effects	Видео установлено как фон. Звук и эффекты настраиваются в разделе «Настройки» → «Вид» → «Фон и эффекты».
+Background changed	Фон изменён
+Too large: photos or GIFs up to 30 MB, videos up to 200 MB and 2560 px resolution	Файл слишком большой. Фото и GIF — до 30 МБ, видео — до 200 МБ и разрешения 2560 пикселей.
+This file cannot be used. Use a photo, a GIF, or an MP4 (H.264) video	Этот файл нельзя использовать. Выбери изображение, GIF или видео MP4 (H.264).
+Please create or select an account first!	Сначала создай или выбери аккаунт.
+Preparing OpenJDK ({0})...	Подготовка OpenJDK ({0})...
+Installation complete! Press PLAY to start playing.	Установка завершена. Нажми «Играть», чтобы запустить Minecraft.
+Download failed: {0}	Не удалось скачать: {0}
+Launching {0}...	Запуск {0}...
+Failed to prepare OpenJDK: {0}	Не удалось подготовить OpenJDK: {0}
+Opening instance folder...	Открытие папки сборки...
+Background restored to default	Исходный фон восстановлен
+Instance {0} created!	Сборка «{0}» создана.
+Instance {0} created. Downloading the game...	Сборка «{0}» создана. Загружаются файлы игры...
+Download canceled. Press DOWNLOAD to continue.	Загрузка отменена. Нажми «Скачать», чтобы продолжить.
+Instance {0} deleted!	Сборка «{0}» удалена.
+Add account	Добавить аккаунт
+Switch account	Сменить аккаунт
+Change background	Изменить фон
+Switch instance	Сменить сборку
+DOWNLOAD	СКАЧАТЬ
+Open instance folder	Открыть папку сборки
+No instances yet	Сборок пока нет
+Create your first Minecraft instance to start playing.	Создай первую сборку Minecraft, чтобы начать играть.
+ADD	ДОБАВИТЬ
+This phone can't play the video, so the background uses a still image	Этот телефон не поддерживает воспроизведение видео. Будет показан неподвижный кадр.
+BACKGROUND	ФОН
+CHOOSE PHOTO / GIF / VIDEO	ВЫБРАТЬ ФОТО / GIF / ВИДЕО
+RESTORE DEFAULT	ВЕРНУТЬ ИСХОДНЫЙ ФОН
+CHOOSE INSTANCE	ВЫБРАТЬ СБОРКУ
+No instances yet. Create your first one below.	Сборок пока нет. Создай первую сборку ниже.
+ADD INSTANCE	ДОБАВИТЬ СБОРКУ
+Ely.by account skins and capes are managed directly at https://account.ely.by	Скины и плащи аккаунта Ely.by настраиваются на сайте https://account.ely.by
+No saved accounts yet	Сохранённых аккаунтов пока нет
+Saved accounts: {0} · tap to switch	Аккаунков сохранено: {0} · нажми, чтобы переключить
+Active profile	Активный профиль
+Skin & Cape	Скин и плащ
+No active profile yet	Активный профиль не выбран
+Choose or add an account to start playing.	Выбери или добавь аккаунт, чтобы начать играть.
+Add an Offline, Microsoft, or Ely.by account.	Добавь офлайн-аккаунт, Microsoft или Ely.by.
+Active	Активен
+Use	Выбрать
+Account {0} added!	Аккаунт «{0}» добавлен.
+Delete account?	Удалить аккаунт?
+Delete profile '{0}' ({1}) from this device?	Удалить профиль «{0}» ({1}) с этого устройства?
+Profile '{0}' deleted	Профиль «{0}» удалён
+Official Microsoft account	Официальный аккаунт Microsoft
+Verified Ely.by account	Подтверждённый аккаунт Ely.by
+Offline / local account	Офлайн-аккаунт
+Choose how to sign in to Minecraft	Выбери способ входа в Minecraft
+Local · no sign-in	Локальный · без входа
+Official · Mojang account	Официальный · аккаунт Mojang
+Browser · skin & cape	Браузер · скин и плащ
+Player name (Steve, Alex...)	Имя игрока (Steve, Alex...)
+Username cannot be empty	Имя игрока не может быть пустым
+Save account	Сохранить аккаунт
+Sign in with a Microsoft / Xbox account	Войти через Microsoft / Xbox
+The authorization window opens right inside the launcher, so you don't need to leave the app.	Окно авторизации откроется прямо в лаунчере — выходить из приложения не нужно.
+Failed to start Microsoft authorization.	Не удалось начать авторизацию Microsoft.
+Connecting...	Подключение...
+Sign in with Microsoft	Войти через Microsoft
+Waiting for authorization in the Ely.by browser...	Ожидание подтверждения в браузере Ely.by...
+Code copied	Код скопирован
+Copy	Копировать
+Open again	Открыть снова
+Sign in with an Ely.by account	Войти через аккаунт Ely.by
+The browser opens automatically to confirm your Ely.by account, without typing a password.	Браузер откроется автоматически для подтверждения аккаунта Ely.by. Вводить пароль в лаунчере не нужно.
+Open Ely.by in browser	Открыть Ely.by в браузере
+Waiting for account authorization on the Microsoft web page...	Ожидание подтверждения аккаунта на сайте Microsoft...
+Code '{0}' copied!	Код «{0}» скопирован.
+Token received! Processing Minecraft & Xbox authentication...	Токен получен. Проверка авторизации Minecraft и Xbox...
+Failed to process Minecraft authentication.	Не удалось завершить авторизацию Minecraft.
+Microsoft authorization failed.	Ошибка авторизации Microsoft.
+MICROSOFT ACCOUNT SIGN-IN	ВХОД ЧЕРЕЗ MICROSOFT
+Sign in and confirm right here in this secure window	Войди и подтверди действие в этом защищённом окне
+CODE:	КОД:
+Copy code	Скопировать код
+Open in external browser	Открыть во внешнем браузере
+Tap 'Continue' on the page above after entering the code	После ввода кода нажми «Продолжить» на открывшейся странице
+Failed to start Ely.by authorization.	Не удалось начать авторизацию Ely.by.
+Ely.by authorization failed.	Ошибка авторизации Ely.by.
+An error occurred while signing in to Ely.by.	При входе через Ely.by произошла ошибка.
+Sign-in was canceled by the user.	Вход отменён пользователем.
+Waiting for confirmation in the browser...	Ожидание подтверждения в браузере...
+Fetching Ely.by account info...	Получение данных аккаунта Ely.by...
+Fetching the Minecraft UUID for {0}...	Получение UUID Minecraft для {0}...
+The Ely.by profile was not found in the response.	Профиль Ely.by не найден в ответе сервера.
+Waiting for sign-in in the browser...	Ожидание входа в браузере...
+Finish signing in in the browser, then come back here	Заверши вход в браузере и вернись сюда
+No browser available to open	Не удалось открыть браузер
+Open in browser	Открыть в браузере
+Your password is only sent to the Ely.by server and is not stored in the launcher. Only the login token is saved.	Пароль отправляется только на сервер Ely.by и не сохраняется в лаунчере. Сохраняется только токен входа.
+Email or username	Электронная почта или имя пользователя
+Email or username Ely.by	Почта или имя пользователя Ely.by
+Password	Пароль
+Username	Имя пользователя
+Sign in	Войти
+Sign out	Выйти
+Memory	Память
+Graphics	Графика
+Controls	Управление
+Display	Внешний вид
+Memory game (RAM)	Память игры (ОЗУ)
+Too large for this phone; the game and the phone may become slow.	Слишком много для этого телефона. Игра и система могут начать тормозить.
+Java memory limit (-Xmx). Bigger is not always faster.	Лимит памяти Java (-Xmx). Больше — не всегда быстрее.
+Extra JVM arguments	Дополнительные параметры JVM
+Optional, for advanced users. Wrong values can stop the game from running.	Необязательно, для опытных пользователей. Неверные значения могут помешать запуску игры.
+Renderer settings	Настройки графического движка
+Auto-optimize options.txt	Автоматическая оптимизация options.txt
+Automatically turns off clouds and shadows for higher FPS.	Автоматически отключает облака и тени для повышения FPS.
+Screen resolution scale	Масштаб разрешения экрана
+Smaller = higher FPS, blurrier image.	Меньше значение — выше FPS, но более размытое изображение.
+Vulkan driver	Драйвер Vulkan
+Choose the Vulkan driver implementation used by the system/game.	Выбери драйвер Vulkan, который будет использоваться системой и игрой.
+Graphics API	Графический API
+Use the system Vulkan driver	Использовать системный драйвер Vulkan
+Force the phone's built-in Vulkan driver (not Turnip). Affects the Zink renderer.	Принудительно использовать встроенный драйвер Vulkan телефона вместо Turnip. Влияет на движок Zink.
+Language of the launcher text. Follow system uses your phone's language.	Язык интерфейса лаунчера. Режим «Как в системе» использует язык телефона.
+Home background	Фон главного экрана
+Photos are the lightest. GIFs move with little load. Videos are the smoothest and can be HD 60 fps (MP4 H.264, up to 200 MB), but use more battery.	Обычные изображения работают быстрее всего. GIF почти не нагружает систему. Видео плавнее и поддерживает HD 60 кадров/с, но расходует больше батареи.
+Change background	Изменить фон
+Animate GIFs and videos	Анимировать GIF и видео
+Turn off to show a still image only. Saves the most battery and RAM.	Отключи, чтобы показывать только статичное изображение. Это экономит батарею и память.
+Pause in Battery Saver	Останавливать при энергосбережении
+GIFs and videos pause automatically while the phone's Battery Saver mode is on.	GIF и видео автоматически приостанавливаются при включённом энергосбережении телефона.
+Video sound	Звук видео
+Video volume	Громкость видео
+Customize virtual controls	Настроить сенсорное управление
+Change button layout, size, transparency, hotbar scrolling, and Minecraft key mapping.	Меняй расположение и размер кнопок, прозрачность, прокрутку панели быстрого доступа и назначение клавиш Minecraft.
+Open editor	Открыть редактор
+Mouse mode in menus	Режим мыши в меню
+Click (direct)	Прямое нажатие
+Camera sensitivity	Чувствительность камеры
+Virtual cursor sensitivity	Чувствительность виртуального курсора
+Virtual cursor size	Размер виртуального курсора
+Physical mouse mode (auto-hide)	Режим физической мыши (автоскрытие)
+Changes are saved automatically	Изменения сохраняются автоматически
+Settings were reset to default!	Настройки сброшены до исходных значений.
+Reset to default	Сбросить настройки
+CHOOSE GRAPHICS RENDERER	ВЫБОР ГРАФИЧЕСКОГО ДВИЖКА
+Match the graphics backend to your Minecraft version and your device's GPU	Подбери графический движок под версию Minecraft и видеочип устройства
+Renderer changed to: {0}	Графический движок изменён: {0}
+Adreno driver warning	Предупреждение о драйвере Adreno
+Enable	Включить
+Performance	Производительность
+General	Общие
+Appearance	Внешний вид
+About	О программе
+Search settings...	Поиск настроек...
+mods	моды
+modpacks	модпаки
+shader packs	шейдеры
+resource packs	пакеты ресурсов
+data packs	наборы данных
+supported format	поддерживаемый формат
+Reading modpack archive...	Чтение архива модпака...
+Imported and installed {0} modpack(s)!	Импортировано и установлено модпаков: {0}.
+Searching for versions...	Поиск версий...
+No compatible version for {0}!	Нет совместимой версии для {0}.
+Downloading...	Загрузка...
+Modpack {0} installed!	Модпак «{0}» установлен.
+Installed {0} along with {1} dependencies!	Установлено: {0} и зависимостей: {1}.
+Installed {0}!	Установлено: {0}.
+Starting download...	Начало загрузки...
+Could not connect to Modrinth	Не удалось подключиться к Modrinth
+Choose or create an instance on Home to start installing mods.	Выбери или создай сборку на главной странице, чтобы устанавливать моды.
+Back to Home	На главную
+Installed ({0})	Установлено ({0})
+Browse	Каталог
+Search Modrinth...	Поиск на Modrinth...
+No worlds	Нет миров
+All versions	Все версии
+Choose an instance first!	Сначала выбери сборку.
+Import	Импортировать
+No matching items	Подходящих элементов нет
+Browse Modrinth	Открыть Modrinth
+Loading data from Modrinth...	Загрузка данных с Modrinth...
+Failed to load from Modrinth	Не удалось загрузить данные с Modrinth
+A network error occurred	Произошла ошибка сети
+No results found for this keyword	По этому запросу ничего не найдено
+Try changing the keyword or turning off the version filter	Измени запрос или отключи фильтр версии.
+Search all Minecraft versions	Искать по всем версиям Minecraft
+Previous	Назад
+Next	Далее
+Choose instance	Выбрать сборку
+Choose world	Выбрать мир
+Delete modpack?	Удалить модпак?
+Delete {0}?	Удалить {0}?
+Importing & installing modpack	Импорт и установка модпака
+Reading the mod list and downloading files...	Чтение списка модов и загрузка файлов...
+Screenshot	Снимок экрана
+Image preview	Предпросмотр изображения
+DISABLED	ОТКЛЮЧЕНО
+No description	Нет описания
+by {0}	от {0}
+Download...	Скачать...
+Installed	Установлено
+Install pack	Установить сборку
+Selected version	Выбранная версия
+Downloading and installing...	Загрузка и установка...
+Already installed	Уже установлено
+Install modpack	Установить модпак
+Install to instance	Установить в сборку
+Versions ({0})	Версии ({0})
+Description	Описание
+No summary description.	Краткое описание отсутствует.
+No supported versions	Нет поддерживаемых версий
+Installed mods	Установленные моды
+No resource packs yet	Пакетов ресурсов пока нет
+No shaders yet	Шейдеров пока нет
+No mods installed yet	Моды ещё не установлены
+Install them from the Mods menu in the sidebar.	Установи их через раздел «Моды» в боковом меню.
+INSTALL EXTERNAL ADDON	УСТАНОВИТЬ ВНЕШНЕЕ ДОПОЛНЕНИЕ
+Addon Installer	Установщик дополнений
+ADDON CATEGORY	КАТЕГОРИЯ ДОПОЛНЕНИЯ
+TARGET MINECRAFT INSTANCE	ЦЕЛЕВАЯ СБОРКА MINECRAFT
+Installing addon...	Установка дополнения...
+Preparing installation...	Подготовка установки...
+INSTALL NOW	УСТАНОВИТЬ
+Done! {0} mods installed.	Готово! Установлено модов: {0}.
+All	Все
+Create New Instance	Создать сборку
+INSTANCE NAME	НАЗВАНИЕ СБОРКИ
+Loading Fabric loader...	Загрузка Fabric Loader...
+TARGET SPECIFICATIONS	ПАРАМЕТРЫ СБОРКИ
+Loading Fabric...	Загрузка Fabric...
+Fabric Unavailable	Fabric недоступен
+Create Instance Now	Создать сборку
+Search versions ({0})...	Поиск версий ({0})...
+VERSION LIST	СПИСОК ВЕРСИЙ
+{0} versions found	Найдено версий: {0}
+Loading Mojang manifest...	Загрузка списка версий Mojang...
+No matching versions	Подходящие версии не найдены
+Name	Название
+Instance name	Название сборки
+View mods	Посмотреть моды
+{0} installed	Установлено: {0}
+Delete '{0}'?	Удалить «{0}»?
+All worlds, mods, and instance files will be permanently deleted.	Все миры, моды и файлы этой сборки будут удалены без возможности восстановления.
+Yes, delete	Да, удалить
+Instance name cannot be empty	Укажи название сборки.
+Instance updated!	Сборка обновлена.
+Save	Сохранить
+Fetching metadata for version {0}...	Получение данных версии {0}...
+Version {0} was not found in the Mojang manifest	Версия {0} не найдена в списке Mojang.
+Reading version configuration...	Чтение конфигурации версии...
+Downloading Minecraft client ({0} / {1} MB - {2}%)...	Загрузка клиента Minecraft ({0} / {1} МБ — {2}%)...
+Downloading libraries ({0}/{1})...	Загрузка библиотек ({0}/{1})...
+Verifying asset index {0}...	Проверка списка ресурсов {0}...
+Downloading game assets ({0}/{1})...	Загрузка игровых ресурсов ({0}/{1})...
+Preparing Fabric Loader...	Подготовка Fabric Loader...
+Installation complete!	Установка завершена.
+Installing Forge	Установка Forge
+Installing NeoForge	Установка NeoForge
+Forge Unavailable	Forge недоступен
+NeoForge Unavailable	NeoForge недоступен
+Recommended	Рекомендуется
+Latest	Последняя
+Open Folder	Открыть папку
+No Forge version selected	Версия Forge не выбрана
+No NeoForge version selected	Версия NeoForge не выбрана
+STATUS LAUNCHER	СОСТОЯНИЕ ЛАУНЧЕРА
+GAME SESSION INFO	ИНФОРМАЦИЯ О СЕАНСЕ ИГРЫ
+SYSTEM EXIT DIAGNOSIS	ДИАГНОСТИКА ЗАВЕРШЕНИЯ
+SOLUTIONS & RECOVERY TIPS	РЕШЕНИЯ И СПОСОБЫ ВОССТАНОВЛЕНИЯ
+Log uploaded & link copied!	Журнал загружен, ссылка скопирована.
+Upload failed: {0}	Не удалось загрузить: {0}
+UPLOADING LOG...	ЗАГРУЗКА ЖУРНАЛА...
+OPEN MCLO.GS LINK	ОТКРЫТЬ ССЫЛКУ MCLO.GS
+SHARE	ПОДЕЛИТЬСЯ
+Log copied to clipboard!	Журнал скопирован в буфер обмена.
+COPY	КОПИРОВАТЬ
+CRASH LOG	ЖУРНАЛ СБОЯ
+Copied to clipboard!	Скопировано в буфер обмена.
+No log details are available.	Подробности журнала недоступны.
+THE LAUNCHER ENCOUNTERED AN ERROR	В РАБОТЕ ЛАУНЧЕРА ПРОИЗОШЛА ОШИБКА
+THE GAME CRASHED	ИГРА ЗАВЕРШИЛАСЬ С ОШИБКОЙ
+Screen Rotation	Поворот экрана
+PROCESS TERMINATION STATUS	СОСТОЯНИЕ ЗАВЕРШЕНИЯ ПРОЦЕССА
+LOG ANALYSIS NOTES	ПРИМЕЧАНИЯ К АНАЛИЗУ ЖУРНАЛА
+RESTART	ПЕРЕЗАПУСТИТЬ
+Share Crash Log: {0}	Поделиться журналом сбоя: {0}
+No app available to share this file.	Нет приложения для отправки этого файла.
+Choose key	Выбрать клавишу
+Search key	Поиск клавиши
+No matches	Совпадений нет
+Movement	Движение
+Actions	Действия
+Numbers & Hotbar	Цифры и панель предметов
+Navigation	Навигация
+Alphabet	Алфавит
+Numbers	Цифры
+General	Общие
+Renderer configuration	Настройка графического движка
+ENVIRONMENT VARIABLES SETTINGS	ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
+Settings reset to default	Настройки сброшены
+RESET TO DEFAULT	СБРОСИТЬ
+SAVE & CLOSE	СОХРАНИТЬ И ЗАКРЫТЬ
+Active value: 	Текущее значение: 
+Enter a value (optional)	Введи значение (необязательно)
+Auto (Recommended)	Автоматически (рекомендуется)
+Smart Auto	Умный автоматический режим
+All Minecraft Versions	Все версии Minecraft
+Choose graphics renderer	Выбрать графический движок
+No saved log details are available.	Сохранённые подробности журнала недоступны.
+Select your profile	Выбрать профиль
+Choose a profile	Выбрать профиль
+Profile	Профиль
+Guest	Гость
+Manage account	Управление аккаунтом
+ACCOUNT MANAGEMENT	УПРАВЛЕНИЕ АККАУНТОМ
+Installed versions	Установленные версии
+Installed builds	Установленные сборки
+Build settings	Настройки сборки
+Play	Играть
+Install game	Установить игру
+New build	Новая сборка
+Home	Главная
+Search	Поиск
+Help	Помощь
+Back	Назад
+Continue	Продолжить
+Skip	Пропустить
+Finish	Завершить
+Apply	Применить
+Retry	Повторить
+Refresh	Обновить
+Loading...	Загрузка...
+Please wait	Пожалуйста, подожди
+Not selected	Не выбрано
+Not installed	Не установлено
+Installed successfully	Успешно установлено
+Failed	Ошибка
+Ready	Готово
+Enabled	Включено
+Disabled	Отключено
+On	Вкл.
+Off	Выкл.
+Сохранено аккаунтов: {0} · нажми, чтобы переключить	Сохранено аккаунтов: {0} · нажми, чтобы переключить
+MINECRAFT JAVA EDITION	MINECRAFT JAVA EDITION
+NOT SIGNED IN	НЕ ВОШЁЛ
+PROFILE	ПРОФИЛЬ
+ACCOUNT	АККАУНТ
+ACCOUNT MANAGEMENT	УПРАВЛЕНИЕ АККАУНТОМ
+HOME	ГЛАВНАЯ
+PLAY	ИГРАТЬ
+NEW INSTANCE	НОВАЯ СБОРКА
+CREATE INSTANCE	СОЗДАТЬ СБОРКУ
+INSTANCE	СБОРКА
+INSTALLED	УСТАНОВЛЕНО
+INSTALLED BUILDS	УСТАНОВЛЕННЫЕ СБОРКИ
+INSTALLED VERSIONS	УСТАНОВЛЕННЫЕ ВЕРСИИ
+SETTINGS	НАСТРОЙКИ
+MODS AND CONTENT	МОДЫ И КОНТЕНТ
+MINECRAFT VERSION	ВЕРСИЯ MINECRAFT
+LOADER	ЗАГРУЗЧИК
+VERSION LIST	СПИСОК ВЕРСИЙ
+AVAILABLE VERSIONS	ДОСТУПНЫЕ ВЕРСИИ
+SELECT VERSION	ВЫБРАТЬ ВЕРСИЮ
+DOWNLOAD GAME	СКАЧАТЬ ИГРУ
+DOWNLOADING GAME	ЗАГРУЗКА ИГРЫ
+DOWNLOAD COMPLETE	ЗАГРУЗКА ЗАВЕРШЕНА
+INSTALL GAME	УСТАНОВИТЬ ИГРУ
+INSTALLATION PROGRESS	ХОД УСТАНОВКИ
+VERIFY AND REPAIR	ПРОВЕРИТЬ И ВОССТАНОВИТЬ
+CANCEL DOWNLOAD	ОТМЕНИТЬ ЗАГРУЗКУ
+NO ACCOUNT SELECTED	АККАУНТ НЕ ВЫБРАН
+ADD MICROSOFT ACCOUNT	ДОБАВИТЬ АККАУНТ MICROSOFT
+ADD OFFLINE ACCOUNT	ДОБАВИТЬ ОФЛАЙН-АККАУНТ
+TOUCH CONTROLS	СЕНСОРНОЕ УПРАВЛЕНИЕ
+GRAPHICS SETTINGS	НАСТРОЙКИ ГРАФИКИ
+PERFORMANCE SETTINGS	НАСТРОЙКИ ПРОИЗВОДИТЕЛЬНОСТИ
+RESET SETTINGS	СБРОСИТЬ НАСТРОЙКИ
+APPLY	ПРИМЕНИТЬ
+DONE	ГОТОВО
+CLOSE	ЗАКРЫТЬ
+CANCEL	ОТМЕНА
+OK	ОК
+CONTINUE	ПРОДОЛЖИТЬ
+PREVIOUS	НАЗАД
+SKIP	ПРОПУСТИТЬ
+HELP	ПОМОЩЬ
+TUTORIAL	ОБУЧЕНИЕ
+FIRST START	ПЕРВЫЙ ЗАПУСК
+TURN THE MODEL	ПОВОРАЧИВАЙ МОДЕЛЬ
+ROTATE 360°	ВРАЩЕНИЕ НА 360°
+SWIPE TO ROTATE	ПРОВЕДИ ПАЛЬЦЕМ, ЧТОБЫ ПОВЕРНУТЬ
+PROFILE PREVIEW	ПРЕДПРОСМОТР ПРОФИЛЯ
+GAME ACCOUNT	ИГРОВОЙ АККАУНТ
+ACCOUNT TYPE	ТИП АККАУНТА
+LOGIN STATUS	СТАТУС ВХОДА
+REFRESH LOGIN	ОБНОВИТЬ ВХОД
+DELETE ACCOUNT	УДАЛИТЬ АККАУНТ
+CHANGE SKIN AND CAPE	ИЗМЕНИТЬ СКИН И ПЛАЩ
+SEARCH MODS	ПОИСК МОДОВ
+INSTALLED MODS	УСТАНОВЛЕННЫЕ МОДЫ
+RESOURCE PACKS	ПАКЕТЫ РЕСУРСОВ
+SHADER PACKS	ШЕЙДЕРЫ
+DATA PACKS	НАБОРЫ ДАННЫХ
+WORLD MANAGEMENT	УПРАВЛЕНИЕ МИРАМИ
+NO RESULTS FOUND	НЕТ РЕЗУЛЬТАТОВ
+NETWORK ERROR	ОШИБКА СЕТИ
+TRY AGAIN	ПОПРОБОВАТЬ СНОВА
+UNKNOWN ERROR	НЕИЗВЕСТНАЯ ОШИБКА
+THE GAME CRASHED	ИГРА ЗАВЕРШИЛАСЬ С ОШИБКОЙ
+CRASH LOG	ЖУРНАЛ СБОЯ
+SHARE LOG	ПОДЕЛИТЬСЯ ЖУРНАЛОМ
+COPY LOG	СКОПИРОВАТЬ ЖУРНАЛ

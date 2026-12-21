@@ -633,3 +633,172 @@ for path in (APP / "src/main/res").rglob("*.svg"):
     path.unlink(missing_ok=True)
 
 print("BL-Client 0.5.8 full visual pass applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.5.9: Russian-first interface, spotlight onboarding and low-motion UI.
+# ---------------------------------------------------------------------------
+bl_custom = ROOT / "BL-CLIENT-ANDROID"
+bl_assets = bl_custom / "assets"
+bl_ui = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens"
+bl_components = APP / "src/main/java/com/israadev/nuxlauncher/ui/components"
+bl_resources = APP / "src/main/res"
+bl_i18n = APP / "src/main/java/com/israadev/nuxlauncher/ui/i18n"
+
+# New BL-owned screen sources are copied into the real Android application module.
+for source_name in ("BLHomeScene.kt", "BLLaunchExperience.kt", "BLDesignSystem.kt",
+                    "BLInstalledVersions.kt", "BLSpotlightGuide.kt"):
+    source = bl_custom / source_name
+    if not source.is_file():
+        raise SystemExit(f"Missing BL-Client source: {source}")
+    shutil.copy2(source, bl_ui / source_name)
+
+# Russian is now the primary language. The upstream English catalog is used as an
+# intermediate source for strings that were originally written in Indonesian.
+tr_source = bl_custom / "Tr.kt"
+if not tr_source.is_file():
+    raise SystemExit("BL-Client Russian translator is missing.")
+shutil.copy2(tr_source, bl_i18n / "Tr.kt")
+
+ru_source = bl_assets / "bl_ru_ui.tsv"
+if not ru_source.is_file():
+    raise SystemExit("BL-Client Russian phrase dictionary is missing.")
+ru_target = APP / "src/main/assets/lang/ru/bl-client.tsv"
+ru_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(ru_source, ru_target)
+
+# Offer Russian first in the language picker, while retaining other language choices.
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+replace(
+    settings_screen,
+    '        Tr.SYSTEM to "Ikuti sistem",\n        Tr.ID to "Bahasa Indonesia",',
+    '        Tr.SYSTEM to "Язык телефона",\n        Tr.RU to "Русский",\n        Tr.ID to "Bahasa Indonesia",',
+    "Russian language selection"
+)
+replace(
+    settings_screen,
+    'options = AmberStyle.entries.map { it.id to it.label },',
+    'options = AmberStyle.entries.filter { it != AmberStyle.LIQUID }.map { it.id to it.label },',
+    "remove expensive glass style from picker"
+)
+
+# The 3D Minecraft skin already has a Canvas renderer and drag-to-rotate handling.
+# Give it a larger, dedicated display area in the Accounts section as well.
+accounts_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
+old_preview = """        // Pratinjau skin: gambar diam, tanpa animasi dan tanpa WebView supaya ringan
+        Box(
+            modifier = Modifier
+                .weight(0.85f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            AccountSkinPreview(
+                account = account,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1.2f)
+                .fillMaxHeight()
+        ) {"""
+new_preview = """        // Minecraft skin model: true textured 3D Canvas, rotated by dragging left or right.
+        Box(
+            modifier = Modifier
+                .weight(1.05f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            AccountSkinPreview(
+                account = account,
+                modifier = Modifier.fillMaxSize(),
+                scale = 1.08f
+            )
+            Text(
+                text = "ПОВЕРНИ ПАЛЬЦЕМ · 360°",
+                color = AmberUi.TextDim,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xB5111216))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1.05f)
+                .fillMaxHeight()
+        ) {"""
+if old_preview not in accounts_screen.read_text(encoding="utf-8"):
+    raise SystemExit("Account 3D preview layout anchor not found")
+replace(accounts_screen, old_preview, new_preview, "expand rotatable 3D account model")
+
+# Force the light, monochrome theme for old saved settings too. Liquid Glass uses
+# a continuously sampled blurred backdrop and is intentionally not offered anymore.
+amber_ui = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberUi.kt"
+replace(
+    amber_ui,
+    'fun fromId(id: String?): AmberStyle = entries.firstOrNull { it.id == id } ?: DEFAULT',
+    'fun fromId(id: String?): AmberStyle = DEFAULT',
+    "force low-cost default UI style"
+)
+
+# Make new installs low-motion, then migrate existing BL-Client settings once.
+# The opening splash and the spotlight tutorial retain short, deliberate animations.
+launcher_settings = APP / "src/main/java/com/israadev/nuxlauncher/core/models/LauncherSettings.kt"
+ls_text = launcher_settings.read_text(encoding="utf-8")
+ls_text = ls_text.replace('val accentColor: String = "navy"', 'val accentColor: String = "white"')
+ls_text = ls_text.replace('val uiAnimations: Boolean = true', 'val uiAnimations: Boolean = false')
+launcher_settings.write_text(ls_text, encoding="utf-8")
+
+main_activity = APP / "src/main/java/com/israadev/nuxlauncher/MainActivity.kt"
+replace(
+    main_activity,
+    "        SettingsManager.enableDeferredWrites()",
+    """        SettingsManager.enableDeferredWrites()
+        val blMotionPrefs = getSharedPreferences("bl_client_ui", MODE_PRIVATE)
+        if (!blMotionPrefs.getBoolean("low_motion_migration_059", false)) {
+            val previousSettings = SettingsManager.settings.value
+            if (previousSettings.uiAnimations) {
+                SettingsManager.updateSettings(this, previousSettings.copy(uiAnimations = false))
+            }
+            blMotionPrefs.edit().putBoolean("low_motion_migration_059", true).apply()
+        }""",
+    "one-time low-motion migration"
+)
+
+# Keep the splash/spotlight motion, but remove persistent decorative motion and expensive blur.
+# The shared BL home/section/splash components copied above contain no infinite transitions.
+print("BL-Client 0.5.9 Russian-first UI and spotlight tutorial applied.")
+
+# Keep one lightweight monochrome style selector instead of offering the GPU-heavy blur option.
+settings_text = settings_screen.read_text(encoding="utf-8")
+old_style_block = """                                SettingChoiceRow(
+                                    title = "Gaya tampilan",
+                                    desc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        "Default memakai tema AmberLauncher sendiri. Liquid Glass memburamkan latar di belakang panel dan tombol."
+                                    } else {
+                                        "Liquid Glass butuh Android 12 ke atas, di HP ini otomatis memakai Default."
+                                    },
+                                    options = AmberStyle.entries.filter { it != AmberStyle.LIQUID }.map { it.id to it.label },
+                                    selected = AmberStyle.fromId(uiStyleId).id,
+                                    onSelect = {
+                                        uiStyleId = it
+                                        AmberUi.setStyle(it)
+                                        commitSettings()
+                                    }
+                                )"""
+new_style_block = """                                SettingRowText(
+                                    title = "Стиль интерфейса",
+                                    desc = "Используется лёгкая чёрно-белая тема без размытия фона. Это снижает нагрузку на телефон."
+                                )"""
+if old_style_block not in settings_text:
+    raise SystemExit("BL-Client style selector source block not found")
+settings_text = settings_text.replace(old_style_block, new_style_block, 1)
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+# Give the 0.5.9 visual build its own log marker for reproducible CI diagnostics.
+print("BL-Client 0.5.9 Russian-first UI and spotlight tutorial applied.")

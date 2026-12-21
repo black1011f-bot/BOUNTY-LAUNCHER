@@ -8,11 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -55,91 +57,122 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
     val prefs = remember(context) {
         context.getSharedPreferences("bl_client_ui", android.content.Context.MODE_PRIVATE)
     }
+    val guideController = remember(prefs) {
+        BLGuideController {
+            prefs.edit().putBoolean("first_spotlight_guide_059_done", true).apply()
+        }
+    }
     var splashVisible by rememberSaveable { mutableStateOf(true) }
-    var firstGuideVisible by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         BLSoundEffects.playStartup()
-        delay(1850)
+        delay(1550)
         splashVisible = false
-        if (!prefs.getBoolean("first_guide_done", false)) firstGuideVisible = true
+        if (!prefs.getBoolean("first_spotlight_guide_059_done", false)) {
+            guideController.start()
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
-        content()
-        AnimatedVisibility(visible = splashVisible, enter = fadeIn(tween(160)), exit = fadeOut(tween(520))) {
-            BLIntroSplash()
+        CompositionLocalProvider(LocalBLGuideController provides guideController) {
+            content()
         }
-        if (firstGuideVisible) {
-            BLGuideDialog(onDismiss = {
-                prefs.edit().putBoolean("first_guide_done", true).apply()
-                firstGuideVisible = false
-            })
+        AnimatedVisibility(
+            visible = splashVisible,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(420))
+        ) {
+            BLIntroSplash()
         }
     }
 }
 
 @Composable
 private fun BLIntroSplash() {
-    val motion = rememberInfiniteTransition(label = "bl-splash")
-    val zoom by motion.animateFloat(
-        1.02f, 1.10f,
-        infiniteRepeatable(tween(5600, easing = FastOutSlowInEasing)),
-        label = "bl-splash-zoom"
-    )
-    val glow by motion.animateFloat(
-        0.18f, 0.70f,
-        infiniteRepeatable(
-            tween(1400, easing = FastOutSlowInEasing),
-            androidx.compose.animation.core.RepeatMode.Reverse
-        ),
-        label = "bl-splash-glow"
-    )
     var titleVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(260); titleVisible = true }
+    LaunchedEffect(Unit) {
+        delay(180)
+        titleVisible = true
+    }
 
     Box(Modifier.fillMaxSize().background(BLIntroBlack)) {
         Image(
-            painterResource(R.drawable.bl_minecraft_world),
+            painter = painterResource(R.drawable.bl_minecraft_world),
             contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom },
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = 1.025f
+                scaleY = 1.025f
+            },
             contentScale = ContentScale.Crop
         )
-        Box(Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xA807090C), Color(0x7807090C), Color(0xE807090C)))
-        ))
-        Box(Modifier.fillMaxSize().background(
-            Brush.horizontalGradient(listOf(Color(0x9007090C), Color.Transparent, Color(0xAA07090C)))
-        ))
-        Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(Modifier.size(82.dp), shape = RoundedCornerShape(23.dp),
-                color = Color.White.copy(alpha = 0.96f), shadowElevation = 24.dp) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color(0xB807090C), Color(0x8507090C), Color(0xEF07090C))
+                )
+            )
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    listOf(Color(0x8A07090C), Color.Transparent, Color(0x9A07090C))
+                )
+            )
+        )
+        Column(
+            modifier = Modifier.align(Alignment.Center).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                modifier = Modifier.size(46.dp),
+                shape = RoundedCornerShape(13.dp),
+                color = Color.White.copy(alpha = 0.96f),
+                shadowElevation = 10.dp
+            ) {
                 Image(
-                    painterResource(R.drawable.bl_client_icon),
+                    painter = painterResource(R.drawable.bl_client_icon),
                     contentDescription = "BL-Client",
-                    modifier = Modifier.fillMaxSize().padding(5.dp),
+                    modifier = Modifier.fillMaxSize().padding(3.dp),
                     contentScale = ContentScale.Fit
                 )
             }
-            Spacer(Modifier.height(18.dp))
-            AnimatedVisibility(visible = titleVisible, enter = fadeIn(tween(520)) + slideInHorizontally(tween(520)) { it / 6 }) {
+            Spacer(Modifier.height(12.dp))
+            AnimatedVisibility(
+                visible = titleVisible,
+                enter = fadeIn(tween(400)) + slideInHorizontally(tween(400)) { it / 10 }
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("BL-CLIENT", color = BLIntroWhite, fontSize = 31.sp,
-                        fontWeight = FontWeight.Black, letterSpacing = 3.2.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text("MINECRAFT JAVA EDITION", color = BLIntroMuted, fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
+                    Text(
+                        "BL-CLIENT",
+                        color = BLIntroWhite,
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 2.6.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "MINECRAFT JAVA EDITION",
+                        color = BLIntroMuted,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.8.sp
+                    )
                 }
             }
-            Spacer(Modifier.height(27.dp))
-            Box(Modifier.width(150.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.17f))) {
-                Box(Modifier.fillMaxWidth(0.58f).fillMaxHeight().clip(CircleShape)
-                    .background(Color.White.copy(alpha = glow)))
-            }
+            Spacer(Modifier.height(18.dp))
+            Box(
+                Modifier.width(110.dp).height(2.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.62f))
+            )
         }
-        Text("BOUNTY GAMING", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
-            color = BLIntroMuted.copy(alpha = 0.78f), fontSize = 9.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = 2.4.sp)
+        Text(
+            "BOUNTY GAMING",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+            color = BLIntroMuted.copy(alpha = 0.78f),
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp
+        )
     }
 }
 
@@ -243,31 +276,82 @@ fun BLGuideDialog(onDismiss: () -> Unit) {
 
 @Composable
 fun BLFirstWorldHintDialog(onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(BLIntroBlack)) {
-            Image(painterResource(R.drawable.bl_minecraft_world), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0xD9080A0D)))
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(BLIntroBlack)) {
+            Image(
+                painter = painterResource(R.drawable.bl_minecraft_world),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+
+            Canvas(Modifier.fillMaxSize()) {
+                // Spotlight highlights the real gesture zone: the strip on the left screen edge.
+                val edge = 30.dp.toPx()
+                val hole = Rect(0f, size.height * 0.12f, edge, size.height * 0.88f)
+                val full = Path().apply { addRect(Rect(0f, 0f, size.width, size.height)) }
+                val cutout = Path().apply { addRoundRect(RoundRect(hole, CornerRadius(14.dp.toPx()))) }
+                drawPath(Path.combine(PathOperation.Difference, full, cutout), Color(0xE807090D))
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.20f),
+                    topLeft = androidx.compose.ui.geometry.Offset(hole.left, hole.top),
+                    size = androidx.compose.ui.geometry.Size(hole.width, hole.height),
+                    cornerRadius = CornerRadius(14.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx())
+                )
+                drawRoundRect(
+                    color = Color.White,
+                    topLeft = androidx.compose.ui.geometry.Offset(hole.left, hole.top),
+                    size = androidx.compose.ui.geometry.Size(hole.width, hole.height),
+                    cornerRadius = CornerRadius(14.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                )
+            }
+
             Column(
-                Modifier.align(Alignment.Center).fillMaxWidth(0.82f)
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(24.dp))
-                    .clip(RoundedCornerShape(24.dp)).background(BLIntroPanel).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
+                modifier = Modifier.align(Alignment.Center)
+                    .padding(start = 38.dp, end = 20.dp)
+                    .fillMaxWidth()
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(BLIntroPanel)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                Text("ПАНЕЛЬ BL В ИГРЕ", color = BLIntroWhite, fontSize = 23.sp, fontWeight = FontWeight.Black)
                 Text(
-                    "Проведи пальцем от самого левого края экрана вправо, чтобы открыть игровую панель. Проведи обратно, чтобы закрыть её. Жест не должен мешать обычному управлению.",
-                    color = BLIntroMuted, fontSize = 14.sp, lineHeight = 21.sp
+                    "ПАНЕЛЬ BL В ИГРЕ",
+                    color = BLIntroWhite,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    "Подсвеченная полоса слева — зона жеста. Проведи от самого края экрана вправо, чтобы открыть игровую панель. Проведи обратно, чтобы закрыть её.",
+                    color = BLIntroMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
                 )
                 Button(
-                    onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(13.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BLIntroBlack)
-                ) { Text("ПОНЯТНО", fontSize = 11.sp, fontWeight = FontWeight.Black) }
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = BLIntroBlack
+                    )
+                ) {
+                    Text("ПОНЯТНО", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                }
                 OutlinedButton(
-                    onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                ) { Text("ПРОПУСТИТЬ", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                ) {
+                    Text("ПРОПУСТИТЬ", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

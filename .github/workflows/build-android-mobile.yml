@@ -27,7 +27,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: pip
       - name: Reuse the same debug signing key on future updates
         uses: actions/cache@v4
         with:

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
+import { app, BrowserWindow, ipcMain, dialog, shell, globalShortcut, screen } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -55,6 +55,9 @@ const downloadAgent = new Agent({
   },
 });
 let mainWindow;
+let overlayWindow = null;
+let minecraftChild = null;
+let registeredOverlayHotkey = "";
 let cachedVersions = null;
 
 const defaultSettings = {
@@ -69,6 +72,8 @@ const defaultSettings = {
   snowEnabled: false,
   gameResolution: "auto",
   graphicsPreset: "low",
+  overlayHotkey: "F8",
+  overlayIntroSeen: false,
 };
 
 async function ensureUserFolders() {
@@ -110,6 +115,7 @@ async function saveSettings(next) {
   };
   await fs.mkdir(updated.instancesRoot, { recursive: true });
   await fs.writeFile(SETTINGS_PATH, JSON.stringify(updated, null, 2));
+  if (next?.overlayHotkey !== undefined) registerOverlayHotkey(updated.overlayHotkey);
   return updated;
 }
 
@@ -966,7 +972,14 @@ async function launchInstance(instanceId, signal, taskId) {
       windowsHide: false,
     },
   });
+  minecraftChild = child;
+  child.once("exit", () => {
+    if (minecraftChild === child) minecraftChild = null;
+    hideOverlayWindow();
+  });
   child.on("error", (error) => {
+    if (minecraftChild === child) minecraftChild = null;
+    hideOverlayWindow();
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("launcher:error", {
         message: error?.message || "Не удалось запустить Minecraft.",
@@ -974,6 +987,11 @@ async function launchInstance(instanceId, signal, taskId) {
     }
   });
   child.unref();
+  setTimeout(async () => {
+    if (minecraftChild !== child || child.exitCode !== null) return;
+    const latestSettings = await getSettings();
+    if (latestSettings.overlayIntroSeen !== true) showGameOverlay();
+  }, 2200);
   return { instanceId, pid: child.pid || null };
 }
 
@@ -987,6 +1005,11 @@ async function chooseSkin() {
   const source = result.filePaths[0];
   const bytes = await fs.readFile(source);
   if (bytes.length > 10 * 1024 * 1024) throw new Error("Файл скина слишком большой (максимум 10 МБ).");
+  const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (bytes.length < 24 || !bytes.subarray(0, 8).equals(pngSignature)) throw new Error("Файл повреждён или это не PNG-изображение.");
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  if (width !== 64 || ![32, 64].includes(height)) throw new Error("Размер скина Minecraft должен быть 64×64 или 64×32 пикселя. Для обычной фотографии используй «Вставить фото».");
   await fs.writeFile(SKIN_PATH, bytes);
   return "data:image/png;base64," + bytes.toString("base64");
 }
@@ -1087,6 +1110,90 @@ async function getBootstrap() {
   };
 }
 
+
+function hideGameOverlay() {
+  if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.hide();
+}
+
+function ensureGameOverlay() {
+  if (overlayWindow && !overlayWindow.isDestroyed()) return overlayWindow;
+  overlayWindow = new BrowserWindow({
+    width: 470,
+    height: 560,
+    minWidth: 470,
+    minHeight: 560,
+    maxWidth: 470,
+    maxHeight: 560,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    resizable: false,
+    movable: true,
+    focusable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    hasShadow: false,
+    fullscreenable: false,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  overlayWindow.setMenuBarVisibility(false);
+  overlayWindow.setAlwaysOnTop(true, "screen-saver");
+  try { overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch { /* Optional on some desktops. */ }
+  overlayWindow.on("closed", () => { overlayWindow = null; });
+  overlayWindow.loadFile(path.join(__dirname, "index.html"), { query: { bountyOverlay: "1" } });
+  return overlayWindow;
+}
+
+function showGameOverlay() {
+  if (!minecraftChild || minecraftChild.killed || minecraftChild.exitCode !== null) return false;
+  const win = ensureGameOverlay();
+  const point = screen.getCursorScreenPoint();
+  const display = screen.getDisplayNearestPoint(point);
+  const area = display.workArea;
+  const bounds = win.getBounds();
+  win.setBounds({
+    x: Math.round(area.x + (area.width - bounds.width) / 2),
+    y: Math.round(area.y + (area.height - bounds.height) / 2),
+    width: bounds.width,
+    height: bounds.height,
+  });
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.showInactive();
+  win.moveTop();
+  return true;
+}
+
+function toggleGameOverlay() {
+  if (!minecraftChild || minecraftChild.killed || minecraftChild.exitCode !== null) return;
+  if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) hideGameOverlay();
+  else showGameOverlay();
+}
+
+function normalizeOverlayHotkey(value) {
+  const allowed = new Set(["F6", "F7", "F8", "F9", "F10", "F11", "F12", "Shift+F10"]);
+  return allowed.has(String(value || "")) ? String(value) : "F8";
+}
+
+function registerOverlayHotkey(value) {
+  if (!app.isReady()) return false;
+  const accelerator = normalizeOverlayHotkey(value);
+  if (registeredOverlayHotkey === accelerator && globalShortcut.isRegistered(accelerator)) return true;
+  if (registeredOverlayHotkey) globalShortcut.unregister(registeredOverlayHotkey);
+  const registered = globalShortcut.register(accelerator, toggleGameOverlay);
+  if (registered) {
+    registeredOverlayHotkey = accelerator;
+    return true;
+  }
+  registeredOverlayHotkey = "";
+  return false;
+}
+
 function createWindow() {
   const iconPath = app.isPackaged
     ? path.join(process.resourcesPath, "BOUNTY-LAUNCHER.ico")
@@ -1119,6 +1226,27 @@ function createWindow() {
 }
 
 ipcMain.handle("app:bootstrap", () => getBootstrap());
+ipcMain.handle("overlay:bootstrap", async () => {
+  const settings = await getSettings();
+  return {
+    nickname: settings.nickname || "Player",
+    hotkey: normalizeOverlayHotkey(settings.overlayHotkey),
+    intro: settings.overlayIntroSeen !== true,
+    icon: "bounty.ico",
+    skin: await getSkinData(),
+  };
+});
+ipcMain.handle("overlay:hide", () => { hideGameOverlay(); return true; });
+ipcMain.handle("overlay:setup-complete", async () => {
+  await saveSettings({ overlayIntroSeen: true });
+  hideGameOverlay();
+  return true;
+});
+ipcMain.handle("overlay:set-hotkey", async (_event, value) => {
+  const hotkey = normalizeOverlayHotkey(value);
+  const settings = await saveSettings({ overlayHotkey: hotkey });
+  return { hotkey: settings.overlayHotkey, registered: registeredOverlayHotkey === hotkey };
+});
 ipcMain.handle("app:versions", async () => {
   cachedVersions = await getVersionList();
   return {
@@ -1236,10 +1364,13 @@ app.whenReady().then(async () => {
   await ensureUserFolders();
   app.setName(APP_NAME);
   createWindow();
+  const settings = await getSettings();
+  registerOverlayHotkey(settings.overlayHotkey || "F8");
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+app.on("will-quit", () => { globalShortcut.unregisterAll(); });
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });

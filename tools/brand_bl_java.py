@@ -22,8 +22,12 @@ replace(gradle, 'applicationId = "com.itsvynzzzz.amberlauncher"',
 replace(gradle, 'versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 100 + it } ?: 10',
         'versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 100 + it } ?: 1',
         "versionCode")
+version_file = ROOT / "BL_CLIENT_VERSION"
+version_name = version_file.read_text(encoding="utf-8").strip()
+if not re.fullmatch(r"\\d+\\.\\d+\\.\\d+", version_name):
+    raise SystemExit(f"Invalid BL_CLIENT_VERSION: {version_name!r}")
 replace(gradle, '?: "${baseVersionName()}+dev"',
-        '?: "0.0.1"', "default versionName")
+        f'?: "{version_name}"', "default versionName")
 
 strings = APP / "src/main/res/values/strings.xml"
 replace(strings, "<string name=\"app_name\">AmberLauncher</string>",

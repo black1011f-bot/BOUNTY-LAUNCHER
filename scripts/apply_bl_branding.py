@@ -898,3 +898,15 @@ edit("app/src/main/java/com/origin/launcher/Launcher/Application.kt", [
             setNativeCallback(callback)'''),
 ])
 print("Configured xCrash 3.1.1 linker-based dumper launch for BL Client.")
+
+
+# Apply linker settings using the original Kotlin formatting (the upstream
+# source contains a space after File(). Keep the formatting unchanged).
+edit("app/src/main/java/com/origin/launcher/Launcher/Application.kt", [
+    ('''            setLogDir(File( Environment.getExternalStorageDirectory(), "games/bl_client/crash_logs").absolutePath)
+            setNativeCallback(callback)''',
+     '''            setLogDir(File( Environment.getExternalStorageDirectory(), "games/bl_client/crash_logs").absolutePath)
+            setNativeLibPath(applicationInfo.nativeLibraryDir)
+            setLoadNativeWithLinker(true)
+            setNativeCallback(callback)'''),
+])

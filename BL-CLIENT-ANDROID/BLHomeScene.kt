@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +78,12 @@ fun BLHomeScene(
 ) {
     @Suppress("UNUSED_VARIABLE")
     val keptForCompatibility = showSkin to skinScale
+    val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()?.let { "v$it" } ?: "BL-CLIENT"
+    }
     val guideController = LocalBLGuideController.current
     val previewAccount = account ?: remember { UserAccount(username = "Steve") }
 
@@ -223,7 +230,7 @@ fun BLHomeScene(
                     Text("BL-CLIENT  /  MINECRAFT JAVA", color = BLMuted,
                         fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
-                    Text("0.6.0", color = BLMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(appVersion, color = BLMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
             }
 

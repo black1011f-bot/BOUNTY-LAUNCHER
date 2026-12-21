@@ -304,7 +304,7 @@ def patch_java(client: Path) -> None:
         try {
             File archive = copyBundledClientAsset("bl-client/BedrockTools.mcmod", "BedrockTools.mcmod");
             List<Uri> files = new ArrayList<>();
-            files.add(Uri.fromFile(archive));
+            files.add(androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", archive));
             FileHandler importer = new FileHandler(this, viewModel, versionManager);
             importer.processIncomingFilesWithConfirmation(files, new FileHandler.FileOperationCallback() {
                 @Override public void onSuccess(int processedFiles) {

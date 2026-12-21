@@ -53,7 +53,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "BOUNTY-LAUNCHER-${version}-Setup.${ext}"
@@ -65,5 +67,8 @@
       "createStartMenuShortcut": true,
       "shortcutName": "BOUNTY LAUNCHER"
     }
+  },
+  "overrides": {
+    "@xmcl/unzip": "2.2.0"
   }
 }

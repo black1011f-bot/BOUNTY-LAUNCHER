@@ -266,20 +266,28 @@ function setTask(task) {
   }
 }
 
-async function startInstall(instance, version = instance?.mcVersion, loader = instance?.loader || "vanilla") {
-  if (!instance) {
-    openCreateModal();
-    return;
-  }
+async function startInstall(instance, version = instance?.mcVersion || state.latest, loader = instance?.loader || "vanilla") {
+  let target = instance;
   try {
+    if (!target) {
+      if (!version) throw new Error("Не удалось получить список версий. Проверь подключение к интернету.");
+      target = await api.createInstance({
+        name: "Minecraft",
+        mcVersion: version,
+        loader: loader || "vanilla",
+        loaderVersion: "latest",
+      });
+      await refreshBootstrap(false);
+      await selectInstance(target.id);
+    }
     const result = await api.installInstance({
-      instanceId: instance.id,
-      minecraftVersion: version,
-      loader,
-      loaderVersion: instance.loaderVersion || "latest",
+      instanceId: target.id,
+      minecraftVersion: version || target.mcVersion,
+      loader: loader || target.loader || "vanilla",
+      loaderVersion: target.loaderVersion || "latest",
     });
     navigate("downloads");
-    showToast("Установка добавлена в очередь.");
+    showToast("Загрузка Minecraft началась.");
     return result;
   } catch (error) {
     showToast(error.message || "Не удалось начать установку.", "error");
@@ -288,7 +296,7 @@ async function startInstall(instance, version = instance?.mcVersion, loader = in
 
 async function playOrInstall() {
   const instance = selectedInstance();
-  if (!instance) return openCreateModal();
+  if (!instance) return startInstall(null, state.latest, "vanilla");
   if (!isInstalled(instance)) return startInstall(instance);
   try {
     const result = await api.launchInstance(instance.id);
@@ -595,12 +603,7 @@ function attachEvents() {
     const versionButton = event.target.closest("[data-install-version]");
     if (versionButton) {
       const instance = selectedInstance();
-      if (!instance) {
-        showToast("Сначала создай сборку.", "error");
-        navigate("instances");
-      } else {
-        startInstall(instance, versionButton.dataset.installVersion, instance.loader || "vanilla");
-      }
+      startInstall(instance, versionButton.dataset.installVersion, instance?.loader || "vanilla");
     }
 
     const projectButton = event.target.closest("[data-install-project]");

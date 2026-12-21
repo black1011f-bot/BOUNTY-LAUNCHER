@@ -94,7 +94,7 @@ diff --git a/src/main/java/net/wurstclient/clickgui/ClickGui.java b/src/main/jav
 diff --git a/src/main/java/net/wurstclient/keybinds/KeybindList.java b/src/main/java/net/wurstclient/keybinds/KeybindList.java
 --- a/src/main/java/net/wurstclient/keybinds/KeybindList.java
 +++ b/src/main/java/net/wurstclient/keybinds/KeybindList.java
-@@ -129,2 +129,2 @@
+@@ -129,2 +129,3 @@
 -		addKB(set, "right.shift", "navigator");
 +		addKB(set, "right.shift", "clickgui");
  		addKB(set, "right.control", "clickgui");

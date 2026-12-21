@@ -98,3 +98,15 @@ diff --git a/src/main/java/net/wurstclient/keybinds/KeybindList.java b/src/main/
 -		addKB(set, "right.shift", "navigator");
 +		addKB(set, "right.shift", "clickgui");
  		addKB(set, "right.control", "clickgui");
++		addKB(set, "right.alt", "navigator");
+diff --git a/src/main/java/net/wurstclient/analytics/PlausibleAnalytics.java b/src/main/java/net/wurstclient/analytics/PlausibleAnalytics.java
+--- a/src/main/java/net/wurstclient/analytics/PlausibleAnalytics.java
++++ b/src/main/java/net/wurstclient/analytics/PlausibleAnalytics.java
+@@ -68,6 +68,8 @@
+ 	{
+ 		this.configFile = new AnalyticsConfigFile(configFile);
+ 		this.configFile.load(this);
++		// BOUNTY Client disables upstream telemetry by default.
++		this.enabled = false;
+ 		
+ 		sessionProp("version", getVersion("wurst"));

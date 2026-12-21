@@ -1139,3 +1139,13 @@ edit("app/src/main/java/com/origin/launcher/fragments/OptionsEditorFragment.java
     ('"Version Isolation (/games/bl_client/minecraft/)"',
      '"Изоляция версий (/games/bl_client/minecraft/)"'),
 ])
+
+
+# Ensure dynamically assembled About labels are rebranded even if formatting
+# in the upstream Java source changes between commits.
+about_java_path = ROOT / "app/src/main/java/com/origin/launcher/fragments/AboutFragment.java"
+if about_java_path.exists():
+    about_java = about_java_path.read_text(encoding="utf-8")
+    about_java = about_java.replace("Xelo Client", "BL Client")
+    about_java = about_java.replace("Version unavailable", "версия недоступна")
+    about_java_path.write_text(about_java, encoding="utf-8")

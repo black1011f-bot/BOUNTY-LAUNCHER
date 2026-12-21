@@ -777,12 +777,12 @@ function createStarterSkinTexture() {
 
 async function insertPhotoIntoSkin(file) {
   if (!file) return;
-  if (!state.skinEditorReady) createStarterSkinTexture();
   const allowedImage = (file.type || "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(file.name || "");
   if (!allowedImage || file.size > 12 * 1024 * 1024) {
     showToast("Выбери PNG, JPG или WebP размером до 12 МБ.", "error");
     return;
   }
+  if (!state.skinEditorReady) createStarterSkinTexture();
   const image = new Image();
   const photoUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();

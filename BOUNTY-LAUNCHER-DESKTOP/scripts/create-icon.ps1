@@ -3,7 +3,7 @@ Add-Type -AssemblyName System.Drawing
 
 $projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $sourceIcon = Join-Path $projectRoot "..\BountyLauncher\Resources\BOUNTY-LAUNCHER.ico"
-$outputDirectory = Join-Path $projectRoot "build"
+$outputDirectory = Join-Path $projectRoot "assets"
 $outputIcon = Join-Path $outputDirectory "BOUNTY-LAUNCHER.ico"
 
 if (-not (Test-Path -LiteralPath $sourceIcon)) {

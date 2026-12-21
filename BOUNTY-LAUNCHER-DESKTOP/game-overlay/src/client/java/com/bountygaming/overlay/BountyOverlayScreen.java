@@ -17,10 +17,10 @@ public final class BountyOverlayScreen extends Screen {
         int left = (width - buttonWidth) / 2;
         int centerY = height / 2;
         addRenderableWidget(Button.builder(Component.literal("Продолжить игру"), button -> onClose())
-            .bounds(left, centerY + 36, buttonWidth, 22).build());
+            .bounds(left, centerY + 55, buttonWidth, 22).build());
         addRenderableWidget(Button.builder(Component.literal("Настройки Minecraft"), button ->
                 minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options)))
-            .bounds(left, centerY + 64, buttonWidth, 22).build());
+            .bounds(left, centerY + 83, buttonWidth, 22).build());
     }
 
     @Override
@@ -35,7 +35,7 @@ public final class BountyOverlayScreen extends Screen {
         float progress = Math.max(0.0f, Math.min(1.0f, elapsed));
         float eased = 1.0f - (float) Math.pow(1.0f - progress, 3.0);
         int panelWidth = Math.min(470, Math.max(300, width - 28));
-        int panelHeight = 250;
+        int panelHeight = 280;
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         int panelAlpha = Math.round(242 * eased);
@@ -54,7 +54,7 @@ public final class BountyOverlayScreen extends Screen {
         graphics.text(font, "Профиль: " + BountyOverlayClient.playerName(), left + 28, top + 116 + slide, 0xFFD8DDE1, false);
         graphics.text(font, "Minecraft Java 26.4.1", left + 28, top + 134 + slide, 0xFF9DA5AC, false);
         graphics.text(font, "Клавиша меню: " + BountyOverlayClient.configuredHotkey(), left + 28, top + 152 + slide, 0xFF9DA5AC, false);
-        graphics.text(font, "Меню работает внутри окна Minecraft.", left + 28, top + 180 + slide, 0xFFB8C0C6, false);
+        graphics.text(font, "Меню работает внутри окна Minecraft.", left + 28, top + 168 + slide, 0xFFB8C0C6, false);
         super.extractRenderState(graphics);
         graphics.text(font, "ESC — закрыть меню", left + 28, top + panelHeight - 22, 0xFF818B93, false);
     }

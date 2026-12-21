@@ -490,7 +490,7 @@ function renderVersions() {
       '<div class="version-date">' + escapeHtml(date) + '</div>' +
       (isLatest ? '<span class="latest-pill">Актуальная</span>' : recommended ? '<span class="latest-pill">Для вашего ПК</span>' : "") +
       '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">' +
-      (state.instances.some((item) => item.mcVersion === version.id && (item.loader || "vanilla") === state.versionLoader && isInstalled(item)) ? "Выбрать" : "Установить") +
+      (state.instances.some((item) => item.mcVersion === version.id && ((item.loader || "vanilla") === state.versionLoader || (version.id === "26.4.1" && item.overlayManaged)) && isInstalled(item)) ? "Выбрать" : "Установить") +
       '</button></div>';
   }).join("");
 }
@@ -635,10 +635,14 @@ async function startInstall(instance, version = instance?.mcVersion || state.lat
     if (!version) throw new Error("Не удалось получить список версий. Проверь подключение к интернету.");
     loader = loader === "fabric" ? "fabric" : "vanilla";
 
-    // Every Minecraft version + loader combination has its own profile.
-    if (!target || target.mcVersion !== version || (target.loader || "vanilla") !== loader) {
+    // Minecraft 26.4.1 is automatically provisioned as the BOUNTY Client profile.
+    // Treat that managed profile as the selected Vanilla/Fabric choice to avoid duplicates.
+    const isBountySupportedVersion = version === "26.4.1";
+    if (!target || target.mcVersion !== version ||
+        ((target.loader || "vanilla") !== loader && !(isBountySupportedVersion && target.overlayManaged))) {
       target = state.instances.find((item) =>
-        item.mcVersion === version && (item.loader || "vanilla") === loader
+        item.mcVersion === version &&
+        ((item.loader || "vanilla") === loader || (isBountySupportedVersion && item.overlayManaged))
       ) || null;
     }
 

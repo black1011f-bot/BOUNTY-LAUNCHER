@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import android.content.ComponentName
@@ -64,7 +65,7 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("bl_launcher", MODE_PRIVATE)
         if (overlayAllowed && (prefs.getBoolean("overlay_enabled", false) || prefs.getBoolean("overlay_permission_pending", false))) {
             prefs.edit().putBoolean("overlay_enabled", true).putBoolean("overlay_permission_pending", false).apply()
-            try { startService(Intent(this, BLOverlayService::class.java)) } catch (_: Exception) {}
+            try { startOverlayService() } catch (_: Exception) {}
         }
     }
 
@@ -90,6 +91,12 @@ class MainActivity : ComponentActivity() {
             getSharedPreferences("bl_launcher", MODE_PRIVATE).edit().putBoolean("overlay_permission_pending", true).apply()
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         } else startOverlay()
+    }
+
+    private fun startOverlayService() {
+        val intent = Intent(this, BLOverlayService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
+        else startService(intent)
     }
 
     private fun startOverlay() {

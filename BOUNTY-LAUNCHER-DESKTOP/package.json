@@ -1,6 +1,6 @@
 {
   "name": "bounty-launcher-desktop",
-  "version": "2.8.1",
+  "version": "2.9.0",
   "private": true,
   "description": "BOUNTY LAUNCHER — original desktop Minecraft launcher",
   "type": "module",
@@ -15,8 +15,9 @@
     "build:main": "esbuild src/main.js --bundle --platform=node --format=cjs --target=node22 --external:electron --outfile=dist/main.cjs && node scripts/copy-main-assets.cjs",
     "build": "npm run build:icon && npm run build:assets && npm run build:ui && npm run build:main",
     "dev": "npm run build:assets && concurrently \"vite --host 127.0.0.1 --port 4173\" \"wait-on http://127.0.0.1:4173 && electron .\"",
-    "dist:win": "npm run build && electron-builder --win nsis",
-    "build:icon": "node scripts/prepare-icon.cjs"
+    "dist:win": "npm run build:client && npm run build && electron-builder --win nsis",
+    "build:icon": "node scripts/prepare-icon.cjs",
+    "build:client": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-bounty-client.ps1"
   },
   "dependencies": {
     "@xmcl/core": "2.15.1",
@@ -50,6 +51,22 @@
       {
         "from": "assets/BOUNTY-LAUNCHER.ico",
         "to": "BOUNTY-LAUNCHER.ico"
+      },
+      {
+        "from": "client/Wurst-Client.jar",
+        "to": "BOUNTY-CLIENT/Wurst-Client.jar"
+      },
+      {
+        "from": "client/WURST-LICENSE.txt",
+        "to": "BOUNTY-CLIENT/WURST-LICENSE.txt"
+      },
+      {
+        "from": "client/wurst-bounty.patch",
+        "to": "BOUNTY-CLIENT/SOURCE-PATCH.patch"
+      },
+      {
+        "from": "client/README.md",
+        "to": "BOUNTY-CLIENT/README.txt"
       }
     ],
     "win": {

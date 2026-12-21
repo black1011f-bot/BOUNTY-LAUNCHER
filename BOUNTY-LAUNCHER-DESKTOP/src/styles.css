@@ -455,3 +455,31 @@ button,input,select,textarea,a,[role="button"]{-webkit-app-region:no-drag}
   .topline-right .refresh-button,.topline-right .top-settings-button{display:none}
   .tour-audio-row{align-items:flex-start;flex-direction:column}
 }
+
+
+/* Detailed Russian help center */
+.help-intro,.help-section,.help-index{background:#121416;border:1px solid rgba(255,255,255,.09);border-radius:9px}
+.help-intro{padding:18px 20px;margin:0 0 16px}
+.help-intro strong{font-size:14px;color:#f5f6f7}
+.help-intro p{margin:8px 0 0;color:#b9c0c6;font-size:12px;line-height:1.75}
+.help-layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:14px;align-items:start}
+.help-index{position:sticky;top:14px;padding:9px;display:grid;gap:4px}
+.help-index a{display:block;color:#b8bec3;text-decoration:none;padding:10px 11px;border-radius:6px;font-size:12px;transition:background .16s ease,color .16s ease}
+.help-index a:hover{background:#24282c;color:#fff}
+.help-content{display:grid;gap:12px;min-width:0}
+.help-section{padding:19px 21px;scroll-margin-top:18px}
+.help-section-kicker{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#92999f;margin-bottom:8px}
+.help-section h2{margin:0 0 12px;color:#f3f4f5;font-size:19px;letter-spacing:-.02em}
+.help-section p,.help-section li{color:#b8c0c6;font-size:12px;line-height:1.8}
+.help-section p{margin:9px 0}
+.help-section ul,.help-section ol{padding-left:22px;margin:10px 0 13px}
+.help-section li{padding-left:4px;margin:8px 0}
+.help-section li strong,.help-section p strong{color:#e6e9eb}
+.help-steps li::marker{color:#aeb5ba;font-weight:700}
+.help-faq{border:1px solid rgba(255,255,255,.08);border-radius:7px;margin:8px 0;background:#101315;overflow:hidden}
+.help-faq summary{cursor:pointer;list-style-position:inside;padding:12px 14px;color:#e0e3e5;font-size:12px;font-weight:650}
+.help-faq summary:hover{background:#1b1f22}
+.help-faq p{padding:0 14px 12px;margin:0}
+.help-section>.secondary-button,.help-section>.primary-button{margin-top:7px}
+@media(max-width:900px){.help-layout{grid-template-columns:1fr}.help-index{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.help-index{grid-template-columns:1fr 1fr}.help-section{padding:15px}.help-section h2{font-size:17px}}

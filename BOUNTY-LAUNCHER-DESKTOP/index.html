@@ -164,6 +164,107 @@
           <div class="downloads-list" id="downloads-list"><div class="empty-state"><strong>Задач пока нет</strong><span>Когда начнётся установка, она появится в этом списке.</span></div></div>
         </section>
 
+
+        <section class="page" id="page-help">
+          <div class="page-heading single-heading">
+            <div><div class="eyebrow">Инструкция пользователя</div><h1>Центр <span>помощи.</span></h1>
+              <p class="heading-copy">Пошаговое руководство по установке Minecraft, настройке профилей и решению ошибок.</p>
+            </div>
+            <button class="primary-button heading-action" id="help-start-tour">Краткий интерактивный тур</button>
+          </div>
+          <div class="help-intro"><strong>Перед началом</strong><p>BOUNTY LAUNCHER управляет установками Minecraft Java Edition. Для загрузки игровых файлов нужен интернет. Используй официальные файлы игры и учётную запись Microsoft с приобретённой Minecraft Java Edition для функций, требующих лицензию. Ник в настройках лаунчера — локальное имя профиля, а не вход в Microsoft-аккаунт.</p></div>
+          <div class="help-layout">
+            <nav class="help-index" aria-label="Разделы справки">
+              <a href="#help-install">Установка Minecraft</a><a href="#help-version">Выбор версии</a><a href="#help-profile">Профили и ник</a>
+              <a href="#help-launch">Запуск игры</a><a href="#help-settings">Настройки</a><a href="#help-controls">Клавиши и управление</a>
+              <a href="#help-errors">Решение проблем</a><a href="#help-update">Обновление лаунчера</a>
+            </nav>
+            <div class="help-content">
+              <article class="help-section" id="help-install">
+                <div class="help-section-kicker">01 · Первый запуск</div><h2>Как установить Minecraft</h2>
+                <ol class="help-steps">
+                  <li><strong>Установи BOUNTY LAUNCHER.</strong><p>Запусти установщик Windows x64, следуй шагам мастера и выбери папку установки. Для обычной установки права администратора не нужны.</p></li>
+                  <li><strong>Проверь подключение.</strong><p>После запуска дождись статуса «Система готова». Если каталог версий не загрузился, проверь интернет, VPN, прокси и брандмауэр Windows, затем нажми «Обновить».</p></li>
+                  <li><strong>Создай профиль.</strong><p>Открой «Сборки» → «Добавить сборку». Введи название (например, Survival), выбери версию Minecraft и загрузчик Vanilla или Fabric, затем нажми «Создать сборку».</p></li>
+                  <li><strong>Начни установку.</strong><p>Открой «Версии», найди нужный релиз и нажми «Установить». Файлы игры, библиотек и ресурсов будут загружены в папку выбранного профиля. Не закрывай лаунчер во время установки.</p></li>
+                  <li><strong>Дождись завершения.</strong><p>В разделе «Загрузки» отображаются текущий этап, проценты и объём файлов. При сетевой ошибке нажми «Продолжить» у задачи либо повтори установку. Существующие файлы будут проверяться и повторно использоваться.</p></li>
+                </ol>
+                <button class="secondary-button" id="help-open-versions">Перейти к версиям Minecraft</button>
+              </article>
+              <article class="help-section" id="help-version">
+                <div class="help-section-kicker">02 · Каталог игры</div><h2>Как выбрать версию Minecraft</h2>
+                <p>На странице «Версии» доступны поиск по номеру, фильтры версий и выбор загрузчика.</p>
+                <ul>
+                  <li><strong>Рекомендуемые.</strong> Стабильные релизы с учётом упрощённой оценки характеристик ПК. Это подсказка, а не гарантия совместимости каждого мода.</li>
+                  <li><strong>Релизы.</strong> Обычные опубликованные версии. Для первой установки лучше выбрать релиз, а не тестовую сборку.</li>
+                  <li><strong>Снапшоты.</strong> Тестовые версии, которые могут содержать ошибки и несовместимые изменения.</li>
+                  <li><strong>Vanilla.</strong> Чистая Minecraft без модового загрузчика.</li>
+                  <li><strong>Fabric.</strong> Загрузчик для модов, которым требуется Fabric. Версия мода должна совпадать с версией Minecraft и загрузчика.</li>
+                </ul>
+                <p>Если нужная версия уже установлена в одной из сборок, выбери существующую сборку в библиотеке. Профили хранят файлы отдельно, поэтому моды одной сборки не должны автоматически попадать в другую.</p>
+              </article>
+              <article class="help-section" id="help-profile">
+                <div class="help-section-kicker">03 · Игровые профили</div><h2>Создание профиля и никнейм</h2>
+                <ol class="help-steps">
+                  <li><strong>Открой «Сборки».</strong><p>Нажми «Добавить сборку», задай понятное название, выбери версию игры и Vanilla или Fabric. Новый профиль появится в библиотеке.</p></li>
+                  <li><strong>Выбери активную сборку.</strong><p>Нажми «Выбрать» на карточке. Кнопка запуска и установка будут относиться к выбранному профилю. Перед удалением проверь название: удаление карточки удаляет и файлы этой сборки.</p></li>
+                  <li><strong>Задай ник.</strong><p>В верхней панели нажми «Изменить ник» или открой настройки профиля. Поддерживаются латинские буквы, цифры и подчёркивание, длина — до 16 символов.</p></li>
+                </ol>
+                <p><strong>Важно:</strong> локальный ник не создаёт Microsoft-аккаунт и не подтверждает право владения игрой. Он не заменяет официальную авторизацию и не даёт доступ к серверам, которые проверяют лицензию.</p>
+              </article>
+              <article class="help-section" id="help-launch">
+                <div class="help-section-kicker">04 · Игра</div><h2>Как установить и запустить игру</h2>
+                <ol class="help-steps">
+                  <li>Убедись, что возле нужного профиля указано «Установлена».</li>
+                  <li>Выбери профиль и нажми «Запустить» либо вернись на главную и нажми основную кнопку запуска.</li>
+                  <li>При первом запуске лаунчер проверит игровые библиотеки и подберёт Java, подходящую выбранной версии Minecraft. При необходимости соответствующий runtime скачается автоматически.</li>
+                  <li>Дождись появления окна Minecraft. Первый запуск может занять больше времени: Java создаёт кэш, а игра подготавливает ресурсы.</li>
+                </ol>
+                <p>Если игра закрылась сразу после запуска, прочитай сообщение задачи в «Загрузках». Проверь Java, свободную память, драйвер видеокарты и совместимость установленных модов. Не запускай одновременно несколько копий одной сборки.</p>
+              </article>
+              <article class="help-section" id="help-settings">
+                <div class="help-section-kicker">05 · Производительность</div><h2>Как пользоваться настройками</h2>
+                <ul>
+                  <li><strong>Игровой ник.</strong> Локальное имя игрового профиля.</li>
+                  <li><strong>Оперативная память.</strong> Максимальный объём памяти для Minecraft. Не выделяй игре всю RAM: Windows и лаунчеру тоже нужна свободная память. Для небольшой сборки начни с 2–4 ГБ; крупные модпаки могут требовать больше.</li>
+                  <li><strong>Экран в игре.</strong> «Автоматически» оставляет стандартное поведение игры. Можно задать один из размеров окна или полный экран.</li>
+                  <li><strong>Качество графики.</strong> «Максимум FPS» снижает дальность прорисовки и эффекты; «Баланс» даёт средние настройки; «Высокое качество» повышает визуальные параметры и может уменьшить FPS.</li>
+                  <li><strong>Путь к Java.</strong> Оставь поле пустым для автоматического выбора подходящей Java. Ручной путь должен вести к java.exe/javaw.exe требуемой версии.</li>
+                  <li><strong>Папка сборок.</strong> Кнопка «Открыть папку» показывает место хранения игровых профилей и файлов.</li>
+                  <li><strong>Оформление.</strong> Снег, анимации, звуки кнопок и озвучивание подсказок можно включать независимо. Отключение эффектов уменьшает фоновую нагрузку интерфейса.</li>
+                </ul>
+                <button class="secondary-button" id="help-open-settings">Открыть настройки</button>
+              </article>
+              <article class="help-section" id="help-controls">
+                <div class="help-section-kicker">06 · Управление</div><h2>Клавиши и внутриигровой оверлей</h2>
+                <p>В Minecraft стандартные клавиши движения — W, A, S, D; прыжок — пробел; инвентарь — E. Все игровые назначения можно изменить уже в игре: открой «Настройки» → «Управление» и выбери нужное действие, затем нажми новую клавишу.</p>
+                <p>Чтобы назначить клавишу BOUNTY-оверлея, открой настройки лаунчера → «Игровой оверлей», нажми поле с текущей клавишей и затем нажми нужную клавишу на клавиатуре. Чтобы задать сочетание, удерживай Ctrl, Alt или Shift и нажми основную клавишу. После этого сохрани настройки.</p>
+                <p>Встроенный BOUNTY-оверлей автоматически добавляется к поддерживаемому профилю Minecraft Java 26.4.1. Для остальных версий этот компонент сейчас не подключается; игра запускается без оверлея. Он не заменяет стандартные игровые настройки управления Minecraft.</p>
+              </article>
+              <article class="help-section" id="help-errors">
+                <div class="help-section-kicker">07 · Диагностика</div><h2>Частые ошибки и что делать</h2>
+                <details class="help-faq" open><summary>Каталог версий пустой или установка не начинается</summary><p>Нажми «Обновить», проверь интернет и попробуй другую сеть. Убедись, что VPN, прокси, брандмауэр или антивирус не блокируют соединение лаунчера с серверами загрузки. Затем повтори задачу в «Загрузках».</p></details>
+                <details class="help-faq"><summary>Появилось сообщение о неподходящей Java</summary><p>У разных поколений Minecraft разные требования к Java. Оставь поле «Путь к Java» пустым, чтобы лаунчер выбрал runtime автоматически. Если указан пользовательский путь, проверь версию Java; неподходящий java.exe следует заменить или убрать из настроек.</p></details>
+                <details class="help-faq"><summary>Загрузка остановилась или файл повреждён</summary><p>Проверь свободное место на диске и стабильность подключения. Нажми «Продолжить» у остановленной задачи. Если проверка файла снова не проходит, удали только повреждённую сборку через библиотеку и создай её заново; не удаляй папки других профилей.</p></details>
+                <details class="help-faq"><summary>Игра закрывается сразу после запуска</summary><p>Убедись, что выделено достаточно ОЗУ, обнови драйвер видеокарты с сайта производителя, временно убери добавленные вручную моды и шейдеры и попробуй чистую Vanilla-сборку. Если чистая игра запускается, причина вероятно в моде, загрузчике или несовместимой версии.</p></details>
+                <details class="help-faq"><summary>Ошибка Fabric или несовместимого мода</summary><p>Убедись, что мод рассчитан на точную версию Minecraft и Fabric. Удали или обнови последний добавленный мод. Не смешивай Forge, NeoForge и Fabric-моды в одной сборке, если автор явно не указал поддержку выбранного загрузчика.</p></details>
+                <details class="help-faq"><summary>Windows запрещает запись или удаление файлов</summary><p>Используй папку внутри своего пользовательского каталога Windows, а не Program Files или корень системного диска. Закрой Minecraft перед удалением профиля. Проверь, что антивирус не поместил игровой файл в карантин.</p></details>
+                <details class="help-faq"><summary>Не хватает памяти или игра тормозит</summary><p>Выбери «Максимум FPS», уменьши дальность прорисовки в Minecraft и не выделяй игре всю оперативную память. Закрой тяжёлые приложения. Большие модпаки требуют больше ресурсов, чем чистая игра.</p></details>
+              </article>
+              <article class="help-section" id="help-update">
+                <div class="help-section-kicker">08 · Обновления</div><h2>Как обновить BOUNTY LAUNCHER</h2>
+                <ol class="help-steps">
+                  <li>Нажми кнопку ниже, чтобы открыть страницу релизов проекта в браузере.</li>
+                  <li>Скачай последний файл вида <strong>BOUNTY-LAUNCHER-версия-Setup.exe</strong> для Windows x64.</li>
+                  <li>Закрой лаунчер и запусти скачанный установщик. Выбери прежнюю папку, чтобы обновить программу поверх установленной версии.</li>
+                  <li>После обновления запусти BOUNTY LAUNCHER и проверь, что игровые профили остались на месте. Настройки и игровые файлы хранятся отдельно от программы.</li>
+                </ol>
+                <button class="primary-button" id="help-update-btn">Открыть страницу обновлений</button>
+              </article>
+            </div>
+          </div>
+        </section>
+
         <section class="page" id="page-settings">
           <div class="page-heading single-heading"><div><div class="eyebrow"> Параметры</div><h1>Параметры <span>системы.</span></h1><p class="heading-copy">Настрой производительность, профиль и внешний вид программы.</p></div></div>
           <div class="settings-grid">
@@ -181,7 +282,7 @@
 
         <section class="page" id="page-licenses">
           <div class="page-heading single-heading"><div><div class="eyebrow"> О проекте</div><h1>BOUNTY <span>LAUNCHER.</span></h1><p class="heading-copy">Игровое пространство для Minecraft Java Edition.</p></div></div>
-          <article class="about-card"><div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>Desktop Edition · 2.9.0</span></div></div><div class="about-statement">Твои игровые профили, контент и параметры — под единым управлением.</div><div class="about-grid"><div><span>Разработчик</span><strong>BOUNTY GAMING</strong></div><div><span>Платформа</span><strong>WINDOWS x64</strong></div><div><span>Игра</span><strong>Minecraft Java</strong></div></div><button class="secondary-button" id="show-licenses-btn">Лицензии и сторонние компоненты</button><pre class="license-output" id="license-output" hidden></pre><p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p></article>
+          <article class="about-card"><div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>Desktop Edition · 3.0.0</span></div></div><div class="about-statement">Твои игровые профили, контент и параметры — под единым управлением.</div><div class="about-grid"><div><span>Разработчик</span><strong>BOUNTY GAMING</strong></div><div><span>Платформа</span><strong>WINDOWS x64</strong></div><div><span>Игра</span><strong>Minecraft Java</strong></div></div><button class="secondary-button" id="show-licenses-btn">Лицензии и сторонние компоненты</button><pre class="license-output" id="license-output" hidden></pre><p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p></article>
         </section>
         <footer class="content-footer"><span>BOUNTY GAMING © 2026</span><span>YOUR GAME. YOUR SPACE. <i>·</i> BOUNTY</span></footer>
       </main>

@@ -1337,6 +1337,10 @@ ipcMain.handle("license:show", async () => {
   if (existsSync(noticePath)) return fs.readFile(noticePath, "utf8");
   return "Сторонние компоненты и условия их лицензий перечислены в файле THIRD-PARTY-NOTICES.md в исходном коде приложения.";
 });
+ipcMain.handle("app:open-release", async () => {
+  await shell.openExternal("https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/latest");
+  return true;
+});
 ipcMain.handle("window:minimize", () => mainWindow?.minimize());
 ipcMain.handle("window:toggle-maximize", () => {
   if (!mainWindow) return false;

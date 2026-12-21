@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("bounty", {
   saveSkin: invoke("skin:save"),
   exportSkinPreview: invoke("skin:export-preview"),
   showLicenses: invoke("license:show"),
+  openReleasePage: invoke("app:open-release"),
   minimize: invoke("window:minimize"),
   toggleMaximize: invoke("window:toggle-maximize"),
   close: invoke("window:close"),

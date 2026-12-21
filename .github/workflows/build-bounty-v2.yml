@@ -62,6 +62,14 @@ jobs:
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: npm run dist:win
 
+      - name: Verify installer is larger than 100 MB
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "BOUNTY-LAUNCHER-DESKTOP/release/*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Windows installer was not produced." }
+          if ($installer.Length -le 100000000) { throw "Installer is not larger than 100 MB: $($installer.Length) bytes" }
+          Write-Host ("Installer size: {0:N2} MB ({1} bytes)" -f ($installer.Length / 1000000), $installer.Length)
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:

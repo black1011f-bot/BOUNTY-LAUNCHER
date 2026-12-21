@@ -40,6 +40,7 @@ const pageTitles = {
   catalog: "Каталог",
   skins: "Скины",
   downloads: "Загрузки",
+  help: "Помощь",
   settings: "Настройки",
   licenses: "О программе",
 };
@@ -1317,7 +1318,18 @@ function attachEvents() {
     if (error) showToast(error, "error");
   }));
   $("#refresh-btn").addEventListener("click", () => refreshBootstrap(true));
-  $("#help-btn").addEventListener("click", () => startTour(0, true));
+  $("#help-btn").addEventListener("click", () => navigate("help"));
+  $("#help-start-tour").addEventListener("click", () => startTour(0, true));
+  $("#help-open-versions").addEventListener("click", () => navigate("versions"));
+  $("#help-open-settings").addEventListener("click", () => navigate("settings"));
+  $("#help-update-btn").addEventListener("click", async () => {
+    try {
+      await api.openReleasePage();
+      showToast("Открыта страница релизов BOUNTY LAUNCHER.");
+    } catch (error) {
+      showToast(error.message || "Не удалось открыть страницу обновлений.", "error");
+    }
+  });
   $("#tour-next-btn").addEventListener("click", () => moveTour(1));
   $("#tour-back-btn").addEventListener("click", () => moveTour(-1));
   $("#tour-skip-btn").addEventListener("click", closeTour);

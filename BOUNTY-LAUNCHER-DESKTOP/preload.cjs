@@ -22,6 +22,11 @@ contextBridge.exposeInMainWorld("bounty", {
   minimize: invoke("window:minimize"),
   toggleMaximize: invoke("window:toggle-maximize"),
   close: invoke("window:close"),
+  onLauncherError(callback) {
+    const listener = (_event, error) => callback(error);
+    ipcRenderer.on("launcher:error", listener);
+    return () => ipcRenderer.removeListener("launcher:error", listener);
+  },
   onTaskUpdate(callback) {
     const listener = (_event, task) => callback(task);
     ipcRenderer.on("task:update", listener);

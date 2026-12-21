@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 
 $root = Resolve-Path (Join-Path $PSScriptRoot "..")
-$encodedPath = Join-Path $PSScriptRoot "source-icon.b64"
+$encodedPath = Join-Path $root "assets\source-icon.b64"
 $encoded = (Get-Content -Raw -Path $encodedPath).Trim()
 $sourceBytes = [Convert]::FromBase64String($encoded)
 $sourceStream = [System.IO.MemoryStream]::new($sourceBytes)
@@ -10,7 +10,24 @@ $sourceStream = [System.IO.MemoryStream]::new($sourceBytes)
 # Ask GDI+ to load the existing BOUNTY icon at 256x256, using the icon's own
 # artwork and transparency rather than substituting another logo.
 $icon = [System.Drawing.Icon]::new($sourceStream, [System.Drawing.Size]::new(256, 256))
-$bitmap = $icon.ToBitmap()
+$sourceBitmap = $icon.ToBitmap()
+$bitmap = [System.Drawing.Bitmap]::new(256, 256, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+$graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceCopy
+$graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+$graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+$graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+$graphics.Clear([System.Drawing.Color]::Transparent)
+$graphics.DrawImage(
+    $sourceBitmap,
+    [System.Drawing.Rectangle]::new(0, 0, 256, 256),
+    0,
+    0,
+    $sourceBitmap.Width,
+    $sourceBitmap.Height,
+    [System.Drawing.GraphicsUnit]::Pixel
+)
 $bitmapStream = [System.IO.MemoryStream]::new()
 $bitmap.Save($bitmapStream, [System.Drawing.Imaging.ImageFormat]::Png)
 $pngBytes = $bitmapStream.ToArray()
@@ -36,7 +53,9 @@ $writer.Write([UInt32]22)      # image offset
 $writer.Write($pngBytes)
 [System.IO.File]::WriteAllBytes($outputPath, $icoStream.ToArray())
 
+$graphics.Dispose()
 $bitmap.Dispose()
+$sourceBitmap.Dispose()
 $icon.Dispose()
 $sourceStream.Dispose()
 $bitmapStream.Dispose()

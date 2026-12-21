@@ -1,7 +1,7 @@
 diff --git a/src/main/java/net/wurstclient/hack/Hack.java b/src/main/java/net/wurstclient/hack/Hack.java
 --- a/src/main/java/net/wurstclient/hack/Hack.java
 +++ b/src/main/java/net/wurstclient/hack/Hack.java
-@@ -85,7 +85,12 @@
+@@ -85,7 +85,13 @@
  	public final void setEnabled(boolean enabled)
  	{
  		if(this.enabled == enabled)
@@ -9,7 +9,8 @@ diff --git a/src/main/java/net/wurstclient/hack/Hack.java b/src/main/java/net/wu
 +
 +		// BOUNTY CLIENT: gameplay features are available only in an integrated
 +		// single-player world. The ClickGUI itself remains accessible.
-+		if(enabled && !(this instanceof ClickGuiHack) && !MC.hasSingleplayerServer())
++		if(enabled && !(this instanceof ClickGuiHack)
++			&& !MC.hasSingleplayerServer())
 +			return;
  		
  		TooManyHaxHack tooManyHax = WURST.getHax().tooManyHaxHack;

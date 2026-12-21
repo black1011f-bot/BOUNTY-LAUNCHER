@@ -710,8 +710,8 @@ async function chooseSkin() {
     const dataUrl = await api.chooseSkin();
     if (!dataUrl) return;
     await loadSkinIntoEditor(dataUrl);
-    state.skin = dataUrl;
-    loadSkinIntoViewers(dataUrl);
+    state.skin = await api.saveSkin(dataUrl);
+    loadSkinIntoViewers(state.skin);
     $("#skin-file-label").textContent = "Скин загружен";
     $("#skin-empty-large").hidden = true;
     $("#skin-empty").hidden = true;

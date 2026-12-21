@@ -779,8 +779,7 @@ async function insertPhotoIntoSkin(file) {
   if (!file) return;
   const allowedImage = (file.type || "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(file.name || "");
   if (!allowedImage || file.size > 12 * 1024 * 1024) {
-    showToast("Выбери PNG, JPG или WebP размером до 12 МБ.", "error");
-    return;
+    throw new Error("Выбери PNG, JPG или WebP размером до 12 МБ.");
   }
   if (!state.skinEditorReady) createStarterSkinTexture();
   const image = new Image();
@@ -1372,8 +1371,8 @@ function attachSkinDropTargets() {
         });
         if (image.width === 64 && (image.height === 64 || image.height === 32)) {
           await loadSkinIntoEditor(dataUrl);
-          state.skin = dataUrl;
-          loadSkinIntoViewers(dataUrl);
+          state.skin = await api.saveSkin(dataUrl);
+          loadSkinIntoViewers(state.skin);
           $("#skin-file-label").textContent = "Скин загружен";
           $("#skin-empty-large").hidden = true;
           $("#skin-empty").hidden = true;

@@ -27,6 +27,7 @@ import {
   createJavaRuntimeManifestInstallWorkflow,
 } from "@xmcl/installer";
 import { ModrinthV2Client } from "@xmcl/modrinth";
+import { unzipSync } from "fflate";
 
 const APP_NAME = "BOUNTY LAUNCHER";
 app.setName(APP_NAME);
@@ -471,7 +472,166 @@ async function downloadWithProgress(url, destination, signal, taskId, label) {
   await pipeline(Readable.fromWeb(response.body), progress, createWriteStream(destination), { signal });
 }
 
+function safeArchivePath(value) {
+  const normalized = String(value || "").replaceAll("\\", "/").replace(/^\.\/+/, "");
+  if (
+    !normalized ||
+    normalized.startsWith("/") ||
+    /^[A-Za-z]:/.test(normalized) ||
+    normalized.split("/").some((part) => part === ".." || part === "")
+  ) {
+    throw new Error("Архив содержит небезопасный путь: " + value);
+  }
+  return normalized;
+}
+
+function safeTargetPath(root, relativePath) {
+  const normalized = safeArchivePath(relativePath);
+  const base = path.resolve(root);
+  const target = path.resolve(base, ...normalized.split("/"));
+  if (target !== base && !target.startsWith(base + path.sep)) {
+    throw new Error("Путь файла выходит за пределы игровой папки.");
+  }
+  return target;
+}
+
+async function createImportedInstance(name, minecraftVersion, loader, loaderVersion) {
+  const settings = await getSettings();
+  const instances = await readInstances();
+  const base = slugify(name);
+  let id = base;
+  let index = 2;
+  while (instances.some((item) => item.id === id)) id = base + "-" + index++;
+  const instance = {
+    id,
+    name: String(name || "Modpack").trim().slice(0, 40) || "Modpack",
+    path: path.join(settings.instancesRoot, id),
+    mcVersion: minecraftVersion,
+    loader,
+    loaderVersion: loaderVersion || "",
+    installedVersion: "",
+    createdAt: new Date().toISOString(),
+    importedFrom: "modpack",
+  };
+  await fs.mkdir(instance.path, { recursive: true });
+  instances.push(instance);
+  await writeInstances(instances);
+  await saveSettings({ selectedInstanceId: instance.id });
+  return instance;
+}
+
+async function importMrpackArchive(archivePath, projectTitle, signal, taskId) {
+  signal.throwIfAborted();
+  updateTask(taskId, 8, "Читаем состав модпака");
+  const compressed = await fs.readFile(archivePath);
+  const files = unzipSync(new Uint8Array(compressed));
+  const indexBytes = files["modrinth.index.json"];
+  if (!indexBytes) throw new Error("В архиве отсутствует modrinth.index.json.");
+  const manifest = JSON.parse(new TextDecoder().decode(indexBytes));
+  if (manifest.formatVersion !== 1 || manifest.game !== "minecraft") {
+    throw new Error("Этот формат модпака пока не поддерживается.");
+  }
+
+  const dependencies = manifest.dependencies || {};
+  const minecraftVersion = dependencies.minecraft;
+  if (!minecraftVersion) throw new Error("В модпаке не указана версия Minecraft.");
+  const fabricVersion = dependencies["fabric-loader"];
+  const loader = fabricVersion ? "fabric" : "vanilla";
+  const unsupportedLoader = Object.keys(dependencies).find((key) =>
+    ["forge", "neoforge", "quilt-loader"].includes(key),
+  );
+  if (unsupportedLoader) {
+    throw new Error("Этот модпак использует " + unsupportedLoader + ". Сейчас поддерживаются Vanilla и Fabric.");
+  }
+
+  const instanceName = manifest.name || projectTitle || "Новый модпак";
+  const instance = await createImportedInstance(instanceName, minecraftVersion, loader, fabricVersion || "");
+  updateTask(taskId, 12, "Создаём отдельную игровую сборку");
+  const installed = await installInstance(
+    instance.id,
+    minecraftVersion,
+    loader,
+    fabricVersion || "latest",
+    signal,
+    taskId,
+  );
+
+  const fileEntries = (manifest.files || [])
+    .filter((entry) => entry?.env?.client !== "unsupported")
+    .map((entry) => {
+      const relativePath = safeArchivePath(entry.path);
+      if (!Array.isArray(entry.downloads) || entry.downloads.length === 0) {
+        throw new Error("Для файла модпака нет ссылки на скачивание: " + relativePath);
+      }
+      return {
+        path: safeTargetPath(instance.path, relativePath),
+        urls: entry.downloads,
+        size: Number(entry.fileSize || 0),
+        checksum: entry.hashes?.sha1
+          ? { algorithm: "sha1", value: entry.hashes.sha1 }
+          : undefined,
+      };
+    });
+
+  if (fileEntries.length) {
+    updateTask(taskId, 82, "Устанавливаем файлы модпака");
+    await executeFilePlan(
+      fileEntries,
+      createInstallRuntime(signal),
+      signal,
+      taskId,
+      "Загружаем файлы модпака",
+      82,
+      10,
+    );
+  }
+
+  const overrideEntries = Object.entries(files).filter(([archiveName, bytes]) =>
+    bytes instanceof Uint8Array &&
+    (archiveName.startsWith("overrides/") || archiveName.startsWith("client-overrides/")) &&
+    !archiveName.endsWith("/"),
+  );
+  let copied = 0;
+  for (const [archiveName, bytes] of overrideEntries) {
+    signal.throwIfAborted();
+    const relativePath = safeArchivePath(archiveName.replace(/^(overrides|client-overrides)\//, ""));
+    const destination = safeTargetPath(instance.path, relativePath);
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    await fs.writeFile(destination, bytes);
+    copied += 1;
+  }
+
+  await fs.rm(archivePath, { force: true });
+  updateTask(taskId, 98, "Модпак подготовлен к запуску");
+  return {
+    instanceId: instance.id,
+    installedVersion: installed.installedVersion,
+    name: instance.name,
+    importedFiles: fileEntries.length + copied,
+  };
+}
+
 async function installModrinthProject(projectId, projectType, instanceId, signal, taskId) {
+  if (projectType === "modpack") {
+    updateTask(taskId, 4, "Получаем информацию о модпаке");
+    const project = await modrinth.getProject(projectId, signal);
+    const versions = await modrinth.getProjectVersions(projectId, {}, signal);
+    if (!versions.length) throw new Error("У этого модпака нет опубликованных версий.");
+    const latest = versions[0];
+    const file = (latest.files || []).find((item) => item.primary) || (latest.files || [])[0];
+    if (!file?.url || !file?.filename || !file.filename.toLowerCase().endsWith(".mrpack")) {
+      throw new Error("Главный файл модпака не имеет формат .mrpack.");
+    }
+    const archivePath = path.join(USER_DATA, "downloads", "modpacks", randomUUID() + ".mrpack");
+    try {
+      await downloadWithProgress(file.url, archivePath, signal, taskId, "Скачиваем модпак");
+      return await importMrpackArchive(archivePath, project.title, signal, taskId);
+    } catch (error) {
+      await fs.rm(archivePath, { force: true }).catch(() => undefined);
+      throw error;
+    }
+  }
+
   const instances = await readInstances();
   const instance = instances.find((item) => item.id === instanceId);
   if (!instance) throw new Error("Сначала выбери сборку для установки файла.");
@@ -481,7 +641,7 @@ async function installModrinthProject(projectId, projectType, instanceId, signal
   const versions = await modrinth.getProjectVersions(projectId, {
     loaders: modrinthLoaders,
     gameVersions: instance.mcVersion ? [instance.mcVersion] : undefined,
-  });
+  }, signal);
   if (!versions.length) {
     throw new Error("Для выбранной версии Minecraft и загрузчика совместимый файл не найден.");
   }
@@ -489,15 +649,9 @@ async function installModrinthProject(projectId, projectType, instanceId, signal
   const file = (latest.files || []).find((item) => item.primary) || (latest.files || [])[0];
   if (!file?.url || !file?.filename) throw new Error("В этой версии нет доступного файла.");
 
-  const targetFolder = projectType === "modpack"
-    ? path.join(await getSettings().then((s) => s.instancesRoot), "..", "downloads", "packs")
-    : path.join(instance.path, safeProjectFolder(projectType));
+  const targetFolder = path.join(instance.path, safeProjectFolder(projectType));
   const destination = path.join(targetFolder, path.basename(file.filename));
   await downloadWithProgress(file.url, destination, signal, taskId, "Скачиваем " + file.filename);
-
-  if (projectType === "modpack") {
-    throw new Error("Архив сборки скачан в папку загрузок, но импорт .mrpack пока не включён.");
-  }
   return { filename: file.filename, destination, version: latest.version_number };
 }
 

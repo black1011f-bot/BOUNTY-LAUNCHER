@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
     private JELoginHandler? _loginHandler;
     private MSession? _microsoftSession;
     private bool _busy;
+    private CancellationTokenSource? _installCts;
 
     private readonly string _gameDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
@@ -279,7 +281,10 @@ public partial class MainWindow : Window
         }
 
         _busy = true;
+        _busy = true;
+        _installCts = new CancellationTokenSource();
         LaunchButton.IsEnabled = false;
+        CancelDownloadButton.IsEnabled = true;
         RefreshButton.IsEnabled = false;
         AuthButton.IsEnabled = false;
         DownloadProgress.Value = 0;
@@ -289,7 +294,8 @@ public partial class MainWindow : Window
             SaveSettings();
             StatusText.Text = $"Проверяем и устанавливаем Minecraft {version}...";
             _launcher.FileProgressChanged += Launcher_FileProgressChanged;
-            await _launcher.InstallAsync(version);
+            await _launcher.InstallAsync(version, _installCts.Token);
+            _installCts.Token.ThrowIfCancellationRequested();
 
             var ramText = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             var ram = int.Parse(ramText.Split(' ')[0]);
@@ -306,6 +312,11 @@ public partial class MainWindow : Window
             DownloadProgress.Value = 100;
             StatusText.Text = $"Minecraft {version} запущен. Можно свернуть лаунчер.";
         }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Загрузка отменена. Уже скачанные файлы сохранены.";
+            DownloadProgress.Value = 0;
+        }
         catch (Exception ex)
         {
             StatusText.Text = "Не удалось запустить Minecraft.";
@@ -317,11 +328,22 @@ public partial class MainWindow : Window
             if (_launcher is not null)
                 _launcher.FileProgressChanged -= Launcher_FileProgressChanged;
 
+            _installCts?.Dispose();
+            _installCts = null;
             LaunchButton.IsEnabled = true;
+            CancelDownloadButton.IsEnabled = false;
             RefreshButton.IsEnabled = true;
             AuthButton.IsEnabled = true;
             _busy = false;
         }
+    }
+
+    private void CancelDownloadButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_installCts is null) return;
+        StatusText.Text = "Отменяем загрузку...";
+        CancelDownloadButton.IsEnabled = false;
+        _installCts.Cancel();
     }
 
     private void Launcher_FileProgressChanged(object? sender,

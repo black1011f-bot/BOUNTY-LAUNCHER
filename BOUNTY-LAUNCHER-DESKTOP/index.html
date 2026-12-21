@@ -34,8 +34,8 @@
       <div class="windowbar-actions">
         <div class="top-profile">
           <div id="profile-steve-avatar" class="steve-face" role="img" aria-label="Голова Стива"></div>
-          <div class="profile-data"><strong id="sidebar-nickname">Player</strong><span>ЛОКАЛЬНЫЙ ПРОФИЛЬ</span></div>
-          <button class="profile-edit" id="edit-profile-btn" title="Изменить ник">НИК</button>
+          <div class="profile-data"><strong id="sidebar-nickname">Player</strong><span>Локальный профиль</span></div>
+          <button class="profile-edit" id="edit-profile-btn" title="Изменить ник">Изменить ник</button>
         </div>
         <div class="window-controls">
           <button class="window-control" id="minimize-btn" aria-label="Свернуть" title="Свернуть">Свернуть</button>
@@ -60,7 +60,7 @@
 
         <section class="page active" id="page-home">
           <div class="home-welcome">
-            <div><div class="eyebrow"> ИГРОВОЕ ПРОСТРАНСТВО BOUNTY</div><h1>Время <span>играть.</span></h1><p class="heading-copy">Твои миры, настройки и дополнения — собраны в одном месте.</p></div>
+            <div><div class="eyebrow"> Игровое пространство Bounty</div><h1>Время <span>играть.</span></h1><p class="heading-copy">Твои миры, настройки и дополнения — собраны в одном месте.</p></div>
             <div class="welcome-version"><span>Последняя версия</span><strong id="home-latest-version">—</strong><small>Каталог Minecraft</small></div>
           </div>
 
@@ -71,10 +71,10 @@
                 <div class="hero-top"><div class="hero-badge"><span></span> Bounty Launcher</div><span class="hero-edition">Minecraft Java</span></div>
                 <div class="hero-content">
                   <div class="hero-copy">
-                    <div class="hero-kicker">ТВОЯ СЛЕДУЮЩАЯ Игра НАЧИНАЕТСЯ ЗДЕСЬ</div>
+                    <div class="hero-kicker">Твоя игра начинается здесь</div>
                     <h2 id="hero-instance-name">Создай свою первую сборку</h2>
                     <p id="hero-instance-description">Выбери версию, собери нужные дополнения и запускай Minecraft.</p>
-                    <div class="hero-tags"><span id="hero-version-tag">ВЕРСИЯ НЕ Выбрана</span><span id="hero-loader-tag">VANILLA</span></div>
+                    <div class="hero-tags"><span id="hero-version-tag">Версия не выбрана</span><span id="hero-loader-tag">Vanilla</span></div>
                     <div class="hero-actions">
                       <button class="primary-button launch-button" id="play-btn"><span id="play-btn-label">Создать сборку</span></button>
                       <button class="secondary-button" id="manage-instances-btn">Моя библиотека </button>
@@ -83,7 +83,7 @@
                   </div>
                   <div class="hero-art"><div class="art-emblem"><img src="/bounty.ico" alt="BOUNTY"></div></div>
                 </div>
-                <div class="hero-bottom"><div><span id="hero-bottom-status">ЛАУНЧЕР ГОТОВ К НАСТРОЙКЕ</span></div><span class="hero-bottom-right">Minecraft Java Edition</span></div>
+                <div class="hero-bottom"><div><span id="hero-bottom-status">Лаунчер готов к настройке</span></div><span class="hero-bottom-right">Minecraft Java Edition</span></div>
               </article>
 
               <div class="section-header compact-header"><div><div class="section-kicker">Быстрый доступ</div><h2>Недавние сборки</h2></div><button class="text-button" data-page="instances">Вся библиотека </button></div>
@@ -99,7 +99,7 @@
             <aside class="home-side-column">
               <article class="skin-card">
                 <div class="card-topline"><span>Твой персонаж</span></div>
-                <div class="skin-view-wrap skin-home-avatar"><div class="steve-face steve-face-large" role="img" aria-label="Стандартный персонаж Стив"></div><div class="skin-empty" id="skin-empty" hidden><strong>3D-ПЕРСОНАЖ</strong><span>Загрузи PNG-скин Minecraft</span></div></div>
+                <div class="skin-view-wrap skin-home-avatar"><div class="steve-face steve-face-large" role="img" aria-label="Стандартный персонаж Стив"></div><div class="skin-empty" id="skin-empty" hidden><strong>3D-персонаж</strong><span>Загрузи PNG-скин Minecraft</span></div></div>
                 <div class="skin-card-bottom"><div><strong id="skin-name">Player</strong><span>Профиль игрока</span></div><button class="skin-edit-button" id="skin-edit-home" title="Загрузить скин">Загрузить</button></div>
               </article>
               <article class="quick-settings-card">
@@ -116,22 +116,22 @@
 
         <section class="page" id="page-instances">
           <div class="page-heading single-heading"><div><div class="eyebrow"> Моя коллекция</div><h1>Игровая <span>библиотека.</span></h1><p class="heading-copy">Создавай независимые игровые профили и переключайся между ними.</p></div><button class="primary-button heading-action" id="create-instance-btn"> Добавить сборку</button></div>
-          <div class="toolbar-row"><div class="search-wrap"><span>⌕</span><input id="instance-search" type="search" placeholder="Поиск по библиотеке..."></div><div class="toolbar-caption" id="instance-total">0 СБОРОК</div></div>
+          <div class="toolbar-row"><div class="search-wrap"><input id="instance-search" type="search" placeholder="Поиск по библиотеке..."></div><div class="toolbar-caption" id="instance-total">0 сборок</div></div>
           <div class="instance-grid" id="instance-grid"></div>
         </section>
 
         <section class="page" id="page-versions">
           <div class="page-heading single-heading"><div><div class="eyebrow"> Выбор версии Minecraft</div><h1>Версии <span>Minecraft.</span></h1><p class="heading-copy">Выбери нужный релиз и установи его в отдельный игровой профиль.</p></div></div>
           <div class="versions-game-banner"><div><span>Minecraft Java Edition</span><strong>Выбери версию для своего ПК</strong><small id="version-hardware-note">Проверяем характеристики компьютера…</small></div></div>
-          <div class="version-toolbar"><div class="search-wrap"><span>⌕</span><input id="version-search" type="search" placeholder="Найти версию, например 1.21.11"></div><div class="version-toolbar-right"><div class="segmented-control" id="version-filter"><button class="selected" data-filter="recommended">Для моего ПК</button><button data-filter="release">Релизы</button><button data-filter="snapshot">Снапшоты</button><button data-filter="all">Все версии</button></div><div class="segmented-control loader-choice" id="version-loader-filter"><button class="selected" data-loader="vanilla">Vanilla</button><button data-loader="fabric">Fabric</button></div></div></div>
+          <div class="version-toolbar"><div class="search-wrap"><input id="version-search" type="search" placeholder="Найти версию, например 1.21.11"></div><div class="version-toolbar-right"><div class="segmented-control" id="version-filter"><button class="selected" data-filter="recommended">Для моего ПК</button><button data-filter="release">Релизы</button><button data-filter="snapshot">Снапшоты</button><button data-filter="all">Все версии</button></div><div class="segmented-control loader-choice" id="version-loader-filter"><button class="selected" data-loader="vanilla">Vanilla</button><button data-loader="fabric">Fabric</button></div></div></div>
           <div class="version-list" id="version-list"><div class="empty-inline">Загружаем список версий...</div></div>
         </section>
 
         <section class="page" id="page-catalog">
           <div class="page-heading single-heading"><div><div class="eyebrow"> Дополнительный контент</div><h1>Каталог <span>миров.</span></h1><p class="heading-copy">Подбери моды, шейдеры, ресурспаки и готовые сборки.</p></div></div>
-          <div class="catalog-toolbar"><div class="search-wrap catalog-search"><span>⌕</span><input id="catalog-search" type="search" placeholder="Что будем искать?"><button id="catalog-search-btn">Поиск</button></div><div class="catalog-type-tabs" id="catalog-type-tabs"><button class="selected" data-type="mod">Моды</button><button data-type="shader">Шейдеры</button><button data-type="resourcepack">Ресурспаки</button><button data-type="modpack">Сборки</button></div></div>
+          <div class="catalog-toolbar"><div class="search-wrap catalog-search"><input id="catalog-search" type="search" placeholder="Что будем искать?"><button id="catalog-search-btn">Поиск</button></div><div class="catalog-type-tabs" id="catalog-type-tabs"><button class="selected" data-type="mod">Моды</button><button data-type="shader">Шейдеры</button><button data-type="resourcepack">Ресурспаки</button><button data-type="modpack">Сборки</button></div></div>
           <div class="catalog-context" id="catalog-context"> Выбери сборку, чтобы показывать совместимые дополнения.</div>
-          <div class="catalog-grid" id="catalog-grid"><div class="empty-state"><strong>НАЧНИ Поиск</strong><span>Введи название или выбери тип контента.</span></div></div>
+          <div class="catalog-grid" id="catalog-grid"><div class="empty-state"><strong>Начни поиск</strong><span>Введи название или выбери тип контента.</span></div></div>
         </section>
 
         <section class="page" id="page-skins">
@@ -139,7 +139,7 @@
           <div class="skins-layout">
             <article class="skin-large-card">
               <div class="skin-large-top"><span>Предпросмотр 3D</span><span>Зажми мышь, чтобы повернуть</span></div>
-              <div class="skin-large-view"><canvas id="skin-canvas-large"></canvas><div class="skin-empty large" id="skin-empty-large"><strong>СКИН НЕ ВЫБРАН</strong><span>Загрузи PNG 64×64 или 64×32.</span></div></div>
+              <div class="skin-large-view"><canvas id="skin-canvas-large"></canvas><div class="skin-empty large" id="skin-empty-large"><strong>Скин не выбран</strong><span>Загрузи PNG 64×64 или 64×32.</span></div></div>
               <div class="skin-large-bottom"><span id="skin-file-label">Нет загруженного файла</span><div class="skin-view-actions"><button class="secondary-button" id="skin-upload-secondary">Открыть PNG</button><button class="secondary-button" id="skin-export-btn">Экспорт 3D</button></div></div>
             </article>
             <aside class="skin-help-card skin-editor-card">
@@ -168,7 +168,7 @@
             <article class="settings-card"><div class="settings-card-heading"><div><h2>Профиль игрока</h2><p>Имя локального игрового профиля.</p></div></div><label class="field-label" for="settings-nickname">Игровой ник</label><input class="form-input" id="settings-nickname" maxlength="16" placeholder="Player"><div class="field-hint">3–16 символов: латинские буквы, цифры и знак подчёркивания. Сейчас доступен локальный профиль.</div></article>
             <article class="settings-card"><div class="settings-card-heading"><div><h2>Оперативная память</h2><p>Максимальная память для Minecraft.</p></div></div><div class="ram-value"><strong id="ram-value-label">4 ГБ</strong><span>Максимум для Minecraft</span></div><input type="range" min="1024" max="4096" step="512" id="ram-slider" class="range-slider"><div class="range-marks"><span>1 ГБ</span><strong id="ram-max-value">4 ГБ</strong></div><div class="field-hint" id="ram-limit-hint">Проверяем объём оперативной памяти компьютера…</div></article>
             <article class="settings-card"><div class="settings-card-heading"><div><h2>Экран в игре</h2><p>Формат окна Minecraft при запуске.</p></div></div><label class="field-label" for="game-resolution">Разрешение и формат</label><select class="form-input" id="game-resolution"><option value="auto">Автоматически</option><option value="1280x720">16:9 · 1280×720</option><option value="1920x1080">16:9 · 1920×1080</option><option value="1024x768">4:3 · 1024×768</option><option value="720x1620">4:9 · 720×1620</option><option value="fullscreen">Полный экран</option></select><div class="field-hint">Можно изменить формат окна и растянуть изображение настройками монитора или видеодрайвера.</div></article>
-            <article class="settings-card"><div class="settings-card-heading"><div><h2>Качество графики</h2><p>Настройки применяются перед запуском Minecraft.</p></div></div><label class="field-label" for="graphics-preset">ПРЕСЕТ</label><select class="form-input" id="graphics-preset"><option value="low">Максимум FPS · низкое качество</option><option value="balanced">Баланс</option><option value="high">Высокое качество</option></select><div class="field-hint">Для слабого ПК выбери «Максимум FPS» — короткая дальность прорисовки и отключённые эффекты.</div></article>
+            <article class="settings-card"><div class="settings-card-heading"><div><h2>Качество графики</h2><p>Настройки применяются перед запуском Minecraft.</p></div></div><label class="field-label" for="graphics-preset">Пресет</label><select class="form-input" id="graphics-preset"><option value="low">Максимум FPS · низкое качество</option><option value="balanced">Баланс</option><option value="high">Высокое качество</option></select><div class="field-hint">Для слабого ПК выбери «Максимум FPS» — короткая дальность прорисовки и отключённые эффекты.</div></article>
             <article class="settings-card wide-card"><div class="settings-card-heading"><div><h2>Путь к Java</h2><p>Оставь пустым для автоматического поиска подходящей версии Java.</p></div></div><input class="form-input" id="java-path-input" placeholder="Автоматический выбор Java"><div class="field-hint">Укажи полный путь до java.exe, если используешь собственную установку.</div></article>
             <article class="settings-card wide-card"><div class="settings-card-heading"><div><h2>Папка игровых сборок</h2><p>Каждый профиль хранится отдельно от остальных.</p></div></div><div class="path-row"><span id="instances-path-label">Загрузка...</span><button class="secondary-button" id="open-instances-folder">Открыть папку</button></div></article>
             <article class="settings-card"><div class="settings-card-heading"><div><h2>Оформление</h2><p>Управление эффектами интерфейса.</p></div></div><label class="switch-row"><span><strong>Падающий снег</strong><small>Зимняя анимация на фоне</small></span><input type="checkbox" id="snow-toggle"><i></i></label><label class="switch-row"><span><strong>Анимации</strong><small>Плавные переходы и эффекты</small></span><input type="checkbox" id="motion-toggle"><i></i></label><label class="switch-row"><span><strong>Звуки интерфейса</strong><small>Короткий звук при нажатии кнопок</small></span><input type="checkbox" id="sound-toggle"><i></i></label><label class="switch-row"><span><strong>Озвучивание подсказок</strong><small>Голос читает текст каждого шага</small></span><input type="checkbox" id="voice-hints-toggle"><i></i></label></article>
@@ -177,7 +177,7 @@
         </section>
 
         <section class="page" id="page-licenses">
-          <div class="page-heading single-heading"><div><div class="eyebrow"> О ПРОЕКТЕ</div><h1>BOUNTY <span>LAUNCHER.</span></h1><p class="heading-copy">Игровое пространство для Minecraft Java Edition.</p></div></div>
+          <div class="page-heading single-heading"><div><div class="eyebrow"> О проекте</div><h1>BOUNTY <span>LAUNCHER.</span></h1><p class="heading-copy">Игровое пространство для Minecraft Java Edition.</p></div></div>
           <article class="about-card"><div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>Desktop Edition · 2.6</span></div></div><div class="about-statement">Твои игровые профили, контент и параметры — под единым управлением.</div><div class="about-grid"><div><span>Разработчик</span><strong>BOUNTY GAMING</strong></div><div><span>Платформа</span><strong>WINDOWS x64</strong></div><div><span>Игра</span><strong>Minecraft Java</strong></div></div><button class="secondary-button" id="show-licenses-btn">Лицензии и сторонние компоненты</button><pre class="license-output" id="license-output" hidden></pre><p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p></article>
         </section>
         <footer class="content-footer"><span>BOUNTY GAMING © 2026</span><span>YOUR GAME. YOUR SPACE. <i>·</i> BOUNTY</span></footer>
@@ -186,16 +186,16 @@
   </div>
 
   <div class="modal-backdrop" id="instance-modal" hidden>
-    <div class="modal-card"><div class="modal-top"><div><div class="section-kicker">НОВАЯ СБОРКА</div><h2>Создать профиль</h2></div><button class="modal-close" id="modal-close">×</button></div>
-      <label class="field-label" for="new-instance-name">НАЗВАНИЕ Сборки</label><input class="form-input" id="new-instance-name" placeholder="Например, Survival">
-      <div class="modal-field-grid"><div><label class="field-label" for="new-instance-version">ВЕРСИЯ MINECRAFT</label><select class="form-input" id="new-instance-version"></select></div><div><label class="field-label" for="new-instance-loader">ЗАГРУЗЧИК</label><select class="form-input" id="new-instance-loader"><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option></select></div></div>
+    <div class="modal-card"><div class="modal-top"><div><div class="section-kicker">Новая сборка</div><h2>Создать профиль</h2></div><button class="modal-close" id="modal-close">Закрыть</button></div>
+      <label class="field-label" for="new-instance-name">Название сборки</label><input class="form-input" id="new-instance-name" placeholder="Например, Survival">
+      <div class="modal-field-grid"><div><label class="field-label" for="new-instance-version">Версия Minecraft</label><select class="form-input" id="new-instance-version"></select></div><div><label class="field-label" for="new-instance-loader">Загрузчик</label><select class="form-input" id="new-instance-loader"><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option></select></div></div>
       <div class="modal-note">Файлы будут установлены отдельно для этого профиля.</div><button class="primary-button modal-submit" id="create-instance-confirm">Создать сборку </button>
     </div>
   </div>
   <div class="tour-overlay" id="tour-overlay" hidden>
     <div class="tour-spotlight" id="tour-spotlight"></div>
     <section class="tour-card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-      <div class="tour-top"><span id="tour-step-number">ШАГ 1 ИЗ 7</span><button class="tour-close" id="tour-close-btn">Закрыть</button></div>
+      <div class="tour-top"><span id="tour-step-number">Шаг 1 из 7</span><button class="tour-close" id="tour-close-btn">Закрыть</button></div>
       <h2 id="tour-title">Главный экран</h2><p id="tour-copy"></p>
       <div class="tour-audio-row"><span id="tour-speech-status">Озвучивание подсказок включено</span><button class="secondary-button" id="tour-repeat-btn">Повторить озвучивание</button></div>
       <div class="tour-actions"><button class="secondary-button" id="tour-skip-btn">Пропустить</button><div><button class="secondary-button" id="tour-back-btn" hidden>Назад</button><button class="primary-button" id="tour-next-btn">Далее</button></div></div>

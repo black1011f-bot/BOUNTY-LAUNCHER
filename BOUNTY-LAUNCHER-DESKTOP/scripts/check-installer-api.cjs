@@ -7,15 +7,15 @@ const core = require("@xmcl/core");
 
 const required = [
   "getVersionList",
-  "installMinecraft",
-  "completeInstallation",
+  "install",
+  "installDependencies",
   "installFabric",
   "getLoaderArtifactListFor",
   "fetchJavaRuntimeManifest",
-  "installJavaRuntime",
 ];
 const report = Object.fromEntries(required.map((name) => [name, typeof installer[name]]));
 console.log("BOUNTY XMCL installer API:", JSON.stringify(report));
+console.log("BOUNTY XMCL all installer exports:", Object.keys(installer).sort().join(", "));
 console.log("BOUNTY XMCL core API:", JSON.stringify({
   VersionParse: typeof core.Version?.parse,
   launch: typeof core.launch,

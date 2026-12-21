@@ -851,7 +851,9 @@ async function searchCurseForgeProjects({ query, projectType, instanceId }) {
     const instance = instances.find(item => item.id === instanceId);
     if (instance) {
       gameVersion = instance.mcVersion || "";
-      modLoaderType = getCurseForgeLoaderType(instance.loader);
+      modLoaderType = (projectType === "mod" || projectType === "modpack")
+        ? getCurseForgeLoaderType(instance.loader)
+        : undefined;
     }
   }
   const url = buildCurseForgeSearchUrl({ query, projectType, gameVersion, modLoaderType });

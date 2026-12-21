@@ -243,4 +243,41 @@ fun BLGuideDialog(onDismiss: () -> Unit) {
     }
 }
 
+@Composable
+fun BLFirstWorldHintDialog(onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.82f).widthIn(max = 560.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = BLIntroPanel,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF3A3E45)),
+            shadowElevation = 18.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("ПАНЕЛЬ BL В ИГРЕ", color = BLIntroWhite, fontSize = 21.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
+                Text(
+                    "Проведи пальцем от самого левого края экрана вправо — откроется игровая панель BL. Проведи в обратную сторону, чтобы закрыть её. Жест срабатывает только у края и не мешает обычному управлению.",
+                    color = BLIntroMuted, fontSize = 13.sp, lineHeight = 19.sp
+                )
+                Text(
+                    "Расположение и размер сенсорных кнопок можно изменить в главном меню: «Управление».",
+                    color = BLIntroMuted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BLIntroWhite, contentColor = BLIntroBlack)
+                ) {
+                    Text("ПОНЯТНО", fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                }
+            }
+        }
+    }
+}
+
 private data class GuidePage(val title: String, val body: String)

@@ -265,8 +265,8 @@ if (-not $cmake.Contains('BOUNTY_MENU_RUNTIME_INSTALL')) {
 
 # BOUNTY_MENU_RUNTIME_INSTALL — bundled runtime payload used by the launcher.
 install(FILES
-    "\${CMAKE_SOURCE_DIR}/bounty-menu-embedded.jar"
-    "\${CMAKE_SOURCE_DIR}/fabric-api-embedded.jar"
+    "${CMAKE_SOURCE_DIR}/bounty-menu-embedded.jar"
+    "${CMAKE_SOURCE_DIR}/fabric-api-embedded.jar"
     DESTINATION .
 )
 '@
@@ -286,13 +286,13 @@ if (-not $installer.Contains('BOUNTY_MENU_EMBEDDED_INSTALL')) {
         '  File "bounty-menu-embedded.jar"' + [Environment]::NewLine +
         '  File "fabric-api-embedded.jar"'
     )
-    $deleteAnchor = '  Delete $INSTDIR\\@Launcher_APP_BINARY_NAME@_updater.exe'
+    $deleteAnchor = '  Delete $INSTDIR\@Launcher_APP_BINARY_NAME@_updater.exe'
     if ($installer.Contains($deleteAnchor)) {
         $installer = $installer.Replace(
             $deleteAnchor,
             $deleteAnchor + [Environment]::NewLine +
-            '  Delete $INSTDIR\\bounty-menu-embedded.jar' + [Environment]::NewLine +
-            '  Delete $INSTDIR\\fabric-api-embedded.jar'
+            '  Delete $INSTDIR\bounty-menu-embedded.jar' + [Environment]::NewLine +
+            '  Delete $INSTDIR\fabric-api-embedded.jar'
         )
     }
     Write-Utf8 $installerTemplate $installer

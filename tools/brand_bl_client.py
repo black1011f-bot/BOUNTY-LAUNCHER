@@ -132,8 +132,8 @@ def patch_strings(client: Path) -> None:
         "app_name": "BL Client",
         "about_title": "About BL Client",
         "about_page_title": "About BL Client",
-        "copyright": "BL Client by Bounty Gaming. Core components by their original authors.",
-        "about_footer_github": "GitHub: https://github.com/black1011f-bot/BOUNTY-LAUNCHER",
+        "copyright": "© Bounty Gaming.",
+        "about_footer_github": "",
         "settings_desc": "BL Client settings",
         "eula_title": "BL Client License Agreement",
         "eula_message": "<b>Welcome to BL Client</b>\\n\\nBL Client is an unofficial Android client for Minecraft Bedrock, built on open-source components.\\n\\n• Use a licensed copy of Minecraft.\\n• Native modules and gameplay modifications are intended for offline worlds or environments where you have permission.\\n• Check mod compatibility with your selected game version.\\n• BL Client is not affiliated with Mojang or Microsoft.",
@@ -142,8 +142,8 @@ def patch_strings(client: Path) -> None:
         "app_name": "BL Client",
         "about_title": "О BL Client",
         "about_page_title": "О BL Client",
-        "copyright": "BL Client от Bounty Gaming. Компоненты LeviMC сохраняют авторство своих разработчиков.",
-        "about_footer_github": "GitHub: https://github.com/black1011f-bot/BOUNTY-LAUNCHER",
+        "copyright": "© Bounty Gaming.",
+        "about_footer_github": "",
         "settings_desc": "Настройки BL Client",
         "eula_title": "Лицензионное соглашение BL Client",
         "eula_message": "<b>Добро пожаловать в BL Client</b>\\n\\nBL Client — неофициальный Android-клиент Minecraft Bedrock на базе открытых проектов.\\n\\n• Используй лицензионную копию Minecraft.\\n• Нативные модули и игровые модификации предназначены для одиночных миров или сред, где у тебя есть разрешение.\\n• Проверяй совместимость модов с выбранной версией игры.\\n• BL Client не связан с Mojang или Microsoft.",
@@ -151,6 +151,13 @@ def patch_strings(client: Path) -> None:
     for path, values in ((en, replacements_en), (ru, replacements_ru)):
         for key, value in values.items():
             replace_string(path, key, value)
+    # Replace the upstream credits screen with a BL Client-only page.
+    about = client / "app/src/main/java/org/levimc/launcher/ui/activities/AboutActivity.java"
+    about_text = about.read_text(encoding="utf-8")
+    old_about = "        setContentView(R.layout.activity_about);\\n        setActiveNavTab(R.id.nav_tab_about);\\n        setupLinks();\\n        styleActions();\\n        loadAvatars();"
+    new_about = "        setContentView(R.layout.activity_about);\\n        setActiveNavTab(R.id.nav_tab_about);\\n        findViewById(R.id.about_overview_panel).setVisibility(View.GONE);\\n        findViewById(R.id.about_secondary_columns).setVisibility(View.GONE);\\n        android.widget.LinearLayout root = findViewById(R.id.about_root);\\n        android.widget.TextView body = new android.widget.TextView(this);\\n        body.setText(R.string.bl_client_about_body);\\n        body.setTextColor(org.levimc.launcher.ui.widget.UiKit.textPrimary(this));\\n        body.setTextSize(15);\\n        body.setLineSpacing(0, 1.18f);\\n        body.setPadding(0, (int) (18 * getResources().getDisplayMetrics().density), 0, 0);\\n        root.addView(body, new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));"
+    about_text = require_replace(about_text, old_about, new_about, "BL-only About screen")
+    about.write_text(about_text, encoding="utf-8")
 
     replace_string(client / "app/src/main/res/values/strings_ui_misc.xml",
                    "misc_about_subtitle",
@@ -160,6 +167,8 @@ def patch_strings(client: Path) -> None:
                    "BL Client — лаунчер Minecraft Bedrock для Android.")
 
     added_en = {
+        "bl_client_about_body": "BL Client\\n\\nDeveloper: Bounty Gaming\\nMinecraft Bedrock client for Android.\\n\\nLauncher features, settings and game tools in one app.",
+        "bl_client_about_body": "BL Client\\n\\nРазработчик: Bounty Gaming\\nКлиент Minecraft Bedrock для Android.\\n\\nФункции лаунчера, настройки и игровые инструменты в одном приложении.",
         "bl_client_core": "BL CORE",
         "bl_client_packs": "BL PACKS",
         "bl_client_core_title": "BL Client Core",

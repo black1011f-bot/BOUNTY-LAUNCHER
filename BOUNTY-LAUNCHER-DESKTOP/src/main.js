@@ -21,6 +21,7 @@ import {
   createDefaultNodeInstallRuntime,
   executeInstallManifest,
   createFabricInstallWorkflow,
+  getFabricLoaders,
   executeInstallWorkflow,
   fetchJavaRuntimeManifest,
   createJavaRuntimeManifestInstallWorkflow,
@@ -28,6 +29,7 @@ import {
 import { ModrinthV2Client } from "@xmcl/modrinth";
 
 const APP_NAME = "BOUNTY LAUNCHER";
+app.setName(APP_NAME);
 const USER_DATA = app.getPath("userData");
 const SETTINGS_PATH = path.join(USER_DATA, "settings.json");
 const INSTANCES_PATH = path.join(USER_DATA, "instances.json");
@@ -280,7 +282,7 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
     const fabric = loaderVersion || "latest";
     let resolvedFabricVersion = fabric;
     if (fabric === "latest") {
-      const loaders = await (await import("@xmcl/installer")).getFabricLoaders();
+      const loaders = await getFabricLoaders();
       resolvedFabricVersion = loaders[0]?.version;
       if (!resolvedFabricVersion) throw new Error("Не удалось получить список версий Fabric.");
     }

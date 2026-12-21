@@ -10,8 +10,8 @@ android {
         applicationId = "com.bountygaming.launchermobile"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0"
+        versionCode = 5
+        versionName = "1.1"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {

@@ -17,6 +17,9 @@ diff --git a/src/main/java/net/wurstclient/hack/Hack.java b/src/main/java/net/wu
 diff --git a/src/main/java/net/wurstclient/WurstClient.java b/src/main/java/net/wurstclient/WurstClient.java
 --- a/src/main/java/net/wurstclient/WurstClient.java
 +++ b/src/main/java/net/wurstclient/WurstClient.java
+@@ -52,1 +52,1 @@
+-	public static final String MC_VERSION = "26.4";
++	public static final String MC_VERSION = "26.4.1";
 @@ -90,3 +90,17 @@
  		Path enabledHacksFile = wurstFolder.resolve("enabled-hacks.json");
  		hax = new HackList(enabledHacksFile);
@@ -83,8 +86,9 @@ diff --git a/src/main/java/net/wurstclient/Category.java b/src/main/java/net/wur
 diff --git a/src/main/java/net/wurstclient/clickgui/ClickGui.java b/src/main/java/net/wurstclient/clickgui/ClickGui.java
 --- a/src/main/java/net/wurstclient/clickgui/ClickGui.java
 +++ b/src/main/java/net/wurstclient/clickgui/ClickGui.java
-@@ -87,1 +87,1 @@
+@@ -87,2 +87,1 @@
 -		Window uiSettings = new Window("UI Settings");
+-		uiSettings.add(new FeatureButton(WURST.getOtfs().wurstLogoOtf));
 +		Window uiSettings = new Window("BOUNTY CLIENT");
 diff --git a/src/main/java/net/wurstclient/keybinds/KeybindList.java b/src/main/java/net/wurstclient/keybinds/KeybindList.java
 --- a/src/main/java/net/wurstclient/keybinds/KeybindList.java

@@ -264,6 +264,11 @@ function setTask(task) {
   else state.tasks.unshift(task);
   state.tasks = state.tasks.slice(0, 14);
   renderDownloads();
+
+  if (task.status === "completed" && task.title === "Запуск Minecraft") {
+    showToast("Minecraft запущен.");
+    return;
+  }
   if (task.status === "completed" && task.result?.instanceId) {
     state.selectedInstanceId = task.result.instanceId;
     api.selectInstance(task.result.instanceId).catch(() => undefined);
@@ -274,13 +279,18 @@ function setTask(task) {
         installProject(pending.projectId, pending.projectType);
       }
     });
-    showToast("Minecraft установлен и добавлен в библиотеку.");
+    if (task.title === "Установка Minecraft") {
+      showToast("Minecraft установлен и добавлен в библиотеку.");
+    } else {
+      showToast("Игровой профиль установлен.");
+    }
   } else if (task.status === "completed" && task.result?.filename) {
     showToast("Файл " + task.result.filename + " загружен.");
   } else if (task.status === "failed") {
+    if (task.title === "Установка Minecraft") state.pendingProject = null;
     showToast(task.detail || "Не удалось выполнить операцию.", "error");
-  } else if (task.status === "completed" && task.title === "Запуск Minecraft") {
-    showToast("Minecraft запущен.");
+  } else if (task.status === "completed" && task.result?.installedVersion) {
+    showToast("Minecraft установлен.");
   }
 }
 

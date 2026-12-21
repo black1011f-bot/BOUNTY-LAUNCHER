@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                     version, installed, overlayAllowed, notificationAllowed,
                     ::launchGame, ::openStore, ::pickAddon,
                     ::requestOverlayPermission, ::startOverlay, ::stopOverlay,
-                    ::openNotificationSettings, ::downloadF3Panel, ::downloadDeathCoords
+                    ::openNotificationSettings, ::downloadF3Panel, ::downloadDeathCoords, ::downloadWorldUtilities
                 )
                 if (showIntro) WinterIntro(onFinished = { showIntro = false })
             }
@@ -129,6 +129,11 @@ class MainActivity : ComponentActivity() {
     private fun downloadDeathCoords() = downloadAddon(
         "https://www.curseforge.com/api/v1/mods/1506127/files/8857619/download",
         "Death-Corpse-Coords.mcaddon", "Death Corpse & Coords"
+    )
+
+    private fun downloadWorldUtilities() = downloadAddon(
+        "https://www.curseforge.com/api/v1/mods/1595448/files/8582878/download",
+        "World-Utilities.mcaddon", "World Utilities"
     )
 
     override fun onResume() {
@@ -237,7 +242,7 @@ private fun LauncherScreen(
     version: String?, installed: Boolean, overlayAllowed: Boolean, notificationAllowed: Boolean,
     onLaunch: () -> Unit, onInstall: () -> Unit, onImport: () -> Unit,
     onOverlayPermission: () -> Unit, onStartOverlay: () -> Unit, onStopOverlay: () -> Unit,
-    onNotificationSettings: () -> Unit, onDownloadHud: () -> Unit, onDownloadDeath: () -> Unit
+    onNotificationSettings: () -> Unit, onDownloadHud: () -> Unit, onDownloadDeath: () -> Unit, onDownloadWorld: () -> Unit
 ) {
     val bg = Color(0xFF080A0D)
     val card = Color(0xFF171C23)
@@ -313,6 +318,11 @@ private fun LauncherScreen(
                         Text("Сохраняет вещи в могиле после смерти и показывает координаты смерти. Перед установкой проверь совместимость со своей версией.", color = muted, fontSize = 12.sp)
                         Button(onClick = onDownloadDeath, enabled = installed, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) { Text("СКАЧАТЬ И ИМПОРТИРОВАТЬ") }
+                        HorizontalDivider(color = card2)
+                        Text("WORLD UTILITIES  •  BEDROCK 26.30", color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Меню с точками, телепортом, временем, погодой, полётом, vein miner, рубкой деревьев и другими утилитами. Указана версия 26.30.", color = muted, fontSize = 12.sp)
+                        Button(onClick = onDownloadWorld, enabled = installed, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) { Text("СКАЧАТЬ WORLD UTILITIES") }
                         OutlinedButton(onClick = onImport, enabled = installed, modifier = Modifier.fillMaxWidth()) { Text("ИМПОРТИРОВАТЬ СВОЙ ФАЙЛ", color = white) }
                     }
                 }

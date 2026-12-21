@@ -65,6 +65,7 @@ const defaultSettings = {
   selectedInstanceId: "",
   motionEnabled: true,
   soundsEnabled: true,
+  voiceHintsEnabled: true,
   snowEnabled: true,
   gameResolution: "auto",
   graphicsPreset: "low",

@@ -1,4 +1,4 @@
-name: Build BOUNTY LAUNCHER v3.1.2 (Windows)
+name: Build BOUNTY LAUNCHER v3.1.3 (Windows)
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-launcher-v2-windows-3-1-2
+  group: bounty-launcher-v2-windows-3-1-3
   cancel-in-progress: true
 
 jobs:
@@ -58,6 +58,10 @@ jobs:
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: npm test
 
+      - name: Test Modrinth catalog and file CDN
+        working-directory: BOUNTY-LAUNCHER-DESKTOP
+        run: node scripts/modrinth-catalog-smoke.mjs
+
       - name: Test real Minecraft installation
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: node scripts/minecraft-install-smoke.mjs
@@ -89,18 +93,20 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v3.1.2
-          name: BOUNTY LAUNCHER v3.1.2
+          tag_name: bounty-launcher-v3.1.3
+          name: BOUNTY LAUNCHER v3.1.3
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false
           generate_release_notes: false
           body: |
-            [**Скачать BOUNTY LAUNCHER v3.1.2 для Windows (.EXE)**](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/bounty-launcher-v3.1.2/BOUNTY-LAUNCHER-3.1.2-Setup.exe)
+            [**Скачать BOUNTY LAUNCHER v3.1.3 для Windows (.EXE)**](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/bounty-launcher-v3.1.3/BOUNTY-LAUNCHER-3.1.3-Setup.exe)
 
-            BOUNTY LAUNCHER v3.1.2 — исправлена ошибка выбора типов версий и загрузчика: фильтры Релизы, Снапшоты, Beta, Alpha, Vanilla и Fabric теперь корректно переключаются. Исправлены все три обработчика сегментированных фильтров. Сохранены поиск, сортировка, полный официальный каталог Minecraft (release, snapshot, old_beta, old_alpha), выбор конкретной версии и установка старых выпусков.
+            BOUNTY LAUNCHER v3.1.3 — исправлена сетевую загрузку: повторные попытки, продолжение неполной загрузки и более подробные HTTP-ошибки; сетевые запросы Modrinth и получение официального каталога Minecraft идут через единый устойчивый клиент.
 
-            Windows x64 installer. CI проверяет установку Alpha a1.2.6, Beta b1.7.3, Minecraft 1.8.9, 1.12.2, 1.16.5, 1.20.1 и последнего релиза, включая метаданные, клиентский JAR и зависимости.
+            Добавлен второй источник контента CurseForge: поиск модов, шейдеров, ресурспаков и модпаков. API-ключ вводится в Настройки → CurseForge, проверяется и хранится зашифрованно средствами Windows. Установка модов CurseForge поддерживает Fabric; CurseForge-модпаки поддерживают Vanilla/Fabric. Forge/NeoForge-сборки пока не устанавливаются.
+
+            Сохранены Modrinth и выбор всех версий Minecraft: Release, Snapshot, Beta и Alpha. CI проверяет фильтры, оба каталога (Modrinth поиск + файл CDN), установку Alpha a1.2.6, Beta b1.7.3, Minecraft 1.8.9, 1.12.2, 1.16.5, 1.20.1 и последнего релиза, Java и Windows x64 установщик.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe
           fail_on_unmatched_files: true
 
@@ -109,12 +115,12 @@ jobs:
         run: |
           $installer = Get-ChildItem "BOUNTY-LAUNCHER-DESKTOP/release/*.exe" | Select-Object -First 1
           if (-not $installer) { throw "Windows installer is missing; cannot publish a download link." }
-          $tag = "bounty-launcher-v3.1.2"
+          $tag = "bounty-launcher-v3.1.3"
           $fileName = [uri]::EscapeDataString($installer.Name)
           $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$fileName"
           @"
           ## Direct Windows installer download
-          [**Download BOUNTY LAUNCHER v3.1.2 (.EXE)**]($downloadUrl)
+          [**Download BOUNTY LAUNCHER v3.1.3 (.EXE)**]($downloadUrl)
 
           Use this link for the installer itself. GitHub Actions Artifacts are automatically packaged as ZIP files.
           "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

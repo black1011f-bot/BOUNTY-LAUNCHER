@@ -779,7 +779,7 @@ settings_text = settings_screen.read_text(encoding="utf-8")
 old_style_block = """                                SettingChoiceRow(
                                     title = "Gaya tampilan",
                                     desc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        "Default memakai tema AmberLauncher sendiri. Liquid Glass memburamkan latar di belakang panel dan tombol."
+                                        "Default memakai tema BL-Client sendiri. Liquid Glass memburamkan latar di belakang panel dan tombol."
                                     } else {
                                         "Liquid Glass butuh Android 12 ke atas, di HP ini otomatis memakai Default."
                                     },

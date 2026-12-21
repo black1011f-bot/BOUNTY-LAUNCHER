@@ -218,4 +218,51 @@ replace(
     "BL in-game edge drawer and first-world hint"
 )
 
+
+# Remove upstream product naming from player-facing screens while keeping the legal source list
+# in About intact. The first About project card continues to identify AmberLauncher as an upstream.
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+for old, new in (
+    ("Menampilkan AmberLauncher beserta versi Minecraft", "Menampilkan BL-Client beserta versi Minecraft"),
+    ("logo AmberLauncher menjadi gambar kecil", "logo BL-Client menjadi gambar kecil"),
+    ("profil Discord menampilkan AmberLauncher dengan keterangan", "profil Discord menampilkan BL-Client dengan keterangan"),
+    ("Default memakai tema AmberLauncher sendiri.", "Default memakai tema BL-Client sendiri."),
+):
+    if old not in settings_text:
+        raise SystemExit(f"BL-Client settings wording not found: {old}")
+    settings_text = settings_text.replace(old, new)
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+help_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/AmberHelpDialog.kt"
+help_text = help_screen.read_text(encoding="utf-8")
+for old, new in (
+    ("Data di folder AmberLauncher sendiri (Android/data)", "Data BL-Client di Android/data"),
+    ("dibuka langsung dengan AmberLauncher dari pengelola file", "dibuka langsung dengan BL-Client dari pengelola file"),
+):
+    if old not in help_text:
+        raise SystemExit(f"BL-Client help wording not found: {old}")
+    help_text = help_text.replace(old, new)
+help_screen.write_text(help_text, encoding="utf-8")
+
+about_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxAboutDialog.kt"
+about_text = about_screen.read_text(encoding="utf-8")
+for old, new in (
+    (
+        'description = "Peluncur ini. Kode sumbernya terbuka dan boleh dipelajari, diubah, dan dibagikan lagi dengan syarat GPL-3.0 yang sama."',
+        'description = "Fondasi teknis launcher Java yang digunakan BL-Client. Lisensi GPL-3.0 dan atribusi proyek serta penulis asli tetap dipertahankan."'
+    ),
+    ('title = "Tentang AmberLauncher"', 'title = "Tentang BL-Client"'),
+    (
+        'body = "AmberLauncher adalah peluncur independen hasil modifikasi dari NUX Launcher, yang sendirinya berasal dari Zalith Launcher 2 dan PojavLauncher. Aplikasi ini bukan aplikasi resmi Zalith Launcher Team, NUX Launcher, maupun Mojang Studios."',
+        'body = "BL-Client adalah klien Minecraft Java Edition untuk Android dari Bounty Gaming. Antarmuka dan pengalaman pengguna dikembangkan khusus untuk BL-Client. Fondasi mesin launcher memakai komponen dari AmberLauncher, NUX Launcher, Zalith Launcher 2, dan PojavLauncher; lihat daftar proyek dan lisensi di bawah. BL-Client bukan aplikasi resmi Mojang Studios atau Microsoft."'
+    ),
+    ('subtitle = "Lisensi yang menaungi AmberLauncher."', 'subtitle = "Lisensi BL-Client dan kepatuhan terhadap komponen sumber terbuka."'),
+    ('text = "AmberLauncher",', 'text = "BL-Client",'),
+):
+    if old not in about_text:
+        raise SystemExit(f"BL-Client About wording not found: {old[:80]}")
+    about_text = about_text.replace(old, new, 1)
+about_screen.write_text(about_text, encoding="utf-8")
+
 print("BL-Client branding applied.")

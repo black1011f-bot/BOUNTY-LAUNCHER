@@ -2,9 +2,11 @@
 """Brand the pinned LeviLaunchroid Android Bedrock client as BL Client."""
 from __future__ import annotations
 
+import math
 import re
 import shutil
 import sys
+import wave
 from pathlib import Path
 
 from PIL import Image
@@ -29,22 +31,22 @@ def replace_string(path: Path, key: str, value: str, add_if_missing: bool = True
 
 def update_colors(root: Path) -> None:
     palette = {
-        "primary": "#DDE2E8", "on_primary": "#0B0D10",
-        "secondary": "#AEB7C2", "on_secondary": "#0B0D10",
-        "primary_container": "#242A32", "on_primary_container": "#F1F3F6",
-        "tertiary": "#BFC6CF", "on_tertiary": "#0B0D10",
+        "primary": "#10B981", "on_primary": "#FFFFFF",
+        "secondary": "#34D399", "on_secondary": "#062016",
+        "primary_container": "#153A2D", "on_primary_container": "#A7F3D0",
+        "tertiary": "#22D3EE", "on_tertiary": "#06202A",
         "background": "#080A0D", "surface": "#13181E",
         "surface_variant": "#20262E", "on_background": "#F2F4F7",
         "on_surface": "#F2F4F7", "on_surface_variant": "#C2CAD4",
         "outline": "#48515D", "divider": "#2C333C",
         "text_primary": "#F2F4F7", "text_secondary": "#AEB7C2",
-        "accent_text": "#F2F4F7", "ui_heading": "#F2F4F7",
-        "ui_muted": "#9DA7B3", "ui_segment": "#DDE2E8",
+        "accent_text": "#34D399", "ui_heading": "#34D399",
+        "ui_muted": "#9DA7B3", "ui_segment": "#10B981",
         "ui_default": "#1C2229", "ui_border": "#414A55",
         "ui_input": "#20262E", "ui_strip": "#14191F",
         "ui_card_surface": "#151A20", "ui_card_stroke": "#303842",
-        "ui_inner_card_stroke": "#38414C", "glow_green": "#DDE2E8",
-        "glow_cyan": "#BFC6CF", "error": "#F47777",
+        "ui_inner_card_stroke": "#38414C", "glow_green": "#34D399",
+        "glow_cyan": "#22D3EE", "error": "#F47777",
         "ui_danger": "#F47777", "ui_danger_soft": "#3A2025",
         "ui_warning_soft": "#3C321B", "ui_warning": "#F2C46D"
     }
@@ -129,6 +131,7 @@ def patch_strings(client: Path) -> None:
     replacements_en = {
         "app_name": "BL Client",
         "about_title": "About BL Client",
+        "about_page_title": "About BL Client",
         "copyright": "BL Client by Bounty Gaming. Core components by their original authors.",
         "about_footer_github": "GitHub: https://github.com/black1011f-bot/BOUNTY-LAUNCHER",
         "settings_desc": "BL Client settings",
@@ -138,6 +141,7 @@ def patch_strings(client: Path) -> None:
     replacements_ru = {
         "app_name": "BL Client",
         "about_title": "О BL Client",
+        "about_page_title": "О BL Client",
         "copyright": "BL Client от Bounty Gaming. Компоненты LeviMC сохраняют авторство своих разработчиков.",
         "about_footer_github": "GitHub: https://github.com/black1011f-bot/BOUNTY-LAUNCHER",
         "settings_desc": "Настройки BL Client",
@@ -147,6 +151,12 @@ def patch_strings(client: Path) -> None:
     for path, values in ((en, replacements_en), (ru, replacements_ru)):
         for key, value in values.items():
             replace_string(path, key, value)
+
+    replace_string(client / "app/src/main/res/values/strings_ui_misc.xml",
+                   "misc_about_subtitle",
+                   "BL Client — a customized Android launcher for Minecraft Bedrock.")
+    replace_string(ru, "misc_about_subtitle",
+                   "BL Client — лаунчер Minecraft Bedrock для Android.")
 
     added_en = {
         "bl_client_core": "BL CORE",
@@ -162,6 +172,10 @@ def patch_strings(client: Path) -> None:
         "bl_client_pack_skins": "BL Skin Collection",
         "bl_client_pack_success": "Imported: %1$s",
         "bl_client_pack_error": "Pack import failed: %1$s",
+        "bl_minecraft_status_checking": "CHECKING MINECRAFT...",
+        "bl_minecraft_status_installed": "MINECRAFT FOUND · READY",
+        "bl_minecraft_status_missing": "MINECRAFT NOT FOUND · INSTALL NEEDED",
+        "bl_minecraft_status_unverified": "GAME FOUND · INSTALL SOURCE NOT SUPPORTED",
     }
     added_ru = {
         "bl_client_core": "BL CORE",
@@ -177,6 +191,10 @@ def patch_strings(client: Path) -> None:
         "bl_client_pack_skins": "BL Skin Collection",
         "bl_client_pack_success": "Импортировано: %1$s",
         "bl_client_pack_error": "Не удалось импортировать набор: %1$s",
+        "bl_minecraft_status_checking": "ПРОВЕРКА MINECRAFT...",
+        "bl_minecraft_status_installed": "MINECRAFT НАЙДЕН · ГОТОВО",
+        "bl_minecraft_status_missing": "MINECRAFT НЕ НАЙДЕН · НУЖНА УСТАНОВКА",
+        "bl_minecraft_status_unverified": "ИГРА НАЙДЕНА · ИСТОЧНИК НЕ ПОДДЕРЖИВАЕТСЯ",
     }
     for path, values in ((en, added_en), (ru, added_ru)):
         for key, value in values.items():
@@ -216,6 +234,17 @@ def patch_main_layout(client: Path) -> None:
     text = text[:text_pos] + text[text_pos:].replace(
         'android:text="@string/minecraft"', 'android:text="@string/app_name"', 1
     )
+
+    if 'android:id="@+id/bl_minecraft_install_status"' not in text:
+        title_start = text.find(title_id)
+        title_end = text.find("/>", title_start)
+        if title_start < 0 or title_end < 0:
+            raise RuntimeError("Could not place BL Minecraft install status")
+        title_end += 2
+        status_view = """
+                    <TextView android:id="@+id/bl_minecraft_install_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:background="@drawable/bg_ui_row" android:clickable="true" android:focusable="true" android:fontFamily="@font/misans" android:paddingStart="7dp" android:paddingTop="3dp" android:paddingEnd="7dp" android:paddingBottom="3dp" android:text="@string/bl_minecraft_status_checking" android:textColor="@color/text_secondary" android:textSize="10sp" android:textStyle="bold" />
+"""
+        text = text[:title_end] + status_view + text[title_end:]
 
     manage_id = 'android:id="@+id/manage_mods_button"'
     start = text.find(manage_id)
@@ -475,7 +504,166 @@ def patch_java(client: Path) -> None:
     text = require_replace(text, launch_old, launch_new, "automatic BedrockTools launch gate")
     text = text.replace("binding.getRoot().post(this::performActualLaunch);",
                         "binding.getRoot().post(this::launchGame);")
+
+    install_status_method = r'''
+    private void updateBlMinecraftInstallStatus() {
+        if (binding == null) return;
+        TextView status = findViewById(R.id.bl_minecraft_install_status);
+        if (status == null) return;
+
+        boolean installed = org.levimc.launcher.util.PlayStoreValidator.isMinecraftInstalled(this);
+        boolean supportedInstall = installed
+                && org.levimc.launcher.util.PlayStoreValidator.isMinecraftFromPlayStore(this);
+
+        if (supportedInstall) {
+            status.setText(R.string.bl_minecraft_status_installed);
+            status.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.accent_text));
+        } else if (installed) {
+            status.setText(R.string.bl_minecraft_status_unverified);
+            status.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.ui_warning));
+        } else {
+            status.setText(R.string.bl_minecraft_status_missing);
+            status.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.ui_warning));
+        }
+
+        status.setOnClickListener(v -> {
+            String message;
+            if (supportedInstall) {
+                message = "Minecraft уже установлен. Для запуска этой копии повторно скачивать APK игры не нужно. Дополнительные изолированные версии загружаются отдельно.";
+            } else if (installed) {
+                message = "Игра обнаружена, но этот источник установки не поддерживается. Используй официальную совместимую версию Minecraft.";
+            } else {
+                message = "Minecraft не найден. Установи совместимую официальную версию игры, затем вернись в BL Client.";
+            }
+            android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show();
+        });
+    }
+
+'''
+    text = require_replace(text,
+            "    private void openModsFullscreen() {",
+            install_status_method + "    private void openModsFullscreen() {",
+            "Minecraft install status method")
+    text = require_replace(text,
+            "        setupNavBar();",
+            "        setupNavBar();\n        updateBlMinecraftInstallStatus();",
+            "initial Minecraft install status")
+    text = require_replace(text,
+            "        super.onResume();\n        tipsVisible = true;",
+            "        super.onResume();\n        updateBlMinecraftInstallStatus();\n        tipsVisible = true;",
+            "refresh Minecraft install status on resume")
+
     main.write_text(text, encoding="utf-8")
+
+    // Add page-wide interaction and entrance motion, plus a small SoundPool click sound.
+    dynamic_anim = client / "app/src/main/java/org/levimc/launcher/ui/animation/DynamicAnim.java"
+    anim = dynamic_anim.read_text(encoding="utf-8")
+    anim = require_replace(anim,
+            "import android.view.animation.AccelerateInterpolator;",
+            "import android.view.animation.AccelerateInterpolator;\nimport android.view.animation.DecelerateInterpolator;\nimport android.media.AudioAttributes;\nimport android.media.SoundPool;\nimport org.levimc.launcher.R;",
+            "BL animation and sound imports")
+    anim = require_replace(anim,
+            "    private static final long DIALOG_DISMISS_DURATION_MS = 160L;",
+            """    private static final long DIALOG_DISMISS_DURATION_MS = 160L;
+    private static SoundPool blUiSoundPool;
+    private static int blUiClickSoundId;
+    private static volatile boolean blUiClickLoaded;
+
+    public static synchronized void initializeBlUiSounds(Context context) {
+        if (blUiSoundPool != null) return;
+        AudioAttributes attributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        SoundPool pool = new SoundPool.Builder()
+                .setMaxStreams(3)
+                .setAudioAttributes(attributes)
+                .build();
+        pool.setOnLoadCompleteListener((soundPool, sampleId, status) -> {
+            if (status == 0 && sampleId == blUiClickSoundId) blUiClickLoaded = true;
+        });
+        blUiSoundPool = pool;
+        blUiClickSoundId = pool.load(context.getApplicationContext(), R.raw.bl_click, 1);
+    }
+
+    private static void playBlUiClick(Context context) {
+        SoundPool pool = blUiSoundPool;
+        if (pool == null || !blUiClickLoaded) return;
+        pool.play(blUiClickSoundId, 0.22f, 0.22f, 0, 0, 1f);
+    }""",
+            "BL UI sound player")
+    anim = require_replace(anim,
+            "                case MotionEvent.ACTION_UP:\n                case MotionEvent.ACTION_CANCEL: {\n                    springScaleXTo(v, 1f).start();",
+            "                case MotionEvent.ACTION_UP:\n                    playBlUiClick(v.getContext());\n                    springScaleXTo(v, 1f).start();\n                    break;\n                case MotionEvent.ACTION_CANCEL: {\n                    springScaleXTo(v, 1f).start();",
+            "sound on button release")
+    anim = require_replace(anim,
+            "    private static float dp(Context ctx, float value) {",
+            """    private static ViewGroup pageChildren(View root) {
+        if (!(root instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) root;
+        if (group.getChildCount() == 1 && group.getChildAt(0) instanceof ViewGroup) {
+            group = (ViewGroup) group.getChildAt(0);
+        }
+        return group;
+    }
+
+    public static void preparePageEntrance(View root) {
+        ViewGroup group = pageChildren(root);
+        if (group == null) return;
+        int count = Math.min(group.getChildCount(), 10);
+        float offset = dp(root.getContext(), 11f);
+        for (int i = 0; i < count; i++) {
+            View child = group.getChildAt(i);
+            if (child == null || child.getVisibility() != View.VISIBLE) continue;
+            child.animate().cancel();
+            child.setAlpha(0f);
+            child.setTranslationY(offset);
+        }
+    }
+
+    public static void startPageEntrance(View root) {
+        ViewGroup group = pageChildren(root);
+        if (group == null) return;
+        int count = Math.min(group.getChildCount(), 10);
+        for (int i = 0; i < count; i++) {
+            View child = group.getChildAt(i);
+            if (child == null || child.getVisibility() != View.VISIBLE) continue;
+            child.animate().alpha(1f).translationY(0f)
+                    .setStartDelay(i * 42L)
+                    .setDuration(320L)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        }
+    }
+
+    private static float dp(Context ctx, float value) {""",
+            "staggered page entrance helpers")
+    dynamic_anim.write_text(anim, encoding="utf-8")
+
+    // Activate button feedback on all launcher pages while preserving click listeners.
+    base = client / "app/src/main/java/org/levimc/launcher/ui/activities/BaseActivity.java"
+    baseText = base.read_text(encoding="utf-8")
+    baseText = require_replace(baseText,
+            "    private void wrapWithNavBar(View contentView) {\n        if (shouldSkipNavBar()) {\n            super.setContentView(contentView);",
+            "    private void wrapWithNavBar(View contentView) {\n        DynamicAnim.initializeBlUiSounds(this);\n        if (shouldSkipNavBar()) {\n            DynamicAnim.preparePageEntrance(contentView);\n            super.setContentView(contentView);",
+            "initialize interaction experience")
+    baseText = require_replace(baseText,
+            "            applyPersonalization();\n            return;\n        }",
+            "            applyPersonalization();\n            DynamicAnim.applyPressScaleRecursively(contentView);\n            contentView.post(() -> DynamicAnim.startPageEntrance(contentView));\n            return;\n        }",
+            "animate pages without nav shell")
+    baseText = require_replace(baseText,
+            "        contentView.setTranslationY(6f * getResources().getDisplayMetrics().density);\n\n        super.setContentView(shell);",
+            "        contentView.setTranslationY(6f * getResources().getDisplayMetrics().density);\n        DynamicAnim.preparePageEntrance(contentView);\n\n        super.setContentView(shell);",
+            "prepare shell page entrance")
+    baseText = require_replace(baseText,
+            "        navBarInjected = true;\n        setupBaseNavBar();",
+            "        navBarInjected = true;\n        setupBaseNavBar();\n        DynamicAnim.applyPressScaleRecursively(shell);",
+            "animate shell buttons")
+    baseText = require_replace(baseText,
+            "        contentView.post(() -> {\n            DynamicAnim.springAlphaTo(contentView, 1f).start();",
+            "        contentView.post(() -> {\n            DynamicAnim.startPageEntrance(contentView);\n            DynamicAnim.springAlphaTo(contentView, 1f).start();",
+            "start shell page entrance")
+    base.write_text(baseText, encoding="utf-8")
 
     minecraft_activity = client / "app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftActivity.kt"
     kt = minecraft_activity.read_text(encoding="utf-8")
@@ -502,6 +690,24 @@ def patch_java(client: Path) -> None:
     minecraft_activity.write_text(kt, encoding="utf-8")
 
 def patch_splash(client: Path) -> None:
+    raw_dir = client / "app/src/main/res/raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    click_path = raw_dir / "bl_click.wav"
+    sample_rate = 44100
+    duration = 0.048
+    frames = []
+    total = int(sample_rate * duration)
+    for index in range(total):
+        t = index / sample_rate
+        envelope = (1.0 - index / total) ** 2
+        sample = int(10500 * envelope * math.sin(2.0 * math.pi * 1040.0 * t))
+        frames.append(sample.to_bytes(2, byteorder="little", signed=True))
+    with wave.open(str(click_path), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(sample_rate)
+        audio.writeframes(b"".join(frames))
+
     layout = client / "app/src/main/res/layout/activity_splash.xml"
     text = layout.read_text(encoding="utf-8").replace("@drawable/ic_leaf_logo", "@drawable/bl_launcher_brand")
     layout.write_text(text, encoding="utf-8")

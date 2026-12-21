@@ -8,6 +8,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import os from "node:os";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { Agent } from "undici";
 import {
   MinecraftFolder,
   Version,
@@ -23,8 +24,8 @@ const installerApi = {
 };
 const {
   getVersionList,
-  install,
-  installDependencies,
+  installTask,
+  installDependenciesTask,
   installFabric,
   getLoaderArtifactListFor,
   fetchJavaRuntimeManifest,
@@ -34,6 +35,9 @@ import { unzipSync } from "fflate";
 
 const APP_NAME = "BOUNTY LAUNCHER";
 app.setName(APP_NAME);
+app.on("before-quit", () => {
+  downloadAgent.destroy();
+});
 const USER_DATA = app.getPath("userData");
 const SETTINGS_PATH = path.join(USER_DATA, "settings.json");
 const INSTANCES_PATH = path.join(USER_DATA, "instances.json");
@@ -43,8 +47,13 @@ const SKIN_PATH = path.join(USER_DATA, "selected-skin.png");
 const modrinth = new ModrinthV2Client();
 const activeTasks = new Map();
 const retryTasks = new Map();
-const taskProgressReaders = new Map();
-const taskProgressTimers = new Map();
+const downloadAgent = new Agent({
+  connections: 8,
+  connect: {
+    timeout: 30000,
+    autoSelectFamily: true,
+  },
+});
 let mainWindow;
 let cachedVersions = null;
 
@@ -130,13 +139,6 @@ function publishTask(taskId, patch) {
   }
 }
 
-function stopTaskProgress(taskId) {
-  const timer = taskProgressTimers.get(taskId);
-  if (timer) clearInterval(timer);
-  taskProgressTimers.delete(taskId);
-  taskProgressReaders.delete(taskId);
-}
-
 function createBackgroundTask(title, operation, resumable = false) {
   const id = randomUUID();
   const controller = new AbortController();
@@ -175,7 +177,6 @@ function createBackgroundTask(title, operation, resumable = false) {
       });
     })
     .finally(() => {
-      stopTaskProgress(id);
       setTimeout(() => activeTasks.delete(id), 12000);
     });
   return id;
@@ -190,39 +191,53 @@ function updateTask(taskId, progress, detail) {
   });
 }
 
-function makeInstallTracker(taskId, title, start, span) {
-  return (event) => {
-    const tracker = event?.payload?.progress;
-    if (!tracker || typeof tracker !== "object") return;
-    let readers = taskProgressReaders.get(taskId);
-    if (!readers) {
-      readers = new Map();
-      taskProgressReaders.set(taskId, readers);
+function runInstallTaskWithProgress(rootTask, taskId, title, signal) {
+  let lastUpdate = 0;
+  const report = (force = false) => {
+    if (signal.aborted) return;
+    const total = Math.max(0, Number(rootTask.total) || 0);
+    const downloaded = Math.max(0, Number(rootTask.progress) || 0);
+    const now = Date.now();
+    if (!force && now - lastUpdate < 180) return;
+    lastUpdate = now;
+    if (total <= 0) {
+      publishTask(taskId, {
+        downloadedBytes: 0,
+        totalBytes: 0,
+        detail: title + " · Подготовка списка файлов…",
+      });
+      return;
     }
-    readers.set(tracker, { tracker, title, start, span });
-    if (taskProgressTimers.has(taskId)) return;
-
-    const timer = setInterval(() => {
-      const active = activeTasks.get(taskId);
-      const entries = [...(taskProgressReaders.get(taskId)?.values() || [])];
-      if (!active || active.controller.signal.aborted || !entries.length) return;
-      const latest = entries[entries.length - 1];
-      const stage = entries.filter((entry) => entry.start === latest.start && entry.span === latest.span);
-      const total = stage.reduce((sum, entry) => sum + Math.max(0, Number(entry.tracker.total) || 0), 0);
-      const downloaded = stage.reduce((sum, entry) => sum + Math.max(0, Number(entry.tracker.progress) || 0), 0);
-      if (total > 0) {
-        const ratio = Math.max(0, Math.min(1, downloaded / total));
-        const percent = latest.start + ratio * latest.span;
-        publishTask(taskId, {
-          progress: Math.max(0, Math.min(99, percent)),
-          downloadedBytes: downloaded,
-          totalBytes: total,
-          detail: latest.title + " · " + (downloaded / 1048576).toFixed(1) + " МБ из " + (total / 1048576).toFixed(1) + " МБ",
-        });
-      }
-    }, 300);
-    taskProgressTimers.set(taskId, timer);
+    const safeDownloaded = Math.min(downloaded, total);
+    publishTask(taskId, {
+      progress: Math.max(0, Math.min(100, (safeDownloaded / total) * 100)),
+      downloadedBytes: safeDownloaded,
+      totalBytes: total,
+      detail: title + " · " +
+        (safeDownloaded / 1048576).toFixed(1) + " МБ из " +
+        (total / 1048576).toFixed(1) + " МБ",
+    });
   };
+
+  return rootTask.startAndWait({
+    onStart() {
+      report(true);
+    },
+    onUpdate() {
+      report();
+    },
+    onSucceed() {
+      report(true);
+    },
+    onFailed(_task, error) {
+      publishTask(taskId, {
+        detail: title + " · " + (error?.message || "Ошибка загрузки"),
+      });
+    },
+    onCancelled() {
+      publishTask(taskId, { detail: title + " · Загрузка отменена" });
+    },
+  });
 }
 
 async function installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader) {
@@ -232,32 +247,41 @@ async function installBaseMinecraft(instance, minecraftVersion, signal, taskId, 
   const entry = manifest.versions.find((item) => item.id === minecraftVersion);
   if (!entry) throw new Error("Версия Minecraft не найдена в официальном каталоге.");
 
-  updateTask(taskId, 5, "Получаем описание Minecraft " + minecraftVersion);
   await fs.mkdir(instance.path, { recursive: true });
-  updateTask(taskId, 8, "Загружаем Minecraft " + minecraftVersion);
-  // install() downloads version metadata, client jar, libraries and assets.
   let resolved;
   let lastError;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
     signal.throwIfAborted();
     try {
-      resolved = await install(
-        entry,
-        instance.path,
-        { signal, tracker: makeInstallTracker(taskId, "Устанавливаем Minecraft", 8, loader === "fabric" ? 42 : 84) },
+      const rootTask = installTask(entry, instance.path, {
+        signal,
+        agent: { dispatcher: downloadAgent },
+      });
+      resolved = await runInstallTaskWithProgress(
+        rootTask,
+        taskId,
+        "Minecraft " + minecraftVersion,
+        signal,
       );
       lastError = null;
       break;
     } catch (error) {
       lastError = error;
       if (signal.aborted || error?.name === "AbortError") throw error;
-      const transient = /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|UND_ERR|network|socket|429|5\d\d/i.test(String(error?.message || error));
-      if (!transient || attempt === 3) break;
-      publishTask(taskId, { detail: "Сбой соединения. Повторная попытка " + (attempt + 1) + " из 3…" });
-      await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+      const transient = /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|UND_ERR|network|socket|429|5\d\d|connect timeout/i.test(String(error?.message || error));
+      if (!transient || attempt === 4) break;
+      publishTask(taskId, {
+        detail: "Проблема соединения. Повторная попытка " + (attempt + 1) + " из 4…",
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
     }
   }
-  if (lastError) throw new Error("Не удалось загрузить Minecraft " + minecraftVersion + " после повторных попыток: " + (lastError.message || lastError));
+  if (lastError) {
+    throw new Error(
+      "Не удалось загрузить Minecraft " + minecraftVersion +
+      ". Последняя ошибка: " + (lastError.message || lastError),
+    );
+  }
   return resolved;
 }
 
@@ -294,11 +318,16 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   }
 
   if (loader === "fabric") {
-    updateTask(taskId, 58, "Устанавливаем библиотеки Fabric и игровые ресурсы");
-    await installDependencies(resolved, {
+    const dependencyTask = installDependenciesTask(resolved, {
       signal,
-      tracker: makeInstallTracker(taskId, "Загружаем зависимости Fabric", 60, 34),
+      agent: { dispatcher: downloadAgent },
     });
+    resolved = await runInstallTaskWithProgress(
+      dependencyTask,
+      taskId,
+      "Зависимости Fabric",
+      signal,
+    );
   }
 
   signal.throwIfAborted();

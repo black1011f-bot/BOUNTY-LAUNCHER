@@ -1097,11 +1097,11 @@ dashboard.write_text(dashboard_text, encoding="utf-8")
 game_menu = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuSheet.kt"
 game_menu_text = game_menu.read_text(encoding="utf-8")
 for old, new in (
-    ('HOME("Utama", "home")', 'MenuPage.HOME("Главная", "home")'),
-    ('DISPLAY("Tampilan", "eye")', 'MenuPage.DISPLAY("Экран", "eye")'),
-    ('CONTROLS("Kontrol", "sliders")', 'MenuPage.CONTROLS("Управление", "sliders")'),
-    ('GYRO("Gyro", "target")', 'MenuPage.GYRO("Гироскоп", "target")'),
-    ('RECORD("Rekam", "record")', 'MenuPage.RECORD("Запись", "record")'),
+    ('HOME("Utama", "home")', 'HOME("Главная", "home")'),
+    ('DISPLAY("Tampilan", "eye")', 'DISPLAY("Экран", "eye")'),
+    ('CONTROLS("Kontrol", "sliders")', 'CONTROLS("Управление", "sliders")'),
+    ('GYRO("Gyro", "target")', 'GYRO("Гироскоп", "target")'),
+    ('RECORD("Rekam", "record")', 'RECORD("Запись", "record")'),
 ):
     if old not in game_menu_text:
         raise SystemExit(f"BL-Client in-game menu label not found: {old}")

@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-launcher-v2-windows-2-8-2
+  group: bounty-launcher-v2-windows-2-9-0
   cancel-in-progress: true
 
 jobs:
@@ -30,6 +30,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22.16.0"
+
+      - name: Set up Java 25 for the bundled Minecraft component
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle for the bundled Minecraft component
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Build the integrated Minecraft overlay
+        working-directory: BOUNTY-LAUNCHER-DESKTOP/game-overlay
+        run: gradle build --no-daemon
 
       - name: Install dependencies
         working-directory: BOUNTY-LAUNCHER-DESKTOP
@@ -54,14 +69,14 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v2.8.2
-          name: BOUNTY LAUNCHER v2.8.2
+          tag_name: bounty-launcher-v2.9.0
+          name: BOUNTY LAUNCHER v2.9.0
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false
           generate_release_notes: false
           body: |
-            BOUNTY LAUNCHER v2.8.2 — назначение горячей клавиши оверлея нажатием прямо в настройках, поддержка отдельных клавиш и сочетаний Ctrl/Alt/Shift/Win, анимация режима записи, временное отключение текущего сочетания во время назначения и корректный отказ при конфликте без незаметной подмены выбранной клавиши.
+            BOUNTY LAUNCHER v2.9.0 — встроенный игровой экран BOUNTY внутри Minecraft Java 26.4.1. Компонент входит в установщик, автоматически устанавливается в профиль и использует выбранную в настройках клавишу. Отдельное прозрачное окно больше не используется. В других версиях Minecraft встроенный оверлей пока не подключается.
 
             Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe

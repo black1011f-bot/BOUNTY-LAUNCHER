@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "bounty_overlay",
+  "version": "${version}",
+  "name": "BOUNTY In-Game Overlay",
+  "description": "Built-in BOUNTY LAUNCHER game menu for Minecraft Java Edition.",
+  "authors": ["BOUNTY GAMING"],
+  "environment": "client",
+  "entrypoints": { "client": ["com.bountygaming.overlay.BountyOverlayClient"] },
+  "mixins": [
+    { "config": "bounty_overlay.client.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25"
+  }
+}

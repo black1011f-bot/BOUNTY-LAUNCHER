@@ -89,6 +89,9 @@ const overlayKeyNames = {
   Capslock: "Caps Lock",
   Numlock: "Num Lock",
   Scrolllock: "Scroll Lock",
+  Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]",
+  Backslash: "\\", Semicolon: ";", Quote: "'", Backquote: "`",
+  Comma: ",", Period: ".", Slash: "/", IntlBackslash: "\\",
 };
 
 let overlayHotkeyCapturing = false;
@@ -129,6 +132,12 @@ function getOverlayPrimaryKey(event) {
     NumpadMultiply: "nummult",
     NumpadDivide: "numdiv",
     NumpadDecimal: "numdec",
+    Minus: "Minus", Equal: "Equal",
+    BracketLeft: "BracketLeft", BracketRight: "BracketRight",
+    Backslash: "Backslash", Semicolon: "Semicolon",
+    Quote: "Quote", Backquote: "Backquote",
+    Comma: "Comma", Period: "Period", Slash: "Slash",
+    IntlBackslash: "IntlBackslash",
   };
   return named[code] || null;
 }
@@ -158,7 +167,7 @@ function renderOverlayHotkeyField(status) {
   if (statusElement && status) statusElement.textContent = status;
 }
 
-async function startOverlayHotkeyCapture() {
+function startOverlayHotkeyCapture() {
   if (overlayHotkeyCapturing) {
     cancelOverlayHotkeyCapture();
     return;
@@ -166,22 +175,12 @@ async function startOverlayHotkeyCapture() {
   overlayHotkeyCapturing = true;
   overlayHotkeyPreview = "";
   renderOverlayHotkeyField("Ожидаю нажатие. Удерживай модификатор для сочетания; Escape отменяет запись.");
-  try {
-    await api.beginOverlayHotkeyCapture();
-  } catch (error) {
-    overlayHotkeyCapturing = false;
-    renderOverlayHotkeyField("Не удалось включить режим записи клавиши.");
-    showToast(error.message || "Не удалось начать запись клавиши.", "error");
-  }
 }
 
 function endOverlayHotkeyCapture() {
   if (!overlayHotkeyCapturing) return;
   overlayHotkeyCapturing = false;
   overlayHotkeyPreview = "";
-  api.endOverlayHotkeyCapture().catch((error) => {
-    showToast(error.message || "Не удалось восстановить горячую клавишу.", "error");
-  });
 }
 
 function cancelOverlayHotkeyCapture() {
@@ -339,7 +338,7 @@ function navigate(page) {
   const previous = state.currentPage;
   state.currentPage = page;
   const nextPage = $("#page-" + page);
-  $$(".page").forEach((item) => {
+  for (const item of $$(".page")) {
     const active = item === nextPage;
     item.classList.toggle("active", active);
     if (active && previous !== page && state.settings.motionEnabled !== false) {
@@ -348,8 +347,8 @@ function navigate(page) {
       item.classList.add("page-entering");
       window.setTimeout(() => item.classList.remove("page-entering"), 320);
     } else if (active) item.classList.remove("page-entering");
-  });
-  $$(".nav-item[data-page]").forEach((item) => item.classList.toggle("active", item.dataset.page === page));
+  }
+  for (const item of $$(".nav-item[data-page]")) item.classList.toggle("active", item.dataset.page === page);
   $("#breadcrumb-current").textContent = pageTitles[page];
   if (page === "instances") renderInstances();
   if (page === "versions") renderVersions();
@@ -357,10 +356,10 @@ function navigate(page) {
   if (page === "catalog" && state.projects.length === 0) searchCatalog();
   if (page === "skins") {
     if (!skinViewersInitialized) initSkinViewers();
-    skinViewers.forEach((viewer) => { viewer.renderPaused = false; });
+    for (const viewer of skinViewers) viewer.renderPaused = false;
     resizeSkinViewers();
   } else {
-    skinViewers.forEach((viewer) => { viewer.renderPaused = true; });
+    for (const viewer of skinViewers) viewer.renderPaused = true;
   }
 }
 
@@ -383,10 +382,10 @@ function renderHome() {
   $("#home-downloads-value").textContent = String(state.tasks.filter((task) => task.status === "running" || task.status === "cancelling").length);
   $("#hero-instance-name").textContent = instance ? instance.name : "Minecraft Java Edition";
   $("#hero-instance-description").textContent = instance
-    ? "Minecraft " + (instance.mcVersion || "—") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + " · отдельная игровая папка"
+    ? "Minecraft " + (instance.mcVersion || "—") + " · " + (instance.overlayManaged ? "BOUNTY Client" : instance.loader === "fabric" ? "Fabric" : "Vanilla") + " · отдельная игровая папка"
     : "Скачай игру один раз — лаунчер сам подготовит файлы и Java.";
   $("#hero-version-tag").textContent = instance ? "MINECRAFT " + (instance.mcVersion || "—") : "MINECRAFT JAVA";
-  $("#hero-loader-tag").textContent = instance?.loader === "fabric" ? "FABRIC" : "VANILLA";
+  $("#hero-loader-tag").textContent = instance?.overlayManaged ? "BOUNTY CLIENT" : instance?.loader === "fabric" ? "FABRIC" : "VANILLA";
   $("#play-btn-label").textContent = instance ? (isInstalled(instance) ? "Играть" : "Скачать игру") : "Скачать Minecraft";
   $("#hero-bottom-status").textContent = instance
     ? (isInstalled(instance) ? "Сборка готова к запуску" : "Сборка ожидает установки")
@@ -405,7 +404,7 @@ function renderHomeInstanceStrip() {
   }
   container.innerHTML = recent.map((instance) => (
     '<button class="instance-mini ' + (instance.id === state.selectedInstanceId ? "selected" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' +
-      '<span class="mini-instance-copy"><strong>' + escapeHtml(instance.name) + '</strong><small>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + '</small></span></button>'
+      '<span class="mini-instance-copy"><strong>' + escapeHtml(instance.name) + '</strong><small>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (instance.overlayManaged ? "BOUNTY Client" : instance.loader === "fabric" ? "Fabric" : "Vanilla") + '</small></span></button>'
   )).join("");
 }
 
@@ -416,7 +415,7 @@ function renderInstanceContext() {
   if (!instance) {
     context.innerHTML = '<span class="context-marker"></span> Сначала создай сборку — каталог покажет совместимые дополнения.';
   } else {
-    context.innerHTML = '<span class="context-marker"></span> Выбрана сборка <strong>' + escapeHtml(instance.name) + '</strong> · Minecraft ' + escapeHtml(instance.mcVersion || "—") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla");
+    context.innerHTML = '<span class="context-marker"></span> Выбрана сборка <strong>' + escapeHtml(instance.name) + '</strong> · Minecraft ' + escapeHtml(instance.mcVersion || "—") + " · " + (instance.overlayManaged ? "BOUNTY Client" : instance.loader === "fabric" ? "Fabric" : "Vanilla");
   }
 }
 
@@ -450,15 +449,15 @@ function renderInstances() {
     return '<article class="instance-card ' + (active ? "active-instance" : "") + '">' +
       '<div class="instance-card-art"><img class="instance-game-art" src="' + gameImage + '" alt="Minecraft Java Edition" loading="lazy">' +
       '<span class="instance-card-edition">MINECRAFT JAVA</span><span class="instance-card-code">' + escapeHtml(instance.mcVersion || "—") + '</span></div>' +
-      '<div class="instance-card-info"><div class="instance-card-title"><h3>' + escapeHtml(instance.name) + '</h3><span class="instance-card-tag">' + (instance.loader === "fabric" ? "FABRIC" : "VANILLA") + '</span></div>' +
+      '<div class="instance-card-info"><div class="instance-card-title"><h3>' + escapeHtml(instance.name) + '</h3><span class="instance-card-tag">' + (instance.overlayManaged ? "BOUNTY CLIENT" : instance.loader === "fabric" ? "FABRIC" : "VANILLA") + '</span></div>' +
       '<span>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (installed ? "Установлена" : "Не установлена") + '</span></div>' +
       '<div class="instance-card-actions"><button class="instance-select-button ' + (active ? "chosen" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' + (active ? "Выбрана" : "Выбрать") + '</button>' +
       '<button class="instance-play-button" data-instance-action="' + escapeHtml(instance.id) + '">' + (installed ? "Запустить" : "Установить") + '</button>' +
       '<button class="instance-delete-button" data-delete-instance="' + escapeHtml(instance.id) + '">Удалить</button></div></article>';
   }).join("");
-  container.querySelectorAll("img.instance-game-art").forEach((img) => {
+  for (const img of container.querySelectorAll("img.instance-game-art")) {
     img.addEventListener("error", () => img.closest(".instance-card-art")?.classList.add("image-unavailable"), { once: true });
-  });
+  }
 }
 
 function renderVersions() {
@@ -513,14 +512,14 @@ function renderCatalog(results = state.projects) {
       '<button class="project-install-button" data-install-project="' + escapeHtml(project.id) + '" data-project-type="' + escapeHtml(project.projectType || state.projectType) + '">' +
       (state.projectType === "modpack" ? "Скачать сборку" : "Установить") + '</button></article>';
   }).join("");
-  container.querySelectorAll("img.project-icon").forEach((img) => {
+  for (const img of container.querySelectorAll("img.project-icon")) {
     img.addEventListener("error", () => {
       const fallback = document.createElement("div");
       fallback.className = "project-icon project-icon-empty";
       fallback.textContent = img.closest(".project-card")?.querySelector(".project-title-copy strong")?.textContent?.slice(0, 1) || "M";
       img.replaceWith(fallback);
     }, { once: true });
-  });
+  }
 }
 
 function renderDownloads() {
@@ -747,11 +746,12 @@ async function searchCatalog() {
   const container = $("#catalog-grid");
   container.innerHTML = '<div class="empty-state loading-state"><div class="loader-spinner"></div><strong>Ищем дополнения</strong><span>Получаем результаты каталога.</span></div>';
   try {
-    state.projects = await api.searchProjects({
+    const searchResult = await api.searchProjects({
       query,
       projectType: state.projectType,
       instanceId: instance?.id || "",
     });
+    state.projects = Array.isArray(searchResult) ? searchResult : Array.isArray(searchResult?.projects) ? searchResult.projects : [];
     renderCatalog();
   } catch (error) {
     container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">!</div><strong>Каталог недоступен</strong><span>' + escapeHtml(error.message || "Проверь подключение к интернету.") + '</span></div>';
@@ -1047,7 +1047,7 @@ function initSkinViewers() {
 }
 
 function setSkinAutoRotate(enabled) {
-  skinViewers.forEach((viewer) => { viewer.autoRotate = enabled; });
+  for (const viewer of skinViewers) viewer.autoRotate = enabled;
   const button = $("#skin-auto-rotate-btn");
   if (button) {
     button.classList.toggle("active", enabled);
@@ -1058,32 +1058,31 @@ function setSkinAutoRotate(enabled) {
 
 function resetSkinView() {
   setSkinAutoRotate(false);
-  skinViewers.forEach((viewer) => {
+  for (const viewer of skinViewers) {
     viewer.resetCameraPose();
     viewer.zoom = 0.78;
     viewer.render();
-  });
+  }
 }
 
 function loadSkinIntoViewers(dataUrl) {
-  skinViewers.forEach((viewer) => {
+  for (const viewer of skinViewers) {
     viewer.loadSkin(dataUrl).catch((error) => {
       console.warn("Skin could not be loaded:", error);
       showToast("Не удалось прочитать PNG. Проверь размер скина.", "error");
     });
-  });
+  }
 }
 
 function resizeSkinViewers() {
-  [$("#skin-canvas-large")].forEach((canvas, index) => {
-    const viewer = skinViewers[index];
-    if (!viewer || !canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      viewer.width = Math.max(220, Math.round(rect.width));
-      viewer.height = Math.max(260, Math.round(rect.height));
-    }
-  });
+  const canvas = $("#skin-canvas-large");
+  const viewer = skinViewers[0];
+  if (!viewer || !canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    viewer.width = Math.max(220, Math.round(rect.width));
+    viewer.height = Math.max(260, Math.round(rect.height));
+  }
 }
 
 let snowEnabled = false;
@@ -1169,8 +1168,8 @@ async function refreshBootstrap(showMessage = true) {
     }
     state.maxRamMb = Number(data.memory?.maxRamMb) || 4096;
     state.totalRamMb = Number(data.memory?.totalMb) || 8192;
-    state.instances = data.instances || [];
-    state.versions = data.versions || [];
+    state.instances = Array.isArray(data.instances) ? data.instances : [];
+    state.versions = Array.isArray(data.versions) ? data.versions : [];
     state.latest = data.latest || "";
     state.selectedInstanceId = state.settings.selectedInstanceId || state.instances[0]?.id || "";
     if (!state.instances.some((instance) => instance.id === state.selectedInstanceId)) {
@@ -1262,14 +1261,14 @@ function attachEvents() {
     const button = event.target.closest("[data-filter]");
     if (!button) return;
     state.versionFilter = button.dataset.filter;
-    $$("#version-filter button").forEach((item) => item.classList.toggle("selected", item === button));
+    for (const item of $("#version-filter button")) item.classList.toggle("selected", item === button);
     renderVersions();
   });
   $("#version-loader-filter").addEventListener("click", (event) => {
     const button = event.target.closest("[data-loader]");
     if (!button) return;
     state.versionLoader = button.dataset.loader === "fabric" ? "fabric" : "vanilla";
-    $$("#version-loader-filter button").forEach((item) => item.classList.toggle("selected", item === button));
+    for (const item of $("#version-loader-filter button")) item.classList.toggle("selected", item === button);
     renderVersions();
   });
   $("#catalog-search-btn").addEventListener("click", searchCatalog);
@@ -1280,7 +1279,7 @@ function attachEvents() {
     const button = event.target.closest("[data-type]");
     if (!button) return;
     state.projectType = button.dataset.type;
-    $$("#catalog-type-tabs button").forEach((item) => item.classList.toggle("selected", item === button));
+    for (const item of $("#catalog-type-tabs button")) item.classList.toggle("selected", item === button);
     searchCatalog();
   });
 
@@ -1482,7 +1481,7 @@ function initApp() {
   startSnow();
   document.addEventListener("visibilitychange", () => {
     const pauseViewer = document.hidden || state.currentPage !== "skins";
-    skinViewers.forEach((viewer) => { viewer.renderPaused = pauseViewer; });
+    for (const viewer of skinViewers) viewer.renderPaused = pauseViewer;
   });
   initSplash();
   refreshBootstrap(false).then((data) => {
@@ -1553,96 +1552,4 @@ function attachSkinDropTargets() {
   }
 }
 
-function initOverlay() {
-  document.body.innerHTML = `
-    <main class="bounty-overlay-window">
-      <section class="bounty-overlay-panel">
-        <header class="bounty-overlay-header">
-          <div class="bounty-overlay-brand"><img src="/bounty.ico" alt="BOUNTY"><span><strong>BOUNTY</strong><small>GAME MENU</small></span></div>
-          <div class="bounty-overlay-right"><span class="overlay-live-dot"></span><small>IN GAME</small><button class="overlay-close" data-overlay-close title="Скрыть меню">×</button></div>
-        </header>
-        <div class="overlay-intro" id="overlay-intro" hidden>
-          <div class="overlay-intro-brand"><img src="/bounty.ico" alt="BOUNTY"></div>
-          <small>ПЕРВЫЙ ЗАПУСК</small>
-          <h1>Добро пожаловать.</h1>
-          <p>Меню BOUNTY уже встроено в лаунчер. Нажми <kbd id="overlay-intro-key">F8</kbd>, чтобы скрыть или снова открыть его во время игры.</p>
-          <p class="overlay-muted">Клавишу можно изменить в настройках BOUNTY LAUNCHER.</p>
-          <button class="overlay-primary" id="overlay-intro-done">Понятно</button>
-        </div>
-        <div class="overlay-main" id="overlay-main">
-          <nav class="overlay-nav" aria-label="Разделы меню">
-            <button class="selected" data-overlay-tab="home">Главная</button>
-            <button data-overlay-tab="player">Игрок</button>
-            <button data-overlay-tab="visual">Интерфейс</button>
-            <button data-overlay-tab="performance">Оптимизация</button>
-          </nav>
-          <section class="overlay-content" id="overlay-content">
-            <div class="overlay-kicker">BOUNTY CLIENT OVERLAY</div>
-            <h2>Игровое меню</h2>
-            <div class="overlay-status-card"><span>Состояние</span><strong>Оверлей активен</strong></div>
-            <div class="overlay-info-grid">
-              <div><small>Профиль</small><strong id="overlay-player-name">Player</strong></div>
-              <div><small>Открытие меню</small><strong id="overlay-hotkey-value">F8</strong></div>
-            </div>
-            <p class="overlay-note">Окно работает независимо от Minecraft и не меняет игровые файлы.</p>
-          </section>
-        </div>
-        <footer class="bounty-overlay-footer"><span>BOUNTY GAMING</span><span>JAVA EDITION</span></footer>
-      </section>
-    </main>`;
-  const tabs = [...document.querySelectorAll("[data-overlay-tab]")];
-  const content = $("#overlay-content");
-  let profile = { nickname: "Player", hotkey: "F8", intro: false, skin: "" };
-  const views = {
-    home: () => `
-      <div class="overlay-kicker">BOUNTY CLIENT OVERLAY</div>
-      <h2>Игровое меню</h2>
-      <div class="overlay-status-card"><span>Состояние</span><strong>Оверлей активен</strong></div>
-      <div class="overlay-info-grid"><div><small>Профиль</small><strong>${escapeHtml(profile.nickname)}</strong></div><div><small>Открытие меню</small><strong>${escapeHtml(profile.hotkey)}</strong></div></div>
-      <p class="overlay-note">Меню можно скрыть и открыть повторно горячей клавишей. Настройки сохраняются в лаунчере.</p>`,
-    player: () => `
-      <div class="overlay-kicker">ПРОФИЛЬ ИГРОКА</div><h2>${escapeHtml(profile.nickname)}</h2>
-      <div class="overlay-player-card"><img src="/bounty.ico" alt="BOUNTY"><div><strong>${escapeHtml(profile.nickname)}</strong><small>Локальный профиль Minecraft</small></div></div>
-      ${profile.skin ? '<div class="overlay-skin-card"><span>Текущая текстура</span><img src="' + profile.skin + '" alt="Текстура скина"></div>' : '<p class="overlay-note">Скин ещё не загружен. Его можно добавить в разделе «Скины» лаунчера.</p>'}`,
-    visual: () => `
-      <div class="overlay-kicker">ВНЕШНИЙ ВИД</div><h2>Интерфейс</h2>
-      <div class="overlay-setting-row"><span><strong>Стиль</strong><small>Монохромный BOUNTY</small></span><b>BLACK / WHITE</b></div>
-      <div class="overlay-setting-row"><span><strong>Горячая клавиша</strong><small>Скрыть или открыть меню</small></span><b>${escapeHtml(profile.hotkey)}</b></div>
-      <p class="overlay-note">Положение и размер меню оптимизированы для минимальной нагрузки. Оверлей скрыт, пока ты играешь.</p>`,
-    performance: () => `
-      <div class="overlay-kicker">ПРОИЗВОДИТЕЛЬНОСТЬ</div><h2>Оптимизация</h2>
-      <div class="overlay-status-card"><span>Режим</span><strong>Низкая нагрузка</strong></div>
-      <p class="overlay-note">Оверлей не запускает постоянный игровой цикл и скрывается при закрытии Minecraft. Память, графика и разрешение настраиваются в лаунчере до запуска игры.</p>
-      <p class="overlay-warning">Без модификации клиента меню не может читать координаты, управлять игровыми объектами или менять механику мира.</p>`,
-  };
-  function selectTab(name) {
-    const view = views[name] || views.home;
-    tabs.forEach((tab) => tab.classList.toggle("selected", tab.dataset.overlayTab === name));
-    content.innerHTML = view();
-  }
-  tabs.forEach((tab) => tab.addEventListener("click", () => selectTab(tab.dataset.overlayTab)));
-  $("[data-overlay-close]")?.addEventListener("click", () => api.hideOverlay());
-  $("#overlay-intro-done")?.addEventListener("click", () => api.completeOverlayIntro());
-  api.overlayBootstrap().then((data) => {
-    profile = { ...profile, ...(data || {}) };
-    $("#overlay-player-name").textContent = profile.nickname || "Player";
-    $("#overlay-hotkey-value").textContent = profile.hotkey || "F8";
-    $("#overlay-intro-key").textContent = profile.hotkey || "F8";
-    $("#overlay-intro").hidden = !profile.intro;
-    if (profile.intro) $("#overlay-main").hidden = true;
-    selectTab("home");
-  }).catch((error) => {
-    console.error("Overlay bootstrap failed:", error);
-    $("#overlay-player-name").textContent = "Player";
-    $("#overlay-hotkey-value").textContent = "F8";
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") api.hideOverlay();
-  });
-}
-
-const overlayMode = new URLSearchParams(window.location.search).get("bountyOverlay") === "1";
-document.addEventListener("DOMContentLoaded", () => {
-  if (overlayMode) initOverlay();
-  else initApp();
-});
+document.addEventListener("DOMContentLoaded", () => initApp());

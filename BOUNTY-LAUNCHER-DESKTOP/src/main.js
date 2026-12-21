@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell, globalShortcut, screen } from "electron";
+import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -44,6 +44,10 @@ const INSTANCES_PATH = path.join(USER_DATA, "instances.json");
 const INSTANCES_ROOT = path.join(USER_DATA, "instances");
 const RUNTIMES_ROOT = path.join(USER_DATA, "runtimes");
 const SKIN_PATH = path.join(USER_DATA, "selected-skin.png");
+const OVERLAY_SUPPORTED_MINECRAFT_VERSION = "26.4.1";
+const OVERLAY_VERSION = "1.0.0";
+const OVERLAY_JAR_NAME = "bounty-overlay-1.0.0.jar";
+const OVERLAY_JAR_SOURCE = path.join(__dirname, "overlay", OVERLAY_JAR_NAME);
 const modrinth = new ModrinthV2Client();
 const activeTasks = new Map();
 const retryTasks = new Map();
@@ -55,10 +59,7 @@ const downloadAgent = new Agent({
   },
 });
 let mainWindow;
-let overlayWindow = null;
 let minecraftChild = null;
-let registeredOverlayHotkey = "";
-let hotkeyCaptureSuspended = false;
 let cachedVersions = null;
 
 const defaultSettings = {
@@ -74,7 +75,6 @@ const defaultSettings = {
   gameResolution: "auto",
   graphicsPreset: "low",
   overlayHotkey: "F8",
-  overlayIntroSeen: false,
 };
 
 async function ensureUserFolders() {
@@ -115,12 +115,8 @@ async function saveSettings(next) {
     ramMb: Math.min(maxRam, Math.max(1024, Number(next.ramMb ?? current.ramMb) || Math.min(4096, maxRam))),
   };
   await fs.mkdir(updated.instancesRoot, { recursive: true });
-  let overlayHotkeyRegistered = true;
-  if (next?.overlayHotkey !== undefined) {
-    overlayHotkeyRegistered = registerOverlayHotkey(updated.overlayHotkey);
-    if (overlayHotkeyRegistered) updated.overlayHotkey = registeredOverlayHotkey;
-    else updated.overlayHotkey = current.overlayHotkey || "F8";
-  }
+  updated.overlayHotkey = normalizeOverlayHotkey(updated.overlayHotkey || "F8");
+  const overlayHotkeyRegistered = true;
   await fs.writeFile(SETTINGS_PATH, JSON.stringify(updated, null, 2));
   return { ...updated, overlayHotkeyRegistered };
 }
@@ -302,45 +298,32 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   const instances = await readInstances();
   const instance = instances.find((item) => item.id === instanceId);
   if (!instance) throw new Error("Сборка не найдена.");
-
   await fs.mkdir(instance.path, { recursive: true });
-  let resolved = await installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader);
+  await installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader);
   let installedVersion = minecraftVersion;
   let resolvedLoaderVersion = loaderVersion || "";
+  const overlayManaged = minecraftVersion === OVERLAY_SUPPORTED_MINECRAFT_VERSION;
+  const effectiveLoader = loader === "fabric" || overlayManaged ? "fabric" : "vanilla";
 
-  if (loader === "fabric") {
+  if (effectiveLoader === "fabric") {
     signal.throwIfAborted();
     if (!resolvedLoaderVersion || resolvedLoaderVersion === "latest") {
-      updateTask(taskId, 37, "Получаем совместимые версии Fabric");
+      updateTask(taskId, 37, overlayManaged ? "Подготавливаем встроенный BOUNTY Client" : "Получаем совместимые версии Fabric");
       const loaders = await getLoaderArtifactListFor(minecraftVersion, { signal });
-      const selectedLoader = loaders.find((item) => item?.loader?.stable && item?.loader?.version) ||
-        loaders.find((item) => item?.loader?.version);
+      const selectedLoader = loaders.find((item) => item?.loader?.stable && item?.loader?.version) || loaders.find((item) => item?.loader?.version);
       resolvedLoaderVersion = selectedLoader?.loader?.version || "";
-      if (!resolvedLoaderVersion) throw new Error("Для этой версии Minecraft не найден Fabric.");
+      if (!resolvedLoaderVersion) throw new Error("Для Minecraft " + minecraftVersion + " не найден совместимый Fabric.");
     }
-    updateTask(taskId, 42, "Устанавливаем Fabric " + resolvedLoaderVersion);
-    installedVersion = await installFabric({
-      minecraftVersion,
-      version: resolvedLoaderVersion,
-      minecraft: instance.path,
-      signal,
-    });
-    resolved = await Version.parse(instance.path, installedVersion);
-  } else if (loader !== "vanilla") {
-    throw new Error("В этой сборке пока доступны Vanilla и Fabric.");
+    updateTask(taskId, 42, "Устанавливаем игровые компоненты");
+    installedVersion = await installFabric({ minecraftVersion, version: resolvedLoaderVersion, minecraft: instance.path, signal });
+    const fabricVersion = await Version.parse(instance.path, installedVersion);
+    const dependencyTask = installDependenciesTask(fabricVersion, { signal, agent: { dispatcher: downloadAgent } });
+    await runInstallTaskWithProgress(dependencyTask, taskId, "Зависимости Fabric", signal);
   }
 
-  if (loader === "fabric") {
-    const dependencyTask = installDependenciesTask(resolved, {
-      signal,
-      agent: { dispatcher: downloadAgent },
-    });
-    resolved = await runInstallTaskWithProgress(
-      dependencyTask,
-      taskId,
-      "Зависимости Fabric",
-      signal,
-    );
+  if (overlayManaged) {
+    updateTask(taskId, 92, "Добавляем встроенное меню BOUNTY в Minecraft");
+    await installBountyOverlayPayload(instance.path, await getSettings());
   }
 
   signal.throwIfAborted();
@@ -350,15 +333,80 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
     latestInstances[index] = {
       ...latestInstances[index],
       mcVersion: minecraftVersion,
-      loader: loader || "vanilla",
-      loaderVersion: loader === "fabric" ? resolvedLoaderVersion : "",
+      loader: effectiveLoader,
+      loaderVersion: effectiveLoader === "fabric" ? resolvedLoaderVersion : "",
       installedVersion,
+      overlayManaged,
+      overlayVersion: overlayManaged ? OVERLAY_VERSION : "",
       installedAt: new Date().toISOString(),
     };
     await writeInstances(latestInstances);
   }
   updateTask(taskId, 98, "Завершаем установку");
-  return { instanceId, installedVersion };
+  return { instanceId, installedVersion, overlayManaged };
+}
+
+async function installBountyOverlayPayload(instancePath, settings) {
+  if (!existsSync(OVERLAY_JAR_SOURCE)) throw new Error("В установщике отсутствует встроенный BOUNTY Client. Переустанови лаунчер.");
+  const modsDirectory = path.join(instancePath, "mods");
+  await fs.mkdir(modsDirectory, { recursive: true });
+  for (const name of await fs.readdir(modsDirectory)) {
+    if (/^bounty-overlay-.*\.jar$/i.test(name) && name !== OVERLAY_JAR_NAME) {
+      await fs.rm(path.join(modsDirectory, name), { force: true });
+    }
+  }
+  await fs.copyFile(OVERLAY_JAR_SOURCE, path.join(modsDirectory, OVERLAY_JAR_NAME));
+  await writeBountyOverlayConfig(instancePath, settings);
+}
+
+async function writeBountyOverlayConfig(instancePath, settings) {
+  const configDirectory = path.join(instancePath, "config");
+  await fs.mkdir(configDirectory, { recursive: true });
+  const hotkey = normalizeOverlayHotkey(settings?.overlayHotkey || "F8");
+  const nickname = String(settings?.nickname || "Player").replace(/[^A-Za-z0-9_]/g, "").slice(0, 16) || "Player";
+  const content = ["version=1", "overlayHotkey=" + hotkey, "nickname=" + nickname, ""].join("\n");
+  const target = path.join(configDirectory, "bounty-launcher-overlay.properties");
+  const temporary = target + ".tmp";
+  await fs.writeFile(temporary, content, "utf8");
+  await fs.rename(temporary, target);
+}
+
+async function syncBountyOverlayConfigs(settings) {
+  const instances = await readInstances();
+  for (const instance of instances) {
+    if (instance.overlayManaged && instance.path && existsSync(instance.path)) {
+      await writeBountyOverlayConfig(instance.path, settings);
+    }
+  }
+}
+
+async function prepareBountyOverlay(instance, settings, signal, taskId) {
+  if (instance.mcVersion !== OVERLAY_SUPPORTED_MINECRAFT_VERSION) {
+    updateTask(taskId, 18, "Встроенный BOUNTY оверлей пока поддерживает Minecraft " + OVERLAY_SUPPORTED_MINECRAFT_VERSION + "; запускаем эту версию без него");
+    return instance;
+  }
+  if (!existsSync(OVERLAY_JAR_SOURCE)) throw new Error("Не найден встроенный модуль игрового оверлея. Файлы установщика повреждены.");
+  let installedVersion = instance.installedVersion;
+  let loaderVersion = instance.loaderVersion || "";
+  if (instance.loader !== "fabric") {
+    updateTask(taskId, 24, "Автоматически подключаем BOUNTY Client к профилю");
+    const loaders = await getLoaderArtifactListFor(instance.mcVersion, { signal });
+    const selectedLoader = loaders.find((item) => item?.loader?.stable && item?.loader?.version) || loaders.find((item) => item?.loader?.version);
+    loaderVersion = selectedLoader?.loader?.version || "";
+    if (!loaderVersion) throw new Error("Для встроенного оверлея не удалось найти совместимый Fabric.");
+    installedVersion = await installFabric({ minecraftVersion: instance.mcVersion, version: loaderVersion, minecraft: instance.path, signal });
+    const fabricVersion = await Version.parse(instance.path, installedVersion);
+    const dependencyTask = installDependenciesTask(fabricVersion, { signal, agent: { dispatcher: downloadAgent } });
+    await runInstallTaskWithProgress(dependencyTask, taskId, "Подготавливаем библиотеки встроенного клиента", signal);
+  }
+  signal.throwIfAborted();
+  await installBountyOverlayPayload(instance.path, settings);
+  const updated = { ...instance, loader: "fabric", loaderVersion, installedVersion, overlayManaged: true, overlayVersion: OVERLAY_VERSION };
+  const list = await readInstances();
+  const index = list.findIndex((item) => item.id === instance.id);
+  if (index >= 0) { list[index] = updated; await writeInstances(list); }
+  updateTask(taskId, 24, "Встроенный BOUNTY Client готов");
+  return updated;
 }
 
 function offlineUuid(username) {
@@ -935,17 +983,16 @@ async function applyGraphicsPreset(gamePath, preset) {
 
 async function launchInstance(instanceId, signal, taskId) {
   const instances = await readInstances();
-  const instance = instances.find((item) => item.id === instanceId);
+  let instance = instances.find((item) => item.id === instanceId);
   if (!instance) throw new Error("Игровой профиль не найден.");
   if (!instance.installedVersion) throw new Error("Minecraft ещё не установлен. Нажми «Скачать и играть».");
-
   signal.throwIfAborted();
   updateTask(taskId, 8, "Проверяем файлы Minecraft");
+  const settings = await getSettings();
+  instance = await prepareBountyOverlay(instance, settings, signal, taskId);
   const resolved = await Version.parse(instance.path, instance.installedVersion);
   const javaPath = await ensureJava(resolved, signal, taskId);
   signal.throwIfAborted();
-
-  const settings = await getSettings();
   await applyGraphicsPreset(instance.path, settings.graphicsPreset || "low");
   const maxMemory = Math.max(1024, Math.min(getMaxRamMb(), Number(settings.ramMb) || 4096));
   const minMemory = Math.min(1024, Math.max(512, Math.floor(maxMemory / 2 / 256) * 256));
@@ -961,10 +1008,7 @@ async function launchInstance(instanceId, signal, taskId) {
     resourcePath: instance.path,
     javaPath,
     version: resolved,
-    gameProfile: {
-      id: offlineUuid(settings.nickname || "Player"),
-      name: settings.nickname || "Player",
-    },
+    gameProfile: { id: offlineUuid(settings.nickname || "Player"), name: settings.nickname || "Player" },
     accessToken: "0",
     userType: "legacy",
     launcherName: "BOUNTY LAUNCHER",
@@ -972,33 +1016,18 @@ async function launchInstance(instanceId, signal, taskId) {
     minMemory,
     maxMemory,
     ...(resolution ? { resolution } : {}),
-    extraExecOption: {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: false,
-    },
+    extraExecOption: { detached: true, stdio: "ignore", windowsHide: false },
   });
   minecraftChild = child;
-  child.once("exit", () => {
-    if (minecraftChild === child) minecraftChild = null;
-    hideOverlayWindow();
-  });
+  child.once("exit", () => { if (minecraftChild === child) minecraftChild = null; });
   child.on("error", (error) => {
     if (minecraftChild === child) minecraftChild = null;
-    hideOverlayWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send("launcher:error", {
-        message: error?.message || "Не удалось запустить Minecraft.",
-      });
-    }
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("launcher:error", {
+      message: error?.message || "Не удалось запустить Minecraft.",
+    });
   });
   child.unref();
-  setTimeout(async () => {
-    if (minecraftChild !== child || child.exitCode !== null) return;
-    const latestSettings = await getSettings();
-    if (latestSettings.overlayIntroSeen !== true) showGameOverlay();
-  }, 4200);
-  return { instanceId, pid: child.pid || null };
+  return { instanceId, pid: child.pid || null, overlayManaged: !!instance.overlayManaged };
 }
 
 async function chooseSkin() {
@@ -1116,103 +1145,6 @@ async function getBootstrap() {
 }
 
 
-function hideGameOverlay() {
-  if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.hide();
-}
-
-function destroyGameOverlay() {
-  if (!overlayWindow || overlayWindow.isDestroyed()) return;
-  const current = overlayWindow;
-  overlayWindow = null;
-  current.destroy();
-}
-
-function ensureGameOverlay() {
-  if (overlayWindow && !overlayWindow.isDestroyed()) return overlayWindow;
-  overlayWindow = new BrowserWindow({
-    width: 470,
-    height: 560,
-    minWidth: 470,
-    minHeight: 560,
-    maxWidth: 470,
-    maxHeight: 560,
-    frame: false,
-    transparent: true,
-    backgroundColor: "#00000000",
-    resizable: false,
-    movable: true,
-    focusable: true,
-    skipTaskbar: true,
-    alwaysOnTop: true,
-    hasShadow: false,
-    fullscreenable: false,
-    show: false,
-    webPreferences: {
-      preload: path.join(__dirname, "preload.cjs"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  overlayWindow.setMenuBarVisibility(false);
-  overlayWindow.setAlwaysOnTop(true, "screen-saver");
-  try { overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch { /* Optional on some desktops. */ }
-  overlayWindow.on("closed", () => { overlayWindow = null; });
-  overlayWindow.loadFile(path.join(__dirname, "index.html"), { query: { bountyOverlay: "1" } });
-  return overlayWindow;
-}
-
-function getActiveMinecraftProcessId() {
-  if (minecraftChild && !minecraftChild.killed && minecraftChild.exitCode === null && Number(minecraftChild.pid) > 0) {
-    return Number(minecraftChild.pid);
-  }
-  if (process.platform !== "win32") return 0;
-  const command = "$pattern = 'net\\.minecraft\\.client\\.main\\.Main|net\\.minecraft\\.launchwrapper\\.Launch|net\\.fabricmc\\.loader\\.impl\\.launch\\.knot\\.KnotClient|cpw\\.mods\\.bootstraplauncher\\.BootstrapLauncher|org\\.quiltmc\\.loader\\.impl\\.launch\\.knot\\.KnotClient'; " +
-    "$p = Get-CimInstance Win32_Process -Filter \"Name='javaw.exe' OR Name='java.exe'\" | " +
-    "Where-Object { $_.CommandLine -match $pattern } | Select-Object -First 1 -ExpandProperty ProcessId; " +
-    "if ($p) { [Console]::Write($p) }";
-  try {
-    const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: 2500,
-    });
-    if (result.error || result.status !== 0) return 0;
-    const pid = Number(String(result.stdout || "").trim());
-    return Number.isSafeInteger(pid) && pid > 0 ? pid : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function showGameOverlay(activeMinecraftPid = 0) {
-  if (!activeMinecraftPid && !getActiveMinecraftProcessId()) return false;
-  const win = ensureGameOverlay();
-  const point = screen.getCursorScreenPoint();
-  const display = screen.getDisplayNearestPoint(point);
-  const area = display.workArea;
-  const bounds = win.getBounds();
-  win.setBounds({
-    x: Math.round(area.x + (area.width - bounds.width) / 2),
-    y: Math.round(area.y + (area.height - bounds.height) / 2),
-    width: bounds.width,
-    height: bounds.height,
-  });
-  win.setAlwaysOnTop(true, "screen-saver");
-  win.setIgnoreMouseEvents(false);
-  win.show();
-  win.focus();
-  win.moveTop();
-  return true;
-}
-
-function toggleGameOverlay() {
-  const activeMinecraftPid = getActiveMinecraftProcessId();
-  if (!activeMinecraftPid) return;
-  if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) hideGameOverlay();
-  else showGameOverlay(activeMinecraftPid);
-}
-
 function normalizeOverlayHotkey(value) {
   const aliases = new Map([
     ["CTRL", "Control"], ["CONTROL", "Control"],
@@ -1225,19 +1157,16 @@ function normalizeOverlayHotkey(value) {
     "Return", "Enter", "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "Escape",
     "numadd", "numsub", "nummult", "numdiv", "numdec", "numlock", "numsep",
     "VolumeUp", "VolumeDown", "VolumeMute", "MediaNextTrack", "MediaPreviousTrack", "MediaStop", "MediaPlayPause",
+    "Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote",
+    "Backquote", "Comma", "Period", "Slash", "IntlBackslash",
   ]);
   const parts = String(value || "").split("+").map((part) => part.trim()).filter(Boolean);
   if (!parts.length) return "F8";
   const modifiers = new Set();
   let primary = "";
   for (const rawPart of parts) {
-    const upper = rawPart.toUpperCase();
-    const modifier = aliases.get(upper);
-    if (modifier) {
-      if (modifiers.has(modifier)) return "F8";
-      modifiers.add(modifier);
-      continue;
-    }
+    const modifier = aliases.get(rawPart.toUpperCase());
+    if (modifier) { if (modifiers.has(modifier)) return "F8"; modifiers.add(modifier); continue; }
     if (primary) return "F8";
     if (/^[A-Za-z]$/.test(rawPart)) primary = rawPart.toUpperCase();
     else if (/^[0-9]$/.test(rawPart)) primary = rawPart;
@@ -1251,18 +1180,6 @@ function normalizeOverlayHotkey(value) {
   }
   if (!primary) return "F8";
   return [...modifierOrder.filter((modifier) => modifiers.has(modifier)), primary].join("+");
-}
-
-function registerOverlayHotkey(value) {
-  if (!app.isReady()) return false;
-  const accelerator = normalizeOverlayHotkey(value);
-  if (registeredOverlayHotkey === accelerator && globalShortcut.isRegistered(accelerator)) return true;
-  if (!globalShortcut.register(accelerator, toggleGameOverlay)) return false;
-  if (registeredOverlayHotkey && registeredOverlayHotkey !== accelerator && globalShortcut.isRegistered(registeredOverlayHotkey)) {
-    globalShortcut.unregister(registeredOverlayHotkey);
-  }
-  registeredOverlayHotkey = accelerator;
-  return true;
 }
 
 function createWindow() {
@@ -1297,41 +1214,6 @@ function createWindow() {
 }
 
 ipcMain.handle("app:bootstrap", () => getBootstrap());
-ipcMain.handle("overlay:bootstrap", async () => {
-  const settings = await getSettings();
-  return {
-    nickname: settings.nickname || "Player",
-    hotkey: registeredOverlayHotkey || normalizeOverlayHotkey(settings.overlayHotkey),
-    intro: settings.overlayIntroSeen !== true,
-    icon: "bounty.ico",
-    skin: await getSkinData(),
-  };
-});
-ipcMain.handle("overlay:hide", () => { hideGameOverlay(); return true; });
-ipcMain.handle("overlay:begin-hotkey-capture", () => {
-  hotkeyCaptureSuspended = true;
-  if (registeredOverlayHotkey && globalShortcut.isRegistered(registeredOverlayHotkey)) {
-    globalShortcut.unregister(registeredOverlayHotkey);
-  }
-  return true;
-});
-ipcMain.handle("overlay:end-hotkey-capture", async () => {
-  if (!hotkeyCaptureSuspended) return { registered: true, hotkey: registeredOverlayHotkey };
-  hotkeyCaptureSuspended = false;
-  const settings = await getSettings();
-  const registered = registerOverlayHotkey(settings.overlayHotkey || "F8");
-  return { registered, hotkey: registeredOverlayHotkey };
-});
-ipcMain.handle("overlay:setup-complete", async () => {
-  await saveSettings({ overlayIntroSeen: true });
-  hideGameOverlay();
-  return true;
-});
-ipcMain.handle("overlay:set-hotkey", async (_event, value) => {
-  const hotkey = normalizeOverlayHotkey(value);
-  const settings = await saveSettings({ overlayHotkey: hotkey });
-  return { hotkey: settings.overlayHotkey, registered: settings.overlayHotkeyRegistered === true && globalShortcut.isRegistered(settings.overlayHotkey) };
-});
 ipcMain.handle("app:versions", async () => {
   cachedVersions = await getVersionList();
   return {
@@ -1341,7 +1223,11 @@ ipcMain.handle("app:versions", async () => {
     })),
   };
 });
-ipcMain.handle("settings:save", async (_event, value) => saveSettings(value || {}));
+ipcMain.handle("settings:save", async (_event, value) => {
+  const settings = await saveSettings(value || {});
+  if (value?.overlayHotkey !== undefined || value?.nickname !== undefined) await syncBountyOverlayConfigs(settings);
+  return settings;
+});
 ipcMain.handle("settings:open-folder", async () => {
   const settings = await getSettings();
   await fs.mkdir(settings.instancesRoot, { recursive: true });
@@ -1359,7 +1245,7 @@ ipcMain.handle("instances:create", async (_event, options) => {
     id,
     name,
     path: path.join(settings.instancesRoot, id),
-    mcVersion: options?.mcVersion || cachedVersions?.latest?.release || "1.21.11",
+    mcVersion: options?.mcVersion || cachedVersions?.latest?.release || "26.4.1",
     loader: options?.loader === "fabric" ? "fabric" : "vanilla",
     loaderVersion: options?.loaderVersion || "latest",
     installedVersion: "",
@@ -1449,24 +1335,10 @@ app.whenReady().then(async () => {
   await ensureUserFolders();
   app.setName(APP_NAME);
   createWindow();
-  const settings = await getSettings();
-  let overlayHotkeyReady = registerOverlayHotkey(settings.overlayHotkey || "F8");
-  if (!overlayHotkeyReady) {
-    for (const fallback of ["F8", "F7", "F6", "F9", "F10", "F11", "F12", "Insert"]) {
-      if (registerOverlayHotkey(fallback)) {
-        overlayHotkeyReady = true;
-        break;
-      }
-    }
-  }
-  if (overlayHotkeyReady && settings.overlayHotkey !== registeredOverlayHotkey) {
-    await saveSettings({ overlayHotkey: registeredOverlayHotkey });
-  }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
-app.on("will-quit", () => { globalShortcut.unregisterAll(); });
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });

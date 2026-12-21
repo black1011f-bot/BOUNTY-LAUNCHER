@@ -8,6 +8,7 @@ on:
       - '.github/workflows/build-bl-client-android.yml'
       - 'tools/brand_bl_java.py'
       - 'BL_CLIENT_VERSION'
+      - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'
       - 'BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp'
   workflow_dispatch:

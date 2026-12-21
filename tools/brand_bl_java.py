@@ -904,11 +904,10 @@ dashboard.write_text(dashboard_text, encoding="utf-8")
 home_scene = bl_custom / "BLHomeScene.kt"
 home_text = home_scene.read_text(encoding="utf-8")
 old_home_nav = "                BLNavigationBar(onNavigate = onNavigate, compact = compact)"
-if old_home_nav not in home_text:
-    raise SystemExit("BL-Client home bottom navigation anchor missing")
-home_text = home_text.replace(
-    old_home_nav,
-    """                Row(
+if old_home_nav in home_text:
+    home_text = home_text.replace(
+        old_home_nav,
+        """                Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -917,8 +916,10 @@ home_text = home_text.replace(
                     Spacer(Modifier.weight(1f))
                     Text("0.6.0", color = BLMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }""",
-    1
-)
+        1
+    )
+elif "BL-CLIENT  /  MINECRAFT JAVA" not in home_text:
+    raise SystemExit("BL-Client home navigation/footer source is missing")
 home_scene.write_text(home_text, encoding="utf-8")
 
 # Make game screenshots and their dark treatment the default visual language on content pages.

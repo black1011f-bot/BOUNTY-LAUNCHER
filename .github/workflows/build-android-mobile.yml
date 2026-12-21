@@ -61,19 +61,19 @@ jobs:
           path: dist/BL-Launcher-Android-${{ steps.app_version.outputs.name }}.apk
           if-no-files-found: error
           compression-level: 0
-      - name: Ensure versioned download release exists
+      - name: Publish direct APK in repository downloads
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
-          TAG="bl-launcher-v${VERSION_NAME}"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "BL-Launcher ${VERSION_NAME}" --notes "BL-Launcher Android APK download."
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p downloads
+          cp "dist/BL-Launcher-Android-${VERSION_NAME}.apk" downloads/BL-Launcher-Android-latest.apk
+          cp "dist/BL-Launcher-Android-${VERSION_NAME}.apk" "downloads/BL-Launcher-Android-${VERSION_NAME}.apk"
+          git add downloads/
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish BL-Launcher Android ${VERSION_NAME} APK"
+            git push origin HEAD:main
           fi
-      - name: Publish direct APK download
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION_NAME: ${{ steps.app_version.outputs.name }}
-        run: |
-          TAG="bl-launcher-v${VERSION_NAME}"
-          gh release upload "$TAG" "dist/BL-Launcher-Android-${VERSION_NAME}.apk" --clobber

@@ -1680,3 +1680,44 @@ for file_path in (
     file_path.write_text(visible_text, encoding="utf-8")
 
 print("BL-Client mobile screen layouts, monochrome theme/HUD and Android-only settings applied.")
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.7.1: redesign the download/install progress surface for portrait phones.
+# This is the actual Minecraft installation progress dialog, not the in-game loading screen.
+# ---------------------------------------------------------------------------
+download_dialog = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxDownloadProgressDialog.kt"
+download_text = download_dialog.read_text(encoding="utf-8")
+download_text = download_text.replace(
+    "private val ProgressCardShape = RoundedCornerShape(30.dp)",
+    "private val ProgressCardShape = RoundedCornerShape(24.dp)"
+)
+download_text = download_text.replace(
+    "private val ProgressCardFill = Color(0xFF18171C)",
+    "private val ProgressCardFill = Color(0xFF111318)"
+)
+# Always use a vertical composition on phones and narrow windows: progress first,
+# then version/step details and a full-width cancel action.
+download_text = download_text.replace(
+    "val stacked = maxWidth < 440.dp && !compact",
+    "val stacked = true"
+)
+download_text = download_text.replace(
+    'text = "Mengunduh game",',
+    'text = "ЗАГРУЗКА MINECRAFT",'
+)
+download_text = download_text.replace(
+    'text = "Batal",',
+    'text = "ОТМЕНИТЬ ЗАГРУЗКУ",'
+)
+download_text = download_text.replace(
+    'message.ifBlank { "Menyiapkan file game..." }',
+    'message.ifBlank { "Подготовка файлов Minecraft..." }'
+)
+download_text = download_text.replace(
+    'horizontalArrangement = if (centered) Arrangement.Center else Arrangement.End',
+    'horizontalArrangement = Arrangement.Center'
+)
+download_dialog.write_text(download_text, encoding="utf-8")
+
+print("BL-Client 0.7.1 portrait download/install progress UI applied.")
+

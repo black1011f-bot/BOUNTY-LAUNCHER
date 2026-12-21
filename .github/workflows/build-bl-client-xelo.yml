@@ -48,3 +48,5 @@ jobs:
           path: third_party/Xelo-Client/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+# UI rebuild trigger: BL Client landscape winter overhaul and complete Russian strings.

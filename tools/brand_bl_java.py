@@ -1012,3 +1012,98 @@ elif 'active = "settings",' in settings_text:
 settings_screen.write_text(settings_text, encoding="utf-8")
 
 print("BL-Client Android landscape navigation and section chrome applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.7.0: portrait-first Android shell and dedicated versions page.
+# ---------------------------------------------------------------------------
+manifest_path = APP / "src/main/AndroidManifest.xml"
+manifest_text = manifest_path.read_text(encoding="utf-8")
+manifest_text, main_count = re.subn(
+    r'(<activity\\s+android:name="\\.MainActivity"[\\s\\S]*?android:screenOrientation=")[^"]+(")',
+    r'\\1portrait\\2',
+    manifest_text,
+    count=1
+)
+if main_count != 1:
+    raise SystemExit("BL-Client portrait MainActivity orientation anchor not found")
+# Minecraft remains landscape while the app shell is portrait.
+manifest_text, game_count = re.subn(
+    r'(<activity\\s+android:name="\\.GameActivity"[\\s\\S]*?android:screenOrientation=")[^"]+(")',
+    r'\\1sensorLandscape\\2',
+    manifest_text,
+    count=1
+)
+if game_count != 1:
+    raise SystemExit("BL-Client landscape GameActivity orientation anchor not found")
+manifest_path.write_text(manifest_text, encoding="utf-8")
+
+dashboard = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
+dashboard_text = dashboard.read_text(encoding="utf-8")
+
+# Keep the entire screen width on a phone. The navigation surface is bottom-anchored.
+dashboard_text = dashboard_text.replace(
+    "modifier = Modifier.align(Alignment.CenterStart).padding(start = leftInset),",
+    "modifier = Modifier.align(Alignment.BottomCenter),"
+)
+dashboard_text = dashboard_text.replace(
+    ".padding(start = leftInset + blRailWidth, end = rightInset)",
+    ".padding(start = leftInset, end = rightInset, bottom = 76.dp)"
+)
+# The Home scene shares the same safe bottom inset as every other tab.
+home_anchor = dashboard_text.find("BLHomeScene(")
+if home_anchor < 0:
+    raise SystemExit("BL-Client home scene anchor missing during mobile conversion")
+home_modifier = dashboard_text.find("modifier = Modifier.fillMaxSize()", home_anchor)
+if home_modifier < 0:
+    raise SystemExit("BL-Client home modifier anchor missing during mobile conversion")
+dashboard_text = (
+    dashboard_text[:home_modifier]
+    + "modifier = Modifier.fillMaxSize().padding(bottom = 76.dp)"
+    + dashboard_text[home_modifier + len("modifier = Modifier.fillMaxSize()"):]
+)
+
+# Replace the old section route with the BL-owned installed-versions page.
+versions_anchor = '                            "create_instance" -> CreateInstanceScreen('
+versions_route = """                            "versions" -> BLVersionsPage(
+                                instances = instances,
+                                selectedId = selectedInstance?.id,
+                                onSelect = { inst ->
+                                    InstanceManager.selectInstance(inst)
+                                    currentTab = "home"
+                                },
+                                onCreate = { currentTab = "create_instance" },
+                                onEdit = { inst ->
+                                    InstanceManager.selectInstance(inst)
+                                    showEditInstanceDialog = true
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "create_instance" -> CreateInstanceScreen("""
+if versions_anchor not in dashboard_text:
+    raise SystemExit("BL-Client versions route insertion point missing")
+dashboard_text = dashboard_text.replace(versions_anchor, versions_route, 1)
+
+# LB/RB gamepad navigation follows the same mobile tabs.
+dashboard_text = dashboard_text.replace(
+    "val ids = NUX_NAV_ITEMS.map { it.id }",
+    'val ids = listOf("home", "versions", "accounts", "mods", "settings")'
+)
+dashboard.write_text(dashboard_text, encoding="utf-8")
+
+# Keep the visual in-game panel aligned with BL-Client's monochrome mobile design and Russian labels.
+game_menu = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuSheet.kt"
+game_menu_text = game_menu.read_text(encoding="utf-8")
+for old, new in (
+    ('MenuPage.HOME("Utama", "home")', 'MenuPage.HOME("Главная", "home")'),
+    ('MenuPage.DISPLAY("Tampilan", "eye")', 'MenuPage.DISPLAY("Экран", "eye")'),
+    ('MenuPage.CONTROLS("Kontrol", "sliders")', 'MenuPage.CONTROLS("Управление", "sliders")'),
+    ('MenuPage.GYRO("Gyro", "target")', 'MenuPage.GYRO("Гироскоп", "target")'),
+    ('MenuPage.RECORD("Rekam", "record")', 'MenuPage.RECORD("Запись", "record")'),
+):
+    if old not in game_menu_text:
+        raise SystemExit(f"BL-Client in-game menu label not found: {old}")
+    game_menu_text = game_menu_text.replace(old, new, 1)
+game_menu.write_text(game_menu_text, encoding="utf-8")
+
+print("BL-Client 0.7.0 portrait mobile shell, versions screen and Russian in-game menu applied.")

@@ -555,7 +555,7 @@ def patch_java(client: Path) -> None:
 
     main.write_text(text, encoding="utf-8")
 
-    // Add page-wide interaction and entrance motion, plus a small SoundPool click sound.
+    # Add page-wide interaction and entrance motion, plus a small SoundPool click sound.
     dynamic_anim = client / "app/src/main/java/org/levimc/launcher/ui/animation/DynamicAnim.java"
     anim = dynamic_anim.read_text(encoding="utf-8")
     anim = require_replace(anim,
@@ -640,7 +640,7 @@ def patch_java(client: Path) -> None:
             "staggered page entrance helpers")
     dynamic_anim.write_text(anim, encoding="utf-8")
 
-    // Activate button feedback on all launcher pages while preserving click listeners.
+    # Activate button feedback on all launcher pages while preserving click listeners.
     base = client / "app/src/main/java/org/levimc/launcher/ui/activities/BaseActivity.java"
     baseText = base.read_text(encoding="utf-8")
     baseText = require_replace(baseText,

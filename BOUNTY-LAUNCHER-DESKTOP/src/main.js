@@ -1184,8 +1184,8 @@ function getActiveMinecraftProcessId() {
   }
 }
 
-function showGameOverlay() {
-  if (!getActiveMinecraftProcessId()) return false;
+function showGameOverlay(activeMinecraftPid = 0) {
+  if (!activeMinecraftPid && !getActiveMinecraftProcessId()) return false;
   const win = ensureGameOverlay();
   const point = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(point);
@@ -1206,9 +1206,10 @@ function showGameOverlay() {
 }
 
 function toggleGameOverlay() {
-  if (!getActiveMinecraftProcessId()) return;
+  const activeMinecraftPid = getActiveMinecraftProcessId();
+  if (!activeMinecraftPid) return;
   if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) hideGameOverlay();
-  else showGameOverlay();
+  else showGameOverlay(activeMinecraftPid);
 }
 
 function normalizeOverlayHotkey(value) {

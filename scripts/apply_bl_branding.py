@@ -18,6 +18,7 @@ def edit(rel, replacements):
 edit("app/build.gradle", [
     ("applicationId \"com.origin.launcher\"", "applicationId \"com.bountygaming.blclient\""),
     ('versionName "1.6"', 'versionName "1.0"'),
+    ('applicationIdSuffix ".beta"', ''),
 ])
 
 edit("app/src/main/res/values/strings.xml", [
@@ -60,3 +61,7 @@ edit("app/src/main/java/com/origin/launcher/fragments/DashboardFragment.java", [
 ])
 
 print("BL Client branding patch completed.")
+
+edit("app/src/main/res/layout/fragment_home.xml", [
+    ('android:text="Xelo Client"', 'android:text="BL Client"'),
+])

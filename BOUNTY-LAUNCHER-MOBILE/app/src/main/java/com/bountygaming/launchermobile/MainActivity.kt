@@ -37,13 +37,15 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 private const val MC_PACKAGE = "com.mojang.minecraftpe"
-private const val MC_STORE = "https://play.google.com/store/apps/details?id=com.mojang.minecraftpe"
 private const val XBOX_GAMERTAG_URL = "https://social.xbox.com/changegamertag"
 private const val PREFS = "bl_launcher"
+private data class InstalledGame(val packageName: String, val label: String, val version: String)
 
 class MainActivity : ComponentActivity() {
     private var gameVersion by mutableStateOf<String?>(null)
     private var gameInstalled by mutableStateOf(false)
+    private var installedGames by mutableStateOf<List<InstalledGame>>(emptyList())
+    private var selectedGamePackage by mutableStateOf<String?>(null)
     private var overlayAllowed by mutableStateOf(false)
     private var notificationAllowed by mutableStateOf(false)
     private var launcherNickname by mutableStateOf("Player")
@@ -55,6 +57,8 @@ class MainActivity : ComponentActivity() {
     private val addonPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) openUriInMinecraft(uri, "application/octet-stream")
     }
+
+    private val apkPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) installSelectedApk(uri) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,13 +72,15 @@ class MainActivity : ComponentActivity() {
                     nickname = launcherNickname,
                     gameVersion = gameVersion,
                     gameInstalled = gameInstalled,
+                    installedGames = installedGames,
+                    selectedGamePackage = selectedGamePackage,
+                    onSelectGame = { selectedGamePackage = it },
+                    onImportApk = { apkPicker.launch(arrayOf("application/vnd.android.package-archive")) },
                     overlayAllowed = overlayAllowed,
                     notificationAllowed = notificationAllowed,
                     onNicknameChange = { launcherNickname = it },
                     onSaveNickname = ::saveLauncherNickname,
                     onOpenGamertag = ::openGamertagSettings,
-                    onLaunchGame = ::launchMinecraft,
-                    onOpenStore = ::openMinecraftStore,
                     onStartOverlay = ::startOverlay,
                     onStopOverlay = ::stopOverlay,
                     onOverlayPermission = ::requestOverlayPermission,
@@ -102,15 +108,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshStatus() {
+        val found = mutableListOf<InstalledGame>()
         try {
+            val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             @Suppress("DEPRECATION")
-            val info = packageManager.getPackageInfo(MC_PACKAGE, 0)
-            gameInstalled = true
-            gameVersion = info.versionName ?: "Версия не определена"
-        } catch (_: Exception) {
-            gameInstalled = false
-            gameVersion = null
-        }
+            packageManager.queryIntentActivities(query, 0).forEach { item ->
+                val app = item.activityInfo.applicationInfo
+                val label = packageManager.getApplicationLabel(app).toString()
+                val pkg = app.packageName
+                if ((label.contains("minecraft", true) || label.contains("mcpe", true) || label.contains("bedrock", true) || pkg.contains("minecraft", true) || pkg.contains("mcpe", true) || pkg == MC_PACKAGE) && found.none { it.packageName == pkg }) {
+                    try { @Suppress("DEPRECATION")
+                        val info = packageManager.getPackageInfo(pkg, 0)
+                        found.add(InstalledGame(pkg, label, info.versionName ?: "Версия не определена"))
+                    } catch (_: Exception) { }
+                }
+            }
+        } catch (_: Exception) { }
+        installedGames = found.sortedWith(compareBy<InstalledGame> { it.packageName != MC_PACKAGE }.thenBy { it.label.lowercase() })
+        if (installedGames.none { it.packageName == selectedGamePackage }) selectedGamePackage = installedGames.firstOrNull()?.packageName
+        val selected = installedGames.firstOrNull { it.packageName == selectedGamePackage }
+        gameInstalled = selected != null
+        gameVersion = selected?.version
         overlayAllowed = Settings.canDrawOverlays(this)
         notificationAllowed = isNotificationAccessGranted()
     }
@@ -133,11 +151,6 @@ class MainActivity : ComponentActivity() {
         catch (_: ActivityNotFoundException) {
             Toast.makeText(this, "Не удалось открыть настройки Xbox Gamertag.", Toast.LENGTH_LONG).show()
         }
-    }
-
-    private fun openMinecraftStore() {
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MC_STORE))) }
-        catch (_: ActivityNotFoundException) { Toast.makeText(this, "Не удалось открыть Google Play.", Toast.LENGTH_LONG).show() }
     }
 
     private fun requestOverlayPermission() {
@@ -187,13 +200,19 @@ class MainActivity : ComponentActivity() {
         if (Settings.canDrawOverlays(this) && prefs.getBoolean("overlay_enabled", false)) {
             try { startOverlayService() } catch (_: Exception) {}
         }
-        val intent = packageManager.getLaunchIntentForPackage(MC_PACKAGE)
+        val intent = packageManager.getLaunchIntentForPackage(selectedGamePackage ?: MC_PACKAGE)
         if (intent == null) {
             Toast.makeText(this, "Minecraft Bedrock не найдена. Установи игру и вернись сюда.", Toast.LENGTH_LONG).show()
             return
         }
         try { startActivity(intent) }
         catch (_: ActivityNotFoundException) { Toast.makeText(this, "Не удалось открыть Minecraft.", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun installSelectedApk(uri: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, "application/vnd.android.package-archive"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+        } catch (_: Exception) { Toast.makeText(this, "Не удалось открыть APK. Проверь разрешение Android на установку из этого источника.", Toast.LENGTH_LONG).show() }
     }
 
     private fun installBundledPack(assetPath: String, title: String) {
@@ -293,13 +312,16 @@ private fun LauncherScreen(
     nickname: String,
     gameVersion: String?,
     gameInstalled: Boolean,
+    installedGames: List<InstalledGame>,
+    selectedGamePackage: String?,
+    onSelectGame: (String) -> Unit,
+    onImportApk: () -> Unit,
     overlayAllowed: Boolean,
     notificationAllowed: Boolean,
     onNicknameChange: (String) -> Unit,
     onSaveNickname: () -> Unit,
-    onOpenGamertag: () -> Unit,
     onLaunchGame: () -> Unit,
-    onOpenStore: () -> Unit,
+    onOpenGamertag: () -> Unit,
     onStartOverlay: () -> Unit,
     onStopOverlay: () -> Unit,
     onOverlayPermission: () -> Unit,
@@ -359,15 +381,16 @@ private fun LauncherScreen(
                 0 -> {
                     PanelCard(surface) {
                         Text("Привет, $nickname", color = white, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("Minecraft Bedrock ${gameVersion ?: "не установлена"}", color = muted, fontSize = 14.sp)
-                        Text(if (gameInstalled) "Игра установлена. Запускай её прямо отсюда." else "Установи Minecraft Bedrock, чтобы импортировать паки и играть.", color = muted, fontSize = 13.sp)
-                        Button(onClick = onLaunchGame, enabled = gameInstalled, modifier = Modifier.fillMaxWidth().height(48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg, disabledContainerColor = surface2, disabledContentColor = muted)) {
-                            Text("ЗАПУСТИТЬ MINECRAFT", fontWeight = FontWeight.Bold)
+                        Text("Minecraft Bedrock • ${installedGames.size} найдено", color = muted, fontSize = 14.sp)
+                        if (installedGames.isEmpty()) Text("Сборки не найдены. Можно выбрать APK на телефоне и установить его через системное окно Android.", color = muted, fontSize = 13.sp)
+                        installedGames.forEach { game ->
+                            val active = selectedGamePackage == game.packageName
+                            OutlinedButton(onClick = { onSelectGame(game.packageName) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(containerColor = if (active) surface2 else surface, contentColor = white), border = androidx.compose.foundation.BorderStroke(if (active) 2.dp else 1.dp, if (active) white else muted)) {
+                                Column(Modifier.fillMaxWidth()) { Text((if (active) "●  " else "○  ") + game.label, fontWeight = FontWeight.Bold); Text(game.version + " • " + game.packageName, color = muted, fontSize = 10.sp) }
+                            }
                         }
-                        OutlinedButton(onClick = onOpenStore, enabled = !gameInstalled, modifier = Modifier.fillMaxWidth()) {
-                            Text("ОТКРЫТЬ GOOGLE PLAY", color = white)
-                        }
+                        Button(onClick = onLaunchGame, enabled = gameInstalled, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg, disabledContainerColor = surface2, disabledContentColor = muted)) { Text("ЗАПУСТИТЬ ВЫБРАННУЮ СБОРКУ", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = onImportApk, modifier = Modifier.fillMaxWidth()) { Text("ВЫБРАТЬ APK С ТЕЛЕФОНА", color = white) }
                     }
                     PanelCard(surface) {
                         Text("Профиль BL", color = white, fontSize = 19.sp, fontWeight = FontWeight.Bold)

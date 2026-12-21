@@ -828,7 +828,7 @@ async function installProject(projectId, projectType, source = state.catalogSour
   }
 }
 
-function updateSettingsFields() {function updateCurseForgeKeyStatus() {
+function updateCurseForgeKeyStatus() {
   const status = $("#curseforge-key-status");
   if (!status) return;
   status.textContent = state.catalogSources.curseForgeConfigured
@@ -855,6 +855,7 @@ async function saveCurseForgeKey(remove = false) {
 }
 
 
+function updateSettingsFields() {
   const settings = state.settings;
   $("#settings-nickname").value = settings.nickname || "Player";
   $("#ram-slider").max = String(state.maxRamMb || 4096);

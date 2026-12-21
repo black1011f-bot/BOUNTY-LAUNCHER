@@ -1,7 +1,11 @@
 package com.bountygaming.launchermobile
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -30,9 +34,55 @@ class BLOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        createNotificationChannel()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!SettingsCompat.canDraw(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startAsForeground()
         if (root == null) showBubble()
         return START_STICKY
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(
+                CHANNEL_ID, "BL-Overlay", NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Показывает, что плавающая кнопка BL работает поверх Minecraft"
+                setShowBadge(false)
+            }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun startAsForeground() {
+        val notification = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }.setSmallIcon(applicationInfo.icon)
+            .setContentTitle("BL-Overlay активен")
+            .setContentText("Кнопка BL доступна поверх Minecraft")
+            .setOngoing(true)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIFICATION_ID, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -52,7 +102,6 @@ class BLOverlayService : Service() {
     ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(180) }
 
     private fun showBubble() {
-        wm = getSystemService(WINDOW_SERVICE) as WindowManager
         params = baseParams(dp(58), dp(58))
         val bubble = makeBubble()
         root = LinearLayout(this).apply {
@@ -101,27 +150,24 @@ class BLOverlayService : Service() {
         }
         top.addView(close, LinearLayout.LayoutParams(dp(38), dp(36)))
         panel.addView(top)
-        val line = View(this).apply { setBackgroundColor(Color.rgb(55, 55, 55)) }
-        panel.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
-        val status = TextView(this).apply {
+        panel.addView(View(this).apply { setBackgroundColor(Color.rgb(55, 55, 55)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+        panel.addView(TextView(this).apply {
             text = "ПЛАВАЮЩАЯ ПАНЕЛЬ АКТИВНА"
             textSize = 10f; setTextColor(Color.rgb(145, 210, 160))
             setPadding(0, dp(10), 0, dp(5))
-        }
-        panel.addView(status)
-        val note = TextView(this).apply {
-            text = "Элементы HUD можно включать здесь. Игровые значения появятся после подключения Bedrock-аддона."
+        })
+        panel.addView(TextView(this).apply {
+            text = "Это внешний HUD. Для чтения игровых значений потребуется Bedrock-аддон."
             textSize = 11f; setTextColor(Color.LTGRAY)
             setPadding(0, 0, 0, dp(8))
-        }
-        panel.addView(note)
+        })
         items.forEach { item -> panel.addView(makeToggle(item)) }
-        val footer = TextView(this).apply {
+        panel.addView(TextView(this).apply {
             text = "Перетащи панель за верхнюю строку"
             textSize = 10f; setTextColor(Color.GRAY)
             setPadding(0, dp(8), 0, 0)
-        }
-        panel.addView(footer)
+        })
         host.removeAllViews()
         host.addView(panel, LinearLayout.LayoutParams(dp(292), ViewGroup.LayoutParams.WRAP_CONTENT))
         params.width = dp(300)
@@ -199,6 +245,17 @@ class BLOverlayService : Service() {
     override fun onDestroy() {
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
+
+    companion object {
+        private const val CHANNEL_ID = "bl_overlay_service"
+        private const val NOTIFICATION_ID = 731
+    }
+}
+
+private object SettingsCompat {
+    fun canDraw(service: Service): Boolean =
+        if (Build.VERSION.SDK_INT >= 23) android.provider.Settings.canDrawOverlays(service) else true
 }

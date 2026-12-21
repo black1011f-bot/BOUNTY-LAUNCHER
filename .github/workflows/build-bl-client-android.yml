@@ -57,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
-          [[ "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build BL-Client APK
@@ -79,7 +79,6 @@ jobs:
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.bountygaming.blclient'"
           "$AAPT" dump badging "$APK" | grep -F "application-label:'BL-Client'"
-          mkdir -p dist
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
           "$AAPT" dump badging "$APK" | grep -F "versionName='$VERSION'"
           mkdir -p dist
@@ -106,9 +105,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" "$APK" \\
-              --repo "$GITHUB_REPOSITORY" \\
-              --target "$GITHUB_SHA" \\
-              --title "BL-Client $VERSION" \\
-              --notes "BL-Client for Android (Minecraft Java Edition).\n\nDownload the ARM64 APK below. This is a debug-signed test build; reinstalling over an existing build signed with a different key may require uninstalling the old app first."
+            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BL-Client $VERSION" --notes "BL-Client for Android (Minecraft Java Edition). ARM64 APK. Debug-signed test build; if Android refuses an update over a differently signed previous build, uninstall the old test build first."
           fi

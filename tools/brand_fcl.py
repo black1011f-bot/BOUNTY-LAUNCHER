@@ -75,18 +75,13 @@ def main() -> int:
     if not source_icon.is_file():
         raise FileNotFoundError(f"BL-Client source icon is missing: {source_icon}")
     icon_resources = app / "src" / "main" / "res"
-    icon_targets = [
-        icon_resources / "mipmap" / "ic_launcher.webp",
-        icon_resources / "mipmap-mdpi" / "ic_launcher_foreground.webp",
-        icon_resources / "mipmap-hdpi" / "ic_launcher_foreground.webp",
-        icon_resources / "mipmap-xhdpi" / "ic_launcher_foreground.webp",
-        icon_resources / "mipmap-xxhdpi" / "ic_launcher_foreground.webp",
-        icon_resources / "mipmap-xxxhdpi" / "ic_launcher_foreground.webp",
-    ]
-    for target in icon_targets:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source_icon, target)
-    print(f"Applied user-supplied Bounty Launcher icon from {source_icon.name}.")
+    icon_target = icon_resources / "drawable-nodpi" / "bl_client_icon.webp"
+    icon_target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source_icon, icon_target)
+    manifest = app / "src" / "main" / "AndroidManifest.xml"
+    replace_once(manifest, r'android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/bl_client_icon"', "launcher icon")
+    replace_once(manifest, r'android:roundIcon="@mipmap/ic_launcher"', 'android:roundIcon="@drawable/bl_client_icon"', "round launcher icon")
+    print(f"Applied exact user-supplied Bounty Launcher avatar from {source_icon.name}.")
 
     resources = app / "src" / "main" / "res"
     values_files = list(resources.glob("values*/strings.xml"))

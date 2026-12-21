@@ -133,7 +133,7 @@ jobs:
             --output client/app/src/main/assets/bl-client/BedrockTools.mcmod
           test "$(stat -c%s client/app/src/main/assets/bl-client/BedrockTools.mcmod)" -gt 800000
           unzip -tq client/app/src/main/assets/bl-client/BedrockTools.mcmod
-          SO_COUNT=$(unzip -Z1 client/app/src/main/assets/bl-client/BedrockTools.mcmod | grep -Ec '\\.so
+          SO_COUNT=$(unzip -Z1 client/app/src/main/assets/bl-client/BedrockTools.mcmod | awk '/[.]so$/ { n++ } END { print n+0 }')
 
       - name: Prepare compile-only Firebase configuration
         shell: bash

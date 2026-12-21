@@ -649,7 +649,7 @@ async function getBootstrap() {
 function createWindow() {
   const iconPath = app.isPackaged
     ? path.join(process.resourcesPath, "BOUNTY-LAUNCHER.ico")
-    : path.join(app.getAppPath(), "build", "BOUNTY-LAUNCHER.ico");
+    : path.join(app.getAppPath(), "assets", "BOUNTY-LAUNCHER.ico");
   mainWindow = new BrowserWindow({
     width: 1480,
     height: 940,

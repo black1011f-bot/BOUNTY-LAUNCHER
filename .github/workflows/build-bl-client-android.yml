@@ -1,4 +1,5 @@
 name: Build BL-Client Android
+# Release workflow: direct-installable ARM64 APK with a stable CI test-signing identity.
 
 on:
   push:

@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: bounty-launcher-v2-windows
+  cancel-in-progress: true
+
 jobs:
   windows-x64:
     name: Windows x64 installer
@@ -20,7 +24,7 @@ jobs:
       - name: Checkout BOUNTY source
         uses: actions/checkout@v4
         with:
-          ref: bounty-launcher-v2
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

@@ -206,7 +206,7 @@ jobs:
           unzip -l "$APK" | grep -F 'assets/bl-client/BL-Skin-Collection.mcpack'
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libpreloader.so'
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libinbuiltmods.so'
-          unzip -l "$APK" | grep -F 'res/raw/bl_intro.wav'
+          "$AAPT" dump resources "$APK" | grep -F 'bl_intro'
           APK_BYTES=$(stat -c%s "$APK")
           APK_MIB=$(awk "BEGIN { printf \"%.2f\", $APK_BYTES / 1048576 }")
           echo "Final BL Client APK: $APK_MIB MiB ($APK_BYTES bytes)"

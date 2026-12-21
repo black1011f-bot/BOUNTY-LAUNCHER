@@ -880,3 +880,21 @@ for xml_path in (ROOT / "app/src/main/res").rglob("*.xml"):
         print("Cleaned visible branding in " + str(xml_path.relative_to(ROOT)))
 
 print("BL Client screenshot fixes applied.")
+
+
+# xCrash 3.1.1 fork includes the upstream AAB/extractNativeLibs fix:
+# execute the dumper through Android's linker instead of exec'ing the .so
+# directly, which otherwise produces child exit status 102 (ENOENT).
+edit("app/build.gradle", [
+    ("com.iqiyi.xcrash:xcrash-android-lib:3.1.0",
+     "io.github.shiqos:xcrash-android-lib:3.1.1-alpha1"),
+])
+edit("app/src/main/java/com/origin/launcher/Launcher/Application.kt", [
+    ('''            setLogDir(File( Environment.getExternalStorageDirectory(), "games/bl_client/crash_logs").absolutePath)
+            setNativeCallback(callback)''',
+     '''            setLogDir(File(Environment.getExternalStorageDirectory(), "games/bl_client/crash_logs").absolutePath)
+            setNativeLibPath(applicationInfo.nativeLibraryDir)
+            setLoadNativeWithLinker(true)
+            setNativeCallback(callback)'''),
+])
+print("Configured xCrash 3.1.1 linker-based dumper launch for BL Client.")

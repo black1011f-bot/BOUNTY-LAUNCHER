@@ -5,7 +5,7 @@ BL-Client is the Android launcher edition of Bounty Gaming for **Minecraft: Java
 ## What's new in 0.0.1
 
 - Android package version is now `0.0.1` (version code 2), so it can update a prior 0.0.0 install when the package signature matches.
-- Added a one-time in-game hint for opening and closing the left-edge controls drawer.
+- Added the exact Bounty Launcher icon supplied by the user to the Android launcher icon resources.\n- Added a one-time in-game hint for opening and closing the left-edge controls drawer.
 - Improved first-run walkthrough text in Russian, including clearer controller-editing instructions.
 - Added a direct standalone APK release asset so users do not have to extract an APK from the Actions ZIP artifact.
 - Fixed the Android SDK setup in the CI workflow.
@@ -63,7 +63,7 @@ The CI workflow builds an ARM64 debug APK, retains a ZIP artifact for diagnostic
 - [x] Separate Android Java Edition branch.
 - [x] FCL source pinned as a Git submodule.
 - [x] Bedrock companion app and its Android build workflow removed from this branch.
-- [x] BL-Client branding and version 0.0.1.
+- [x] BL-Client branding and version 0.0.1.\n- [x] User-supplied Bounty Launcher icon applied to Android launcher resources.
 - [x] Black/white base palette.
 - [x] Left-edge in-game drawer enabled.
 - [x] One-time in-game hint for opening the drawer.

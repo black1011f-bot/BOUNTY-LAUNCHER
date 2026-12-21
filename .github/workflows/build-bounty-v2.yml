@@ -33,7 +33,7 @@ jobs:
 
       - name: Prepare high-resolution BOUNTY icon
         shell: powershell
-        run: ./BOUNTY-LAUNCHER-DESKTOP/scripts/prepare-icon.ps1
+        run: ./BOUNTY-LAUNCHER-DESKTOP/scripts/create-icon.ps1
 
       - name: Install dependencies
         working-directory: BOUNTY-LAUNCHER-DESKTOP

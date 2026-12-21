@@ -189,4 +189,33 @@ replace(
     "remove seasonal welcome"
 )
 
+
+# In-game edge drawer: a narrow transparent strip on the left opens/closes the BL game menu
+# only after a deliberate horizontal swipe. It does not cover the gameplay surface.
+game_activity = APP / "src/main/java/com/israadev/nuxlauncher/GameActivity.kt"
+replace(
+    game_activity,
+    "import androidx.compose.foundation.gestures.detectDragGestures",
+    "import androidx.compose.foundation.gestures.detectDragGestures\\nimport androidx.compose.foundation.gestures.detectHorizontalDragGestures",
+    "BL edge gesture import"
+)
+replace(
+    game_activity,
+    "import com.israadev.nuxlauncher.ui.screens.CustomGuiEditorScreen",
+    "import com.israadev.nuxlauncher.ui.screens.CustomGuiEditorScreen\\nimport com.israadev.nuxlauncher.ui.screens.BLFirstWorldHintDialog",
+    "BL first-world hint import"
+)
+replace(
+    game_activity,
+    "    val gameCursorMode by ZLBridgeStates.cursorMode.collectAsState()\\n",
+    "    val gameCursorMode by ZLBridgeStates.cursorMode.collectAsState()\\n    val blUiPrefs = remember(context) { context.getSharedPreferences(\\"bl_client_ui\\", Context.MODE_PRIVATE) }\\n    var showBlGameHint by remember { mutableStateOf(false) }\\n    LaunchedEffect(isGameRendering, gameCursorMode) {\\n        if (isGameRendering && gameCursorMode == CURSOR_DISABLED &&\\n            !blUiPrefs.getBoolean(\\"first_game_hint_done\\", false)) {\\n            showBlGameHint = true\\n        }\\n    }\\n",
+    "BL first-world hint state"
+)
+replace(
+    game_activity,
+    "            leftPanel = if (launcherSettings.streamerMode) streamerSidePanel else null\\n        )\\n        }\\n    }\\n}",
+    "            leftPanel = if (launcherSettings.streamerMode) streamerSidePanel else null\\n        )\\n\\n        if (controlsAllowed && !showLoadingOverlay && !isCustomGuiEditorActive && !showExitConfirmDialog && !isKeyboardRequested) {\\n            Box(\\n                modifier = Modifier\\n                    .align(Alignment.CenterStart)\\n                    .width(20.dp)\\n                    .fillMaxHeight()\\n                    .pointerInput(showInGameSettingsDialog) {\\n                        var totalDrag = 0f\\n                        detectHorizontalDragGestures(\\n                            onDragStart = { totalDrag = 0f },\\n                            onHorizontalDrag = { change, dragAmount ->\\n                                totalDrag += dragAmount\\n                                val threshold = 64.dp.toPx()\\n                                if (totalDrag > threshold && !showInGameSettingsDialog) {\\n                                    showInGameSettingsDialog = true\\n                                    totalDrag = 0f\\n                                } else if (totalDrag < -threshold && showInGameSettingsDialog) {\\n                                    showInGameSettingsDialog = false\\n                                    totalDrag = 0f\\n                                }\\n                                change.consume()\\n                            }\\n                        )\\n                    }\\n            )\\n        }\\n\\n        if (showBlGameHint) {\\n            BLFirstWorldHintDialog(onDismiss = {\\n                blUiPrefs.edit().putBoolean(\\"first_game_hint_done\\", true).apply()\\n                showBlGameHint = false\\n            })\\n        }\\n        }\\n    }\\n}",
+    "BL in-game edge drawer and first-world hint"
+)
+
 print("BL-Client branding applied.")

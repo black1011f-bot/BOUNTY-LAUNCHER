@@ -1,7 +1,7 @@
 diff --git a/src/main/java/net/wurstclient/hack/Hack.java b/src/main/java/net/wurstclient/hack/Hack.java
 --- a/src/main/java/net/wurstclient/hack/Hack.java
 +++ b/src/main/java/net/wurstclient/hack/Hack.java
-@@ -85,7 +85,12 @@
+@@ -85,7 +85,13 @@
  	public final void setEnabled(boolean enabled)
  	{
  		if(this.enabled == enabled)
@@ -20,7 +20,7 @@ diff --git a/src/main/java/net/wurstclient/WurstClient.java b/src/main/java/net/
 @@ -52,1 +52,1 @@
 -	public static final String MC_VERSION = "26.4";
 +	public static final String MC_VERSION = "26.4.1";
-@@ -90,3 +90,17 @@
+@@ -90,3 +90,18 @@
  		Path enabledHacksFile = wurstFolder.resolve("enabled-hacks.json");
  		hax = new HackList(enabledHacksFile);
 +		// Turn off active gameplay features as soon as the player leaves

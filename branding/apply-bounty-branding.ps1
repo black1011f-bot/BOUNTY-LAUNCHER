@@ -195,4 +195,107 @@ if (Test-Path $installerTemplate) {
     throw "Windows installer template not found: $installerTemplate"
 }
 
-Write-Host 'BOUNTY modern UI, motion, shortcuts and branding patch applied successfully.'
+
+# BOUNTY MENU — bundled runtime integration.
+# The built-in component is shipped with the launcher and synchronized into
+# compatible Fabric instances automatically; users never copy JAR files manually.
+$instanceCppPath = Join-Path $root 'launcher/minecraft/MinecraftInstance.cpp'
+$instanceCpp = [System.IO.File]::ReadAllText($instanceCppPath)
+if (-not $instanceCpp.Contains('// BOUNTY_MENU_LAUNCH_INTEGRATION_BEGIN')) {
+    $includeAnchor = '#include <QActionGroup>'
+    if (-not $instanceCpp.Contains($includeAnchor)) { throw 'MinecraftInstance.cpp include anchor not found.' }
+    $instanceCpp = $instanceCpp.Replace(
+        $includeAnchor,
+        $includeAnchor + [Environment]::NewLine +
+        '#include <QCoreApplication>' + [Environment]::NewLine +
+        '#include <QFile>' + [Environment]::NewLine +
+        '#include <QFileInfo>'
+    )
+
+    $launchAnchor = @'
+    // Scan mods folders for mods
+    {
+        process->appendStep(makeShared<ScanModFolders>(pptr));
+    }
+'@
+    $launchPatch = @'
+    // BOUNTY_MENU_LAUNCH_INTEGRATION_BEGIN
+    // The launcher carries these runtime files in its own installation directory.
+    // They are enabled only for the matching Minecraft/Fabric profile.
+    if (getPackProfile()->getComponentVersion("net.minecraft") == QStringLiteral("1.21.11") &&
+        !getPackProfile()->getComponentVersion("net.fabricmc.fabric-loader").isEmpty()) {
+        const QString bountyAppDir = QCoreApplication::applicationDirPath();
+        const QString bountyMenuSource = QDir(bountyAppDir).filePath(QStringLiteral("bounty-menu-embedded.jar"));
+        const QString bountyApiSource = QDir(bountyAppDir).filePath(QStringLiteral("fabric-api-embedded.jar"));
+        const QString bountyModsPath = modsRoot();
+        if (QFileInfo::exists(bountyMenuSource) && QFileInfo::exists(bountyApiSource) &&
+            QDir().mkpath(bountyModsPath)) {
+            const QString bountyMenuTarget = QDir(bountyModsPath).filePath(QStringLiteral("bounty-menu-builtin.jar"));
+            QFile::remove(bountyMenuTarget);
+            QFile::copy(bountyMenuSource, bountyMenuTarget);
+
+            const QDir bountyModsDir(bountyModsPath);
+            const QStringList existingFabricApi = bountyModsDir.entryList(
+                QStringList{ QStringLiteral("fabric-api*.jar") }, QDir::Files);
+            if (existingFabricApi.isEmpty()) {
+                const QString bountyApiTarget = bountyModsDir.filePath(QStringLiteral("fabric-api-builtin.jar"));
+                if (!QFileInfo::exists(bountyApiTarget)) {
+                    QFile::copy(bountyApiSource, bountyApiTarget);
+                }
+            }
+        }
+    }
+    // BOUNTY_MENU_LAUNCH_INTEGRATION_END
+
+    // Scan mods folders for mods
+    {
+        process->appendStep(makeShared<ScanModFolders>(pptr));
+    }
+'@
+    if (-not $instanceCpp.Contains($launchAnchor)) { throw 'Minecraft launch hook anchor not found in pinned Prism source.' }
+    $instanceCpp = $instanceCpp.Replace($launchAnchor, $launchPatch)
+    Write-Utf8 $instanceCppPath $instanceCpp
+}
+
+# Install bundled runtime files into both the regular and portable install trees.
+$cmakePath = Join-Path $root 'CMakeLists.txt'
+$cmake = [System.IO.File]::ReadAllText($cmakePath)
+if (-not $cmake.Contains('BOUNTY_MENU_RUNTIME_INSTALL')) {
+    $cmake += @'
+
+# BOUNTY_MENU_RUNTIME_INSTALL — bundled runtime payload used by the launcher.
+install(FILES
+    "\${CMAKE_SOURCE_DIR}/bounty-menu-embedded.jar"
+    "\${CMAKE_SOURCE_DIR}/fabric-api-embedded.jar"
+    DESTINATION .
+)
+'@
+    Write-Utf8 $cmakePath $cmake
+}
+
+# Include the same runtime payload in the NSIS installer.
+$installerTemplate = Join-Path $programInfo 'win_install.nsi.in'
+$installer = [System.IO.File]::ReadAllText($installerTemplate)
+if (-not $installer.Contains('BOUNTY_MENU_EMBEDDED_INSTALL')) {
+    $installerAnchor = '  File "@Launcher_APP_BINARY_NAME@_updater.exe"'
+    if (-not $installer.Contains($installerAnchor)) { throw 'NSIS payload insertion point not found.' }
+    $installer = $installer.Replace(
+        $installerAnchor,
+        $installerAnchor + [Environment]::NewLine +
+        '  ; BOUNTY_MENU_EMBEDDED_INSTALL' + [Environment]::NewLine +
+        '  File "bounty-menu-embedded.jar"' + [Environment]::NewLine +
+        '  File "fabric-api-embedded.jar"'
+    )
+    $deleteAnchor = '  Delete $INSTDIR\\@Launcher_APP_BINARY_NAME@_updater.exe'
+    if ($installer.Contains($deleteAnchor)) {
+        $installer = $installer.Replace(
+            $deleteAnchor,
+            $deleteAnchor + [Environment]::NewLine +
+            '  Delete $INSTDIR\\bounty-menu-embedded.jar' + [Environment]::NewLine +
+            '  Delete $INSTDIR\\fabric-api-embedded.jar'
+        )
+    }
+    Write-Utf8 $installerTemplate $installer
+}
+
+Write-Host 'BOUNTY modern UI, built-in menu integration, motion, shortcuts and branding patch applied successfully.'

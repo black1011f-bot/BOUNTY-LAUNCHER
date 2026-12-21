@@ -2635,7 +2635,6 @@ resumable_download_method = r'''    internal fun downloadFile(
             }
 
             for (attempt in 1..retries) {
-                var response: okhttp3.Response? = null
                 try {
                     val offset = if (partFile.isFile) partFile.length() else 0L
                     val requestBuilder = Request.Builder()
@@ -2643,7 +2642,7 @@ resumable_download_method = r'''    internal fun downloadFile(
                         .header("User-Agent", "BL-Client/0.8.4 (Android)")
                     if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
 
-                    response = (if (useHttp1) http1Client else client)
+                    val response = (if (useHttp1) http1Client else client)
                         .newCall(requestBuilder.build()).execute()
 
                     response.use { res ->
@@ -2772,8 +2771,6 @@ resumable_download_method = r'''    internal fun downloadFile(
                             throw IOException("Загрузка прервана", interrupted)
                         }
                     }
-                } finally {
-                    response = null
                 }
             }
         }

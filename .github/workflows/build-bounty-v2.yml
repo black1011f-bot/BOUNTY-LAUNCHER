@@ -50,8 +50,8 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v2.0.0
-          name: BOUNTY LAUNCHER v2.0.0
+          tag_name: bounty-launcher-v2.1.0
+          name: BOUNTY LAUNCHER v2.1.0
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false

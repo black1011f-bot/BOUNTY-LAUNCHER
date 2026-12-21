@@ -208,7 +208,7 @@ class BLOverlayService : Service() {
                 "ЗДОРОВЬЕ" -> "♡"
                 else -> "◇"
             }
-            text = "\$glyph   \$name"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+            text = "$glyph   $name"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
         }
         row.addView(label, LinearLayout.LayoutParams(0, dp(42), 1f))

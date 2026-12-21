@@ -122,4 +122,71 @@ foreground.write_text('''<bitmap xmlns:android="http://schemas.android.com/apk/r
 ''', encoding="utf-8")
 
 # Keep the original open-source license and third-party notices intact.
+
+# Install the original BL-Client interface sources into the Java launcher module.
+# The upstream Java/runtime and installation core stays intact; the screens used by players are BL-owned.
+custom_ui = ROOT / "BL-CLIENT-ANDROID"
+ui_target = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens"
+ui_target.mkdir(parents=True, exist_ok=True)
+for ui_file in ("BLHomeScene.kt", "BLLaunchExperience.kt"):
+    source = custom_ui / ui_file
+    if not source.is_file():
+        raise SystemExit(f"BL-Client UI source is missing: {source}")
+    shutil.copy2(source, ui_target / ui_file)
+
+# Replace the old home entry with the BL dashboard while retaining the real instance, account,
+# download, modloader, renderer, and game-launch flows wired in DashboardScreen.
+dashboard = ui_target / "DashboardScreen.kt"
+replace(
+    dashboard,
+    '    var showAboutDialog by remember { mutableStateOf(false) }',
+    '    var showAboutDialog by remember { mutableStateOf(false) }\n    var showBlGuide by remember { mutableStateOf(false) }',
+    "BL guide state"
+)
+replace(
+    dashboard,
+    '                        HomeScene(\n                            instance = selectedInstance,',
+    '                        BLHomeScene(\n                            instance = selectedInstance,',
+    "BL home screen entry"
+)
+replace(
+    dashboard,
+    '                            onOpenAbout = { showAboutDialog = true },',
+    '                            onOpenAbout = { showAboutDialog = true },\n                            onOpenHelp = { showBlGuide = true },',
+    "BL help action"
+)
+replace(
+    dashboard,
+    '        if (showAboutDialog) {',
+    '        if (showBlGuide) {\n            BLGuideDialog(onDismiss = { showBlGuide = false })\n        }\n\n        if (showAboutDialog) {',
+    "BL help dialog"
+)
+
+# Add a BL-branded animated startup and first-run guide around the real launcher dashboard.
+main_activity = APP / "src/main/java/com/israadev/nuxlauncher/MainActivity.kt"
+replace(
+    main_activity,
+    'import com.israadev.nuxlauncher.ui.screens.DashboardScreen',
+    'import com.israadev.nuxlauncher.ui.screens.DashboardScreen\nimport com.israadev.nuxlauncher.ui.screens.BLLaunchExperience',
+    "BL launch experience import"
+)
+replace(
+    main_activity,
+    '                                    DashboardScreen()',
+    '                                    BLLaunchExperience { DashboardScreen() }',
+    "BL startup experience"
+)
+replace(
+    main_activity,
+    'mutableStateOf(!com.israadev.nuxlauncher.ui.components.ChristmasWelcomeState.pending(SettingsManager.settings.value))',
+    'mutableStateOf(true)',
+    "disable unrelated seasonal welcome"
+)
+replace(
+    main_activity,
+    '                            com.israadev.nuxlauncher.ui.components.ChristmasWelcome(\n                                enabled = introDone && migrationIdle,\n                                onFinished = { welcomeDone = true }\n                            )\n',
+    '',
+    "remove seasonal welcome"
+)
+
 print("BL-Client branding applied.")

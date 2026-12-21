@@ -1,0 +1,733 @@
+import * as skinview3d from "skinview3d";
+import "./styles.css";
+
+const api = window.bounty;
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+const state = {
+  settings: {},
+  instances: [],
+  versions: [],
+  latest: "",
+  selectedInstanceId: "",
+  tasks: [],
+  projectType: "mod",
+  versionFilter: "release",
+  projects: [],
+  skin: "",
+  currentPage: "home",
+};
+
+let skinViewers = [];
+let audioContext = null;
+let searchTimer = null;
+
+const pageTitles = {
+  home: "Главная",
+  instances: "Мои сборки",
+  versions: "Версии игры",
+  catalog: "Каталог",
+  skins: "Скины",
+  downloads: "Загрузки",
+  settings: "Настройки",
+  licenses: "О программе",
+};
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+
+function formatNumber(value) {
+  const num = Number(value || 0);
+  if (num >= 1000000) return (num / 1000000).toFixed(1).replace(".", ",") + " млн";
+  if (num >= 1000) return Math.round(num / 1000) + " тыс.";
+  return String(num);
+}
+
+function showToast(message, type = "normal") {
+  const container = $("#toast-container");
+  const toast = document.createElement("div");
+  toast.className = "toast " + type;
+  toast.innerHTML = '<span class="toast-mark">' + (type === "error" ? "!" : "✓") + '</span><span>' + escapeHtml(message) + "</span>";
+  container.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add("visible"));
+  setTimeout(() => {
+    toast.classList.remove("visible");
+    setTimeout(() => toast.remove(), 220);
+  }, 3400);
+}
+
+function playClick() {
+  if (state.settings.soundsEnabled === false) return;
+  try {
+    audioContext ||= new AudioContext();
+    if (audioContext.state === "suspended") audioContext.resume();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(640, audioContext.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(390, audioContext.currentTime + 0.045);
+    gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.035, audioContext.currentTime + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.06);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.065);
+  } catch {
+    // Sound is optional; the interface remains usable if audio is unavailable.
+  }
+}
+
+function navigate(page) {
+  if (!pageTitles[page]) return;
+  state.currentPage = page;
+  $$(".page").forEach((item) => item.classList.toggle("active", item.id === "page-" + page));
+  $$(".nav-item[data-page]").forEach((item) => item.classList.toggle("active", item.dataset.page === page));
+  $("#breadcrumb-current").textContent = pageTitles[page];
+  if (page === "instances") renderInstances();
+  if (page === "versions") renderVersions();
+  if (page === "downloads") renderDownloads();
+  if (page === "catalog" && state.projects.length === 0) searchCatalog();
+  if (page === "skins") resizeSkinViewers();
+}
+
+function selectedInstance() {
+  return state.instances.find((instance) => instance.id === state.selectedInstanceId) || state.instances[0] || null;
+}
+
+function isInstalled(instance) {
+  return !!(instance && instance.installedVersion);
+}
+
+function renderHome() {
+  const instance = selectedInstance();
+  const settings = state.settings;
+  $("#sidebar-nickname").textContent = settings.nickname || "Player";
+  $("#skin-name").textContent = settings.nickname || "Player";
+  $("#home-latest-version").textContent = state.latest || "—";
+  $("#home-ram-value").textContent = Math.round((settings.ramMb || 4096) / 1024) + " ГБ";
+  $("#home-ram-bar").style.width = Math.min(100, ((settings.ramMb || 4096) / 16384) * 100) + "%";
+  $("#home-downloads-value").textContent = String(state.tasks.filter((task) => task.status === "running" || task.status === "cancelling").length);
+  $("#hero-instance-name").textContent = instance ? instance.name : "Создай свою первую сборку";
+  $("#hero-instance-description").textContent = instance
+    ? "Minecraft " + (instance.mcVersion || "—") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + " · отдельная игровая папка"
+    : "Выбери версию Minecraft, настрой загрузчик и запускай игру.";
+  $("#hero-version-tag").textContent = instance ? "MINECRAFT " + (instance.mcVersion || "—") : "ВЕРСИЯ НЕ ВЫБРАНА";
+  $("#hero-loader-tag").textContent = instance?.loader === "fabric" ? "FABRIC" : "VANILLA";
+  $("#play-btn-label").textContent = instance ? (isInstalled(instance) ? "ЗАПУСТИТЬ ИГРУ" : "УСТАНОВИТЬ ИГРУ") : "СОЗДАТЬ СБОРКУ";
+  $("#hero-bottom-status").textContent = instance
+    ? (isInstalled(instance) ? "СБОРКА ГОТОВА К ЗАПУСКУ" : "СБОРКА ОЖИДАЕТ УСТАНОВКИ")
+    : "ЛАУНЧЕР ГОТОВ К НАСТРОЙКЕ";
+  $("#home-profile-mode").textContent = "OFFLINE";
+  renderHomeInstanceStrip();
+  renderInstanceContext();
+}
+
+function renderHomeInstanceStrip() {
+  const container = $("#home-instance-list");
+  const recent = state.instances.slice(-3).reverse();
+  if (!recent.length) {
+    container.innerHTML = '<div class="empty-inline">Пока нет сборок. Создай профиль, чтобы начать.</div>';
+    return;
+  }
+  container.innerHTML = recent.map((instance) => (
+    '<button class="instance-mini ' + (instance.id === state.selectedInstanceId ? "selected" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' +
+      '<span class="mini-instance-icon">' + (instance.loader === "fabric" ? "F" : "B") + '</span>' +
+      '<span class="mini-instance-copy"><strong>' + escapeHtml(instance.name) + '</strong><small>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + '</small></span>' +
+      '<span class="mini-instance-arrow">↗</span></button>'
+  )).join("");
+}
+
+function renderInstanceContext() {
+  const instance = selectedInstance();
+  const context = $("#catalog-context");
+  if (!context) return;
+  if (!instance) {
+    context.innerHTML = '<span class="context-marker"></span> Сначала создай сборку — каталог покажет совместимые дополнения.';
+  } else {
+    context.innerHTML = '<span class="context-marker"></span> Выбрана сборка <strong>' + escapeHtml(instance.name) + '</strong> · Minecraft ' + escapeHtml(instance.mcVersion || "—") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla");
+  }
+}
+
+function renderInstances() {
+  const query = ($("#instance-search")?.value || "").trim().toLowerCase();
+  const visible = state.instances.filter((instance) => instance.name.toLowerCase().includes(query));
+  $("#instance-total").textContent = visible.length + " СБОРОК";
+  const container = $("#instance-grid");
+  if (!visible.length) {
+    container.innerHTML = '<div class="empty-state wide-empty"><div class="empty-state-icon">▦</div><strong>' +
+      (query ? "НИЧЕГО НЕ НАЙДЕНО" : "СБОРКИ ПОКА НЕ СОЗДАНЫ") +
+      '</strong><span>' + (query ? "Попробуй изменить запрос." : "Создай отдельный игровой профиль для своей версии Minecraft.") +
+      '</span><button class="primary-button" id="empty-create-btn">СОЗДАТЬ СБОРКУ <span>＋</span></button></div>';
+    $("#empty-create-btn")?.addEventListener("click", openCreateModal);
+    return;
+  }
+  container.innerHTML = visible.map((instance) => {
+    const active = instance.id === state.selectedInstanceId;
+    const installed = isInstalled(instance);
+    return '<article class="instance-card ' + (active ? "active-instance" : "") + '">' +
+      '<div class="instance-card-top"><span class="instance-card-tag">' + (instance.loader === "fabric" ? "FABRIC" : "VANILLA") + '</span><button class="more-button" data-instance-menu="' + escapeHtml(instance.id) + '" title="Действия">···</button></div>' +
+      '<div class="instance-card-art"><div class="instance-orbit"></div><div class="instance-card-emblem"><img src="/bounty.ico" alt=""></div><span class="instance-card-code">B / ' + escapeHtml(instance.mcVersion || "—") + '</span></div>' +
+      '<div class="instance-card-info"><h3>' + escapeHtml(instance.name) + '</h3><span>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (installed ? "Установлена" : "Не установлена") + '</span></div>' +
+      '<div class="instance-card-actions"><button class="instance-select-button ' + (active ? "chosen" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' + (active ? "ВЫБРАНА" : "ВЫБРАТЬ") + '</button>' +
+      '<button class="instance-play-button" data-instance-action="' + escapeHtml(instance.id) + '">' + (installed ? "▶" : "↓") + '</button></div></article>';
+  }).join("");
+}
+
+function renderVersions() {
+  const query = ($("#version-search")?.value || "").trim().toLowerCase();
+  const visible = state.versions.filter((version) => {
+    const matchesQuery = version.id.toLowerCase().includes(query);
+    const matchesFilter = state.versionFilter === "all" || version.type === state.versionFilter;
+    return matchesQuery && matchesFilter;
+  }).slice(0, 100);
+  const container = $("#version-list");
+  if (!visible.length) {
+    container.innerHTML = '<div class="empty-inline">Нет версий, подходящих под этот поиск.</div>';
+    return;
+  }
+  container.innerHTML = visible.map((version) => {
+    const isLatest = version.id === state.latest;
+    const date = version.releaseTime ? new Date(version.releaseTime).toLocaleDateString("ru-RU") : "—";
+    return '<div class="version-row"><div class="version-type-dot ' + (version.type === "release" ? "release" : "snapshot") + '"></div>' +
+      '<div class="version-name"><strong>' + escapeHtml(version.id) + '</strong><span>' +
+      (version.type === "release" ? "Официальный релиз" : version.type === "snapshot" ? "Тестовая версия" : "Архивная версия") + '</span></div>' +
+      '<div class="version-date">' + escapeHtml(date) + '</div>' +
+      (isLatest ? '<span class="latest-pill">АКТУАЛЬНАЯ</span>' : "") +
+      '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">УСТАНОВИТЬ <span>↓</span></button></div>';
+  }).join("");
+}
+
+function renderCatalog(results = state.projects) {
+  const container = $("#catalog-grid");
+  if (!results.length) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⌕</div><strong>НИЧЕГО НЕ НАЙДЕНО</strong><span>Измени запрос или выбери другую категорию.</span></div>';
+    return;
+  }
+  container.innerHTML = results.map((project) => {
+    const icon = project.icon
+      ? '<img class="project-icon" src="' + escapeHtml(project.icon) + '" alt="" loading="lazy">'
+      : '<div class="project-icon project-icon-empty">' + escapeHtml(project.title.slice(0, 1).toUpperCase()) + '</div>';
+    return '<article class="project-card"><div class="project-card-head">' + icon +
+      '<div class="project-title-copy"><strong>' + escapeHtml(project.title) + '</strong><span>' + escapeHtml(project.author || "Автор неизвестен") + '</span></div></div>' +
+      '<p>' + escapeHtml(project.description || "Нет описания.") + '</p>' +
+      '<div class="project-card-meta"><span>↓ ' + formatNumber(project.downloads) + '</span><span>' + escapeHtml((project.categories || []).slice(0, 2).join(" · ")) + '</span></div>' +
+      '<button class="project-install-button" data-install-project="' + escapeHtml(project.id) + '" data-project-type="' + escapeHtml(project.projectType || state.projectType) + '">' +
+      (state.projectType === "modpack" ? "СКАЧАТЬ СБОРКУ" : "УСТАНОВИТЬ") + ' <span>→</span></button></article>';
+  }).join("");
+}
+
+function renderDownloads() {
+  const active = state.tasks.filter((task) => task.status === "running" || task.status === "cancelling");
+  $("#downloads-active").textContent = String(active.length);
+  $("#downloads-completed").textContent = String(state.tasks.filter((task) => task.status === "completed").length);
+  $("#downloads-failed").textContent = String(state.tasks.filter((task) => task.status === "failed").length);
+  $("#active-download-count").textContent = String(active.length);
+  $("#home-downloads-value").textContent = String(active.length);
+  const container = $("#downloads-list");
+  if (!state.tasks.length) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">↓</div><strong>ПОКА НЕТ ЗАГРУЗОК</strong><span>Когда начнётся установка, процесс появится здесь.</span></div>';
+    return;
+  }
+  container.innerHTML = [...state.tasks].sort((a, b) => b.createdAt - a.createdAt).map((task) => {
+    const status = task.status === "completed" ? "ЗАВЕРШЕНО" : task.status === "failed" ? "ОШИБКА" :
+      task.status === "cancelled" ? "ОТМЕНЕНО" : task.status === "cancelling" ? "ОТМЕНА" : "В ПРОЦЕССЕ";
+    const cancel = (task.status === "running" || task.status === "cancelling")
+      ? '<button class="cancel-download" data-cancel-task="' + escapeHtml(task.id) + '">ОТМЕНИТЬ</button>'
+      : "";
+    return '<div class="download-row"><div class="download-icon">' + (task.status === "completed" ? "✓" : task.status === "failed" ? "!" : "↓") + '</div>' +
+      '<div class="download-main"><div class="download-title-row"><strong>' + escapeHtml(task.title) + '</strong><span class="download-status ' + escapeHtml(task.status) + '">' + status + '</span></div>' +
+      '<span class="download-detail">' + escapeHtml(task.detail || "") + '</span><div class="download-progress"><span style="width:' + Math.max(0, Math.min(100, Number(task.progress || 0))) + '%"></span></div></div>' +
+      '<div class="download-percent">' + Math.round(task.progress || 0) + '%</div>' + cancel + '</div>';
+  }).join("");
+}
+
+function setTask(task) {
+  const index = state.tasks.findIndex((item) => item.id === task.id);
+  if (index >= 0) state.tasks[index] = { ...state.tasks[index], ...task };
+  else state.tasks.unshift(task);
+  state.tasks = state.tasks.slice(0, 14);
+  renderDownloads();
+  if (task.status === "completed" && task.result?.instanceId) {
+    state.selectedInstanceId = task.result.instanceId;
+    api.selectInstance(task.result.instanceId).catch(() => undefined);
+    refreshBootstrap(false);
+    showToast("Сборка добавлена в список профилей.");
+  } else if (task.status === "completed" && task.result?.filename) {
+    showToast("Файл " + task.result.filename + " загружен.");
+  } else if (task.status === "failed") {
+    showToast(task.detail || "Не удалось выполнить операцию.", "error");
+  } else if (task.status === "completed" && task.title === "Запуск Minecraft") {
+    showToast("Minecraft запущен.");
+  }
+}
+
+async function startInstall(instance, version = instance?.mcVersion, loader = instance?.loader || "vanilla") {
+  if (!instance) {
+    openCreateModal();
+    return;
+  }
+  try {
+    const result = await api.installInstance({
+      instanceId: instance.id,
+      minecraftVersion: version,
+      loader,
+      loaderVersion: instance.loaderVersion || "latest",
+    });
+    navigate("downloads");
+    showToast("Установка добавлена в очередь.");
+    return result;
+  } catch (error) {
+    showToast(error.message || "Не удалось начать установку.", "error");
+  }
+}
+
+async function playOrInstall() {
+  const instance = selectedInstance();
+  if (!instance) return openCreateModal();
+  if (!isInstalled(instance)) return startInstall(instance);
+  try {
+    const result = await api.launchInstance(instance.id);
+    navigate("downloads");
+    showToast("Запускаем игру.");
+    return result;
+  } catch (error) {
+    showToast(error.message || "Не удалось запустить Minecraft.", "error");
+  }
+}
+
+function fillVersionSelect(select, selectedValue = state.latest) {
+  select.innerHTML = state.versions
+    .filter((version) => version.type === "release")
+    .slice(0, 100)
+    .map((version) => '<option value="' + escapeHtml(version.id) + '" ' + (version.id === selectedValue ? "selected" : "") + '>' + escapeHtml(version.id) + '</option>')
+    .join("");
+}
+
+function openCreateModal() {
+  fillVersionSelect($("#new-instance-version"), state.latest);
+  $("#new-instance-name").value = "";
+  $("#new-instance-loader").value = "vanilla";
+  $("#instance-modal").hidden = false;
+  setTimeout(() => $("#new-instance-name").focus(), 50);
+}
+
+function closeCreateModal() {
+  $("#instance-modal").hidden = true;
+}
+
+async function confirmCreateInstance() {
+  const name = $("#new-instance-name").value.trim();
+  const mcVersion = $("#new-instance-version").value || state.latest;
+  const loader = $("#new-instance-loader").value;
+  if (!name) {
+    showToast("Введи название сборки.", "error");
+    $("#new-instance-name").focus();
+    return;
+  }
+  try {
+    const instance = await api.createInstance({ name, mcVersion, loader, loaderVersion: "latest" });
+    state.instances.push(instance);
+    state.selectedInstanceId = instance.id;
+    state.settings.selectedInstanceId = instance.id;
+    closeCreateModal();
+    await refreshBootstrap(false);
+    navigate("home");
+    showToast("Сборка создана. Теперь установи игру.");
+  } catch (error) {
+    showToast(error.message || "Не удалось создать сборку.", "error");
+  }
+}
+
+async function selectInstance(instanceId) {
+  state.selectedInstanceId = instanceId;
+  state.settings.selectedInstanceId = instanceId;
+  await api.selectInstance(instanceId);
+  renderHome();
+  renderInstances();
+  renderInstanceContext();
+}
+
+async function searchCatalog() {
+  const query = $("#catalog-search").value.trim();
+  const instance = selectedInstance();
+  const container = $("#catalog-grid");
+  container.innerHTML = '<div class="empty-state loading-state"><div class="loader-spinner"></div><strong>ИЩЕМ ДОПОЛНЕНИЯ</strong><span>Получаем результаты каталога.</span></div>';
+  try {
+    state.projects = await api.searchProjects({
+      query,
+      projectType: state.projectType,
+      instanceId: instance?.id || "",
+    });
+    renderCatalog();
+  } catch (error) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">!</div><strong>КАТАЛОГ НЕДОСТУПЕН</strong><span>' + escapeHtml(error.message || "Проверь подключение к интернету.") + '</span></div>';
+  }
+}
+
+async function installProject(projectId, projectType) {
+  const instance = selectedInstance();
+  if (!instance) {
+    showToast("Сначала создай или выбери сборку.", "error");
+    navigate("instances");
+    return;
+  }
+  if (!isInstalled(instance) && projectType !== "modpack") {
+    showToast("Сначала установи Minecraft в выбранную сборку.", "error");
+    return;
+  }
+  try {
+    const result = await api.installProject({
+      projectId,
+      projectType,
+      instanceId: instance.id,
+    });
+    navigate("downloads");
+    showToast(projectType === "modpack" ? "Загрузка архива сборки начата." : "Загрузка дополнения начата.");
+    return result;
+  } catch (error) {
+    showToast(error.message || "Не удалось начать загрузку.", "error");
+  }
+}
+
+function updateSettingsFields() {
+  const settings = state.settings;
+  $("#settings-nickname").value = settings.nickname || "Player";
+  $("#ram-slider").value = String(settings.ramMb || 4096);
+  $("#java-path-input").value = settings.javaPath || "";
+  $("#instances-path-label").textContent = settings.instancesRoot || "";
+  $("#snow-toggle").checked = settings.snowEnabled !== false;
+  $("#motion-toggle").checked = settings.motionEnabled !== false;
+  $("#sound-toggle").checked = settings.soundsEnabled !== false;
+  updateRamLabel();
+  document.body.classList.toggle("no-motion", settings.motionEnabled === false);
+  toggleSnow(settings.snowEnabled !== false);
+}
+
+function updateRamLabel() {
+  const value = Number($("#ram-slider").value || 4096);
+  $("#ram-value-label").textContent = (value / 1024).toFixed(value % 1024 === 0 ? 0 : 1).replace(".", ",") + " ГБ";
+}
+
+async function saveSettings() {
+  const nickname = $("#settings-nickname").value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(nickname)) {
+    showToast("Ник должен содержать 3–16 латинских букв, цифр или _.", "error");
+    return;
+  }
+  const next = {
+    nickname,
+    ramMb: Number($("#ram-slider").value),
+    javaPath: $("#java-path-input").value.trim(),
+    snowEnabled: $("#snow-toggle").checked,
+    motionEnabled: $("#motion-toggle").checked,
+    soundsEnabled: $("#sound-toggle").checked,
+  };
+  try {
+    state.settings = await api.saveSettings(next);
+    updateSettingsFields();
+    renderHome();
+    $("#settings-feedback").textContent = "НАСТРОЙКИ СОХРАНЕНЫ";
+    showToast("Настройки сохранены.");
+  } catch (error) {
+    showToast(error.message || "Не удалось сохранить настройки.", "error");
+  }
+}
+
+async function chooseSkin() {
+  try {
+    const dataUrl = await api.chooseSkin();
+    if (!dataUrl) return;
+    state.skin = dataUrl;
+    loadSkinIntoViewers(dataUrl);
+    $("#skin-file-label").textContent = "Скин загружен";
+    $("#skin-empty-large").hidden = true;
+    $("#skin-empty").hidden = true;
+    showToast("Скин загружен в 3D-просмотр.");
+  } catch (error) {
+    showToast(error.message || "Не удалось открыть скин.", "error");
+  }
+}
+
+function initSkinViewers() {
+  const canvases = [$("#skin-canvas"), $("#skin-canvas-large")].filter(Boolean);
+  skinViewers = canvases.map((canvas) => {
+    try {
+      const viewer = new skinview3d.SkinViewer({
+        canvas,
+        width: Math.max(220, canvas.clientWidth || 280),
+        height: Math.max(250, canvas.clientHeight || 360),
+      });
+      viewer.autoRotate = true;
+      viewer.zoom = 0.78;
+      return viewer;
+    } catch (error) {
+      console.warn("Skin preview could not be initialized:", error);
+      return null;
+    }
+  }).filter(Boolean);
+  if (state.skin) loadSkinIntoViewers(state.skin);
+  resizeSkinViewers();
+}
+
+function loadSkinIntoViewers(dataUrl) {
+  skinViewers.forEach((viewer) => {
+    viewer.loadSkin(dataUrl).catch((error) => {
+      console.warn("Skin could not be loaded:", error);
+      showToast("Не удалось прочитать PNG. Проверь размер скина.", "error");
+    });
+  });
+}
+
+function resizeSkinViewers() {
+  [$("#skin-canvas"), $("#skin-canvas-large")].forEach((canvas, index) => {
+    const viewer = skinViewers[index];
+    if (!viewer || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      viewer.width = Math.max(220, Math.round(rect.width));
+      viewer.height = Math.max(260, Math.round(rect.height));
+    }
+  });
+}
+
+function toggleSnow(enabled) {
+  const canvas = $("#snow-canvas");
+  if (canvas) canvas.classList.toggle("snow-hidden", !enabled);
+}
+
+function startSnow() {
+  const canvas = $("#snow-canvas");
+  const context = canvas.getContext("2d");
+  let width = 0;
+  let height = 0;
+  let flakes = [];
+  function resize() {
+    width = canvas.width = window.innerWidth * devicePixelRatio;
+    height = canvas.height = window.innerHeight * devicePixelRatio;
+    canvas.style.width = window.innerWidth + "px";
+    canvas.style.height = window.innerHeight + "px";
+    flakes = Array.from({ length: 68 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      r: (1 + Math.random() * 2.2) * devicePixelRatio,
+      speed: (0.25 + Math.random() * 0.7) * devicePixelRatio,
+      drift: (-0.25 + Math.random() * 0.5) * devicePixelRatio,
+      alpha: 0.15 + Math.random() * 0.48,
+    }));
+  }
+  function frame() {
+    context.clearRect(0, 0, width, height);
+    if (!canvas.classList.contains("snow-hidden") && !document.hidden) {
+      for (const flake of flakes) {
+        flake.y += flake.speed;
+        flake.x += flake.drift;
+        if (flake.y > height + 10) {
+          flake.y = -10;
+          flake.x = Math.random() * width;
+        }
+        if (flake.x < -10) flake.x = width + 10;
+        if (flake.x > width + 10) flake.x = -10;
+        context.beginPath();
+        context.fillStyle = "rgba(255,255,255," + flake.alpha + ")";
+        context.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  requestAnimationFrame(frame);
+}
+
+async function refreshBootstrap(showMessage = true) {
+  try {
+    const data = await api.bootstrap();
+    state.settings = data.settings || {};
+    state.instances = data.instances || [];
+    state.versions = data.versions || [];
+    state.latest = data.latest || "";
+    state.selectedInstanceId = state.settings.selectedInstanceId || state.instances[0]?.id || "";
+    if (!state.instances.some((instance) => instance.id === state.selectedInstanceId)) {
+      state.selectedInstanceId = state.instances[0]?.id || "";
+    }
+    state.skin = data.skin || "";
+    updateSettingsFields();
+    renderHome();
+    renderInstances();
+    renderVersions();
+    renderInstanceContext();
+    if (state.skin) {
+      $("#skin-empty").hidden = true;
+      $("#skin-empty-large").hidden = true;
+      $("#skin-file-label").textContent = "Скин загружен";
+    }
+    $("#connection-status").textContent = "СИСТЕМА ГОТОВА";
+    $("#connection-status").parentElement.classList.add("connected");
+    if (showMessage) showToast("Данные лаунчера обновлены.");
+  } catch (error) {
+    $("#connection-status").textContent = "НЕТ СОЕДИНЕНИЯ";
+    showToast(error.message || "Не удалось загрузить данные.", "error");
+  }
+}
+
+function attachEvents() {
+  document.addEventListener("click", (event) => {
+    const nav = event.target.closest("[data-page]");
+    if (nav) navigate(nav.dataset.page);
+  });
+
+  document.addEventListener("click", (event) => {
+    const select = event.target.closest("[data-select-instance]");
+    if (select) selectInstance(select.dataset.selectInstance);
+
+    const instanceAction = event.target.closest("[data-instance-action]");
+    if (instanceAction) {
+      const instance = state.instances.find((item) => item.id === instanceAction.dataset.instanceAction);
+      if (instance) instanceActionForCard(instance);
+    }
+
+    const versionButton = event.target.closest("[data-install-version]");
+    if (versionButton) {
+      const instance = selectedInstance();
+      if (!instance) {
+        showToast("Сначала создай сборку.", "error");
+        navigate("instances");
+      } else {
+        startInstall(instance, versionButton.dataset.installVersion, instance.loader || "vanilla");
+      }
+    }
+
+    const projectButton = event.target.closest("[data-install-project]");
+    if (projectButton) installProject(projectButton.dataset.installProject, projectButton.dataset.projectType);
+
+    const cancelButton = event.target.closest("[data-cancel-task]");
+    if (cancelButton) api.cancelTask(cancelButton.dataset.cancelTask).then(() => showToast("Отменяем загрузку…"));
+
+    const menuButton = event.target.closest("[data-instance-menu]");
+    if (menuButton) instanceContextMenu(menuButton.dataset.instanceMenu);
+  });
+
+  $("#play-btn").addEventListener("click", playOrInstall);
+  $("#manage-instances-btn").addEventListener("click", () => navigate("instances"));
+  $("#create-instance-btn").addEventListener("click", openCreateModal);
+  $("#modal-close").addEventListener("click", closeCreateModal);
+  $("#instance-modal").addEventListener("click", (event) => {
+    if (event.target.id === "instance-modal") closeCreateModal();
+  });
+  $("#create-instance-confirm").addEventListener("click", confirmCreateInstance);
+  $("#instance-search").addEventListener("input", renderInstances);
+  $("#version-search").addEventListener("input", renderVersions);
+  $("#version-filter").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-filter]");
+    if (!button) return;
+    state.versionFilter = button.dataset.filter;
+    $$("#version-filter button").forEach((item) => item.classList.toggle("selected", item === button));
+    renderVersions();
+  });
+  $("#catalog-search-btn").addEventListener("click", searchCatalog);
+  $("#catalog-search").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") searchCatalog();
+  });
+  $("#catalog-type-tabs").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-type]");
+    if (!button) return;
+    state.projectType = button.dataset.type;
+    $$("#catalog-type-tabs button").forEach((item) => item.classList.toggle("selected", item === button));
+    searchCatalog();
+  });
+
+  $("#skin-upload-btn").addEventListener("click", chooseSkin);
+  $("#skin-upload-secondary").addEventListener("click", chooseSkin);
+  $("#skin-edit-home").addEventListener("click", chooseSkin);
+  $("#edit-profile-btn").addEventListener("click", () => navigate("settings"));
+  $("#ram-slider").addEventListener("input", updateRamLabel);
+  $("#save-settings-btn").addEventListener("click", saveSettings);
+  $("#open-instances-folder").addEventListener("click", () => api.openInstancesFolder().then((error) => {
+    if (error) showToast(error, "error");
+  }));
+  $("#refresh-btn").addEventListener("click", () => refreshBootstrap(true));
+  $("#show-licenses-btn").addEventListener("click", async () => {
+    const output = $("#license-output");
+    output.textContent = await api.showLicenses();
+    output.hidden = !output.hidden;
+  });
+  $("#minimize-btn").addEventListener("click", () => api.minimize());
+  $("#maximize-btn").addEventListener("click", () => api.toggleMaximize());
+  $("#close-btn").addEventListener("click", () => api.close());
+
+  $("#snow-toggle").addEventListener("change", (event) => {
+    state.settings.snowEnabled = event.target.checked;
+    toggleSnow(event.target.checked);
+  });
+  $("#motion-toggle").addEventListener("change", (event) => {
+    state.settings.motionEnabled = event.target.checked;
+    document.body.classList.toggle("no-motion", !event.target.checked);
+  });
+  $("#sound-toggle").addEventListener("change", (event) => {
+    state.settings.soundsEnabled = event.target.checked;
+  });
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("button")) playClick();
+  });
+}
+
+async function instanceActionForCard(instance) {
+  if (!isInstalled(instance)) {
+    await startInstall(instance);
+    return;
+  }
+  await selectInstance(instance.id);
+  await playOrInstall();
+}
+
+function instanceContextMenu(instanceId) {
+  const instance = state.instances.find((item) => item.id === instanceId);
+  if (!instance) return;
+  const action = window.prompt(
+    "Сборка: " + instance.name + "\nВведи: rename — переименовать; delete — удалить;",
+    "rename",
+  );
+  if (action === "rename") {
+    const name = window.prompt("Новое название сборки:", instance.name);
+    if (!name) return;
+    api.renameInstance({ instanceId, name }).then(async () => {
+      await refreshBootstrap(false);
+      showToast("Название сборки обновлено.");
+    }).catch((error) => showToast(error.message, "error"));
+  }
+  if (action === "delete") {
+    if (!window.confirm("Удалить сборку и её локальные игровые файлы?")) return;
+    api.deleteInstance(instanceId).then(async () => {
+      await refreshBootstrap(false);
+      showToast("Сборка удалена.");
+    }).catch((error) => showToast(error.message, "error"));
+  }
+}
+
+function initSplash() {
+  const splash = $("#splash");
+  setTimeout(() => splash.classList.add("hide"), 1150);
+  setTimeout(() => splash.remove(), 1650);
+}
+
+function initApp() {
+  attachEvents();
+  api.onTaskUpdate(setTask);
+  startSnow();
+  initSkinViewers();
+  initSplash();
+  refreshBootstrap(false);
+  if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(() => resizeSkinViewers());
+    observer.observe(document.querySelector(".main-content"));
+  }
+}
+
+document.addEventListener("DOMContentLoaded", initApp);

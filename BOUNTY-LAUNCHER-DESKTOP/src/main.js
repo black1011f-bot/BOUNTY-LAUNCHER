@@ -1119,6 +1119,13 @@ function hideGameOverlay() {
   if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.hide();
 }
 
+function destroyGameOverlay() {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  const current = overlayWindow;
+  overlayWindow = null;
+  current.destroy();
+}
+
 function ensureGameOverlay() {
   if (overlayWindow && !overlayWindow.isDestroyed()) return overlayWindow;
   overlayWindow = new BrowserWindow({

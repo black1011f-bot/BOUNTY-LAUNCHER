@@ -269,7 +269,7 @@ function getJavaMajor(javaPath) {
       timeout: 5000,
     });
     const output = String(result.stderr || "") + "\n" + String(result.stdout || "");
-    const match = output.match(/version\\s+"(?:1\\.)?(\\d+)/i);
+    const match = output.match(/version\s+"(?:1\.)?(\d+)/i);
     return match ? Number(match[1]) : 0;
   } catch {
     return 0;

@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-launcher-v2-windows-3-0-1
+  group: bounty-launcher-v2-windows-3-1-0
   cancel-in-progress: true
 
 jobs:
@@ -89,15 +89,15 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v3.0.1
-          name: BOUNTY LAUNCHER v3.0.1
+          tag_name: bounty-launcher-v3.1.0
+          name: BOUNTY LAUNCHER v3.1.0
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false
           generate_release_notes: false
           body: |
-            BOUNTY LAUNCHER v3.0.1 — дополнительно исправлена загрузка Java runtime: общая сетевая сессия с ограничением подключений, тайм-аут 60 секунд, повторы с возобновлением частичного файла и проверкой SHA-1. Та же защита используется для Fabric и загрузки файлов модпаков. Добавлен отдельный тест манифеста и исполняемого файла Java 25.
+            BOUNTY LAUNCHER v3.1.0 — дополнительно исправлена загрузка Java runtime: общая сетевая сессия с ограничением подключений, тайм-аут 60 секунд, повторы с возобновлением частичного файла и проверкой SHA-1. Та же защита используется для Fabric и загрузки файлов модпаков. Добавлен отдельный тест манифеста и исполняемого файла Java 25.
 
-            Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
+            Полный официальный Minecraft Version Manifest v2: release, snapshot, old_beta и old_alpha. Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe
           fail_on_unmatched_files: true

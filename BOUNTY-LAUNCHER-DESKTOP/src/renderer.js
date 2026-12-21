@@ -29,6 +29,7 @@ const state = {
 let skinViewers = [];
 let audioContext = null;
 let searchTimer = null;
+let tourSpeechPending = false;
 
 const pageTitles = {
   home: "Главная",
@@ -94,25 +95,103 @@ function playClick() {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(640, audioContext.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(390, audioContext.currentTime + 0.045);
+    oscillator.frequency.setValueAtTime(620, audioContext.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(440, audioContext.currentTime + 0.055);
     gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.035, audioContext.currentTime + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.024, audioContext.currentTime + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.075);
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
     oscillator.start();
-    oscillator.stop(audioContext.currentTime + 0.065);
+    oscillator.stop(audioContext.currentTime + 0.08);
   } catch {
     // Sound is optional; the interface remains usable if audio is unavailable.
   }
 }
 
+function stopTourSpeech() {
+  tourSpeechPending = false;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+function speakTourStep() {
+  const status = $("#tour-speech-status");
+  if (state.settings.voiceHintsEnabled === false) {
+    tourSpeechPending = false;
+    if (status) status.textContent = "Озвучивание отключено в настройках.";
+    return;
+  }
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+    if (status) status.textContent = "Голосовое озвучивание недоступно на этом компьютере.";
+    return;
+  }
+  const step = tourSteps[state.tourIndex];
+  if (!step) return;
+  const speech = window.speechSynthesis;
+  speech.cancel();
+  const utterance = new SpeechSynthesisUtterance(step.title + ". " + step.text);
+  utterance.lang = "ru-RU";
+  utterance.rate = 0.96;
+  utterance.pitch = 1;
+  utterance.volume = 1;
+  const voices = speech.getVoices();
+  const russianVoice = voices.find((voice) => /^ru([_-]|$)/i.test(voice.lang));
+  if (russianVoice) utterance.voice = russianVoice;
+  if (status) status.textContent = russianVoice
+    ? "Русский голос Windows · озвучивание…"
+    : "Озвучивание голосом Windows…";
+  utterance.onstart = () => {
+    tourSpeechPending = false;
+    if (status) status.textContent = "Сейчас звучит голосовая подсказка.";
+  };
+  utterance.onend = () => {
+    if (status) status.textContent = "Подсказка озвучена.";
+  };
+  utterance.onerror = (event) => {
+    if (event.error === "canceled" || event.error === "interrupted") return;
+    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      tourSpeechPending = true;
+      if (status) status.textContent = "Нажми в окне приложения, чтобы разрешить озвучивание.";
+    } else if (status) {
+      status.textContent = "Голос Windows недоступен. Проверь установленные речевые голоса.";
+    }
+  };
+  try {
+    speech.speak(utterance);
+    if (status && !russianVoice) status.textContent = "Используется голос Windows по умолчанию. Для русского произношения нужен русский голос.";
+  } catch {
+    tourSpeechPending = true;
+    if (status) status.textContent = "Нажми в окне приложения, чтобы запустить озвучивание.";
+  }
+}
+
+function announceTourStep() {
+  const card = $("#tour-card");
+  if (card && state.settings.motionEnabled !== false) {
+    card.classList.remove("step-enter");
+    void card.offsetWidth;
+    card.classList.add("step-enter");
+  }
+  playClick();
+  speakTourStep();
+}
+
 function navigate(page) {
   if (!pageTitles[page]) return;
+  const previous = state.currentPage;
   state.currentPage = page;
-  $$(".page").forEach((item) => item.classList.toggle("active", item.id === "page-" + page));
-  $$(".nav-item[data-page]").forEach((item) => item.classList.toggle("active", item.dataset.page === page));
+  const nextPage = $("#page-" + page);
+  $(".page").forEach((item) => {
+    const active = item === nextPage;
+    item.classList.toggle("active", active);
+    if (active && previous !== page && state.settings.motionEnabled !== false) {
+      item.classList.remove("page-entering");
+      void item.offsetWidth;
+      item.classList.add("page-entering");
+      window.setTimeout(() => item.classList.remove("page-entering"), 320);
+    } else if (active) item.classList.remove("page-entering");
+  });
+  $(".nav-item[data-page]").forEach((item) => item.classList.toggle("active", item.dataset.page === page));
   $("#breadcrumb-current").textContent = pageTitles[page];
   if (page === "instances") renderInstances();
   if (page === "versions") renderVersions();
@@ -162,9 +241,7 @@ function renderHomeInstanceStrip() {
   }
   container.innerHTML = recent.map((instance) => (
     '<button class="instance-mini ' + (instance.id === state.selectedInstanceId ? "selected" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' +
-      '<span class="mini-instance-icon">' + (instance.loader === "fabric" ? "F" : "B") + '</span>' +
-      '<span class="mini-instance-copy"><strong>' + escapeHtml(instance.name) + '</strong><small>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + '</small></span>' +
-      '<span class="mini-instance-arrow">↗</span></button>'
+      '<span class="mini-instance-copy"><strong>' + escapeHtml(instance.name) + '</strong><small>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + '</small></span></button>'
   )).join("");
 }
 
@@ -189,9 +266,9 @@ function renderInstances() {
   const container = $("#instance-grid");
   if (!visible.length) {
     container.innerHTML = '<div class="empty-state wide-empty"><strong>' +
-      (query ? "НИЧЕГО НЕ НАЙДЕНО" : "СБОРОК ПОКА НЕТ") +
+      (query ? "Ничего не найдено" : "СБОРОК ПОКА НЕТ") +
       '</strong><span>' + (query ? "Измени поисковый запрос." : "Создай профиль, чтобы хранить несколько версий Minecraft отдельно.") +
-      '</span><button class="primary-button" id="empty-create-btn">СОЗДАТЬ СБОРКУ</button></div>';
+      '</span><button class="primary-button" id="empty-create-btn">Создать сборку</button></div>';
     $("#empty-create-btn")?.addEventListener("click", openCreateModal);
     return;
   }
@@ -211,9 +288,9 @@ function renderInstances() {
       '<span class="instance-card-edition">MINECRAFT JAVA</span><span class="instance-card-code">' + escapeHtml(instance.mcVersion || "—") + '</span></div>' +
       '<div class="instance-card-info"><div class="instance-card-title"><h3>' + escapeHtml(instance.name) + '</h3><span class="instance-card-tag">' + (instance.loader === "fabric" ? "FABRIC" : "VANILLA") + '</span></div>' +
       '<span>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (installed ? "Установлена" : "Не установлена") + '</span></div>' +
-      '<div class="instance-card-actions"><button class="instance-select-button ' + (active ? "chosen" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' + (active ? "ВЫБРАНА" : "ВЫБРАТЬ") + '</button>' +
-      '<button class="instance-play-button" data-instance-action="' + escapeHtml(instance.id) + '">' + (installed ? "ЗАПУСТИТЬ" : "УСТАНОВИТЬ") + '</button>' +
-      '<button class="instance-delete-button" data-delete-instance="' + escapeHtml(instance.id) + '">УДАЛИТЬ</button></div></article>';
+      '<div class="instance-card-actions"><button class="instance-select-button ' + (active ? "chosen" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' + (active ? "Выбрана" : "Выбрать") + '</button>' +
+      '<button class="instance-play-button" data-instance-action="' + escapeHtml(instance.id) + '">' + (installed ? "Запустить" : "Установить") + '</button>' +
+      '<button class="instance-delete-button" data-delete-instance="' + escapeHtml(instance.id) + '">Удалить</button></div></article>';
   }).join("");
   container.querySelectorAll("img.instance-game-art").forEach((img) => {
     img.addEventListener("error", () => img.closest(".instance-card-art")?.classList.add("image-unavailable"), { once: true });
@@ -250,15 +327,15 @@ function renderVersions() {
       '<div class="version-date">' + escapeHtml(date) + '</div>' +
       (isLatest ? '<span class="latest-pill">АКТУАЛЬНАЯ</span>' : recommended ? '<span class="latest-pill">ДЛЯ ВАШЕГО ПК</span>' : "") +
       '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">' +
-      (state.instances.some((item) => item.mcVersion === version.id && (item.loader || "vanilla") === state.versionLoader && isInstalled(item)) ? "ВЫБРАТЬ" : "УСТАНОВИТЬ") +
-      ' <span>↓</span></button></div>';
+      (state.instances.some((item) => item.mcVersion === version.id && (item.loader || "vanilla") === state.versionLoader && isInstalled(item)) ? "Выбрать" : "Установить") +
+      '</button></div>';
   }).join("");
 }
 
 function renderCatalog(results = state.projects) {
   const container = $("#catalog-grid");
   if (!results.length) {
-    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⌕</div><strong>НИЧЕГО НЕ НАЙДЕНО</strong><span>Измени запрос или выбери другую категорию.</span></div>';
+    container.innerHTML = '<div class="empty-state"><strong>Ничего не найдено</strong><span>Измени запрос или выбери другую категорию.</span></div>';
     return;
   }
   container.innerHTML = results.map((project) => {
@@ -268,9 +345,9 @@ function renderCatalog(results = state.projects) {
     return '<article class="project-card"><div class="project-card-head">' + icon +
       '<div class="project-title-copy"><strong>' + escapeHtml(project.title) + '</strong><span>' + escapeHtml(project.author || "Автор неизвестен") + '</span></div></div>' +
       '<p>' + escapeHtml(project.description || "Нет описания.") + '</p>' +
-      '<div class="project-card-meta"><span>↓ ' + formatNumber(project.downloads) + '</span><span>' + escapeHtml((project.categories || []).slice(0, 2).join(" · ")) + '</span></div>' +
+      '<div class="project-card-meta"><span>' + formatNumber(project.downloads) + ' загрузок</span><span>' + escapeHtml((project.categories || []).slice(0, 2).join(" · ")) + '</span></div>' +
       '<button class="project-install-button" data-install-project="' + escapeHtml(project.id) + '" data-project-type="' + escapeHtml(project.projectType || state.projectType) + '">' +
-      (state.projectType === "modpack" ? "СКАЧАТЬ СБОРКУ" : "УСТАНОВИТЬ") + ' <span>→</span></button></article>';
+      (state.projectType === "modpack" ? "Скачать сборку" : "Установить") + '</button></article>';
   }).join("");
   container.querySelectorAll("img.project-icon").forEach((img) => {
     img.addEventListener("error", () => {
@@ -302,10 +379,10 @@ function renderDownloads() {
       task.status === "cancelling" ? "Остановка" : "Загрузка";
     const activeTask = task.status === "running" || task.status === "cancelling";
     const cancel = activeTask
-      ? '<button class="cancel-download" data-cancel-task="' + escapeHtml(task.id) + '" ' + (task.status === "cancelling" ? "disabled" : "") + '>ОСТАНОВИТЬ</button>'
+      ? '<button class="cancel-download" data-cancel-task="' + escapeHtml(task.id) + '" ' + (task.status === "cancelling" ? "disabled" : "") + '>Остановить</button>'
       : "";
     const resume = task.canResume && (task.status === "cancelled" || task.status === "failed")
-      ? '<button class="resume-download" data-resume-task="' + escapeHtml(task.id) + '">ПРОДОЛЖИТЬ</button>'
+      ? '<button class="resume-download" data-resume-task="' + escapeHtml(task.id) + '">Продолжить</button>'
       : "";
     const total = Math.max(0, Number(task.totalBytes) || 0);
     const downloaded = Math.max(0, Number(task.downloadedBytes) || 0);
@@ -573,6 +650,7 @@ function updateSettingsFields() {
   $("#snow-toggle").checked = settings.snowEnabled !== false;
   $("#motion-toggle").checked = settings.motionEnabled !== false;
   $("#sound-toggle").checked = settings.soundsEnabled !== false;
+  $("#voice-hints-toggle").checked = settings.voiceHintsEnabled !== false;
   $("#game-resolution").value = settings.gameResolution || "auto";
   $("#graphics-preset").value = settings.graphicsPreset || "low";
   updateRamLabel();
@@ -601,6 +679,7 @@ async function saveSettings() {
     snowEnabled: $("#snow-toggle").checked,
     motionEnabled: $("#motion-toggle").checked,
     soundsEnabled: $("#sound-toggle").checked,
+    voiceHintsEnabled: $("#voice-hints-toggle").checked,
     gameResolution: $("#game-resolution").value,
     graphicsPreset: $("#graphics-preset").value,
   };
@@ -997,6 +1076,7 @@ function attachEvents() {
   $("#tour-back-btn").addEventListener("click", () => moveTour(-1));
   $("#tour-skip-btn").addEventListener("click", closeTour);
   $("#tour-close-btn").addEventListener("click", closeTour);
+  $("#tour-repeat-btn").addEventListener("click", speakTourStep);
   $("#show-licenses-btn").addEventListener("click", async () => {
     const output = $("#license-output");
     output.textContent = await api.showLicenses();
@@ -1017,6 +1097,11 @@ function attachEvents() {
   $("#sound-toggle").addEventListener("change", (event) => {
     state.settings.soundsEnabled = event.target.checked;
   });
+  $("#voice-hints-toggle").addEventListener("change", (event) => {
+    state.settings.voiceHintsEnabled = event.target.checked;
+    if (!event.target.checked) stopTourSpeech();
+    else if (!$("#tour-overlay").hidden) speakTourStep();
+  });
 
   document.addEventListener("click", (event) => {
     if (event.target.closest("button")) playClick();
@@ -1024,6 +1109,9 @@ function attachEvents() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !$("#tour-overlay").hidden) closeTour();
   });
+  document.addEventListener("pointerdown", () => {
+    if (tourSpeechPending && !$("#tour-overlay").hidden) speakTourStep();
+  }, { once: true });
 }
 
 async function instanceActionForCard(instance) {
@@ -1089,7 +1177,7 @@ function positionTour() {
   const below = rect.bottom + 16 + cardHeight <= window.innerHeight - 16;
   const suggestedTop = below ? rect.bottom + 16 : rect.top - cardHeight - 16;
   card.style.top = Math.max(16, Math.min(window.innerHeight - cardHeight - 16, suggestedTop)) + "px";
-  $("#tour-step-number").textContent = "ШАГ " + (state.tourIndex + 1) + " ИЗ " + tourSteps.length;
+  $("#tour-step-number").textContent = "Шаг " + (state.tourIndex + 1) + " из " + tourSteps.length;
   $("#tour-title").textContent = step.title;
   $("#tour-copy").textContent = step.text;
   $("#tour-back-btn").hidden = state.tourIndex === 0;
@@ -1103,6 +1191,8 @@ function startTour(index = 0, fromHelp = false) {
   const target = $(tourSteps[state.tourIndex].target);
   target?.scrollIntoView?.({ block: "center", behavior: "auto" });
   requestAnimationFrame(() => requestAnimationFrame(positionTour));
+  window.setTimeout(positionTour, 260);
+  announceTourStep();
   window.addEventListener("resize", positionTour);
 }
 
@@ -1115,9 +1205,12 @@ function moveTour(direction) {
   const target = $(tourSteps[next].target);
   target?.scrollIntoView?.({ block: "center", behavior: "auto" });
   requestAnimationFrame(() => requestAnimationFrame(positionTour));
+  window.setTimeout(positionTour, 260);
+  announceTourStep();
 }
 
 function closeTour() {
+  stopTourSpeech();
   $("#tour-overlay").hidden = true;
   window.removeEventListener("resize", positionTour);
   state.settings = { ...state.settings, onboardingCompleted: true };
@@ -1147,6 +1240,7 @@ function initApp() {
   initSkinViewers();
   initSplash();
   refreshBootstrap(false).then((data) => {
+    $(".app-frame")?.classList.add("ready");
     if (state.skin) {
       loadSkinIntoEditor(state.skin).catch((error) => showToast(error.message, "error"));
       loadSkinIntoViewers(state.skin);

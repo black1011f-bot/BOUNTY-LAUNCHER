@@ -1,6 +1,6 @@
-# BOUNTY MENU
+# BOUNTY MENU — bundled BOUNTY LAUNCHER component
 
-Client-side Fabric mod for **Minecraft Java 1.21.11**.
+This in-game component is built and packaged automatically as part of **BOUNTY LAUNCHER** for Minecraft Java 1.21.11 + Fabric. Users do not download or place its JAR manually.
 
 ## Included in version 1.0.0
 
@@ -20,15 +20,6 @@ This is a small client-side utility menu, not a combat cheat. It does not aim, a
 - Fabric API **0.141.7+1.21.11** or newer
 - Java 21
 
-## Install
-
-1. Start the Minecraft 1.21.11 Fabric profile once.
-2. Put the generated `bounty-menu-1.0.0.jar` into that profile's `mods` folder.
-3. Put the matching Fabric API jar in the same `mods` folder.
-4. Launch the Fabric profile.
-
-For Prism Launcher, open the 1.21.11 instance folder and place both jars in its `mods` directory.
-
 ## Build
 
-Run `gradle build` from this directory with JDK 21 and Gradle 9.2.1. The distributable mod jar is written to `build/libs/`.
+Run `gradle build` from this directory with JDK 21 and Gradle 9.2.1. The build workflow packages the runtime together with the BOUNTY LAUNCHER Windows installer and portable ZIP.

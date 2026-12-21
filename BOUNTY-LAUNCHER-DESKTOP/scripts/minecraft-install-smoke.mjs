@@ -10,7 +10,7 @@ const installerApi = {
   ...installerModule,
 };
 const { getVersionList, installTask, installDependenciesTask } = installerApi;
-const requestedVersions = ["1.8.9", "1.12.2", "1.16.5", "1.20.1"];
+const requestedVersions = ["a1.2.6", "b1.7.3", "1.8.9", "1.12.2", "1.16.5", "1.20.1"];
 const signal = AbortSignal.timeout(25 * 60 * 1000);
 const dispatcher = new Agent({
   connections: 4,

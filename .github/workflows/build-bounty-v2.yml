@@ -1,4 +1,4 @@
-name: Build BOUNTY LAUNCHER v2 (Windows)
+name: Build BOUNTY LAUNCHER v3.1 (Windows)
 
 on:
   push:

@@ -1601,6 +1601,7 @@ async function getBootstrap() {
       maxRamMb: getMaxRamMb(),
     },
     hardware: await getHardwareProfile(),
+    catalogSources: { curseForgeConfigured: Boolean(await getCurseForgeApiKey()) },
   };
 }
 
@@ -1688,6 +1689,7 @@ ipcMain.handle("settings:save", async (_event, value) => {
   if (value?.overlayHotkey !== undefined || value?.nickname !== undefined) await syncBountyOverlayConfigs(settings);
   return settings;
 });
+ipcMain.handle("settings:curseforge-key", async (_event, value) => saveCurseForgeApiKey(value));
 ipcMain.handle("settings:open-folder", async () => {
   const settings = await getSettings();
   await fs.mkdir(settings.instancesRoot, { recursive: true });
@@ -1755,7 +1757,14 @@ ipcMain.handle("task:launch-instance", async (_event, instanceId) => {
   return { taskId };
 });
 ipcMain.handle("task:install-project", async (_event, args) => {
-  const operation = (signal, id) => installModrinthProject(args.projectId, args.projectType || "mod", args.instanceId, signal, id);
+  const operation = (signal, id) => installCatalogProject(
+    args.projectId,
+    args.projectType || "mod",
+    args.instanceId,
+    args.source || "modrinth",
+    signal,
+    id,
+  );
   const taskId = createBackgroundTask("Установка файла", operation, true);
   return { taskId };
 });
@@ -1788,6 +1797,10 @@ ipcMain.handle("license:show", async () => {
 });
 ipcMain.handle("app:open-release", async () => {
   await shell.openExternal("https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases");
+  return true;
+});
+ipcMain.handle("app:open-curseforge-console", async () => {
+  await shell.openExternal("https://console.curseforge.com/");
   return true;
 });
 ipcMain.handle("window:minimize", () => mainWindow?.minimize());

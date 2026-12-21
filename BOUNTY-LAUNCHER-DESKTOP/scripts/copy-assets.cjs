@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..", "..");
-const iconSource = path.join(root, "BountyLauncher", "Resources", "BOUNTY-LAUNCHER.ico");
+const iconSource = path.join(__dirname, "..", "build", "BOUNTY-LAUNCHER.ico");
 const publicDir = path.join(__dirname, "..", "public");
 const licenseSource = path.join(__dirname, "..", "licenses");
 const licenseTarget = path.join(publicDir, "licenses");

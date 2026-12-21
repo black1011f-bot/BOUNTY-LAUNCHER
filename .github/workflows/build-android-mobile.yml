@@ -1,4 +1,4 @@
-name: Build BOUNTY LAUNCHER MOBILE APK
+name: Build BL-Launcher Android APK
 on:
   workflow_dispatch:
   push:
@@ -42,8 +42,8 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BOUNTY-LAUNCHER-BEDROCK
-          path: dist/BOUNTY-LAUNCHER-BEDROCK.apk
+          name: BL-Launcher-Android-1.0
+          path: dist/BL-Launcher-Android-1.0.apk
           if-no-files-found: error
           compression-level: 0
       - name: Ensure downloads release exists
@@ -51,9 +51,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view bl-launcher-v1.0 >/dev/null 2>&1; then
-            gh release create windows-latest --title "BL-Launcher 1.0 downloads" --notes "Automated downloads for BOUNTY LAUNCHER."
+            gh release create bl-launcher-v1.0 --title "BL-Launcher 1.0" --notes "BL-Launcher Android APK download."
           fi
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload windows-latest dist/BOUNTY-LAUNCHER-BEDROCK.apk --clobber
+        run: gh release upload bl-launcher-v1.0 dist/BL-Launcher-Android-1.0.apk --clobber

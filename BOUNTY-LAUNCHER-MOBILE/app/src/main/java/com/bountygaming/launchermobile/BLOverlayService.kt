@@ -39,9 +39,11 @@ class BLOverlayService : Service() {
     private fun bg(color: Int, radius: Float) = GradientDrawable().apply {
         setColor(color); cornerRadius = radius
     }
-    private fun overlayType() = if (Build.VERSION.SDK_INT >= 26)
-        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-    else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+    @Suppress("DEPRECATION")
+    private fun overlayType(): Int {
+        return if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        else WindowManager.LayoutParams.TYPE_PHONE
+    }
 
     private fun baseParams(width: Int, height: Int) = WindowManager.LayoutParams(
         width, height, overlayType(),
@@ -90,6 +92,7 @@ class BLOverlayService : Service() {
             text = "BL  /  OVERLAY"
             textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
         }
+        title.setOnTouchListener(dragListener { })
         top.addView(title, LinearLayout.LayoutParams(0, dp(36), 1f))
         val close = TextView(this).apply {
             text = "×"; textSize = 25f; gravity = Gravity.CENTER
@@ -97,7 +100,6 @@ class BLOverlayService : Service() {
             setOnClickListener { collapse() }
         }
         top.addView(close, LinearLayout.LayoutParams(dp(38), dp(36)))
-        top.setOnTouchListener(dragListener { })
         panel.addView(top)
         val line = View(this).apply { setBackgroundColor(Color.rgb(55, 55, 55)) }
         panel.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))

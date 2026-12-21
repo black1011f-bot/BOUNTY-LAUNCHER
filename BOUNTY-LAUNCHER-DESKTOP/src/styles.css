@@ -532,6 +532,8 @@ html,body{background:#090a0c;color:#f4f4f2}
 .skin-home-avatar{display:grid;place-items:center;min-height:180px;background:radial-gradient(circle at center,#252a32,#101216 72%)}
 .skin-home-avatar img{width:112px;height:112px;image-rendering:pixelated;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
 .skin-home-avatar .skin-empty{display:none!important}
+.hero-card{background:linear-gradient(90deg,rgba(8,10,13,.96),rgba(8,10,13,.76) 58%,rgba(8,10,13,.38)),url("https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-US-Bundle-Screenshot-2.png?v=1737055163597") center/cover!important}
+.hero-copy h2,.hero-copy p,.hero-kicker,.hero-badge,.hero-edition{color:#fff}
 .versions-game-banner{position:relative;min-height:145px;margin:0 0 16px;padding:22px 24px;display:flex;align-items:flex-end;overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:linear-gradient(90deg,rgba(5,7,10,.94),rgba(5,7,10,.52) 58%,rgba(5,7,10,.28)),linear-gradient(0deg,rgba(0,0,0,.35),transparent),url("https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-US-Bundle-Screenshot-2.png?v=1737055163597") center 48%/cover}
 .versions-game-banner>div{display:flex;flex-direction:column;gap:6px;max-width:620px}
 .versions-game-banner span{font-size:9px;font-weight:800;letter-spacing:.16em;color:#d4d7dc}

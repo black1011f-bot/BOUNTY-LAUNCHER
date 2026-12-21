@@ -1,5 +1,6 @@
 import { Agent, fetch as undiciFetch } from "undici";
 import { ModrinthV2Client } from "@xmcl/modrinth";
+import { getNetworkRetryDelay, isRetryableNetworkError } from "../src/network-retry.js";
 
 const dispatcher = new Agent({
   connections: 3,
@@ -12,7 +13,23 @@ const signal = AbortSignal.timeout(90000);
 async function catalogFetch(input, init = {}) {
   const headers = new Headers(init.headers || {});
   headers.set("user-agent", "BOUNTY-LAUNCHER-CI/3.1.3 (catalog smoke test)");
-  return undiciFetch(input, { ...init, headers, dispatcher, signal });
+  let lastError;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      const response = await undiciFetch(input, { ...init, headers, dispatcher, signal });
+      if (![408, 425, 429, 500, 502, 503, 504].includes(response.status)) return response;
+      const error = new Error("Temporary HTTP " + response.status);
+      error.status = response.status;
+      lastError = error;
+      await response.body?.cancel();
+    } catch (error) {
+      if (signal.aborted) throw error;
+      lastError = error;
+      if (!isRetryableNetworkError(error)) throw error;
+    }
+    if (attempt < 4) await new Promise(resolve => setTimeout(resolve, getNetworkRetryDelay(attempt)));
+  }
+  throw lastError || new Error("Modrinth request failed after retries.");
 }
 
 try {
@@ -24,18 +41,15 @@ try {
     index: "relevance",
     limit: 10,
   });
-  const project = (search.hits || []).find(item => item.project_id === "P7dR8mSH") ||
-    (search.hits || []).find(item => /fabric.?api/i.test(item.slug || item.title || ""));
+  const project = (search.hits || []).find(item => item.project_id === "P7dR8mSH");
   if (!project?.project_id) throw new Error("Modrinth search returned no Fabric API project.");
 
-  console.log("[catalog] Resolving Fabric files for Minecraft 1.20.4...");
+  console.log("[catalog] Resolving compatible Fabric files for Minecraft 1.20.4...");
   const versions = await client.getProjectVersions(project.project_id, {
     loaders: ["fabric"],
     gameVersions: ["1.20.4"],
   }, signal);
-  const file = (versions || [])
-    .flatMap(version => version.files || [])
-    .find(item => item?.url && item?.filename);
+  const file = (versions || []).flatMap(version => version.files || []).find(item => item?.url && item?.filename);
   if (!file) throw new Error("Modrinth returned no Fabric API file for Minecraft 1.20.4.");
 
   console.log("[catalog] Checking the file CDN with a one-byte range request...");

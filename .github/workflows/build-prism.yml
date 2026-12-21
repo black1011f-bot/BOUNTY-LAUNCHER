@@ -99,7 +99,8 @@ jobs:
             -D Launcher_MSA_CLIENT_ID="$BOUNTY_MSA_CLIENT_ID" \
             -D Launcher_CURSEFORGE_API_KEY="$BOUNTY_CURSEFORGE_API_KEY" \
             -D Launcher_BUILD_PLATFORM="$BUILD_PLATFORM" \
-            -D Launcher_UPDATER_GITHUB_REPO=""
+            -D Launcher_UPDATER_GITHUB_REPO="https://github.com/black1011f-bot/BOUNTY-LAUNCHER" \
+            -D Launcher_BUILD_ARTIFACT="windows-qt6"
 
       - name: Build
         run: cmake --build --preset "$CMAKE_PRESET" --config "$BUILD_TYPE"
@@ -127,12 +128,12 @@ jobs:
           if (-not (Test-Path $installer)) {
             throw "Expected installer was not produced: $installer"
           }
-          Move-Item $installer 'BOUNTY-LAUNCHER-Setup.exe' -Force
+          Move-Item $installer 'BOUNTY-LAUNCHER-Windows-Qt6-Setup.exe' -Force
           if (-not (Test-Path 'install-portable')) {
             throw 'Portable install directory was not produced.'
           }
-          Compress-Archive -Path 'install-portable\*' -DestinationPath 'BOUNTY-LAUNCHER-Portable.zip' -Force
-          if ((Get-Item 'BOUNTY-LAUNCHER-Setup.exe').Length -lt 1000000) {
+          Compress-Archive -Path 'install-portable\*' -DestinationPath 'BOUNTY-LAUNCHER-Windows-Qt6-Portable.zip' -Force
+          if ((Get-Item 'BOUNTY-LAUNCHER-Windows-Qt6-Setup.exe').Length -lt 1000000) {
             throw 'Installer is unexpectedly small.'
           }
 
@@ -144,8 +145,8 @@ jobs:
         with:
           name: BOUNTY-LAUNCHER-Prism-Windows-x64
           path: |
-            BOUNTY-LAUNCHER-Setup.exe
-            BOUNTY-LAUNCHER-Portable.zip
+            BOUNTY-LAUNCHER-Windows-Qt6-Setup.exe
+            BOUNTY-LAUNCHER-Windows-Qt6-Portable.zip
             BOUNTY-LAUNCHER-Prism-source.zip
           if-no-files-found: error
           compression-level: 0
@@ -159,8 +160,8 @@ jobs:
           prerelease: true
           overwrite_files: true
           files: |
-            BOUNTY-LAUNCHER-Setup.exe
-            BOUNTY-LAUNCHER-Portable.zip
+            BOUNTY-LAUNCHER-Windows-Qt6-Setup.exe
+            BOUNTY-LAUNCHER-Windows-Qt6-Portable.zip
             BOUNTY-LAUNCHER-Prism-source.zip
           body: |
             BOUNTY LAUNCHER is an independent GPL-3.0 derivative based on Prism Launcher.

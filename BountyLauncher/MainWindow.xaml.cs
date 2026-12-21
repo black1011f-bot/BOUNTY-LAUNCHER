@@ -1,12 +1,20 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
 using Microsoft.Win32;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
+using CmlLib.Core.Auth.Microsoft;
 using CmlLib.Core.ProcessBuilder;
 
 namespace BountyLauncher;
@@ -14,20 +22,82 @@ namespace BountyLauncher;
 public partial class MainWindow : Window
 {
     private MinecraftLauncher? _launcher;
+    private JELoginHandler? _loginHandler;
+    private MSession? _microsoftSession;
     private bool _busy;
-    private readonly string _gameDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
-    private string ModsFolder => Path.Combine(_gameDir, "mods");
-    private string PacksFolder => Path.Combine(_gameDir, "resourcepacks");
-    private string ConfigFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BL-Launcher");
-    private string ServersFile => Path.Combine(ConfigFolder, "servers.json");
-    private string HudFile => Path.Combine(ConfigFolder, "hud.json");
+
+    private readonly string _gameDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
+    private string ConfigFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BOUNTY-LAUNCHER");
+    private string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
+    private string SkinFile => Path.Combine(ConfigFolder, "skin.png");
+    private string? _savedVersion;
+
+    private sealed class LauncherSettings
+    {
+        public string Nickname { get; set; } = "Player";
+        public string? Version { get; set; }
+        public string Ram { get; set; } = "4096 MB";
+        public int AccountMode { get; set; }
+    }
 
     public MainWindow()
     {
         InitializeComponent();
         Directory.CreateDirectory(ConfigFolder);
-        HudScaleSlider.ValueChanged += (_, _) => HudScaleText.Text = $"{HudScaleSlider.Value:0}%";
-        Loaded += async (_, _) => { LoadServers(); LoadHud(); RefreshModLists(); await InitializeLauncherAsync(); };
+        _loginHandler = JELoginHandlerBuilder.BuildDefault();
+        LoadSettings();
+        BuildSkinPreview(null);
+        Loaded += async (_, _) => await InitializeLauncherAsync();
+    }
+
+    private void LoadSettings()
+    {
+        try
+        {
+            if (!File.Exists(SettingsFile)) return;
+            var settings = JsonSerializer.Deserialize<LauncherSettings>(File.ReadAllText(SettingsFile));
+            if (settings is null) return;
+
+            NickBox.Text = settings.Nickname;
+            _savedVersion = settings.Version;
+            AccountModeBox.SelectedIndex = 0;
+            for (var i = 0; i < RamBox.Items.Count; i++)
+            {
+                if (RamBox.Items[i] is ComboBoxItem item &&
+                    string.Equals(item.Content?.ToString(), settings.Ram, StringComparison.Ordinal))
+                {
+                    RamBox.SelectedIndex = i;
+                    break;
+                }
+            }
+        }
+        catch
+        {
+            StatusText.Text = "Не удалось прочитать настройки. Используем значения по умолчанию.";
+        }
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            Directory.CreateDirectory(ConfigFolder);
+            var settings = new LauncherSettings
+            {
+                Nickname = NickBox.Text.Trim(),
+                Version = VersionBox.SelectedItem?.ToString(),
+                Ram = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB",
+                AccountMode = AccountModeBox.SelectedIndex
+            };
+            File.WriteAllText(SettingsFile,
+                JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Не удалось сохранить настройки: " + ex.Message;
+        }
     }
 
     private async Task InitializeLauncherAsync()
@@ -35,20 +105,45 @@ public partial class MainWindow : Window
         RefreshButton.IsEnabled = false;
         try
         {
-            StatusText.Text = "Получаем каталог версий Minecraft...";
-            _launcher ??= new MinecraftLauncher();
+            StatusText.Text = "Получаем официальный каталог версий Minecraft...";
+            _launcher ??= new MinecraftLauncher(new MinecraftPath(_gameDir));
             var versions = await _launcher.GetAllVersionsAsync();
+
             VersionBox.Items.Clear();
             foreach (var version in versions.OrderByDescending(v => v.ReleaseTime))
                 VersionBox.Items.Add(version.Name);
-            var latest = versions.Where(v => string.Equals(v.Type?.ToString(), "release", StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(v => v.ReleaseTime).FirstOrDefault();
-            if (latest != null) VersionBox.SelectedItem = latest.Name;
-            else if (VersionBox.Items.Count > 0) VersionBox.SelectedIndex = 0;
+
+            if (!string.IsNullOrWhiteSpace(_savedVersion) &&
+                VersionBox.Items.Contains(_savedVersion))
+            {
+                VersionBox.SelectedItem = _savedVersion;
+            }
+            else
+            {
+                var latest = versions
+                    .Where(v => string.Equals(v.Type?.ToString(), "release",
+                        StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(v => v.ReleaseTime)
+                    .FirstOrDefault();
+
+                if (latest is not null) VersionBox.SelectedItem = latest.Name;
+                else if (VersionBox.Items.Count > 0) VersionBox.SelectedIndex = 0;
+            }
+
             StatusText.Text = $"Каталог загружен. Доступно версий: {VersionBox.Items.Count}.";
+            SaveSettings();
+            if (File.Exists(SkinFile)) LoadSkinPreview(SkinFile);
         }
-        catch (Exception ex) { StatusText.Text = "Не удалось получить версии. Проверь интернет. " + ex.Message; }
-        finally { RefreshButton.IsEnabled = true; }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Не удалось загрузить версии. Проверь подключение к интернету.";
+            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER — ошибка каталога",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            RefreshButton.IsEnabled = true;
+        }
     }
 
     private async void RefreshVersionsButton_Click(object sender, RoutedEventArgs e)
@@ -56,138 +151,348 @@ public partial class MainWindow : Window
         if (!_busy) await InitializeLauncherAsync();
     }
 
+    private void AccountModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (NickBox is null || AccountModeBox is null) return;
+        var microsoftMode = AccountModeBox.SelectedIndex == 1;
+        NickBox.IsEnabled = !microsoftMode || _microsoftSession is null;
+
+        if (_microsoftSession is not null)
+        {
+            NickBox.Text = _microsoftSession.Username;
+            NickBox.IsEnabled = false;
+            AuthButton.Content = "СМЕНИТЬ АККАУНТ";
+            AccountStatusText.Text = "Microsoft: " + _microsoftSession.Username;
+        }
+        else if (microsoftMode)
+        {
+            AuthButton.Content = "ВОЙТИ MICROSOFT";
+            AccountStatusText.Text = "Требуется вход в Microsoft.";
+        }
+        else
+        {
+            AuthButton.Content = "ВОЙТИ MICROSOFT";
+            AccountStatusText.Text = "Режим: офлайн-профиль";
+        }
+    }
+
+    private async void AuthButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        AuthButton.IsEnabled = false;
+        try
+        {
+            StatusText.Text = "Открываем безопасный вход Microsoft...";
+            _loginHandler ??= JELoginHandlerBuilder.BuildDefault();
+            _microsoftSession = await _loginHandler.AuthenticateInteractively();
+
+            AccountModeBox.SelectedIndex = 1;
+            NickBox.Text = _microsoftSession.Username;
+            NickBox.IsEnabled = false;
+            AccountStatusText.Text = "Microsoft: " + _microsoftSession.Username;
+            AuthButton.Content = "СМЕНИТЬ АККАУНТ";
+            StatusText.Text = "Аккаунт Microsoft подключён.";
+            SaveSettings();
+
+            await TryLoadOfficialSkinAsync(_microsoftSession.UUID);
+        }
+        catch (Exception ex)
+        {
+            _microsoftSession = null;
+            AccountModeBox.SelectedIndex = 0;
+            NickBox.IsEnabled = true;
+            AccountStatusText.Text = "Режим: офлайн-профиль";
+            StatusText.Text = "Не удалось войти через Microsoft.";
+            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER — вход Microsoft",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            AuthButton.IsEnabled = true;
+        }
+    }
+
+    private async Task TryLoadOfficialSkinAsync(string uuid)
+    {
+        try
+        {
+            var cleanUuid = uuid.Replace("-", "");
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+            var profileJson = await http.GetStringAsync(
+                $"https://sessionserver.mojang.com/session/minecraft/profile/{cleanUuid}");
+
+            using var profile = JsonDocument.Parse(profileJson);
+            var encoded = profile.RootElement.GetProperty("properties")
+                .EnumerateArray()
+                .First(p => p.GetProperty("name").GetString() == "textures")
+                .GetProperty("value").GetString();
+
+            if (string.IsNullOrWhiteSpace(encoded)) return;
+            var textureJson = Encoding.UTF8.GetString(Convert.FromBase64String(encoded));
+            using var textureDoc = JsonDocument.Parse(textureJson);
+            var skinUrl = textureDoc.RootElement.GetProperty("textures")
+                .GetProperty("SKIN").GetProperty("url").GetString();
+
+            if (string.IsNullOrWhiteSpace(skinUrl)) return;
+            var bytes = await http.GetByteArrayAsync(skinUrl);
+            await File.WriteAllBytesAsync(SkinFile, bytes);
+            LoadSkinPreview(SkinFile);
+        }
+        catch
+        {
+            // Official skin lookup is optional; the launcher remains usable if the profile has no skin.
+        }
+    }
+
     private async void LaunchButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        var nick = NickBox.Text.Trim();
-        var version = VersionBox.SelectedItem?.ToString();
-        if (nick.Length is < 3 or > 16 || !nick.All(c => char.IsLetterOrDigit(c) || c == '_'))
-        { MessageBox.Show("Ник: 3–16 символов, латинские буквы, цифры или _.", "BL-Launcher"); return; }
-        if (string.IsNullOrWhiteSpace(version) || _launcher is null)
-        { MessageBox.Show("Сначала загрузи список версий.", "BL-Launcher"); return; }
 
-        _busy = true; LaunchButton.IsEnabled = false; RefreshButton.IsEnabled = false; DownloadProgress.Value = 0;
+        var version = VersionBox.SelectedItem?.ToString();
+        if (string.IsNullOrWhiteSpace(version) || _launcher is null)
+        {
+            MessageBox.Show("Сначала загрузи список версий Minecraft.", "BOUNTY LAUNCHER");
+            return;
+        }
+
+        MSession session;
+        if (AccountModeBox.SelectedIndex == 1)
+        {
+            if (_microsoftSession is null)
+            {
+                MessageBox.Show("Сначала войди через Microsoft. Нужен аккаунт с Minecraft: Java Edition.",
+                    "BOUNTY LAUNCHER");
+                return;
+            }
+            session = _microsoftSession;
+        }
+        else
+        {
+            var nick = NickBox.Text.Trim();
+            if (!Regex.IsMatch(nick, "^[A-Za-z0-9_]{3,16}$"))
+            {
+                MessageBox.Show("Офлайн-ник должен содержать 3–16 латинских букв, цифр или символов _.",
+                    "BOUNTY LAUNCHER");
+                return;
+            }
+            session = MSession.CreateOfflineSession(nick);
+        }
+
+        _busy = true;
+        LaunchButton.IsEnabled = false;
+        RefreshButton.IsEnabled = false;
+        AuthButton.IsEnabled = false;
+        DownloadProgress.Value = 0;
+
         try
         {
-            StatusText.Text = $"Установка Minecraft {version}...";
+            SaveSettings();
+            StatusText.Text = $"Проверяем и устанавливаем Minecraft {version}...";
             _launcher.FileProgressChanged += Launcher_FileProgressChanged;
             await _launcher.InstallAsync(version);
-            var ramText = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "2048 MB";
+
+            var ramText = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             var ram = int.Parse(ramText.Split(' ')[0]);
-            var options = new MLaunchOption { Session = MSession.CreateOfflineSession(nick), MaximumRamMb = ram };
-            StatusText.Text = "Запускаем игру...";
+            var options = new MLaunchOption
+            {
+                Session = session,
+                MaximumRamMb = ram
+            };
+
+            StatusText.Text = "Подготавливаем запуск Minecraft...";
             var process = await _launcher.BuildProcessAsync(version, options);
             process.Start();
-            StatusText.Text = $"Minecraft {version} запущен.";
+
+            DownloadProgress.Value = 100;
+            StatusText.Text = $"Minecraft {version} запущен. Можно свернуть лаунчер.";
         }
-        catch (Exception ex) { StatusText.Text = "Ошибка запуска."; MessageBox.Show(ex.ToString(), "BL-Launcher"); }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Не удалось запустить Minecraft.";
+            MessageBox.Show(ex.ToString(), "BOUNTY LAUNCHER — ошибка запуска",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
         finally
         {
-            if (_launcher != null) _launcher.FileProgressChanged -= Launcher_FileProgressChanged;
-            LaunchButton.IsEnabled = true; RefreshButton.IsEnabled = true; _busy = false;
+            if (_launcher is not null)
+                _launcher.FileProgressChanged -= Launcher_FileProgressChanged;
+
+            LaunchButton.IsEnabled = true;
+            RefreshButton.IsEnabled = true;
+            AuthButton.IsEnabled = true;
+            _busy = false;
         }
     }
 
-    private void Launcher_FileProgressChanged(object? sender, CmlLib.Core.Installers.InstallerProgressChangedEventArgs e)
+    private void Launcher_FileProgressChanged(object? sender,
+        CmlLib.Core.Installers.InstallerProgressChangedEventArgs e)
     {
-        Dispatcher.Invoke(() => { StatusText.Text = $"{e.Name} ({e.ProgressedTasks}/{e.TotalTasks})"; DownloadProgress.Value = e.TotalTasks > 0 ? e.ProgressedTasks * 100.0 / e.TotalTasks : 0; });
+        Dispatcher.Invoke(() =>
+        {
+            StatusText.Text = $"{e.Name} ({e.ProgressedTasks}/{e.TotalTasks})";
+            DownloadProgress.Value = e.TotalTasks > 0
+                ? e.ProgressedTasks * 100.0 / e.TotalTasks
+                : 0;
+        });
     }
 
-    private void ImportModButton_Click(object sender, RoutedEventArgs e)
+    private void SkinButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Title = "Импорт Java-модов", Filter = "Моды (*.jar)|*.jar", Multiselect = true };
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выбери скин Minecraft",
+            Filter = "PNG skin (*.png)|*.png",
+            Multiselect = false
+        };
         if (dialog.ShowDialog() != true) return;
+
         try
         {
-            Directory.CreateDirectory(ModsFolder);
-            foreach (var file in dialog.FileNames) File.Copy(file, Path.Combine(ModsFolder, Path.GetFileName(file)), true);
-            RefreshModLists(); StatusText.Text = $"Импортировано модов: {dialog.FileNames.Length}.";
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(dialog.FileName);
+            image.EndInit();
+            image.Freeze();
+
+            if (image.PixelWidth < 64 || image.PixelHeight < 32)
+                throw new InvalidDataException("Размер PNG-скина должен быть не меньше 64×32 пикселей.");
+
+            Directory.CreateDirectory(ConfigFolder);
+            File.Copy(dialog.FileName, SkinFile, true);
+            LoadSkinPreview(SkinFile);
+            StatusText.Text = "Скин загружен в предпросмотр лаунчера.";
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка импорта"); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER — скин",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
-    private void RemoveModButton_Click(object sender, RoutedEventArgs e)
+    private void LoadSkinPreview(string path)
     {
-        if (ModsList.SelectedItem is not string selected) return;
-        try { File.Delete(Path.Combine(ModsFolder, selected)); RefreshModLists(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "BL-Launcher"); }
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.UriSource = new Uri(path);
+        bitmap.EndInit();
+        bitmap.Freeze();
+        BuildSkinPreview(bitmap);
     }
 
-    private void ImportPackButton_Click(object sender, RoutedEventArgs e)
+    private void BuildSkinPreview(BitmapSource? skin)
     {
-        var dialog = new OpenFileDialog { Title = "Импорт ресурс-пака", Filter = "Архивы ресурсов (*.zip)|*.zip", Multiselect = true };
-        if (dialog.ShowDialog() != true) return;
+        var face = skin is null ? Color.FromRgb(194, 151, 112) : AverageColor(skin, new Int32Rect(8, 8, 8, 8), Color.FromRgb(194, 151, 112));
+        var shirt = skin is null ? Color.FromRgb(55, 126, 158) : AverageColor(skin, new Int32Rect(20, 20, 8, 12), Color.FromRgb(55, 126, 158));
+        var rightArm = skin is null ? shirt : AverageColor(skin, new Int32Rect(44, 20, 4, 12), shirt);
+        var leftArm = skin is null ? shirt : AverageColor(skin, new Int32Rect(36, 52, 4, 12), shirt);
+        var rightLeg = skin is null ? Color.FromRgb(45, 70, 130) : AverageColor(skin, new Int32Rect(4, 20, 4, 12), Color.FromRgb(45, 70, 130));
+        var leftLeg = skin is null ? rightLeg : AverageColor(skin, new Int32Rect(20, 52, 4, 12), rightLeg);
+
+        var group = new Model3DGroup();
+        group.Children.Add(new AmbientLight(Color.FromRgb(160, 160, 160)));
+        group.Children.Add(new DirectionalLight(Colors.White, new Vector3D(-1, -2, -3)));
+
+        AddBox(group, 0, 2.25, 0, 0.9, 0.9, 0.9, face);
+        AddBox(group, 0, 1.15, 0, 0.9, 1.25, 0.48, shirt);
+        AddBox(group, -0.62, 1.15, 0, 0.32, 1.2, 0.42, leftArm);
+        AddBox(group, 0.62, 1.15, 0, 0.32, 1.2, 0.42, rightArm);
+        AddBox(group, -0.23, 0.05, 0, 0.42, 1.0, 0.44, leftLeg);
+        AddBox(group, 0.23, 0.05, 0, 0.42, 1.0, 0.44, rightLeg);
+
+        SkinViewport.Children.Clear();
+        SkinViewport.Camera = new PerspectiveCamera(
+            new Point3D(3.1, 2.3, 4.4),
+            new Vector3D(-3.1, -1.15, -4.4),
+            new Vector3D(0, 1, 0), 42);
+        SkinViewport.Children.Add(new ModelVisual3D { Content = group });
+    }
+
+    private static Color AverageColor(BitmapSource source, Int32Rect region, Color fallback)
+    {
+        if (source.PixelWidth < region.X + region.Width ||
+            source.PixelHeight < region.Y + region.Height)
+            return fallback;
+
+        var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        var stride = converted.PixelWidth * 4;
+        var pixels = new byte[stride * converted.PixelHeight];
+        converted.CopyPixels(pixels, stride, 0);
+
+        long red = 0, green = 0, blue = 0, count = 0;
+        for (var y = region.Y; y < region.Y + region.Height; y++)
+        for (var x = region.X; x < region.X + region.Width; x++)
+        {
+            var index = y * stride + x * 4;
+            blue += pixels[index];
+            green += pixels[index + 1];
+            red += pixels[index + 2];
+            count++;
+        }
+
+        if (count == 0) return fallback;
+        return Color.FromRgb((byte)(red / count), (byte)(green / count), (byte)(blue / count));
+    }
+
+    private static void AddBox(Model3DGroup group, double x, double y, double z,
+        double width, double height, double depth, Color color)
+    {
+        var hx = width / 2;
+        var hy = height / 2;
+        var hz = depth / 2;
+        var mesh = new MeshGeometry3D();
+
+        void Face(Point3D a, Point3D b, Point3D c, Point3D d)
+        {
+            var start = mesh.Positions.Count;
+            mesh.Positions.Add(a);
+            mesh.Positions.Add(b);
+            mesh.Positions.Add(c);
+            mesh.Positions.Add(d);
+            mesh.TriangleIndices.Add(start);
+            mesh.TriangleIndices.Add(start + 1);
+            mesh.TriangleIndices.Add(start + 2);
+            mesh.TriangleIndices.Add(start);
+            mesh.TriangleIndices.Add(start + 2);
+            mesh.TriangleIndices.Add(start + 3);
+        }
+
+        var lbf = new Point3D(x - hx, y - hy, z + hz);
+        var ltf = new Point3D(x - hx, y + hy, z + hz);
+        var rtf = new Point3D(x + hx, y + hy, z + hz);
+        var rbf = new Point3D(x + hx, y - hy, z + hz);
+        var lbb = new Point3D(x - hx, y - hy, z - hz);
+        var ltb = new Point3D(x - hx, y + hy, z - hz);
+        var rtb = new Point3D(x + hx, y + hy, z - hz);
+        var rbb = new Point3D(x + hx, y - hy, z - hz);
+
+        Face(lbf, rbf, rtf, ltf);
+        Face(rbf, rbb, rtb, rtf);
+        Face(rbb, lbb, ltb, rtb);
+        Face(lbb, lbf, ltf, ltb);
+        Face(ltf, rtf, rtb, ltb);
+        Face(lbb, rbb, rbf, lbf);
+
+        var material = new DiffuseMaterial(new SolidColorBrush(color));
+        group.Children.Add(new GeometryModel3D(mesh, material) { BackMaterial = material });
+    }
+
+    private void OpenGameFolderButton_Click(object sender, RoutedEventArgs e)
+    {
         try
         {
-            Directory.CreateDirectory(PacksFolder);
-            foreach (var file in dialog.FileNames) File.Copy(file, Path.Combine(PacksFolder, Path.GetFileName(file)), true);
-            RefreshModLists(); StatusText.Text = $"Импортировано ресурс-паков: {dialog.FileNames.Length}.";
+            Directory.CreateDirectory(_gameDir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "\"" + _gameDir + "\"",
+                UseShellExecute = true
+            });
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка импорта"); }
-    }
-
-    private void RefreshModLists()
-    {
-        Directory.CreateDirectory(ModsFolder); Directory.CreateDirectory(PacksFolder);
-        ModsList.ItemsSource = Directory.GetFiles(ModsFolder, "*.jar").Select(Path.GetFileName).Where(x => x != null).ToList();
-        PacksList.ItemsSource = Directory.GetFiles(PacksFolder, "*.zip").Select(Path.GetFileName).Where(x => x != null).ToList();
-    }
-
-    private void OpenFolder(string folder)
-    {
-        Directory.CreateDirectory(folder);
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + folder + "\"", UseShellExecute = true });
-    }
-    private void OpenModsFolderButton_Click(object sender, RoutedEventArgs e) => OpenFolder(ModsFolder);
-    private void OpenPacksFolderButton_Click(object sender, RoutedEventArgs e) => OpenFolder(PacksFolder);
-    private void OpenGameFolderButton_Click(object sender, RoutedEventArgs e) => OpenFolder(_gameDir);
-
-    private void LoadServers()
-    {
-        try
+        catch (Exception ex)
         {
-            if (File.Exists(ServersFile))
-                ServersList.ItemsSource = JsonSerializer.Deserialize<string[]>(File.ReadAllText(ServersFile)) ?? Array.Empty<string>();
+            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER");
         }
-        catch { ServersList.ItemsSource = Array.Empty<string>(); }
-    }
-    private void SaveServers()
-    {
-        Directory.CreateDirectory(ConfigFolder);
-        File.WriteAllText(ServersFile, JsonSerializer.Serialize(ServersList.Items.Cast<string>().ToArray(), new JsonSerializerOptions { WriteIndented = true }));
-    }
-    private void AddServerButton_Click(object sender, RoutedEventArgs e)
-    {
-        var address = ServerAddressBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(address) || address.Contains(' ')) { MessageBox.Show("Введи адрес сервера в формате host или host:port."); return; }
-        var values = ServersList.Items.Cast<string>().Append(address).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        ServersList.ItemsSource = values; SaveServers(); ServerAddressBox.Clear();
-    }
-    private void RemoveServerButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (ServersList.SelectedItem is not string selected) return;
-        ServersList.ItemsSource = ServersList.Items.Cast<string>().Where(x => x != selected).ToArray(); SaveServers();
-    }
-
-    private void SaveHudButton_Click(object sender, RoutedEventArgs e)
-    {
-        var config = new { aspect = "4:9", scale = HudScaleSlider.Value, fps = HudFpsCheck.IsChecked == true, coordinates = HudCoordsCheck.IsChecked == true, ping = HudPingCheck.IsChecked == true };
-        Directory.CreateDirectory(ConfigFolder);
-        File.WriteAllText(HudFile, JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true }));
-        HudStatusText.Text = "Настройки сохранены. Для отображения HUD в самой игре потребуется BL Client Mod (Fabric/Forge).";
-    }
-    private void LoadHud()
-    {
-        try
-        {
-            if (!File.Exists(HudFile)) return;
-            using var doc = JsonDocument.Parse(File.ReadAllText(HudFile));
-            var root = doc.RootElement;
-            if (root.TryGetProperty("scale", out var scale)) HudScaleSlider.Value = scale.GetDouble();
-            if (root.TryGetProperty("fps", out var fps)) HudFpsCheck.IsChecked = fps.GetBoolean();
-            if (root.TryGetProperty("coordinates", out var coords)) HudCoordsCheck.IsChecked = coords.GetBoolean();
-            if (root.TryGetProperty("ping", out var ping)) HudPingCheck.IsChecked = ping.GetBoolean();
-        }
-        catch { HudStatusText.Text = "Не удалось прочитать настройки HUD. Будут использованы значения по умолчанию."; }
     }
 }

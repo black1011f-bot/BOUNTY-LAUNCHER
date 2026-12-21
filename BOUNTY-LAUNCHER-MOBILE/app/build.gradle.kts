@@ -11,8 +11,8 @@ android {
         applicationId = "com.bountygaming.launchermobile.v2"
         minSdk = 23
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.2"
+        versionCode = 16
+        versionName = "2.3"
     }
     signingConfigs {
         create("stableDebug") {

@@ -148,4 +148,51 @@ Replace-Literal $skinUiPath 'stretch="2,1,3"' 'stretch="7,1,1"' 'taller 3D skin 
 $progressHeader = Join-Path $root 'launcher/ui/dialogs/ProgressDialog.h'
 Replace-Literal $progressHeader 'showSkipButton(const QString& label = tr("Abort"));' 'showSkipButton(const QString& label = tr("Cancel"));' 'clear download cancel label'
 
-Write-Host 'BOUNTY branding and UI patch applied successfully.'
+
+# Modern motion, remove upstream news/advertisement strip, and add Windows shortcuts.
+$mainWindow = [System.IO.File]::ReadAllText($mainWindowPath)
+if (-not $mainWindow.Contains('#include <QTimer>')) {
+    $mainWindow = $mainWindow.Replace('#include <QToolButton>', '#include <QToolButton>' + [Environment]::NewLine + '#include <QTimer>' + [Environment]::NewLine + '#include <QtMath>')
+}
+if (-not $mainWindow.Contains('// BOUNTY_MOTION_BEGIN')) {
+    $motion = @'
+    // BOUNTY_MOTION_BEGIN — subtle animated monochrome backdrop.
+    ui->newsToolBar->hide(); // Hide upstream news/announcement feed (including PineconeMC notices).
+    auto* bountyBackdropTimer = new QTimer(this);
+    connect(bountyBackdropTimer, &QTimer::timeout, this, [this, phase = 0]() mutable {
+        phase = (phase + 1) % 360;
+        const int shade = 17 + qRound((qSin(qDegreesToRadians(static_cast<double>(phase))) + 1.0) * 5.0);
+        const int accent = shade + 5;
+        ui->centralWidget->setStyleSheet(
+            QStringLiteral("QWidget#centralWidget { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #%1%1%1, stop:0.52 #%2%2%2, stop:1 #0B0B0B); border-radius: 16px; }")
+                .arg(shade, 2, 16, QLatin1Char('0')).arg(accent, 2, 16, QLatin1Char('0')));
+    });
+    bountyBackdropTimer->start(90);
+    // BOUNTY_MOTION_END
+'@
+    if (-not $mainWindow.Contains('    ui->setupUi(this);')) { throw 'MainWindow setup anchor changed before motion patch.' }
+    $mainWindow = $mainWindow.Replace('    ui->setupUi(this);', '    ui->setupUi(this);' + [Environment]::NewLine + [Environment]::NewLine + $motion.TrimEnd())
+    Write-Utf8 $mainWindowPath $mainWindow
+}
+
+$installerTemplate = Join-Path $programInfo 'win_install.nsi.in'
+if (Test-Path $installerTemplate) {
+    $installer = [System.IO.File]::ReadAllText($installerTemplate)
+    if (-not $installer.Contains('BOUNTY_DESKTOP_SHORTCUT')) {
+        $shortcut = @'
+  ; BOUNTY_DESKTOP_SHORTCUT — create Start Menu and Desktop launch shortcuts.
+  CreateDirectory "$SMPROGRAMS\BOUNTY LAUNCHER"
+  CreateShortCut "$SMPROGRAMS\BOUNTY LAUNCHER\BOUNTY LAUNCHER.lnk" "$INSTDIR\@Launcher_APP_BINARY_NAME@.exe" "" "$INSTDIR\@Launcher_APP_BINARY_NAME@.exe" 0
+  CreateShortCut "$DESKTOP\BOUNTY LAUNCHER.lnk" "$INSTDIR\@Launcher_APP_BINARY_NAME@.exe" "" "$INSTDIR\@Launcher_APP_BINARY_NAME@.exe" 0
+
+'@
+        $marker = '  ; Write the installation path into the registry'
+        if (-not $installer.Contains($marker)) { throw 'Windows installer shortcut insertion point not found.' }
+        $installer = $installer.Replace($marker, $shortcut + $marker)
+        Write-Utf8 $installerTemplate $installer
+    }
+} else {
+    throw "Windows installer template not found: $installerTemplate"
+}
+
+Write-Host 'BOUNTY modern UI, motion, shortcuts and branding patch applied successfully.'

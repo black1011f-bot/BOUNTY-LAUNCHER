@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-launcher-v2-windows-2-7
+  group: bounty-launcher-v2-windows-2-8
   cancel-in-progress: true
 
 jobs:
@@ -54,14 +54,14 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v2.7.0
-          name: BOUNTY LAUNCHER v2.7.0
+          tag_name: bounty-launcher-v2.8.0
+          name: BOUNTY LAUNCHER v2.8.0
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false
           generate_release_notes: false
           body: |
-            BOUNTY LAUNCHER v2.7.0 — исправлена навигация, добавлены кнопки управления окном и улучшен 3D-просмотр скинов. Оптимизированы фоновые эффекты и выделение памяти Minecraft.
+            BOUNTY LAUNCHER v2.8.0 — исправлена навигация, добавлены кнопки управления окном и улучшен 3D-просмотр скинов. Оптимизированы фоновые эффекты и выделение памяти Minecraft.
 
             Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe

@@ -49,24 +49,25 @@ fun BLVersionsPage(
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("ВЕРСИИ MINECRAFT", color = BLVersionText,
-                    fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
-                Text("Установленные версии и игровые сборки",
-                    color = BLVersionMuted, fontSize = 11.sp)
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("ВЕРСИИ MINECRAFT", color = BLVersionText,
+                fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp)
+            Text("Установленные версии и игровые сборки", color = BLVersionMuted, fontSize = 12.sp)
             Button(
                 onClick = onCreate,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = BLVersionText, contentColor = BLVersionBg
+                    containerColor = Color(0xFF353D47), contentColor = Color.White
                 ),
-                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 10.dp)
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(5.dp))
-                Text("Добавить", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("СОЗДАТЬ СБОРКУ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -114,12 +115,12 @@ fun BLVersionsPage(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(instance.name, color = BLVersionText,
                                 fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text("Minecraft ${instance.mcVersion}  ·  ${instance.loader}",
+                            Text("Minecraft ${instance.mcVersion}  ·  ${if (instance.loader.contains("rust", true) || instance.loader.contains("starling", true) || instance.loader.contains("horizon", true)) "Устаревшая сборка" else instance.loader.uppercase()}",
                                 color = BLVersionMuted, fontSize = 10.sp)
                             Text(
                                 if (instance.isDownloaded) "ФАЙЛЫ УСТАНОВЛЕНЫ" else "ТРЕБУЕТСЯ УСТАНОВКА",
                                 color = if (instance.isDownloaded) BLVersionText else BLVersionMuted,
-                                fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.35.sp
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.35.sp
                             )
                         }
                         if (active) {
@@ -128,9 +129,15 @@ fun BLVersionsPage(
                         } else {
                             OutlinedButton(
                                 onClick = { onEdit(instance) },
-                                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)
+                                modifier = Modifier.height(42.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, BLVersionLine),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = BLVersionText),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
                             ) {
-                                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("ИЗМЕНИТЬ", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

@@ -55,7 +55,7 @@ fun BLLauncherSidebar(
     }
 
     Surface(
-        modifier = modifier.fillMaxWidth().height(76.dp),
+        modifier = modifier.fillMaxWidth().height(82.dp),
         color = BLNavBlack,
         shadowElevation = 14.dp,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
@@ -88,7 +88,7 @@ fun BLLauncherSidebar(
                         Text(
                             item.label,
                             color = if (active) BLNavWhite else BLNavMuted,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1
                         )

@@ -10,7 +10,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -33,10 +32,7 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,84 +91,41 @@ private fun BLIntroSplash() {
         titleVisible = true
     }
 
-    Box(Modifier.fillMaxSize().background(BLIntroBlack)) {
-        Image(
-            painter = painterResource(R.drawable.bl_minecraft_world),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = 1.025f
-                scaleY = 1.025f
-            },
-            contentScale = ContentScale.Crop
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF171D25), Color(0xFF0B0E12), BLIntroBlack))
         )
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    listOf(Color(0xB807090C), Color(0x8507090C), Color(0xEF07090C))
-                )
-            )
-        )
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
-                    listOf(Color(0x8A07090C), Color.Transparent, Color(0x9A07090C))
-                )
-            )
-        )
+    ) {
         Column(
-            modifier = Modifier.align(Alignment.Center).padding(20.dp),
+            modifier = Modifier.align(Alignment.Center).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(13.dp),
-                color = Color.White.copy(alpha = 0.96f),
-                shadowElevation = 10.dp
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.bl_client_icon),
-                    contentDescription = "BL-Client",
-                    modifier = Modifier.fillMaxSize().padding(3.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
-            Spacer(Modifier.height(12.dp))
             AnimatedVisibility(
                 visible = titleVisible,
-                enter = fadeIn(tween(400)) + slideInHorizontally(tween(400)) { it / 10 }
+                enter = fadeIn(tween(420)) + slideInHorizontally(tween(420)) { it / 12 }
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "BL-CLIENT",
-                        color = BLIntroWhite,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 2.6.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "MINECRAFT JAVA EDITION",
-                        color = BLIntroMuted,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.8.sp
-                    )
+                    Text("BL", color = BLIntroWhite, fontSize = 68.sp, lineHeight = 72.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = (-4).sp)
+                    Spacer(Modifier.height(5.dp))
+                    Box(Modifier.width(72.dp).height(3.dp).clip(CircleShape)
+                        .background(Color(0xFF8993A0)))
+                    Spacer(Modifier.height(16.dp))
+                    Text("BL-CLIENT", color = BLIntroWhite, fontSize = 24.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
+                    Spacer(Modifier.height(5.dp))
+                    Text("MINECRAFT JAVA EDITION", color = BLIntroMuted, fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.45.sp)
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Box(
-                Modifier.width(110.dp).height(2.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.62f))
-            )
+            Spacer(Modifier.height(24.dp))
+            Box(Modifier.width(124.dp).height(3.dp).clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.24f)))
         }
-        Text(
-            "BOUNTY GAMING",
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
-            color = BLIntroMuted.copy(alpha = 0.78f),
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp
-        )
+        Text("BOUNTY GAMING",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+            color = BLIntroMuted.copy(alpha = 0.78f), fontSize = 9.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
     }
 }
 
@@ -199,12 +152,10 @@ fun BLGuideDialog(onDismiss: () -> Unit) {
     BackHandler(enabled = pageIndex > 0) { pageIndex-- }
 
     Dialog(onDismissRequest = complete, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(BLIntroBlack)) {
-            Image(painterResource(R.drawable.bl_minecraft_world), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(listOf(Color(0xF0080A0D), Color(0xD9080A0D), Color(0xAA080A0D)))
-            ))
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF151A20), Color(0xFF090C10), BLIntroBlack))
+        )) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("ПЕРВОЕ ЗНАКОМСТВО", color = BLIntroMuted, fontSize = 9.sp,
@@ -262,7 +213,7 @@ fun BLGuideDialog(onDismiss: () -> Unit) {
                         Button(
                             onClick = { if (pageIndex < pages.lastIndex) pageIndex++ else complete() },
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BLIntroBlack)
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF353D47), contentColor = Color.White)
                         ) {
                             Text(if (pageIndex == pages.lastIndex) "ЗАВЕРШИТЬ" else "ПРОДОЛЖИТЬ",
                                 fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
@@ -280,14 +231,9 @@ fun BLFirstWorldHintDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(BLIntroBlack)) {
-            Image(
-                painter = painterResource(R.drawable.bl_minecraft_world),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-
+        BoxWithConstraints(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF151A20), Color(0xFF090C10), BLIntroBlack))
+        )) {
             Canvas(Modifier.fillMaxSize()) {
                 // Spotlight highlights the real gesture zone: the strip on the left screen edge.
                 val edge = 30.dp.toPx()

@@ -1721,3 +1721,409 @@ download_dialog.write_text(download_text, encoding="utf-8")
 
 print("BL-Client 0.7.1 portrait download/install progress UI applied.")
 
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.0 — full portrait UI pass, matte surfaces and legacy engine removal.
+# ---------------------------------------------------------------------------
+
+# Copy the product-owned screen implementations into the pinned launcher source.
+for source_name, target_name in (
+    ("BLHomeScene.kt", "ui/screens/BLHomeScene.kt"),
+    ("BLDesignSystem.kt", "ui/screens/BLDesignSystem.kt"),
+    ("BLLaunchExperience.kt", "ui/screens/BLLaunchExperience.kt"),
+    ("BLInstalledVersions.kt", "ui/screens/BLInstalledVersions.kt"),
+    ("BLLauncherChrome.kt", "ui/screens/BLLauncherChrome.kt"),
+):
+    source = ROOT / "BL-CLIENT-ANDROID" / source_name
+    target = APP / "src/main/java/com/israadev/nuxlauncher" / target_name
+    if not source.is_file():
+        raise SystemExit(f"BL-Client UI source missing: {source}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+
+progress_source = ROOT / "BL-CLIENT-ANDROID/BLDownloadProgressDialog.kt"
+progress_target = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxDownloadProgressDialog.kt"
+if not progress_source.is_file():
+    raise SystemExit(f"BL-Client download dialog source missing: {progress_source}")
+shutil.copyfile(progress_source, progress_target)
+
+# Monochrome Material 3 scheme: outlined controls remain white; filled controls use graphite.
+main_activity = APP / "src/main/java/com/israadev/nuxlauncher/MainActivity.kt"
+main_text = main_activity.read_text(encoding="utf-8")
+dark_theme = """MaterialTheme(
+                        colorScheme = androidx.compose.material3.darkColorScheme(
+                            primary = androidx.compose.ui.graphics.Color(0xFFF0F2F5),
+                            onPrimary = androidx.compose.ui.graphics.Color(0xFF090B0E),
+                            secondary = androidx.compose.ui.graphics.Color(0xFFBEC5CE),
+                            onSecondary = androidx.compose.ui.graphics.Color(0xFF11151A),
+                            tertiary = androidx.compose.ui.graphics.Color(0xFF8F98A4),
+                            onTertiary = androidx.compose.ui.graphics.Color(0xFF080A0D),
+                            background = androidx.compose.ui.graphics.Color(0xFF080A0D),
+                            onBackground = androidx.compose.ui.graphics.Color(0xFFF3F5F7),
+                            surface = androidx.compose.ui.graphics.Color(0xFF14181E),
+                            onSurface = androidx.compose.ui.graphics.Color(0xFFF3F5F7),
+                            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF222831),
+                            onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFD8DDE4),
+                            outline = androidx.compose.ui.graphics.Color(0xFF4A535F),
+                            error = androidx.compose.ui.graphics.Color(0xFF68717D),
+                            onError = androidx.compose.ui.graphics.Color.White
+                        )
+                    )"""
+if "MaterialTheme {" not in main_text:
+    raise SystemExit("BL-Client MaterialTheme root anchor missing")
+main_activity.write_text(main_text.replace("MaterialTheme {", dark_theme + " {", 1), encoding="utf-8")
+
+amber_theme = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberTheme.kt"
+amber_theme_text = amber_theme.read_text(encoding="utf-8")
+amber_theme_text = amber_theme_text.replace("val Yellow = Color(0xFFF2F3F5)", "val Yellow = Color(0xFF353D47)")
+amber_theme_text = amber_theme_text.replace("val YellowSoft = Color(0xFFFFFFFF)", "val YellowSoft = Color(0xFFD9DEE5)")
+amber_theme_text = amber_theme_text.replace("val Danger = Color(0xFFB8BDC5)", "val Danger = Color(0xFF4A4247)")
+amber_theme.write_text(amber_theme_text, encoding="utf-8")
+
+amber_dialogs = APP / "src/main/java/com/israadev/nuxlauncher/ui/components/AmberDialogs.kt"
+amber_dialogs_text = amber_dialogs.read_text(encoding="utf-8")
+amber_dialogs_text = amber_dialogs_text.replace("AmberButtonStyle.Primary -> Amber.Yellow", "AmberButtonStyle.Primary -> Color(0xFF353D47)")
+amber_dialogs_text = amber_dialogs_text.replace("AmberButtonStyle.Danger -> Amber.Danger", "AmberButtonStyle.Danger -> Color(0xFF4A4247)")
+amber_dialogs_text = amber_dialogs_text.replace(
+    "style == AmberButtonStyle.Ghost -> Amber.Text\n        else -> Amber.Ink",
+    "style == AmberButtonStyle.Ghost -> Amber.Text\n        else -> Color.White"
+)
+amber_dialogs.write_text(amber_dialogs_text, encoding="utf-8")
+
+amber_ui = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberUi.kt"
+amber_ui_text = amber_ui.read_text(encoding="utf-8")
+amber_ui_text = amber_ui_text.replace("val Accent: Color get() = accentPreset.base",
+                                      "val Accent: Color get() = Color(0xFF353D47)")
+amber_ui_text = amber_ui_text.replace("val AccentBrush: Brush get() = accentPreset.brush",
+                                      "val AccentBrush: Brush get() = androidx.compose.ui.graphics.SolidColor(Color(0xFF353D47))")
+amber_ui_text = amber_ui_text.replace("val AccentEdge: Color get() = accentPreset.edge",
+                                      "val AccentEdge: Color get() = Color(0xFF68727F)")
+amber_ui_text = amber_ui_text.replace("val AccentDeep: Color get() = accentPreset.deep",
+                                      "val AccentDeep: Color get() = Color(0xFF242A32)")
+amber_ui.write_text(amber_ui_text, encoding="utf-8")
+
+# Add explicit colors to every standard launcher button whose color is not already specified.
+# The scanner balances Kotlin parentheses and handles strings/comments.
+def bl_add_button_colors(source_text, composable_name, color_expression):
+    token = composable_name + "("
+    cursor = 0
+    out = []
+    while True:
+        index = source_text.find(token, cursor)
+        if index < 0:
+            out.append(source_text[cursor:])
+            break
+        if index > 0 and (source_text[index - 1].isalnum() or source_text[index - 1] in "._"):
+            out.append(source_text[cursor:index + len(token)])
+            cursor = index + len(token)
+            continue
+        out.append(source_text[cursor:index])
+        opening = index + len(composable_name)
+        depth = 0
+        quote = None
+        triple = False
+        escaped = False
+        line_comment = False
+        block_comment = False
+        j = opening
+        while j < len(source_text):
+            ch = source_text[j]
+            nxt = source_text[j + 1] if j + 1 < len(source_text) else ""
+            if line_comment:
+                if ch == "\n":
+                    line_comment = False
+            elif block_comment:
+                if ch == "*" and nxt == "/":
+                    block_comment = False
+                    j += 1
+            elif quote:
+                if triple:
+                    if source_text.startswith('"""', j):
+                        quote = None
+                        triple = False
+                        j += 2
+                elif escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == quote:
+                    quote = None
+            else:
+                if ch == "/" and nxt == "/":
+                    line_comment = True
+                    j += 1
+                elif ch == "/" and nxt == "*":
+                    block_comment = True
+                    j += 1
+                elif ch == '"' and source_text.startswith('"""', j):
+                    quote = '"'
+                    triple = True
+                    j += 2
+                elif ch in ('"', "'"):
+                    quote = ch
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+            j += 1
+        if j >= len(source_text):
+            out.append(source_text[index:])
+            break
+        args = source_text[opening + 1:j]
+        if "colors" in args:
+            out.append(source_text[index:j + 1])
+        else:
+            stripped = args.rstrip()
+            separator = "" if not stripped else ("" if stripped.endswith(",") else ",")
+            out.append(source_text[index:j] + separator + "\n        colors = " + color_expression + "\n    )")
+        cursor = j + 1
+    return "".join(out)
+
+ui_root = APP / "src/main/java/com/israadev/nuxlauncher/ui"
+skip_ui_files = {"GameMenuSheet.kt", "GameHud.kt", "GameActivity.kt", "ControlSkin.kt", "GameTouchControls.kt"}
+button_files = list((ui_root / "screens").glob("*.kt")) + list((ui_root / "dialogs").glob("*.kt"))
+for ui_file in button_files:
+    if ui_file.name in skip_ui_files or ui_file.name == "NuxDownloadProgressDialog.kt":
+        continue
+    button_text = ui_file.read_text(encoding="utf-8")
+    before = button_text
+    button_text = bl_add_button_colors(
+        button_text, "OutlinedButton",
+        "androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = androidx.compose.ui.graphics.Color.White)"
+    )
+    button_text = bl_add_button_colors(
+        button_text, "Button",
+        "androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF353D47), contentColor = androidx.compose.ui.graphics.Color.White)"
+    )
+    # A custom white-fill button must be converted too, not left as a bright rectangle.
+    button_text = button_text.replace(
+        "containerColor = Color.White, contentColor = Color.Black",
+        "containerColor = Color(0xFF353D47), contentColor = Color.White"
+    )
+    button_text = button_text.replace(
+        "containerColor = NuxColors.Yellow, contentColor = NuxColors.Ink",
+        "containerColor = Color(0xFF353D47), contentColor = Color.White"
+    )
+    button_text = button_text.replace(
+        "containerColor = Amber.Yellow, contentColor = Amber.Ink",
+        "containerColor = Color(0xFF353D47), contentColor = Color.White"
+    )
+    button_text = re.sub(
+        r'(containerColor\s*=\s*AmberUi\.Accent\s*,\s*contentColor\s*=\s*)AmberUi\.Ink',
+        r'\1androidx.compose.ui.graphics.Color.White',
+        button_text
+    )
+    if button_text != before:
+        ui_file.write_text(button_text, encoding="utf-8")
+
+# Remove the rotatable skin model from the account detail card; preserve all account actions.
+accounts_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
+accounts_text = accounts_screen.read_text(encoding="utf-8")
+dstart = accounts_text.index("private fun AccountDetailCard(")
+dend = accounts_text.index("/** Satu baris info", dstart)
+detail = accounts_text[dstart:dend]
+pstart = detail.find("        // Pratinjau skin:")
+if pstart >= 0:
+    info_col = detail.find("        Column(\n            modifier = Modifier", pstart)
+    if info_col < 0:
+        raise SystemExit("BL-Client account model removal anchor missing")
+    detail = detail[:pstart] + detail[info_col:]
+accounts_text = accounts_text[:dstart] + detail + accounts_text[dend:]
+accounts_text = accounts_text.replace("modifier = Modifier.fillMaxWidth().height(340.dp)",
+                                      "modifier = Modifier.fillMaxWidth().wrapContentHeight()")
+accounts_screen.write_text(accounts_text, encoding="utf-8")
+
+# Keep the skin/cape editor, but replace its 3D viewport with a vertical, text-only information area.
+wardrobe = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxWardrobeDialog.kt"
+wardrobe_text = wardrobe.read_text(encoding="utf-8")
+marker = ") { info ->"
+if marker not in wardrobe_text:
+    raise SystemExit("BL-Client wardrobe body anchor missing")
+body_pos = wardrobe_text.index(marker) + len(marker)
+layout_start = wardrobe_text.index("        if (info.narrow) {", body_pos)
+layout_end = wardrobe_text.index("\n    }\n}", layout_start)
+wardrobe_layout = """        Column(
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            controls()
+        }"""
+wardrobe_text = wardrobe_text[:layout_start] + wardrobe_layout + wardrobe_text[layout_end:]
+wardrobe_text = wardrobe_text.replace(
+    "    // Kartu pratinjau 3D (satu-satunya tempat WebView dipasang)",
+    "    // Pratinjau model disembunyikan; perubahan kulit dan jubah diterapkan setelah disimpan."
+)
+# Remove any leftover viewport lambda between its comment and the settings controls.
+vstart = wardrobe_text.find("    val viewport: @Composable (Modifier) -> Unit")
+vend = wardrobe_text.find("    // Kolom pengaturan:", vstart)
+if vstart >= 0 and vend > vstart:
+    wardrobe_text = wardrobe_text[:vstart] + wardrobe_text[vend:]
+wardrobe.write_text(wardrobe_text, encoding="utf-8")
+
+# Disable the legacy runtime download/launch path. Existing old instances are preserved but cannot be launched.
+dashboard = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
+dashboard_text = dashboard.read_text(encoding="utf-8")
+legacy_start = dashboard_text.find("    // Starling: berkas resmi Minecraft")
+legacy_end = dashboard_text.find("    // Tombol Batal di dialog unduhan.", legacy_start)
+if legacy_start < 0 or legacy_end < 0:
+    raise SystemExit("BL-Client legacy download-flow block not found")
+dashboard_text = dashboard_text[:legacy_start] + dashboard_text[legacy_end:]
+legacy_branch = """        // Mesin Rust (Starling): tanpa JVM. Berkas resmi game diunduh launcher dulu (dialog Amber); sesudahnya
+        // Starling dibuka dan menyiapkan game di HP.
+        if (StarlingEngine.isEngine(inst.loader)) {
+            if (StarlingFiles.needsDownload(context)) {
+                downloadStarlingFiles(inst)
+            } else {
+                StarlingEngine.launch(context, inst, account)
+            }
+            return
+        }
+
+"""
+if legacy_branch not in dashboard_text:
+    raise SystemExit("BL-Client legacy launch branch not found")
+dashboard_text = dashboard_text.replace(
+    legacy_branch,
+    """        if (inst.loader.contains("rust", ignoreCase = true) ||
+            inst.loader.contains("starling", ignoreCase = true) ||
+            inst.loader.contains("horizon", ignoreCase = true)) {
+            Toast.makeText(context,
+                "Эта сборка больше не поддерживается. Создай новую сборку Minecraft Java.",
+                Toast.LENGTH_LONG).show()
+            currentTab = "versions"
+            return
+        }
+
+""", 1
+)
+old_create_flow = """                                    if (StarlingEngine.isEngine(newInst.loader) && StarlingFiles.needsDownload(context)) {
+                                        // Starling: berkas resmi game diunduh launcher, langsung setelah instance dibuat
+                                        Toast.makeText(context, "Instance ${newInst.name} dibuat. Mengunduh game...", Toast.LENGTH_SHORT).show()
+                                        downloadStarlingFiles(newInst)
+                                    } else if (newInst.isDownloaded) {
+                                        // Mesin Horizon (Rust) tidak butuh unduhan lewat launcher
+                                        Toast.makeText(context, "Instance ${newInst.name} berhasil dibuat!", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        // Langsung unduh supaya mod tidak ditambahkan sebelum instance terpasang
+                                        Toast.makeText(context, "Instance ${newInst.name} dibuat. Mengunduh game...", Toast.LENGTH_SHORT).show()
+                                        installInstance(newInst)
+                                    }"""
+new_create_flow = """                                    if (newInst.isDownloaded) {
+                                        Toast.makeText(context, "Сборка ${newInst.name} создана.", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Сборка ${newInst.name} создана. Начинается установка Minecraft.", Toast.LENGTH_SHORT).show()
+                                        installInstance(newInst)
+                                    }"""
+if old_create_flow not in dashboard_text:
+    raise SystemExit("BL-Client create-instance engine flow not found")
+dashboard_text = dashboard_text.replace(old_create_flow, new_create_flow, 1)
+dashboard_text = dashboard_text.replace(
+    "onRepair = if (StarlingEngine.isEngine(inst.loader)) null else {",
+    "onRepair = {"
+)
+# The readiness and Rust-progress helpers are replaced by the Java-only check.
+ready_start = dashboard_text.find("/**\n * Siap dimainkan?")
+ready_end = dashboard_text.find("\n@Composable\nprivate fun DownloadDialogHost", ready_start)
+if ready_start < 0 or ready_end < 0:
+    raise SystemExit("BL-Client readiness/progress helper block not found")
+dashboard_text = dashboard_text[:ready_start] + """private fun isInstanceReadyToPlay(context: Context, inst: Instance): Boolean =
+    inst.isDownloaded && InstanceManager.isInstanceDownloaded(context, inst)
+""" + dashboard_text[ready_end:]
+dashboard_text = dashboard_text.replace(
+    'if (StarlingEngine.isEngine(instance.loader)) {\n                            "Tanpa Java"\n                        } else {',
+    'if (false) {\n                            "Java"\n                        } else {'
+)
+dashboard_text = dashboard_text.replace("import com.israadev.nuxlauncher.core.horizon.StarlingEngine\n", "")
+dashboard_text = dashboard_text.replace("import com.israadev.nuxlauncher.core.horizon.StarlingFiles\n", "")
+dashboard_text = dashboard_text.replace(
+    "val liquid = AmberUi.style == AmberStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S",
+    "val liquid = false"
+)
+dashboard_text = dashboard_text.replace(
+    "if (launcherSettings.snowEnabled) {\n                HomeEffectBackLayer(",
+    "if (false) {\n                HomeEffectBackLayer("
+)
+dashboard_text = dashboard_text.replace(
+    "if (launcherSettings.desktopMode) {",
+    "if (false && launcherSettings.desktopMode) {", 1
+)
+wallpaper_block = """                HomeBackground(
+                    customFile = if (hasCustomBg) bgFile else null,
+                    version = bgVersion,
+                    videoFile = if (hasVideoBg && hasCustomBg) bgVideoFile else null,
+                    animate = animateBackground,
+                    videoVolume = videoVolume,
+                    ambient = null,
+                    modifier = Modifier.fillMaxSize()
+                )"""
+if wallpaper_block not in dashboard_text:
+    raise SystemExit("BL-Client global wallpaper layer anchor missing")
+dashboard_text = dashboard_text.replace(
+    wallpaper_block,
+    """                Box(Modifier.fillMaxSize().background(Color(0xFF080A0D)))"""
+)
+dashboard.write_text(dashboard_text, encoding="utf-8")
+
+# Remove wallpaper pickers from the launcher display settings page.
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+settings_text = re.sub(
+    r'^\s*Icons\.Outlined\.Image to "Фон и эффекты",?\s*\n',
+    '',
+    settings_text,
+    flags=re.MULTILINE
+)
+settings_text = settings_text.replace('SettingsGroup("Latar & efek") {',
+                                      'if (false) SettingsGroup("Latar & efek") {')
+settings_text = settings_text.replace('SettingsGroup("Fon & efek") {',
+                                      'if (false) SettingsGroup("Fon & efek") {')
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+# Keep the byte amount in the installation messages, and translate all major phases.
+downloader = APP / "src/main/java/com/israadev/nuxlauncher/core/download/MinecraftDownloader.kt"
+downloader_text = downloader.read_text(encoding="utf-8")
+for old, new in (
+    ('onProgress(0.05f, "Mengambil metadata versi ${instance.mcVersion}...")',
+     'onProgress(0.05f, "Проверка версии Minecraft ${instance.mcVersion}...")'),
+    ('onProgress(0.10f, "Membaca konfigurasi versi...")',
+     'onProgress(0.10f, "Подготовка файлов версии...")'),
+    ('"Mengunduh client Minecraft (%.1f / %.1f MB - %d%%)..."',
+     '"Загрузка Minecraft: %.1f / %.1f МБ (%d%%)"'),
+    ('"Mengunduh libraries ($count/$totalLibs)..."',
+     '"Загрузка библиотек: $count / $totalLibs файлов"'),
+    ('"Mengunduh aset game ($count/$totalObjects)..."',
+     '"Ресурсы игры: %d / %d файлов · %.1f / %.1f МБ"'),
+    ('"Memverifikasi asset index ${assetIndex.id}..."',
+     '"Проверка списка ресурсов игры..."'),
+    ('"Menyiapkan Fabric Loader..."', '"Подготовка загрузчика Fabric..."'),
+    ('"Mengambil profil Fabric ($loaderVer)..."', '"Проверка конфигурации Fabric ($loaderVer)..."'),
+    ('"Mengunduh library Fabric ($count/$totalFabricLibs)..."',
+     '"Библиотеки Fabric: $count / $totalFabricLibs файлов"'),
+    ('"Instalasi selesai!"', '"Установка завершена"')
+):
+    downloader_text = downloader_text.replace(old, new)
+downloader_text = downloader_text.replace(
+    'onProgress(p, "Ресурсы игры: %d / %d файлов · %.1f / %.1f МБ")',
+    'onProgress(p, String.format(java.util.Locale.US, "Ресурсы игры: %d / %d файлов · %.1f / %.1f МБ", count, totalObjects, done.toDouble() / (1024.0 * 1024.0), totalBytes.toDouble() / (1024.0 * 1024.0)))'
+)
+downloader.write_text(downloader_text, encoding="utf-8")
+
+runtime = APP / "src/main/java/com/israadev/nuxlauncher/core/runtime/JavaRuntimeManager.kt"
+runtime_text = runtime.read_text(encoding="utf-8")
+for old, new in (
+    ("Mengekstrak Java Runtime", "Распаковка Java"),
+    ("Mengekstrak runtime universal", "Распаковка среды Java"),
+    ("Mengekstrak native binary", "Распаковка системных файлов Java"),
+    ("Membongkar bytecode Java 8", "Подготовка файлов Java 8"),
+    ("Memverifikasi izin sistem OpenJDK", "Проверка Java"),
+    ("Ekstraksi OpenJDK", "Подготовка Java")
+):
+    runtime_text = runtime_text.replace(old, new)
+runtime.write_text(runtime_text, encoding="utf-8")
+
+print("BL-Client 0.8.0 full portrait UI and Java-only launcher presentation applied.")

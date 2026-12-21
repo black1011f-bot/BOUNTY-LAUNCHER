@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 
 $clientRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
-$workDir = Join-Path $env:RUNNER_TEMP "Wurst7-BOUNTY"
+$tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
+$workDir = Join-Path $tempRoot "Wurst7-BOUNTY"
 $upstreamCommit = "3fc9e15dd83ac1cd32e7511dc831d9578f1ce249"
 
 if (Test-Path $workDir) {

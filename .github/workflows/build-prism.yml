@@ -2,6 +2,15 @@ name: Build BOUNTY LAUNCHER (Prism base)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'branding/**'
+      - '.github/workflows/build-prism.yml'
+      - 'README.md'
+      - 'PRISM-BASE.md'
+      - 'LICENSE'
   push:
     branches:
       - prism-rework

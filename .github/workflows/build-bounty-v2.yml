@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-launcher-v2-windows
+  group: bounty-launcher-v2-windows-2-5
   cancel-in-progress: true
 
 jobs:

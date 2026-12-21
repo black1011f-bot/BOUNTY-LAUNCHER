@@ -329,7 +329,7 @@ private fun LauncherScreen(
 @Composable
 private fun FeatureCard(title: String, subtitle: String, detail: String) {
     Card(
-        Modifier.fillMaxWidth().weight(1f),
+        Modifier.fillMaxWidth().height(132.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF171A20)),
         shape = RoundedCornerShape(20.dp)
     ) {

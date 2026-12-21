@@ -43,8 +43,6 @@ Read the included [LICENSE](LICENSE) before redistributing binaries. Source reci
 BOUNTY LAUNCHER is an unofficial third-party project. It is not affiliated with, endorsed by, or associated with Mojang Studios, Microsoft, or the Prism Launcher project. Minecraft is a trademark of Microsoft.
 
 
-## BOUNTY MENU (Fabric)
+## Built-in BOUNTY MENU
 
-A separate client-side Fabric mod is included in `bounty-menu/` for Minecraft Java 1.21.11. It opens in-game with Left Ctrl by default; the key can be rebound in Minecraft Options → Controls → Key Binds → BOUNTY MENU. The first release contains single-player-only coordinate and FPS HUD toggles.
-
-The mod is built by the **Build BOUNTY MENU (Fabric)** GitHub Actions workflow. Use a matching Fabric 1.21.11 instance with Fabric Loader and Fabric API. See [bounty-menu/README.md](bounty-menu/README.md) for installation details.
+The Windows installer and portable package include the BOUNTY MENU runtime. On launch, BOUNTY LAUNCHER automatically synchronizes it into a compatible **Minecraft Java 1.21.11 + Fabric** instance. Users do not need to download or copy JAR files. The menu opens with Left Ctrl by default; its key is rebindable in Minecraft Controls. The initial feature set is a monochrome in-game menu with single-player coordinates and FPS toggles. The component is currently limited to the matching Minecraft/Fabric version.

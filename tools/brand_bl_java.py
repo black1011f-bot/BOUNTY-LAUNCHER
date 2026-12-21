@@ -24,7 +24,7 @@ replace(gradle, 'versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         "versionCode")
 version_file = ROOT / "BL_CLIENT_VERSION"
 version_name = version_file.read_text(encoding="utf-8").strip()
-if not re.fullmatch(r"\\d+\\.\\d+\\.\\d+", version_name):
+if not re.fullmatch(r"\d+\.\d+\.\d+", version_name):
     raise SystemExit(f"Invalid BL_CLIENT_VERSION: {version_name!r}")
 replace(gradle, '?: "${baseVersionName()}+dev"',
         f'?: "{version_name}"', "default versionName")

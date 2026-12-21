@@ -2127,3 +2127,310 @@ for old, new in (
 runtime.write_text(runtime_text, encoding="utf-8")
 
 print("BL-Client 0.8.0 full portrait UI and Java-only launcher presentation applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.1 — legacy runtime removal and verified installation totals.
+# ---------------------------------------------------------------------------
+
+# Main screen: a saved unsupported build is retained on disk but cannot be launched.
+home_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
+home_text = home_screen.read_text(encoding="utf-8")
+home_anchor = '    val guideController = LocalBLGuideController.current\n    val accountName = account?.username ?: "Гость"'
+home_replacement = '''    val guideController = LocalBLGuideController.current
+    val legacyBuild = instance?.loader?.let {
+        it.contains("rust", true) || it.contains("starling", true) || it.contains("horizon", true)
+    } ?: false
+    val accountName = account?.username ?: "Гость"'''
+if home_anchor not in home_text:
+    raise SystemExit("BL-Client home legacy-state anchor missing")
+home_text = home_text.replace(home_anchor, home_replacement, 1)
+home_text = home_text.replace(
+    'Text(instance?.name ?: "Сборка не выбрана", color = BLWhite,',
+    'Text(if (legacyBuild) "Старая сборка" else instance?.name ?: "Сборка не выбрана", color = BLWhite,',
+    1
+)
+home_text = home_text.replace("                    if (instance != null) {", "                    if (instance != null && !legacyBuild) {", 1)
+home_text = home_text.replace("                enabled = instance != null", "                enabled = instance != null && !legacyBuild", 1)
+home_text = home_text.replace(
+    'instance == null -> "СНАЧАЛА СОЗДАЙ СБОРКУ"',
+    'instance == null || legacyBuild -> "СОЗДАТЬ НОВУЮ СБОРКУ"',
+    1
+)
+home_text = home_text.replace(
+    'HomeInfoRow("Статус", if (isReady) "Готово к запуску" else "Требуется установка")',
+    '''HomeInfoRow("Статус", when {
+                        legacyBuild -> "Старая сборка не поддерживается"
+                        isReady -> "Готово к запуску"
+                        else -> "Требуется установка"
+                    })''',
+    1
+)
+home_screen.write_text(home_text, encoding="utf-8")
+
+# Versions page: old saved builds are shown with a neutral label and cannot be edited.
+versions_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLInstalledVersions.kt"
+versions_text = versions_screen.read_text(encoding="utf-8")
+versions_helpers = '''private fun blIsLegacyInstance(instance: Instance): Boolean =
+    instance.loader.contains("rust", true) ||
+        instance.loader.contains("starling", true) ||
+        instance.loader.contains("horizon", true)
+
+private fun blInstanceTitle(instance: Instance): String =
+    if (blIsLegacyInstance(instance)) "Старая сборка" else instance.name
+
+private fun blInstanceSubtitle(instance: Instance): String =
+    if (blIsLegacyInstance(instance)) {
+        "Minecraft " + instance.mcVersion + "  ·  НЕ ПОДДЕРЖИВАЕТСЯ"
+    } else {
+        "Minecraft " + instance.mcVersion + "  ·  " + instance.loader.uppercase()
+    }
+
+'''
+if "private fun blIsLegacyInstance(instance: Instance)" not in versions_text:
+    if "@Composable\nfun BLVersionsPage(" not in versions_text:
+        raise SystemExit("BL-Client versions screen helper insertion anchor missing")
+    versions_text = versions_text.replace(
+        "@Composable\nfun BLVersionsPage(",
+        versions_helpers + "@Composable\nfun BLVersionsPage(",
+        1
+    )
+versions_text = versions_text.replace(
+    "Text(instance.name, color = BLVersionText,",
+    "Text(blInstanceTitle(instance), color = BLVersionText,"
+)
+versions_text = re.sub(
+    r'Text\("Minecraft \$\{instance\.mcVersion\}  ·  \$\{if \(instance\.loader\.contains.*?else instance\.loader\.uppercase\(\)\}",\s*color = BLVersionMuted, fontSize = 10\.sp\)',
+    'Text(blInstanceSubtitle(instance), color = BLVersionMuted, fontSize = 10.sp)',
+    versions_text,
+    count=1,
+    flags=re.S
+)
+versions_text = versions_text.replace(
+    'if (instance.isDownloaded) "ФАЙЛЫ УСТАНОВЛЕНЫ" else "ТРЕБУЕТСЯ УСТАНОВКА",',
+    '''when {
+                                    blIsLegacyInstance(instance) -> "СТАРАЯ СБОРКА НЕ ПОДДЕРЖИВАЕТСЯ"
+                                    instance.isDownloaded -> "ФАЙЛЫ УСТАНОВЛЕНЫ"
+                                    else -> "ТРЕБУЕТСЯ УСТАНОВКА"
+                                },''',
+    1
+)
+versions_text = versions_text.replace(
+    """                        } else {
+                            OutlinedButton(
+                                onClick = { onEdit(instance) },""",
+    """                        } else if (blIsLegacyInstance(instance)) {
+                            Text("НЕ ПОДДЕРЖИВАЕТСЯ", color = BLVersionMuted,
+                                fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            OutlinedButton(
+                                onClick = { onEdit(instance) },""",
+    1
+)
+versions_text = re.sub(
+    r'Text\("Minecraft \$\{instance\.mcVersion\}  /  \$\{instance\.loader\.uppercase\(\)\}",',
+    'Text(blInstanceSubtitle(instance),',
+    versions_text,
+    count=1
+)
+versions_screen.write_text(versions_text, encoding="utf-8")
+
+# Remove the unsupported runtime from the loader picker.
+ci_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CreateInstanceScreen.kt"
+ci_text = ci_screen.read_text(encoding="utf-8")
+legacy_loader_row = '    CiLoader(StarlingEngine.LOADER_ID, StarlingEngine.DISPLAY_NAME, Icons.Outlined.ViewInAr),\n'
+if legacy_loader_row not in ci_text:
+    raise SystemExit("BL-Client legacy loader option anchor missing")
+ci_text = ci_text.replace(legacy_loader_row, "", 1)
+legacy_notice = """                        if (isEngine) {
+                            item(key = "engine-notice") { CiEngineNotice(status = engineStatus) }
+                        } else if (hasYearVersions) {"""
+if legacy_notice not in ci_text:
+    raise SystemExit("BL-Client legacy loader notice anchor missing")
+ci_text = ci_text.replace(legacy_notice, """                        if (hasYearVersions) {""", 1)
+ci_screen.write_text(ci_text, encoding="utf-8")
+
+# Hide legacy catalogs and sanitize the instance picker in the mods/resources section.
+mods_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt"
+mods_text = mods_screen.read_text(encoding="utf-8")
+mods_text = mods_text.replace(
+    "val rustEngine = StarlingEngine.isRust(selectedInstance?.loader)",
+    "val rustEngine = false"
+)
+mods_text = mods_text.replace(
+    "val starlingInstance = StarlingEngine.isEngine(selectedInstance?.loader)",
+    "val starlingInstance = false"
+)
+mods_text = re.sub(
+    r'options = InstanceManager\.pinnedFirst\(instances\)\.map \{ it\.id to .*?\ },',
+    '''options = InstanceManager.pinnedFirst(instances).map { inst ->
+                val legacy = inst.loader.contains("rust", true) ||
+                    inst.loader.contains("starling", true) || inst.loader.contains("horizon", true)
+                val displayName = if (legacy) "Старая сборка" else inst.name
+                val loaderLabel = if (legacy) "НЕ ПОДДЕРЖИВАЕТСЯ" else inst.loader.uppercase()
+                inst.id to (displayName + " · " + inst.mcVersion + " · " + loaderLabel)
+            },''',
+    mods_text,
+    count=1
+)
+mods_screen.write_text(mods_text, encoding="utf-8")
+
+# Hide the legacy runtime settings even from Settings search.
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+for old in (
+    "searching || (section == 4 && rustTab == 0)",
+    "searching || (section == 4 && rustTab == 1)",
+    "searching || (section == 4 && rustTab == 2)"
+):
+    settings_text = settings_text.replace(old, "false")
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+# Graphite accents and white text replace unreadable white/yellow-filled controls.
+amber_ui = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberUi.kt"
+amber_ui_text = amber_ui.read_text(encoding="utf-8")
+amber_ui_text = amber_ui_text.replace(
+    "val AccentSoft: Color get() = accentPreset.soft",
+    "val AccentSoft: Color get() = Color(0xFF353D47)"
+)
+amber_ui_text = amber_ui_text.replace(
+    "val ModrinthGreen = Color(0xFF2FDC7A)",
+    "val ModrinthGreen = Color(0xFFADB6C1)"
+)
+amber_ui.write_text(amber_ui_text, encoding="utf-8")
+
+nux_tokens = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/NuxDesignTokens.kt"
+nux_text = nux_tokens.read_text(encoding="utf-8")
+for old, new in (
+    ("val ErrorRed = Color(0xFFE11D48)", "val ErrorRed = Color(0xFF9AA3AF)"),
+    ("val Amber = Color(0xFFFF8A00)", "val Amber = Color(0xFFADB6C1)"),
+    ("val AmberDark = Color(0xFFFBBF24)", "val AmberDark = Color(0xFFD8DDE4)"),
+    ("val SkyBlueDark = Color(0xFF38BDF8)", "val SkyBlueDark = Color(0xFFADB6C1)"),
+    ("val PurpleDark = Color(0xFFC084FC)", "val PurpleDark = Color(0xFFB8C0CA)"),
+    ("val SuccessGreen = Color(0xFF16A34A)", "val SuccessGreen = Color(0xFFD8DDE4)"),
+    ("val SkyBlue = Color(0xFF2AA9F0)", "val SkyBlue = Color(0xFFADB6C1)")
+):
+    nux_text = nux_text.replace(old, new)
+nux_tokens.write_text(nux_text, encoding="utf-8")
+
+nux_components = APP / "src/main/java/com/israadev/nuxlauncher/ui/components/NuxComponents.kt"
+nux_components_text = nux_components.read_text(encoding="utf-8")
+old_button_text = """    val textColor = when {
+        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
+        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
+        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
+            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
+        contentColor == Color.Unspecified -> NuxColors.DarkGray
+        else -> contentColor
+    }"""
+new_button_text = """    val darkFill = backgroundColor.alpha >= 0.9f && backgroundColor.luminance() < 0.45f
+    val textColor = when {
+        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
+        darkFill && (contentColor == Color.Unspecified || contentColor.luminance() < 0.35f) -> Color.White
+        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
+        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
+            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
+        contentColor == Color.Unspecified -> NuxColors.DarkGray
+        else -> contentColor
+    }"""
+if old_button_text not in nux_components_text:
+    raise SystemExit("BL-Client NuxButton contrast block missing")
+nux_components_text = nux_components_text.replace(old_button_text, new_button_text, 1)
+nux_components.write_text(nux_components_text, encoding="utf-8")
+
+# Library stage: count valid ready files, including cached files, and show ready / total MB.
+downloader = APP / "src/main/java/com/israadev/nuxlauncher/core/download/MinecraftDownloader.kt"
+download_text = downloader.read_text(encoding="utf-8")
+download_text = download_text.replace(
+    "val totalLibs = allowedLibs.size",
+    """val totalLibs = allowedLibs.size
+            val totalLibBytes = allowedLibs.sumOf { it.downloads?.artifact?.size ?: 0L }""",
+    1
+)
+old_lib_progress = """                            val count = downloadedLibs.incrementAndGet()
+                            val p = 0.20f + (count.toFloat() / totalLibs) * 0.40f
+                            onProgress(p, "Загрузка библиотек: $count / $totalLibs файлов")"""
+new_lib_progress = """                            val count = downloadedLibs.incrementAndGet()
+                            val readyBytes = allowedLibs.sumOf { item ->
+                                val artifact = item.downloads?.artifact
+                                val expected = artifact?.size ?: 0L
+                                val file = artifact?.path?.let { SafePaths.resolveInside(libDir, it) }
+                                if (file != null && file.isFile &&
+                                    (expected <= 0L || file.length() == expected)) file.length() else 0L
+                            }.coerceAtMost(totalLibBytes)
+                            val fraction = if (totalLibBytes > 0L) {
+                                (readyBytes.toFloat() / totalLibBytes.toFloat()).coerceIn(0f, 1f)
+                            } else count.toFloat() / totalLibs.toFloat()
+                            val p = 0.20f + fraction * 0.40f
+                            val byteLabel = if (totalLibBytes > 0L) String.format(
+                                java.util.Locale.US, " · %.1f / %.1f МБ",
+                                readyBytes.toDouble() / (1024.0 * 1024.0),
+                                totalLibBytes.toDouble() / (1024.0 * 1024.0)
+                            ) else ""
+                            onProgress(p, "Библиотеки: $count / $totalLibs файлов" + byteLabel)"""
+if old_lib_progress not in download_text:
+    raise SystemExit("BL-Client library progress block missing")
+download_text = download_text.replace(old_lib_progress, new_lib_progress, 1)
+
+# Resource objects: count bytes only after the object exists and matches the manifest size.
+old_asset_count = """                                    val count = downloadedAssets.incrementAndGet()
+                                    val done = doneBytes.addAndGet(entry.value.size.coerceAtLeast(0L))"""
+new_asset_count = """                                    val count = downloadedAssets.incrementAndGet()
+                                    val expectedReadySize = entry.value.size
+                                    val assetHash = entry.value.hash
+                                    val assetFile = if (assetHash.length == 40 &&
+                                        assetHash.all { it in '0'..'9' || it in 'a'..'f' }) {
+                                        File(objectsDir, assetHash.substring(0, 2) + "/" + assetHash)
+                                    } else null
+                                    val readySize = if (assetFile != null && assetFile.isFile &&
+                                        (expectedReadySize <= 0L || assetFile.length() == expectedReadySize)) {
+                                        assetFile.length()
+                                    } else 0L
+                                    val done = doneBytes.addAndGet(readySize)"""
+if old_asset_count not in download_text:
+    raise SystemExit("BL-Client asset byte counter anchor missing")
+download_text = download_text.replace(old_asset_count, new_asset_count, 1)
+
+# Fabric stage: count completed library size, not only the number of attempted downloads.
+download_text = download_text.replace(
+    "val totalFabricLibs = fabricLibs.size",
+    """val totalFabricLibs = fabricLibs.size
+                val totalFabricBytes = fabricLibs.sumOf { it.size ?: 0L }""",
+    1
+)
+old_fabric_progress = """                                val count = downloadedFabric.incrementAndGet()
+                                val p = 0.94f + (count.toFloat() / totalFabricLibs) * 0.05f
+                                onProgress(p, "Библиотеки Fabric: $count / $totalFabricLibs файлов")"""
+new_fabric_progress = """                                val count = downloadedFabric.incrementAndGet()
+                                val readyBytes = fabricLibs.sumOf { item ->
+                                    val relativePath = com.israadev.nuxlauncher.core.fabric.FabricService.artifactToPath(item.name)
+                                    val expected = item.size ?: 0L
+                                    val file = if (relativePath != null) SafePaths.resolveInside(libDir, relativePath) else null
+                                    if (file != null && file.isFile &&
+                                        (expected <= 0L || file.length() == expected)) file.length() else 0L
+                                }.coerceAtMost(totalFabricBytes)
+                                val fraction = if (totalFabricBytes > 0L) {
+                                    (readyBytes.toFloat() / totalFabricBytes.toFloat()).coerceIn(0f, 1f)
+                                } else count.toFloat() / totalFabricLibs.toFloat()
+                                val p = 0.94f + fraction * 0.05f
+                                val byteLabel = if (totalFabricBytes > 0L) String.format(
+                                    java.util.Locale.US, " · %.1f / %.1f МБ",
+                                    readyBytes.toDouble() / (1024.0 * 1024.0),
+                                    totalFabricBytes.toDouble() / (1024.0 * 1024.0)
+                                ) else ""
+                                onProgress(p, "Библиотеки Fabric: $count / $totalFabricLibs файлов" + byteLabel)"""
+if old_fabric_progress not in download_text:
+    raise SystemExit("BL-Client Fabric progress block missing")
+download_text = download_text.replace(old_fabric_progress, new_fabric_progress, 1)
+downloader.write_text(download_text, encoding="utf-8")
+
+# Show that cached, already verified files are included in ready / total values.
+download_dialog = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxDownloadProgressDialog.kt"
+download_dialog_text = download_dialog.read_text(encoding="utf-8")
+download_dialog_text = download_dialog_text.replace(
+    "СКАЧАНО ДЛЯ ТЕКУЩЕГО ЭТАПА",
+    "ГОТОВО / ВСЕГО ДЛЯ ТЕКУЩЕГО ЭТАПА"
+)
+download_dialog.write_text(download_dialog_text, encoding="utf-8")
+
+print("BL-Client 0.8.1 portrait UI cleanup and complete byte progress applied.")

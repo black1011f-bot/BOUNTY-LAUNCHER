@@ -154,8 +154,8 @@ def patch_strings(client: Path) -> None:
     # Replace the upstream credits screen with a BL Client-only page.
     about = client / "app/src/main/java/org/levimc/launcher/ui/activities/AboutActivity.java"
     about_text = about.read_text(encoding="utf-8")
-    old_about = "        setContentView(R.layout.activity_about);\\n        setActiveNavTab(R.id.nav_tab_about);\\n        setupLinks();\\n        styleActions();\\n        loadAvatars();"
-    new_about = "        setContentView(R.layout.activity_about);\\n        setActiveNavTab(R.id.nav_tab_about);\\n        findViewById(R.id.about_overview_panel).setVisibility(View.GONE);\\n        findViewById(R.id.about_secondary_columns).setVisibility(View.GONE);\\n        android.widget.LinearLayout root = findViewById(R.id.about_root);\\n        android.widget.TextView body = new android.widget.TextView(this);\\n        body.setText(R.string.bl_client_about_body);\\n        body.setTextColor(org.levimc.launcher.ui.widget.UiKit.textPrimary(this));\\n        body.setTextSize(15);\\n        body.setLineSpacing(0, 1.18f);\\n        body.setPadding(0, (int) (18 * getResources().getDisplayMetrics().density), 0, 0);\\n        root.addView(body, new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));"
+    old_about = "        setContentView(R.layout.activity_about);\n        setActiveNavTab(R.id.nav_tab_about);\n        setupLinks();\n        styleActions();\n        loadAvatars();"
+    new_about = "        setContentView(R.layout.activity_about);\n        setActiveNavTab(R.id.nav_tab_about);\n        findViewById(R.id.about_overview_panel).setVisibility(View.GONE);\n        findViewById(R.id.about_secondary_columns).setVisibility(View.GONE);\n        android.widget.LinearLayout root = findViewById(R.id.about_root);\n        android.widget.TextView body = new android.widget.TextView(this);\n        body.setText(R.string.bl_client_about_body);\n        body.setTextColor(org.levimc.launcher.ui.widget.UiKit.textPrimary(this));\n        body.setTextSize(15);\n        body.setLineSpacing(0, 1.18f);\n        body.setPadding(0, (int) (18 * getResources().getDisplayMetrics().density), 0, 0);\n        root.addView(body, new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));"
     about_text = require_replace(about_text, old_about, new_about, "BL-only About screen")
     about.write_text(about_text, encoding="utf-8")
 
@@ -168,7 +168,6 @@ def patch_strings(client: Path) -> None:
 
     added_en = {
         "bl_client_about_body": "BL Client\\n\\nDeveloper: Bounty Gaming\\nMinecraft Bedrock client for Android.\\n\\nLauncher features, settings and game tools in one app.",
-        "bl_client_about_body": "BL Client\\n\\nРазработчик: Bounty Gaming\\nКлиент Minecraft Bedrock для Android.\\n\\nФункции лаунчера, настройки и игровые инструменты в одном приложении.",
         "bl_client_core": "BL CORE",
         "bl_client_packs": "BL PACKS",
         "bl_client_core_title": "BL Client Core",
@@ -187,6 +186,7 @@ def patch_strings(client: Path) -> None:
         "bl_minecraft_status_missing": "MINECRAFT NOT FOUND · INSTALL NEEDED",
         "bl_minecraft_status_unverified": "GAME FOUND · INSTALL SOURCE NOT SUPPORTED",
     }
+        "bl_client_about_body": "BL Client\\n\\nРазработчик: Bounty Gaming\\nКлиент Minecraft Bedrock для Android.\\n\\nФункции лаунчера, настройки и игровые инструменты в одном приложении.",
     added_ru = {
         "bl_client_core": "BL CORE",
         "bl_client_packs": "BL PACKS",

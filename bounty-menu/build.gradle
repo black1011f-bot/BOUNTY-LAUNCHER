@@ -37,3 +37,12 @@ java {
     }
     withSourcesJar()
 }
+
+
+// The launcher packages the Fabric API dependency beside the built-in menu.
+tasks.register("copyBountyRuntimeMods", Copy) {
+    from(configurations.modRuntimeClasspath) {
+        include("fabric-api-*.jar")
+    }
+    into(layout.buildDirectory.dir("runtime-mods"))
+}

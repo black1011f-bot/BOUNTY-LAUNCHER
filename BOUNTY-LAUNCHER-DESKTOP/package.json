@@ -12,9 +12,10 @@
     "build:assets": "node scripts/copy-assets.cjs",
     "build:ui": "vite build",
     "build:main": "esbuild src/main.js --bundle --platform=node --format=cjs --target=node22 --external:electron --outfile=dist/main.cjs && node scripts/copy-main-assets.cjs",
-    "build": "npm run build:assets && npm run build:ui && npm run build:main",
+    "build": "npm run build:icon && npm run build:assets && npm run build:ui && npm run build:main",
     "dev": "npm run build:assets && concurrently \"vite --host 127.0.0.1 --port 4173\" \"wait-on http://127.0.0.1:4173 && electron .\"",
-    "dist:win": "npm run build && electron-builder --win nsis"
+    "dist:win": "npm run build && electron-builder --win nsis",
+    "build:icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-icon.ps1"
   },
   "dependencies": {
     "@xmcl/core": "2.15.1",
@@ -44,12 +45,12 @@
     ],
     "extraResources": [
       {
-        "from": "../BountyLauncher/Resources/BOUNTY-LAUNCHER.ico",
+        "from": "build/BOUNTY-LAUNCHER.ico",
         "to": "BOUNTY-LAUNCHER.ico"
       }
     ],
     "win": {
-      "icon": "../BountyLauncher/Resources/BOUNTY-LAUNCHER.ico",
+      "icon": "build/BOUNTY-LAUNCHER.ico",
       "target": [
         {
           "target": "nsis",

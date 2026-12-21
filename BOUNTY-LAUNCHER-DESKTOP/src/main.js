@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
+import { app, BrowserWindow, ipcMain, dialog, shell, safeStorage } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -33,6 +33,8 @@ const {
 import { ModrinthV2Client } from "@xmcl/modrinth";
 import { unzipSync } from "fflate";
 import { resolveJavaRuntimeTarget } from "./java-runtime-target.js";
+import { isRetryableNetworkError, getNetworkRetryDelay } from "./network-retry.js";
+import { buildCurseForgeFileListUrl, buildCurseForgeSearchUrl, getCurseForgeDownloadHeaders, getCurseForgeLoaderType, mapCurseForgeSearchResult } from "./curseforge-catalog.js";
 
 const VERSION_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 let cachedVersionsAt = 0;
@@ -45,7 +47,7 @@ async function loadMinecraftVersionManifest({ force = false, signal } = {}) {
   }
   try {
     signal?.throwIfAborted();
-    const response = await undiciFetch(VERSION_MANIFEST_URL, { dispatcher: downloadAgent, signal, headers: { "user-agent": "BOUNTY-LAUNCHER/3.1.2" } });
+    const response = await fetchWithRetry(VERSION_MANIFEST_URL, { signal });
     if (!response.ok) throw new Error("Каталог Minecraft недоступен: HTTP " + response.status);
     const manifest = await response.json();
     if (!Array.isArray(manifest?.versions) || !manifest.versions.length || !manifest.latest?.release) throw new Error("Официальный манифест Minecraft имеет неверный формат.");
@@ -74,11 +76,11 @@ const INSTANCES_PATH = path.join(USER_DATA, "instances.json");
 const INSTANCES_ROOT = path.join(USER_DATA, "instances");
 const RUNTIMES_ROOT = path.join(USER_DATA, "runtimes");
 const SKIN_PATH = path.join(USER_DATA, "selected-skin.png");
+const CURSEFORGE_KEY_PATH = path.join(USER_DATA, "curseforge-api-key.bin");
 const OVERLAY_SUPPORTED_MINECRAFT_VERSION = "26.4.1";
 const OVERLAY_VERSION = "1.0.0";
 const OVERLAY_JAR_NAME = "bounty-overlay-1.0.0.jar";
 const OVERLAY_JAR_SOURCE = path.join(__dirname, "overlay", OVERLAY_JAR_NAME);
-const modrinth = new ModrinthV2Client();
 const activeTasks = new Map();
 const retryTasks = new Map();
 // Keep concurrent downloads modest: some home and mobile networks cannot
@@ -92,6 +94,34 @@ const downloadAgent = new Agent({
   headersTimeout: 60000,
   bodyTimeout: 120000,
 });
+
+const RETRYABLE_FETCH_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+async function fetchWithRetry(input, init = {}) {
+  const headers = new Headers(init.headers || {});
+  if (!headers.has("user-agent")) headers.set("user-agent", "BOUNTY-LAUNCHER/3.1.3");
+  let lastError;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    if (init.signal?.aborted) init.signal.throwIfAborted();
+    try {
+      const response = await undiciFetch(input, { ...init, headers, dispatcher: downloadAgent });
+      if (!RETRYABLE_FETCH_STATUSES.has(response.status)) return response;
+      const error = new Error("Сервер временно недоступен: HTTP " + response.status);
+      error.status = response.status;
+      lastError = error;
+      await response.body?.cancel().catch(() => undefined);
+    } catch (error) {
+      if (init.signal?.aborted || error?.name === "AbortError") throw error;
+      lastError = error;
+      if (!isRetryableNetworkError(error)) throw error;
+    }
+    if (attempt === 4) break;
+    await new Promise(resolve => setTimeout(resolve, getNetworkRetryDelay(attempt)));
+  }
+  throw lastError || new Error("Не удалось подключиться к серверу после нескольких попыток.");
+}
+
+const modrinth = new ModrinthV2Client({ fetch: fetchWithRetry });
 let mainWindow;
 let minecraftChild = null;
 let cachedVersions = null;
@@ -153,6 +183,36 @@ async function saveSettings(next) {
   const overlayHotkeyRegistered = true;
   await fs.writeFile(SETTINGS_PATH, JSON.stringify(updated, null, 2));
   return { ...updated, overlayHotkeyRegistered };
+}
+
+async function getCurseForgeApiKey() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return "";
+    const encrypted = await fs.readFile(CURSEFORGE_KEY_PATH);
+    return safeStorage.decryptString(encrypted).trim();
+  } catch {
+    return "";
+  }
+}
+
+async function saveCurseForgeApiKey(value) {
+  const key = String(value || "").trim();
+  if (!key) {
+    await fs.rm(CURSEFORGE_KEY_PATH, { force: true });
+    return { configured: false };
+  }
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Windows не предоставил защищённое хранилище. Перезапусти лаунчер под своей учётной записью Windows.");
+  }
+  const validation = await curseForgeApiRequest("/v1/games/432", key);
+  if (!validation?.data?.id || Number(validation.data.id) !== 432) {
+    throw new Error("CurseForge вернул неожиданный ответ при проверке API-ключа.");
+  }
+  await fs.mkdir(USER_DATA, { recursive: true });
+  const temporary = CURSEFORGE_KEY_PATH + ".tmp";
+  await fs.writeFile(temporary, safeStorage.encryptString(key));
+  await fs.rename(temporary, CURSEFORGE_KEY_PATH);
+  return { configured: true };
 }
 
 async function readInstances() {

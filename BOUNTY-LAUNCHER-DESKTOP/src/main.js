@@ -66,7 +66,7 @@ const defaultSettings = {
   motionEnabled: true,
   soundsEnabled: true,
   voiceHintsEnabled: true,
-  snowEnabled: true,
+  snowEnabled: false,
   gameResolution: "auto",
   graphicsPreset: "low",
 };
@@ -935,6 +935,8 @@ async function launchInstance(instanceId, signal, taskId) {
 
   const settings = await getSettings();
   await applyGraphicsPreset(instance.path, settings.graphicsPreset || "low");
+  const maxMemory = Math.max(1024, Math.min(getMaxRamMb(), Number(settings.ramMb) || 4096));
+  const minMemory = Math.min(1024, Math.max(512, Math.floor(maxMemory / 2 / 256) * 256));
   const selectedResolution = String(settings.gameResolution || "auto");
   const resolution = selectedResolution === "fullscreen"
     ? { fullscreen: true }
@@ -955,8 +957,8 @@ async function launchInstance(instanceId, signal, taskId) {
     userType: "legacy",
     launcherName: "BOUNTY LAUNCHER",
     launcherBrand: "BOUNTY GAMING",
-    minMemory: 1024,
-    maxMemory: Math.max(2048, Number(settings.ramMb) || 4096),
+    minMemory,
+    maxMemory,
     ...(resolution ? { resolution } : {}),
     extraExecOption: {
       detached: true,

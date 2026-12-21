@@ -27,6 +27,7 @@ const state = {
 };
 
 let skinViewers = [];
+let skinViewersInitialized = false;
 let audioContext = null;
 let searchTimer = null;
 let tourSpeechPending = false;
@@ -181,7 +182,7 @@ function navigate(page) {
   const previous = state.currentPage;
   state.currentPage = page;
   const nextPage = $("#page-" + page);
-  $(".page").forEach((item) => {
+  $$(".page").forEach((item) => {
     const active = item === nextPage;
     item.classList.toggle("active", active);
     if (active && previous !== page && state.settings.motionEnabled !== false) {
@@ -191,13 +192,19 @@ function navigate(page) {
       window.setTimeout(() => item.classList.remove("page-entering"), 320);
     } else if (active) item.classList.remove("page-entering");
   });
-  $(".nav-item[data-page]").forEach((item) => item.classList.toggle("active", item.dataset.page === page));
+  $$(".nav-item[data-page]").forEach((item) => item.classList.toggle("active", item.dataset.page === page));
   $("#breadcrumb-current").textContent = pageTitles[page];
   if (page === "instances") renderInstances();
   if (page === "versions") renderVersions();
   if (page === "downloads") renderDownloads();
   if (page === "catalog" && state.projects.length === 0) searchCatalog();
-  if (page === "skins") resizeSkinViewers();
+  if (page === "skins") {
+    if (!skinViewersInitialized) initSkinViewers();
+    skinViewers.forEach((viewer) => { viewer.renderPaused = false; });
+    resizeSkinViewers();
+  } else {
+    skinViewers.forEach((viewer) => { viewer.renderPaused = true; });
+  }
 }
 
 function selectedInstance() {
@@ -814,26 +821,57 @@ async function export3DSkin() {
 }
 
 function initSkinViewers() {
-  // One WebGL preview is enough; the home/profile avatar is a static Steve head.
-  const canvases = [$("#skin-canvas-large")].filter(Boolean);
-  skinViewers = canvases.map((canvas) => {
-    try {
-      const viewer = new skinview3d.SkinViewer({
-        canvas,
-        width: Math.max(220, canvas.clientWidth || 280),
-        height: Math.max(250, canvas.clientHeight || 360),
-        preserveDrawingBuffer: true,
-      });
-      viewer.autoRotate = false;
-      viewer.zoom = 0.78;
-      return viewer;
-    } catch (error) {
-      console.warn("Skin preview could not be initialized:", error);
-      return null;
-    }
-  }).filter(Boolean);
+  if (skinViewersInitialized) return;
+  skinViewersInitialized = true;
+
+  // Create the WebGL viewer only when the skin page is opened.
+  const canvas = $("#skin-canvas-large");
+  if (!canvas) return;
+  try {
+    const viewer = new skinview3d.SkinViewer({
+      canvas,
+      width: Math.max(220, canvas.clientWidth || 280),
+      height: Math.max(250, canvas.clientHeight || 360),
+      pixelRatio: 1,
+      enableControls: true,
+      preserveDrawingBuffer: true,
+    });
+    viewer.autoRotate = false;
+    viewer.zoom = 0.78;
+    viewer.controls.enableRotate = true;
+    viewer.controls.enableZoom = true;
+    viewer.controls.enablePan = false;
+    viewer.controls.minPolarAngle = 0;
+    viewer.controls.maxPolarAngle = Math.PI;
+    viewer.controls.rotateSpeed = 0.85;
+    viewer.controls.zoomSpeed = 0.8;
+    skinViewers = [viewer];
+  } catch (error) {
+    console.warn("Skin preview could not be initialized:", error);
+    showToast("3D-просмотр недоступен: проверь поддержку WebGL.", "error");
+    return;
+  }
   if (state.skin) loadSkinIntoViewers(state.skin);
   resizeSkinViewers();
+}
+
+function setSkinAutoRotate(enabled) {
+  skinViewers.forEach((viewer) => { viewer.autoRotate = enabled; });
+  const button = $("#skin-auto-rotate-btn");
+  if (button) {
+    button.classList.toggle("active", enabled);
+    button.setAttribute("aria-pressed", String(enabled));
+    button.textContent = enabled ? "Остановить" : "Автоповорот";
+  }
+}
+
+function resetSkinView() {
+  setSkinAutoRotate(false);
+  skinViewers.forEach((viewer) => {
+    viewer.resetCameraPose();
+    viewer.zoom = 0.78;
+    viewer.render();
+  });
 }
 
 function loadSkinIntoViewers(dataUrl) {
@@ -1062,6 +1100,10 @@ function attachEvents() {
   });
   $("#skin-save-btn").addEventListener("click", saveEditedSkin);
   $("#skin-export-btn").addEventListener("click", export3DSkin);
+  $("#skin-auto-rotate-btn").addEventListener("click", () => {
+    setSkinAutoRotate(!skinViewers[0]?.autoRotate);
+  });
+  $("#skin-reset-view-btn").addEventListener("click", resetSkinView);
   $("#skin-upload-secondary").addEventListener("click", chooseSkin);
   $("#skin-edit-home").addEventListener("click", chooseSkin);
   $("#edit-profile-btn").addEventListener("click", () => navigate("settings"));
@@ -1237,7 +1279,10 @@ function initApp() {
   api.onTaskUpdate(setTask);
   api.onLauncherError?.((error) => showToast(error?.message || "Не удалось запустить Minecraft.", "error"));
   startSnow();
-  initSkinViewers();
+  document.addEventListener("visibilitychange", () => {
+    const pauseViewer = document.hidden || state.currentPage !== "skins";
+    skinViewers.forEach((viewer) => { viewer.renderPaused = pauseViewer; });
+  });
   initSplash();
   refreshBootstrap(false).then((data) => {
     $(".app-frame")?.classList.add("ready");

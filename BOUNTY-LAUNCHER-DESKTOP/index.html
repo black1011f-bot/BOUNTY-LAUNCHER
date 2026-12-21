@@ -37,11 +37,6 @@
           <div class="profile-data"><strong id="sidebar-nickname">Player</strong><span>Локальный профиль</span></div>
           <button class="profile-edit" id="edit-profile-btn" title="Изменить ник">Изменить ник</button>
         </div>
-        <div class="window-controls">
-          <button class="window-control" id="minimize-btn" aria-label="Свернуть" title="Свернуть">Свернуть</button>
-          <button class="window-control" id="maximize-btn" aria-label="Развернуть" title="Развернуть">Развернуть</button>
-          <button class="window-control close" id="close-btn" aria-label="Закрыть" title="Закрыть">Закрыть</button>
-        </div>
       </div>
     </header>
 
@@ -49,12 +44,19 @@
       <main class="main-content">
         <div class="content-topline">
           <div class="breadcrumbs"><span>BOUNTY</span><i>/</i><strong id="breadcrumb-current">Главная</strong></div>
-          <div class="topline-right">
-            <div class="system-pill"><span class="system-pill-dot"></span><span id="connection-status">Подключение</span></div>
-            <button class="icon-button refresh-button" id="refresh-btn" title="Обновить данные">Обновить</button>
-            <button class="help-button" id="help-btn" title="Открыть пошаговые подсказки">Помощь</button>
-            <button class="top-settings-button nav-item" data-page="settings"><span>Настройки</span></button>
-            <button class="top-settings-button nav-item" data-page="licenses"><span>О программе</span></button>
+          <div class="topline-actions">
+            <div class="topline-right">
+              <div class="system-pill"><span class="system-pill-dot"></span><span id="connection-status">Подключение</span></div>
+              <button class="icon-button refresh-button" id="refresh-btn" title="Обновить данные">Обновить</button>
+              <button class="help-button" id="help-btn" title="Открыть пошаговые подсказки">Помощь</button>
+              <button class="top-settings-button nav-item" data-page="settings"><span>Настройки</span></button>
+              <button class="top-settings-button nav-item" data-page="licenses"><span>О программе</span></button>
+            </div>
+            <div class="window-controls window-controls-top" aria-label="Управление окном">
+              <button class="window-control" id="minimize-btn" aria-label="Свернуть" title="Свернуть">–</button>
+              <button class="window-control" id="maximize-btn" aria-label="Развернуть или восстановить" title="Развернуть или восстановить">□</button>
+              <button class="window-control close" id="close-btn" aria-label="Закрыть" title="Закрыть">×</button>
+            </div>
           </div>
         </div>
 
@@ -138,7 +140,7 @@
           <div class="page-heading single-heading"><div><div class="eyebrow"> Редактор персонажа</div><h1>Скин <span>игрока.</span></h1><p class="heading-copy">Загрузи PNG, измени текстуру, проверь персонажа в 3D и сохрани результат.</p></div><button class="primary-button heading-action" id="skin-upload-btn">Загрузить скин</button></div>
           <div class="skins-layout">
             <article class="skin-large-card">
-              <div class="skin-large-top"><span>Предпросмотр 3D</span><span>Зажми мышь, чтобы повернуть</span></div>
+              <div class="skin-large-top"><span>Предпросмотр 3D</span><div class="skin-view-toolbar"><span>Зажми левую кнопку мыши и двигай курсор — вращение на 360°. Колесо — масштаб.</span><button class="secondary-button" id="skin-auto-rotate-btn" aria-pressed="false">Автоповорот</button><button class="secondary-button" id="skin-reset-view-btn">Сбросить вид</button></div></div>
               <div class="skin-large-view"><canvas id="skin-canvas-large"></canvas><div class="skin-empty large" id="skin-empty-large"><strong>Скин не выбран</strong><span>Загрузи PNG 64×64 или 64×32.</span></div></div>
               <div class="skin-large-bottom"><span id="skin-file-label">Нет загруженного файла</span><div class="skin-view-actions"><button class="secondary-button" id="skin-upload-secondary">Открыть PNG</button><button class="secondary-button" id="skin-export-btn">Экспорт 3D</button></div></div>
             </article>
@@ -178,7 +180,7 @@
 
         <section class="page" id="page-licenses">
           <div class="page-heading single-heading"><div><div class="eyebrow"> О проекте</div><h1>BOUNTY <span>LAUNCHER.</span></h1><p class="heading-copy">Игровое пространство для Minecraft Java Edition.</p></div></div>
-          <article class="about-card"><div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>Desktop Edition · 2.6</span></div></div><div class="about-statement">Твои игровые профили, контент и параметры — под единым управлением.</div><div class="about-grid"><div><span>Разработчик</span><strong>BOUNTY GAMING</strong></div><div><span>Платформа</span><strong>WINDOWS x64</strong></div><div><span>Игра</span><strong>Minecraft Java</strong></div></div><button class="secondary-button" id="show-licenses-btn">Лицензии и сторонние компоненты</button><pre class="license-output" id="license-output" hidden></pre><p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p></article>
+          <article class="about-card"><div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>Desktop Edition · 2.7</span></div></div><div class="about-statement">Твои игровые профили, контент и параметры — под единым управлением.</div><div class="about-grid"><div><span>Разработчик</span><strong>BOUNTY GAMING</strong></div><div><span>Платформа</span><strong>WINDOWS x64</strong></div><div><span>Игра</span><strong>Minecraft Java</strong></div></div><button class="secondary-button" id="show-licenses-btn">Лицензии и сторонние компоненты</button><pre class="license-output" id="license-output" hidden></pre><p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p></article>
         </section>
         <footer class="content-footer"><span>BOUNTY GAMING © 2026</span><span>YOUR GAME. YOUR SPACE. <i>·</i> BOUNTY</span></footer>
       </main>

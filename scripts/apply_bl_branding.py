@@ -683,6 +683,25 @@ edit("app/src/main/res/layout/dialog_mod_menu.xml", [
     ('android:text="Xelo Client"', 'android:text="BL Client"'),
 ])
 
+# Show an offline-only reminder inside the actual floating game menu.
+game_menu = ROOT / "app/src/main/res/layout/dialog_mod_menu.xml"
+menu_xml = game_menu.read_text(encoding="utf-8")
+divider_marker = '    <View\\n        android:id="@+id/mod_menu_divider"'
+offline_note = '''    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="8dp"
+        android:text="Только для одиночного мира. Перед сетевой игрой отключи моды."
+        android:textColor="@color/onSurfaceVariant"
+        android:textSize="11sp" />
+
+'''
+if offline_note.strip() not in menu_xml and divider_marker in menu_xml:
+    menu_xml = menu_xml.replace(divider_marker, offline_note + divider_marker)
+game_menu.write_text(menu_xml, encoding="utf-8")
+
 print("BL Client full landscape/winter UI patch completed.")
 
 

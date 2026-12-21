@@ -549,42 +549,40 @@ async function installRuntimeManifest(manifest, destination, signal, taskId, maj
 
       if (!valid) {
         const temporary = target + ".bounty-partial";
-        try {
-          let lastError = null;
-          for (let attempt = 1; attempt <= 4; attempt += 1) {
-            try {
-              const result = await downloadWithProgress(
-                raw.url,
-                temporary,
-                signal,
-                taskId,
-                "Загружаем Java " + major,
-                true,
-              );
-              if (expectedSize && result.size !== expectedSize) {
-                throw new Error("Размер файла Java не совпадает с манифестом: " + relative);
-              }
-              if (expectedSha1 && result.sha1.toLowerCase() !== expectedSha1) {
-                throw new Error("Проверка Java SHA-1 не пройдена: " + relative);
-              }
-              await fs.rename(temporary, target);
-              lastError = null;
-              break;
-            } catch (error) {
-              if (signal.aborted) throw error;
-              lastError = error;
-              if (/размер файла|SHA-1/i.test(error?.message || "")) {
-                await fs.rm(temporary, { force: true }).catch(() => undefined);
-              }
-              if (attempt < 4) {
-                updateTask(taskId, 80, "Повторяем загрузку Java " + major + " (" + (attempt + 1) + "/4)");
-                await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
-                signal.throwIfAborted();
-              }
+        let lastError = null;
+        for (let attempt = 1; attempt <= 4; attempt += 1) {
+          try {
+            const result = await downloadWithProgress(
+              raw.url,
+              temporary,
+              signal,
+              taskId,
+              "Загружаем Java " + major,
+              true,
+            );
+            if (expectedSize && result.size !== expectedSize) {
+              throw new Error("Размер файла Java не совпадает с манифестом: " + relative);
+            }
+            if (expectedSha1 && result.sha1.toLowerCase() !== expectedSha1) {
+              throw new Error("Проверка Java SHA-1 не пройдена: " + relative);
+            }
+            await fs.rename(temporary, target);
+            lastError = null;
+            break;
+          } catch (error) {
+            if (signal.aborted) throw error;
+            lastError = error;
+            if (/размер файла|SHA-1/i.test(error?.message || "")) {
+              await fs.rm(temporary, { force: true }).catch(() => undefined);
+            }
+            if (attempt < 4) {
+              updateTask(taskId, 80, "Повторяем загрузку Java " + major + " (" + (attempt + 1) + "/4)");
+              await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
+              signal.throwIfAborted();
             }
           }
-          if (lastError) throw lastError;
         }
+        if (lastError) throw lastError;
       }
 
       completed += 1;

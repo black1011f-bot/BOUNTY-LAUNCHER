@@ -771,3 +771,112 @@ edit("app/src/main/res/values/strings.xml", [
     ("<string name=\"inbuilt_mod_motion_blur\">Motion Blur</string>", "<string name=\"inbuilt_mod_motion_blur\">Размытие движения</string>"),
     ("<string name=\"inbuilt_mod_motion_blur_desc\">Applies motion blur effect</string>", "<string name=\"inbuilt_mod_motion_blur_desc\">Добавляет эффект размытия при движении</string>"),
 ])
+
+
+# --- BL Client cleanup based on device testing screenshots ---
+
+# Keep the original extracted native-library packaging. xCrash 3.1.0 launches
+# its dumper from the installed nativeLibraryDir; non-legacy packaging can
+# leave the dumper in an execution layout that this older dumper cannot use.
+edit("app/build.gradle", [
+    ("useLegacyPackaging = false", "useLegacyPackaging = true"),
+    ("versionCode 16", "versionCode 19"),
+])
+
+# Store crash reports under the BL Client folder, not the upstream Xelo folder.
+edit("app/src/main/java/com/origin/launcher/Launcher/Application.kt", [
+    ("games/xelo_client/crash_logs", "games/bl_client/crash_logs"),
+])
+
+# Localize the first-run messages and preserve only the legally useful
+# Minecraft/Mojang non-affiliation notice. Remove upstream promotion dialogs.
+edit("app/src/main/java/com/origin/launcher/activity/MainActivity.java", [
+    ('"Welcome to BL Client"', '"Добро пожаловать в BL Client"'),
+    ('"Launch Minecraft once before doing anything, to make the config load properly"',
+     '"Сначала запусти Minecraft один раз, чтобы лаунчер подготовил игровые файлы."'),
+    ('"Proceed"', '"Продолжить"'),
+    ('"Important Disclaimer"', '"Важная информация"'),
+    ('"This application is not affiliated with, endorsed by, or related to Mojang Studios, Microsoft Corporation, or any of their subsidiaries."',
+     '"BL Client не является продуктом Mojang Studios или Microsoft и не связан с этими компаниями."'),
+    ('"Minecraft is a trademark of Mojang Studios. This is an independent third-party launcher."',
+     '"Minecraft является товарным знаком Mojang Studios. BL Client — независимый сторонний лаунчер."'),
+    ('"By clicking \'I Understand\', you acknowledge that you use this launcher at your own risk and that the developers are not responsible for any issues that may arise."',
+     '"Используя BL Client, ты принимаешь ответственность за его использование и возможные последствия."'),
+    ('"I Understand"', '"Понятно"'),
+    ('"Using Xelo Client"', '"Используется BL Client"'),
+    ('"Xelo Client"', '"BL Client"'),
+])
+
+# Use the artwork provided by the user on the About page instead of the
+# upstream snowflake icon, and replace every remaining visible upstream label.
+about_layout = ROOT / "app/src/main/res/layout/fragment_about.xml"
+about_xml = about_layout.read_text(encoding="utf-8")
+for old, new in [
+    ("@mipmap/ic_launcher", "@drawable/bounty_launcher_user"),
+    ("Xelo Client Logo", "Логотип BL Client"),
+    ('android:text="About"', 'android:text="О приложении"'),
+    ('android:text="Xelo Client v1.0.0"', 'android:text="BL Client"'),
+    ('android:text="Minecraft Bedrock Edition Client"', 'android:text="Клиент Minecraft Bedrock"'),
+    ('android:text="A powerful and customizable Minecraft Bedrock client designed for enhanced gameplay experience."',
+     'android:text="Лаунчер Minecraft Bedrock с удобным запуском игры и встроенным игровым меню."'),
+    ('android:text="Credits"', 'android:text="О проекте"'),
+    ('android:text="© 2024 Xelo Client Team"', 'android:text="BL Client • Bounty Gaming"'),
+    ('android:text="Built with love for the Minecraft community"', 'android:text="Создано для комфортной игры в Minecraft Bedrock"'),
+    ('android:text="Special thanks to all contributors and beta testers who made this project possible."',
+     'android:text="В BL Client используются открытые компоненты с сохранением их лицензий."'),
+]:
+    about_xml = about_xml.replace(old, new)
+
+def hide_about_card_containing(source, marker):
+    idx = source.find(marker)
+    if idx < 0:
+        print("NOTICE: About card marker not found: " + marker)
+        return source
+    start = source.rfind("<com.google.android.material.card.MaterialCardView", 0, idx)
+    if start < 0:
+        print("NOTICE: About card start not found: " + marker)
+        return source
+    end = source.find(">", start)
+    if end < 0:
+        return source
+    opening = source[start:end]
+    if "android:visibility=" not in opening:
+        source = source[:end] + '\n        android:visibility="gone"' + source[end:]
+    return source
+
+about_xml = hide_about_card_containing(about_xml, 'android:text="О проекте"')
+about_layout.write_text(about_xml, encoding="utf-8")
+print("Rebranded BL Client About screen and removed upstream credits card.")
+
+# When Minecraft exits normally, return through Android's existing activity
+# stack. Do not start a duplicate launcher, clear its task, or kill the process.
+edit("app/src/main/java/com/origin/launcher/Launcher/MinecraftActivity.kt", [
+    ('''    override fun onDestroy() {
+        MinecraftActivityState.onDestroyed()
+        stopInbuiltModServices()
+        super.onDestroy()
+
+        val intent = Intent(applicationContext, com.origin.launcher.activity.MainActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(intent)
+
+        finishAndRemoveTask()
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }''',
+     '''    override fun onDestroy() {
+        MinecraftActivityState.onDestroyed()
+        stopInbuiltModServices()
+        super.onDestroy()
+    }'''),
+])
+
+# Sweep only Android resource XML text so internal package/class names and
+# upstream license notices remain intact while no Xelo branding is visible.
+for xml_path in (ROOT / "app/src/main/res").rglob("*.xml"):
+    xml = xml_path.read_text(encoding="utf-8")
+    updated = xml.replace("Xelo Client", "BL Client").replace("Xelo client", "BL Client")
+    if updated != xml:
+        xml_path.write_text(updated, encoding="utf-8")
+        print("Cleaned visible branding in " + str(xml_path.relative_to(ROOT)))
+
+print("BL Client screenshot fixes applied.")

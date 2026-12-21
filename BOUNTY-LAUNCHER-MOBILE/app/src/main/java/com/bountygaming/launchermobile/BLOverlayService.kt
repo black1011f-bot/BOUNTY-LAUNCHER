@@ -39,10 +39,12 @@ class BLOverlayService : Service() {
 
     private fun showBubble() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        @Suppress("DEPRECATION")
+        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        else WindowManager.LayoutParams.TYPE_PHONE
         params = WindowManager.LayoutParams(
-            dp(58), dp(58),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            dp(58), dp(58), overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(180) }
@@ -63,7 +65,7 @@ class BLOverlayService : Service() {
             background = rounded(Color.TRANSPARENT, dp(22).toFloat())
             addView(bubble, LinearLayout.LayoutParams(dp(58), dp(58)))
         }
-        windowManager.addView(root, params)
+        root?.let { windowManager.addView(it, params) }
     }
 
     private fun togglePanel() {
@@ -136,7 +138,7 @@ class BLOverlayService : Service() {
             MotionEvent.ACTION_MOVE -> {
                 params.x = startX - (event.rawX - touchX).toInt()
                 params.y = startY + (event.rawY - touchY).toInt()
-                windowManager.updateViewLayout(root, params)
+                root?.let { windowManager.updateViewLayout(it, params) }
                 true
             }
             MotionEvent.ACTION_UP -> {

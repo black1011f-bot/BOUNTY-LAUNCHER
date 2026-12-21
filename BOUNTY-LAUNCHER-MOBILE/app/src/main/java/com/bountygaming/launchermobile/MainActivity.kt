@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     selectedGamePackage = selectedGamePackage,
                     onSelectGame = { selectedGamePackage = it },
                     onImportApk = { apkPicker.launch(arrayOf("application/vnd.android.package-archive")) },
+                    onLaunchGame = ::launchMinecraft,
                     overlayAllowed = overlayAllowed,
                     notificationAllowed = notificationAllowed,
                     onNicknameChange = { launcherNickname = it },
@@ -357,7 +358,7 @@ private fun LauncherScreen(
                 }
                 Text(
                     if (gameInstalled) "ИГРА НАЙДЕНА" else "НЕТ ИГРЫ",
-                    color = if (gameInstalled) Color(0xFF9FE0B2) else Color(0xFFFFC078),
+                    color = muted,
                     fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.background(surface2, RoundedCornerShape(30.dp)).padding(horizontal = 10.dp, vertical = 8.dp)
                 )
@@ -422,7 +423,7 @@ private fun LauncherScreen(
                     PanelCard(surface) {
                         Text("BL HD Voxel Textures 512x", color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("Офлайн-пак: 107 оригинальных текстур блоков в разрешении 512×512. Размер файла около 46 МБ. После импорта включи его в настройках ресурсов мира.", color = muted, fontSize = 13.sp)
-                        Text("Внимание: 512x — тяжёлый пак. На Galaxy A16 он может снизить FPS. Не включай его, если важнее плавность.", color = Color(0xFFFFC078), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("Внимание: 512x — тяжёлый пак. На Galaxy A16 он может снизить FPS. Не включай его, если важнее плавность.", color = muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         Button(onClick = onInstallHdPack, enabled = gameInstalled, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) {
                             Text("ИМПОРТИРОВАТЬ HD-ПАК В MINECRAFT", fontWeight = FontWeight.Bold)
                         }
@@ -458,7 +459,7 @@ private fun LauncherScreen(
                         Image(painterResource(R.drawable.bl_overlay_user), "BL Overlay", Modifier.size(48.dp))
                         Text("BL Overlay", color = white, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text("Плавающая иконка появляется поверх Minecraft. Нажми её, чтобы открыть компактную панель.", color = muted, fontSize = 13.sp)
-                        Text(if (overlayAllowed) "РАЗРЕШЕНИЕ ВЫДАНО" else "НУЖНО РАЗРЕШЕНИЕ ANDROID", color = if (overlayAllowed) Color(0xFF9FE0B2) else Color(0xFFFFC078), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(if (overlayAllowed) "РАЗРЕШЕНИЕ ВЫДАНО" else "НУЖНО РАЗРЕШЕНИЕ ANDROID", color = muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         if (!overlayAllowed) OutlinedButton(onClick = onOverlayPermission, modifier = Modifier.fillMaxWidth()) {
                             Text("РАЗРЕШИТЬ ПОКАЗ ПОВЕРХ ОКОН", color = white)
                         }

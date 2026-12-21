@@ -2554,4 +2554,234 @@ if hint_start >= 0:
     launch_text = launch_text[:hint_start].rstrip() + "\\n"
 launch_screen.write_text(launch_text, encoding="utf-8")
 
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.4 — resumable Mojang, library and asset downloads.
+# Keep a stable .part file and use HTTP Range after a connection interruption.
+# SHA-1 is checked against Mojang/Fabric metadata before a partial file is installed.
+# ---------------------------------------------------------------------------
+downloader = APP / "src/main/java/com/israadev/nuxlauncher/core/download/MinecraftDownloader.kt"
+download_text = downloader.read_text(encoding="utf-8")
+method_start = download_text.find("    internal fun downloadFile(")
+method_end = download_text.rfind("\n    }\n}")
+if method_start < 0 or method_end < method_start:
+    raise SystemExit("BL-Client resumable downloader method anchors not found")
+method_end += len("\n    }")
+
+resumable_download_method = r'''    internal fun downloadFile(
+        url: String,
+        targetFile: File,
+        expectedSize: Long = 0L,
+        onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
+        retries: Int = 3,
+        expectedSha1: String? = null
+    ) {
+        val candidateUrls = getMirrorUrls(url).filter { it.startsWith("https://", ignoreCase = true) }
+        if (candidateUrls.isEmpty()) {
+            throw IOException("Адрес загрузки отклонён: требуется HTTPS")
+        }
+
+        val wantedSha1 = expectedSha1?.trim()?.lowercase()
+            ?.takeIf { hash -> hash.length == 40 && hash.all { it in '0'..'9' || it in 'a'..'f' } }
+        targetFile.parentFile?.mkdirs()
+        val partFile = File(targetFile.parentFile, targetFile.name + ".part")
+        val sourceFile = File(targetFile.parentFile, targetFile.name + ".part.source")
+
+        fun sha1Of(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-1")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        fun commitPart() {
+            if (targetFile.exists() && !targetFile.delete()) {
+                throw IOException("Не удалось заменить файл \${targetFile.name}")
+            }
+            if (!partFile.renameTo(targetFile)) {
+                partFile.copyTo(targetFile, overwrite = true)
+                if (!partFile.delete()) {
+                    // Целевой файл уже проверен; лишний временный файл не должен ломать установку.
+                    partFile.deleteOnExit()
+                }
+            }
+            sourceFile.delete()
+        }
+
+        var lastError: Exception? = null
+        var useHttp1 = false
+
+        for (candidateUrl in candidateUrls) {
+            // Без контрольной суммы нельзя безопасно объединять части с разных зеркал.
+            // С известным SHA-1 итоговая проверка гарантирует целостность объединённого файла.
+            if (partFile.exists() && partFile.length() > 0L && wantedSha1 == null) {
+                val previousSource = runCatching { sourceFile.readText(Charsets.UTF_8) }.getOrNull()
+                if (previousSource != candidateUrl) {
+                    partFile.delete()
+                    sourceFile.delete()
+                }
+            }
+            try {
+                sourceFile.writeText(candidateUrl, Charsets.UTF_8)
+            } catch (e: Exception) {
+                throw IOException("Не удалось сохранить состояние загрузки", e)
+            }
+
+            for (attempt in 1..retries) {
+                var response: okhttp3.Response? = null
+                try {
+                    val offset = if (partFile.isFile) partFile.length() else 0L
+                    val requestBuilder = Request.Builder()
+                        .url(candidateUrl)
+                        .header("User-Agent", "BL-Client/0.8.4 (Android)")
+                    if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
+
+                    response = (if (useHttp1) http1Client else client)
+                        .newCall(requestBuilder.build()).execute()
+
+                    response.use { res ->
+                        if (res.code == 416) {
+                            val remoteTotal = res.header("Content-Range")
+                                ?.substringAfterLast('/')
+                                ?.toLongOrNull()
+                            if (remoteTotal != null && offset == remoteTotal && partFile.isFile) {
+                                if (expectedSize > 0L && offset != expectedSize) {
+                                    throw IOException("Размер частичного файла не совпадает с манифестом")
+                                }
+                                if (wantedSha1 != null && sha1Of(partFile) != wantedSha1) {
+                                    partFile.delete()
+                                    sourceFile.delete()
+                                    throw HashMismatchException("Контрольная сумма загруженного файла не совпала")
+                                }
+                                onProgress?.invoke(offset, expectedSize.takeIf { it > 0L } ?: remoteTotal)
+                                commitPart()
+                                return
+                            }
+                            throw IOException("Сервер отклонил продолжение загрузки (HTTP 416)")
+                        }
+
+                        if (!res.isSuccessful) {
+                            throw IOException("Ошибка загрузки: HTTP \${res.code}")
+                        }
+
+                        val rangeStart = res.header("Content-Range")
+                            ?.substringAfter("bytes ", "")
+                            ?.substringBefore('-')
+                            ?.toLongOrNull()
+                        if (res.code == 206 && rangeStart != offset) {
+                            throw IOException("Сервер вернул неверный диапазон байтов")
+                        }
+                        if (res.code != 200 && res.code != 206) {
+                            throw IOException("Неподдерживаемый ответ сервера: HTTP \${res.code}")
+                        }
+
+                        // Сервер мог проигнорировать Range. В ответе 200 начинаем этот файл заново,
+                        // а не дописываем полный ответ в конец старой части.
+                        val append = res.code == 206 && offset > 0L
+                        val effectiveOffset = if (append) offset else 0L
+                        val body = res.body ?: throw IOException("Сервер вернул пустой файл")
+                        val bodyLength = body.contentLength().takeIf { it > 0L } ?: 0L
+                        val totalLength = expectedSize.takeIf { it > 0L }
+                            ?: bodyLength.takeIf { it > 0L }?.let { it + effectiveOffset }
+                            ?: 0L
+
+                        val digest = if (wantedSha1 != null) MessageDigest.getInstance("SHA-1") else null
+                        if (append && digest != null) {
+                            partFile.inputStream().use { existing ->
+                                val hashBuffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val read = existing.read(hashBuffer)
+                                    if (read < 0) break
+                                    digest.update(hashBuffer, 0, read)
+                                }
+                            }
+                        }
+
+                        onProgress?.invoke(effectiveOffset, totalLength)
+                        var bytesReceived = 0L
+                        var lastReportAt = 0L
+                        FileOutputStream(partFile, append).use { output ->
+                            body.byteStream().use { input ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)
+                                    digest?.update(buffer, 0, read)
+                                    bytesReceived += read
+                                    val now = System.currentTimeMillis()
+                                    if (onProgress != null && now - lastReportAt >= 100L) {
+                                        lastReportAt = now
+                                        onProgress.invoke(effectiveOffset + bytesReceived, totalLength)
+                                    }
+                                }
+                                output.flush()
+                            }
+                        }
+
+                        val actualLength = partFile.length()
+                        if (totalLength > 0L && actualLength < totalLength) {
+                            throw IOException("Загрузка прервалась: $actualLength из $totalLength байт. Продолжение сохранено.")
+                        }
+                        if (totalLength > 0L && actualLength > totalLength) {
+                            partFile.delete()
+                            sourceFile.delete()
+                            throw IOException("Размер загруженного файла превышает ожидаемый")
+                        }
+                        if (expectedSize > 0L && actualLength != expectedSize) {
+                            if (actualLength > expectedSize) {
+                                partFile.delete()
+                                sourceFile.delete()
+                            }
+                            throw IOException("Размер файла не совпадает: $actualLength из $expectedSize байт")
+                        }
+
+                        val actualSha1 = digest?.digest()?.joinToString("") { "%02x".format(it) }
+                        if (wantedSha1 != null && actualSha1 != wantedSha1) {
+                            partFile.delete()
+                            sourceFile.delete()
+                            throw HashMismatchException("Контрольная сумма файла не совпала: $candidateUrl")
+                        }
+
+                        onProgress?.invoke(actualLength, totalLength)
+                        commitPart()
+                        return
+                    }
+                } catch (e: Exception) {
+                    lastError = e
+                    if (e is HashMismatchException) {
+                        partFile.delete()
+                        sourceFile.delete()
+                        break
+                    }
+                    // .part и адрес источника остаются на диске: следующая попытка отправит Range
+                    // и продолжит с фактически записанного байта, даже после остановки процесса.
+                    useHttp1 = true
+                    if (attempt < retries) {
+                        try {
+                            Thread.sleep(150L * attempt)
+                        } catch (interrupted: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            throw IOException("Загрузка прервана", interrupted)
+                        }
+                    }
+                } finally {
+                    response = null
+                }
+            }
+        }
+
+        throw lastError ?: IOException("Не удалось загрузить файл")
+    }'''
+download_text = download_text[:method_start] + resumable_download_method + download_text[method_end:]
+downloader.write_text(download_text, encoding="utf-8")
+
+print("BL-Client 0.8.4 resumable download engine applied.")
 print("BL-Client 0.8.3 final polish applied.")

@@ -152,8 +152,11 @@ def patch_strings(client: Path) -> None:
         "bl_client_core": "BL CORE",
         "bl_client_packs": "BL PACKS",
         "bl_client_core_title": "BL Client Core",
-        "bl_client_core_ready": "BedrockTools is ready to import into the selected Minecraft version.",
+        "bl_client_core_ready": "BedrockTools is installed in the selected Android profile. Its modules are available in the in-game BL menu.",
         "bl_client_core_error": "Could not prepare BedrockTools: %1$s",
+        "bl_client_core_version_unsupported": "BedrockTools 1.5.18 supports Minecraft 1.26.71.* only. Selected: %1$s. Starting without native modules.",
+        "bl_client_core_install_unavailable": "Could not prepare the native modules for this game profile.",
+        "bl_client_core_installed": "BedrockTools installed. Opening BL module menu...",
         "bl_client_packs_title": "BL Client resource packs",
         "bl_client_pack_hd": "BL HD Voxel Textures 512x",
         "bl_client_pack_skins": "BL Skin Collection",
@@ -164,8 +167,11 @@ def patch_strings(client: Path) -> None:
         "bl_client_core": "BL CORE",
         "bl_client_packs": "BL PACKS",
         "bl_client_core_title": "Модуль BL Client",
-        "bl_client_core_ready": "BedrockTools подготовлен для импорта в выбранную версию Minecraft.",
+        "bl_client_core_ready": "BedrockTools установлен в выбранный Android-профиль. Его модули доступны в игровом меню BL.",
         "bl_client_core_error": "Не удалось подготовить BedrockTools: %1$s",
+        "bl_client_core_version_unsupported": "BedrockTools 1.5.18 совместим только с Minecraft 1.26.71.*. Выбрана версия: %1$s. Запускаю без нативных модулей.",
+        "bl_client_core_install_unavailable": "Не удалось подготовить нативные модули для этого профиля игры.",
+        "bl_client_core_installed": "BedrockTools установлен. Открываю меню модулей BL...",
         "bl_client_packs_title": "Наборы ресурсов BL Client",
         "bl_client_pack_hd": "BL HD Voxel Textures 512x",
         "bl_client_pack_skins": "BL Skin Collection",
@@ -264,6 +270,9 @@ def patch_java(client: Path) -> None:
 
     main = client / "app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java"
     text = main.read_text(encoding="utf-8")
+    text = require_replace(text, "    private boolean postEulaFlowRunning;",
+                           "    private boolean postEulaFlowRunning;\\n    private boolean blCoreInstallRunning;",
+                           "BL core install state")
     text = require_replace(text, "import java.util.ArrayList;",
                             "import java.io.File;\nimport java.io.FileOutputStream;\nimport java.io.IOException;\nimport java.io.InputStream;\nimport java.util.ArrayList;",
                             "MainActivity imports")
@@ -291,6 +300,65 @@ def patch_java(client: Path) -> None:
         return output;
     }
 
+    private boolean isBedrockToolsCompatible(GameVersion version) {
+        if (version == null || version.versionCode == null) return false;
+        String code = version.versionCode.trim();
+        return code.equals("1.26.71") || code.startsWith("1.26.71.");
+    }
+
+    private boolean hasBundledBedrockTools(GameVersion version) {
+        if (version == null || version.modsDir == null) return false;
+        File library = new File(version.modsDir, "BedrockTools/libBedrockTools.so");
+        return library.isFile() && library.length() > 0;
+    }
+
+    private void installBedrockToolsBeforeLaunch(GameVersion version) {
+        if (blCoreInstallRunning) return;
+        if (version == null || version.modsDir == null || viewModel == null) {
+            Toast.makeText(this, R.string.bl_client_core_install_unavailable, Toast.LENGTH_LONG).show();
+            performActualLaunch();
+            return;
+        }
+        blCoreInstallRunning = true;
+        setLaunchEnabled(false);
+        try {
+            File archive = copyBundledClientAsset("bl-client/BedrockTools.mcmod", "BedrockTools.mcmod");
+            Uri packageUri = androidx.core.content.FileProvider.getUriForFile(
+                    this, getPackageName() + ".fileprovider", archive);
+            Intent importIntent = new Intent(Intent.ACTION_VIEW);
+            importIntent.setData(packageUri);
+            importIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+            FileHandler importer = new FileHandler(this, viewModel, versionManager);
+            importer.processCatalogModDirectly(importIntent, null, null, null, null,
+                    new FileHandler.FileOperationCallback() {
+                        @Override public void onSuccess(int processedFiles) {
+                            blCoreInstallRunning = false;
+                            viewModel.refreshMods();
+                            Toast.makeText(MainActivity.this, R.string.bl_client_core_installed,
+                                    Toast.LENGTH_SHORT).show();
+                            performActualLaunch();
+                        }
+                        @Override public void onError(String errorMessage) {
+                            blCoreInstallRunning = false;
+                            Toast.makeText(MainActivity.this,
+                                    getString(R.string.bl_client_core_error, errorMessage),
+                                    Toast.LENGTH_LONG).show();
+                            performActualLaunch();
+                        }
+                        @Override public void onProgressUpdate(int progress) {
+                            if (binding != null) binding.progressLoader.setProgress(progress);
+                        }
+                    });
+        } catch (Exception error) {
+            blCoreInstallRunning = false;
+            Toast.makeText(this, getString(R.string.bl_client_core_error,
+                    error.getMessage() == null ? "unknown error" : error.getMessage()),
+                    Toast.LENGTH_LONG).show();
+            performActualLaunch();
+        }
+    }
+
     private void installBundledBedrockTools() {
         if (!isVersionManagerReady() || versionManager == null || viewModel == null) {
             Toast.makeText(this, R.string.dialog_title_no_version, Toast.LENGTH_SHORT).show();
@@ -299,6 +367,13 @@ def patch_java(client: Path) -> None:
         GameVersion current = versionManager.getSelectedVersion();
         if (current == null) {
             Toast.makeText(this, R.string.not_found_version, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!isBedrockToolsCompatible(current)) {
+            Toast.makeText(this,
+                    getString(R.string.bl_client_core_version_unsupported,
+                            current.versionCode == null ? "unknown" : current.versionCode),
+                    Toast.LENGTH_LONG).show();
             return;
         }
         try {
@@ -371,7 +446,60 @@ def patch_java(client: Path) -> None:
 
 '''
     text = require_replace(text, insert_before, methods + insert_before, "BL Client import actions")
+    launch_old = """    private void launchGame() {
+        if (!isVersionManagerReady()) return;
+        performActualLaunch();
+    }"""
+    launch_new = """    private void launchGame() {
+        if (!isVersionManagerReady() || blCoreInstallRunning) return;
+        GameVersion selected = versionManager != null ? versionManager.getSelectedVersion() : null;
+        if (selected == null) {
+            performActualLaunch();
+            return;
+        }
+        if (!isBedrockToolsCompatible(selected)) {
+            Toast.makeText(this,
+                    getString(R.string.bl_client_core_version_unsupported,
+                            selected.versionCode == null ? "unknown" : selected.versionCode),
+                    Toast.LENGTH_LONG).show();
+            performActualLaunch();
+            return;
+        }
+        if (!hasBundledBedrockTools(selected)) {
+            installBedrockToolsBeforeLaunch(selected);
+            return;
+        }
+        performActualLaunch();
+    }"""
+    text = require_replace(text, launch_old, launch_new, "automatic BedrockTools launch gate")
+    text = text.replace("binding.getRoot().post(this::performActualLaunch);",
+                        "binding.getRoot().post(this::launchGame);")
     main.write_text(text, encoding="utf-8")
+
+    minecraft_activity = client / "app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftActivity.kt"
+    kt = minecraft_activity.read_text(encoding="utf-8")
+    kt = require_replace(kt, "    private var overlayManager: InbuiltOverlayManager? = null",
+                         "    private var overlayManager: InbuiltOverlayManager? = null\\n    private var blAutoModMenuOpened = false",
+                         "auto mod menu state")
+    old_start = """    private fun startInbuiltModServices() {
+        overlayManager = InbuiltOverlayManager(this)
+        overlayManager?.showEnabledOverlays()
+    }"""
+    new_start = """    private fun startInbuiltModServices() {
+        overlayManager = InbuiltOverlayManager(this)
+        overlayManager?.showEnabledOverlays()
+        if (!blAutoModMenuOpened) {
+            blAutoModMenuOpened = true
+            window.decorView.postDelayed({
+                if (!isFinishing && !isDestroyed &&
+                    org.levimc.launcher.core.mods.inbuilt.ExternalModBridge.getExternalModCount() > 0) {
+                    overlayManager?.showModMenu()
+                }
+            }, 1400L)
+        }
+    }"""
+    kt = require_replace(kt, old_start, new_start, "auto open BL in-game module menu")
+    minecraft_activity.write_text(kt, encoding="utf-8")
 
 def patch_splash(client: Path) -> None:
     layout = client / "app/src/main/res/layout/activity_splash.xml"

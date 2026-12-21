@@ -281,7 +281,6 @@ public partial class MainWindow : Window
         }
 
         _busy = true;
-        _busy = true;
         _installCts = new CancellationTokenSource();
         LaunchButton.IsEnabled = false;
         CancelDownloadButton.IsEnabled = true;

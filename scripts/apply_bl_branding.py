@@ -910,3 +910,224 @@ edit("app/src/main/java/com/origin/launcher/Launcher/Application.kt", [
             setLoadNativeWithLinker(true)
             setNativeCallback(callback)'''),
 ])
+
+
+# --- Finish user-facing BL branding and preserve existing game data ---
+
+# Move all external game/config paths to BL Client's own folder. The legacy
+# folder is migrated below before any version/mod managers initialize.
+for source_path in (ROOT / "app/src/main/java").rglob("*"):
+    if source_path.is_file() and source_path.suffix in {".java", ".kt"}:
+        source_text = source_path.read_text(encoding="utf-8")
+        updated_text = source_text.replace("games/xelo_client", "games/bl_client")
+        if updated_text != source_text:
+            source_path.write_text(updated_text, encoding="utf-8")
+            print("Updated BL Client storage path in " + str(source_path.relative_to(ROOT)))
+
+# Move old user data rather than silently making previously installed game
+# versions, configs and crosshair files disappear from the new launcher.
+application_path = ROOT / "app/src/main/java/com/origin/launcher/Launcher/Application.kt"
+application_text = application_path.read_text(encoding="utf-8")
+startup_anchor = "        super.onCreate()\n        context = applicationContext\n"
+startup_replacement = "        super.onCreate()\n        migrateLegacyGameFolder()\n        context = applicationContext\n"
+if startup_anchor in application_text and "migrateLegacyGameFolder()" not in application_text:
+    application_text = application_text.replace(startup_anchor, startup_replacement, 1)
+migration_method = r"""
+    private fun migrateLegacyGameFolder() {
+        val gamesDir = File(Environment.getExternalStorageDirectory(), "games")
+        val legacyRoot = File(gamesDir, "xelo_client")
+        val blRoot = File(gamesDir, "bl_client")
+        if (!legacyRoot.exists()) return
+
+        if (!blRoot.exists() && legacyRoot.renameTo(blRoot)) {
+            Log.i("BLClient", "Migrated existing game data to games/bl_client")
+            return
+        }
+
+        moveLegacyPath(legacyRoot, blRoot)
+    }
+
+    private fun moveLegacyPath(source: File, destination: File) {
+        if (source.isDirectory) {
+            if (!destination.exists() && !destination.mkdirs()) {
+                Log.w("BLClient", "Could not create " + destination.absolutePath)
+                return
+            }
+            source.listFiles()?.forEach { child ->
+                moveLegacyPath(child, File(destination, child.name))
+            }
+            if (source.listFiles()?.isEmpty() == true) source.delete()
+            return
+        }
+
+        if (destination.exists()) return
+        destination.parentFile?.mkdirs()
+        if (!source.renameTo(destination)) {
+            try {
+                source.inputStream().use { input ->
+                    destination.outputStream().use { output -> input.copyTo(output) }
+                }
+                source.delete()
+            } catch (e: Exception) {
+                Log.w("BLClient", "Could not migrate " + source.absolutePath, e)
+                destination.delete()
+            }
+        }
+    }
+
+"""
+if "private fun migrateLegacyGameFolder()" not in application_text:
+    companion_anchor = "    companion object {\n"
+    if companion_anchor in application_text:
+        application_text = application_text.replace(companion_anchor, migration_method + companion_anchor, 1)
+    else:
+        print("NOTICE: Could not find companion object insertion point in Application.kt")
+application_path.write_text(application_text, encoding="utf-8")
+
+# Russian storage/launch dialogs and share text.
+edit("app/src/main/java/com/origin/launcher/fragments/HomeFragment.java", [
+    ('"Storage Permission Required"', '"Требуется доступ к файлам"'),
+    ('"Xelo Client requires storage access to launch Minecraft and manage game files properly. Without this permission, the game cannot be launched.\\n\\nPlease grant storage permission to continue."',
+     '"BL Client нужен доступ к файлам, чтобы запускать Minecraft и управлять игровыми версиями. Без этого разрешения игра не запустится.\\n\\nРазреши доступ к файлам в настройках Android."'),
+    ('"Version Isolation Required"', '"Нужна изоляция версий"'),
+    ('"Enable version isolation to launch uninstalled versions?"',
+     '"Включить изоляцию, чтобы запускать ещё не установленные версии?"'),
+    ('"Enable"', '"Включить"'),
+    ('"Cancel"', '"Отмена"'),
+    ('"Xelo Client Logs"', '"Журналы BL Client"'),
+    ('"Xelo Client Latest Logs"', '"Последние журналы BL Client"'),
+    ('"Share Logs"', '"Поделиться журналом"'),
+    ('"Failed to share logs: "', '"Не удалось отправить журнал: "'),
+    ('"Xelo client cant work with it"', '"BL Client не может запустить эту версию Minecraft."'),
+])
+
+# Keep the About screen's dynamically populated version label rebranded.
+edit("app/src/main/java/com/origin/launcher/fragments/AboutFragment.java", [
+    ('"Xelo Client v" + versionName', '"BL Client v" + versionName'),
+    ('"Xelo Client - Version unavailable"', '"BL Client — версия недоступна"'),
+])
+
+# Rename the Android document picker root and the in-game mod menu icon/title.
+edit("app/src/main/java/com/origin/launcher/utils/XeloDocumentsProvider.kt", [
+    ('"Xelo Client"', '"BL Client"'),
+    ('"External Storage"', '"Файлы BL Client"'),
+])
+edit("app/src/main/res/layout/dialog_mod_menu.xml", [
+    ('android:src="@drawable/xelo_icn"', 'android:src="@drawable/bl_overlay_user"'),
+    ('android:text="Xelo Client"', 'android:text="BL Client"'),
+    ('android:contentDescription="Back"', 'android:contentDescription="Назад"'),
+    ('android:contentDescription="Customize"', 'android:contentDescription="Настроить"'),
+])
+
+# Russian names for the remaining visible module catalog. Internal module IDs
+# remain unchanged so the existing game-side native hooks continue to work.
+edit("app/src/main/java/com/origin/launcher/fragments/ModulesFragment.java", [
+    ('"Storage Permission Required"', '"Требуется доступ к файлам"'),
+    ('"Xelo Modules need storage access to save and load your mod settings. Without this permission, your changes will not be saved.\\n\\nPlease grant storage permission to continue."',
+     '"BL Client нужен доступ к файлам, чтобы сохранять настройки модификаций.\\n\\nРазреши доступ к файлам в настройках Android."'),
+    ('"Touch Modules"', '"Игровое меню"'),
+    ('"Manage Xelo touch mods (AutoSprint, Quick Drop, etc.)"',
+     '"Настройка модификаций и быстрых действий прямо в игре"'),
+    ('"No hurt cam"', '"Без тряски камеры"'),
+    ('"allows you to toggle the in-game hurt cam"', '"Отключает тряску камеры при получении урона"'),
+    ('"Better Brightness"', '"Повышенная яркость"'),
+    ('"allows you to see in the dark"', '"Помогает лучше видеть в тёмных местах"'),
+    ('"Particles Disabler"', '"Отключение частиц"'),
+    ('"allows you to toggle the in-game particles"', '"Отключает визуальные частицы"'),
+    ('"Java Fancy Clouds"', '"Облака в стиле Java"'),
+    ('"Changes the clouds to Java Fancy Clouds"', '"Меняет внешний вид облаков"'),
+    ('"Classic Vanilla skins"', '"Классические скины"'),
+    ('"Disables the newly added skins by mojang"', '"Отключает новые типы скинов"'),
+    ('"No flipbook animation"', '"Без анимации блоков"'),
+    ('"optimizes your fps by disabling block animation"', '"Повышает производительность за счёт отключения анимации блоков"'),
+    ('"No Shadows"', '"Без теней"'),
+    ('"optimizes your fps by disabling shadows"', '"Отключает тени для повышения производительности"'),
+    ('"Xelo Title"', '"Заголовок меню"'),
+    ('"Changes the Start screen title image"', '"Меняет изображение заголовка стартового экрана"'),
+    ('"2x tpp view"', '"Дальность вида ×2"'),
+    ('"doubles your third person view radius, letting you see more than you\'re supposed to"', '"Увеличивает дальность обзора от третьего лица"'),
+    ('"White Block Outline"', '"Белая обводка блоков"'),
+    ('"changes the block selection outline to white"', '"Делает контур выбранного блока белым"'),
+    ('"No pumpkin overlay"', '"Без маски тыквы"'),
+    ('"disables the dark blurry overlay when wearing pumpkin"', '"Убирает затемнение при надетой тыкве"'),
+    ('"No spyglass overlay"', '"Без наложения подзорной трубы"'),
+    ('"disables the spyglass overlay when using spyglass"', '"Убирает затемняющее оформление подзорной трубы"'),
+    ('"No Eating animation"', '"Без анимации еды"'),
+    ('"disables the eating animation of food items"', '"Отключает анимацию употребления еды"'),
+    ('"No Bow animation"', '"Без анимации лука"'),
+    ('"disables the bow animation"', '"Отключает анимацию натягивания лука"'),
+    ('"Portal optimizer"', '"Оптимизация порталов"'),
+    ('"optimizes the portal by tweaking"', '"Улучшает производительность возле порталов"'),
+    ('"Custom CrossHair"', '"Свой прицел"'),
+    ('"lets you use your own CrossHair"', '"Позволяет установить собственное изображение прицела"'),
+])
+
+# Rebrand status messages sent to Discord and browser identification strings.
+edit("app/src/main/java/com/origin/launcher/fragments/SettingsFragment.java", [
+    ('"Configuring Xelo Client"', '"Настройка BL Client"'),
+])
+edit("app/src/main/java/com/origin/launcher/discord/DiscordRPC.java", [
+    ('"Xelo Client"', '"BL Client"'),
+    ('"Using Xelo Client"', '"Используется BL Client"'),
+    ('"Xelo Client - Best MCPE Client"', '"BL Client — Minecraft Bedrock"'),
+])
+edit("app/src/main/java/com/origin/launcher/discord/DiscordRPCHelper.java", [
+    ('"Using Xelo Client"', '"Используется BL Client"'),
+])
+edit("app/src/main/java/com/origin/launcher/discord/DiscordLoginActivity.java", [
+    ('" XeloClient/1.0"', '" BLClient/1.0"'),
+    ('"XeloClient"', '"BLClient"'),
+])
+edit("app/src/main/java/com/origin/launcher/fragments/OptionsEditorFragment.java", [
+    ('"Version Isolation (/games/xelo_client/minecraft/)"',
+     '"Изоляция версий (/games/bl_client/minecraft/)"'),
+    ('"Select options.txt Source"', '"Выбери источник options.txt"'),
+])
+
+# Replace the last visible Xelo vector assets used by the in-game HUD with
+# the BL monogram, while keeping native implementation identifiers untouched.
+for drawable_name in ("xelo_overlay_dec.xml", "ic_xelo_vector_inset.xml"):
+    drawable_path = ROOT / "app/src/main/res/drawable" / drawable_name
+    if drawable_path.exists():
+        drawable_text = drawable_path.read_text(encoding="utf-8")
+        drawable_text = drawable_text.replace("@drawable/ic_xelo_vector", "@drawable/ic_bl_brand")
+        drawable_path.write_text(drawable_text, encoding="utf-8")
+
+# Remove the upstream customizer wallpaper: use a clean monochrome surface.
+customize_path = ROOT / "app/src/main/res/layout/activity_inbuilt_mods_customize.xml"
+if customize_path.exists():
+    customize_xml = customize_path.read_text(encoding="utf-8")
+    customize_xml = customize_xml.replace(
+        'android:layout_height="match_parent"\n        android:src="@drawable/xelo_customize_background"\n        android:scaleType="centerCrop" />',
+        'android:layout_height="match_parent"\n        android:visibility="gone" />'
+    )
+    customize_xml = customize_xml.replace(
+        '<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:app="http://schemas.android.com/apk/res-auto"\n    android:layout_width="match_parent"\n    android:layout_height="match_parent">',
+        '<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:app="http://schemas.android.com/apk/res-auto"\n    android:layout_width="match_parent"\n    android:layout_height="match_parent"\n    android:background="@color/background">'
+    )
+    customize_path.write_text(customize_xml, encoding="utf-8")
+
+# Keep both selectable themes monochrome and remove upstream author branding.
+import json
+default_theme_path = ROOT / "app/src/main/assets/themes/default.json"
+purple_theme_path = ROOT / "app/src/main/assets/themes/purple.json"
+if default_theme_path.exists():
+    default_theme = json.loads(default_theme_path.read_text(encoding="utf-8"))
+    default_theme["name"] = "BL Client"
+    default_theme["author"] = "Bounty Gaming"
+    default_theme["description"] = "Чёрно-белая тема BL Client"
+    default_theme["colors"]["error"] = "#B0B0B0"
+    default_theme["colors"]["errorContainer"] = "#444444"
+    default_theme["colors"]["success"] = "#D0D0D0"
+    default_theme["colors"]["info"] = "#A0A0A0"
+    default_theme["colors"]["warning"] = "#C0C0C0"
+    default_theme_path.write_text(json.dumps(default_theme, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if purple_theme_path.exists():
+        winter_theme = json.loads(purple_theme_path.read_text(encoding="utf-8"))
+        winter_theme["name"] = "Зимняя"
+        winter_theme["author"] = "Bounty Gaming"
+        winter_theme["description"] = "Монохромная зимняя тема BL Client"
+        winter_theme["colors"] = default_theme["colors"]
+        purple_theme_path.write_text(json.dumps(winter_theme, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+print("Completed Russian BL branding, monochrome themes and legacy data migration.")

@@ -721,7 +721,7 @@ if (-not $mainWindow.Contains('#include "BountyUIComponents.h"')) {
 }
 
 if (-not $mainWindow.Contains('// BOUNTY_WINTER_EXPERIENCE_BEGIN')) {
-    $constructorAnchor = '    retranslateUi();' + [Environment]::NewLine + '}'
+    $constructorAnchor = '    retranslateUi();'
     $constructorPatch = @'
     retranslateUi();
 
@@ -774,7 +774,7 @@ if (-not $mainWindow.Contains('// BOUNTY_WINTER_EXPERIENCE_BEGIN')) {
 }
 '@
     if (-not $mainWindow.Contains($constructorAnchor)) { throw 'MainWindow constructor end not found for winter experience.' }
-    $mainWindow = $mainWindow.Replace($constructorAnchor, $constructorPatch)
+    $mainWindow = Replace-First $mainWindow $constructorAnchor $constructorPatch 'winter experience insertion'
     Write-Utf8 $mainWindowPath $mainWindow
 }
 
@@ -811,23 +811,6 @@ if (-not $appearance.Contains('// BOUNTY_DISABLE_CAT_FEATURE')) {
     if (-not $appearance.Contains($loadAnchor)) { throw 'AppearanceWidget loadSettings anchor not found.' }
     $appearance = $appearance.Replace($loadAnchor, $loadPatch.TrimEnd())
 
-    $oldCatApply = @'
-    const bool catEnabled = m_ui->enableCatCheckBox->isChecked();
-    settings->set("EnableCat", catEnabled);
-    if (!catEnabled) {
-        settings->set("TheCat", false);
-    }
-    settings->set("CatOpacity", m_ui->catOpacitySlider->value());
-    auto catFit = m_ui->catFitComboBox->currentIndex();
-    settings->set("CatFit", catFit == 0 ? "fit" : catFit == 1 ? "fill" : "strech");
-'@
-    $newCatApply = @'
-    // BOUNTY_DISABLE_CAT_FEATURE — this background option is permanently disabled.
-    settings->set("EnableCat", false);
-    settings->set("TheCat", false);
-'@
-    if (-not $appearance.Contains($oldCatApply)) { throw 'AppearanceWidget cat settings block not found.' }
-    $appearance = $appearance.Replace($oldCatApply, $newCatApply.TrimEnd())
     Write-Utf8 $appearancePath $appearance
 }
 

@@ -1149,3 +1149,13 @@ if about_java_path.exists():
     about_java = about_java.replace("Xelo Client", "BL Client")
     about_java = about_java.replace("Version unavailable", "версия недоступна")
     about_java_path.write_text(about_java, encoding="utf-8")
+
+
+# The earlier generic pass may have switched the mod-menu image to the main
+# launcher artwork. Force the dedicated user-supplied overlay artwork last.
+mod_menu_path = ROOT / "app/src/main/res/layout/dialog_mod_menu.xml"
+if mod_menu_path.exists():
+    mod_menu_xml = mod_menu_path.read_text(encoding="utf-8")
+    mod_menu_xml = mod_menu_xml.replace('@drawable/xelo_icn', '@drawable/bl_overlay_user')
+    mod_menu_xml = mod_menu_xml.replace('@drawable/bounty_launcher_user', '@drawable/bl_overlay_user')
+    mod_menu_path.write_text(mod_menu_xml, encoding="utf-8")

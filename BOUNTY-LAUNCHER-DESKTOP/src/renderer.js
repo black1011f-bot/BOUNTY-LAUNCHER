@@ -78,7 +78,7 @@ function showToast(message, type = "normal") {
   const container = $("#toast-container");
   const toast = document.createElement("div");
   toast.className = "toast " + type;
-  toast.innerHTML = '<span class="toast-mark">' + (type === "error" ? "!" : "✓") + '</span><span>' + escapeHtml(message) + "</span>";
+  toast.textContent = message;
   container.appendChild(toast);
   requestAnimationFrame(() => toast.classList.add("visible"));
   setTimeout(() => {
@@ -223,10 +223,10 @@ function renderHome() {
     : "Скачай игру один раз — лаунчер сам подготовит файлы и Java.";
   $("#hero-version-tag").textContent = instance ? "MINECRAFT " + (instance.mcVersion || "—") : "MINECRAFT JAVA";
   $("#hero-loader-tag").textContent = instance?.loader === "fabric" ? "FABRIC" : "VANILLA";
-  $("#play-btn-label").textContent = instance ? (isInstalled(instance) ? "ИГРАТЬ" : "СКАЧАТЬ ИГРУ") : "СКАЧАТЬ MINECRAFT";
+  $("#play-btn-label").textContent = instance ? (isInstalled(instance) ? "Играть" : "Скачать игру") : "Скачать Minecraft";
   $("#hero-bottom-status").textContent = instance
-    ? (isInstalled(instance) ? "СБОРКА ГОТОВА К ЗАПУСКУ" : "СБОРКА ОЖИДАЕТ УСТАНОВКИ")
-    : "ГОТОВ К УСТАНОВКЕ MINECRAFT";
+    ? (isInstalled(instance) ? "Сборка готова к запуску" : "Сборка ожидает установки")
+    : "Готов к установке Minecraft";
   $("#home-profile-mode").textContent = "OFFLINE";
   renderHomeInstanceStrip();
   renderInstanceContext();
@@ -262,7 +262,7 @@ function renderInstances() {
     (instance.name || "").toLowerCase().includes(query) ||
     (instance.mcVersion || "").toLowerCase().includes(query)
   );
-  $("#instance-total").textContent = visible.length + " СБОРОК";
+  $("#instance-total").textContent = visible.length + " сборок";
   const container = $("#instance-grid");
   if (!visible.length) {
     container.innerHTML = '<div class="empty-state wide-empty"><strong>' +
@@ -325,7 +325,7 @@ function renderVersions() {
       '<div class="version-name"><strong>' + escapeHtml(version.id) + '</strong><span>' +
       (version.type === "release" ? "Официальный релиз" : version.type === "snapshot" ? "Тестовая версия" : "Архивная версия") + '</span></div>' +
       '<div class="version-date">' + escapeHtml(date) + '</div>' +
-      (isLatest ? '<span class="latest-pill">АКТУАЛЬНАЯ</span>' : recommended ? '<span class="latest-pill">ДЛЯ ВАШЕГО ПК</span>' : "") +
+      (isLatest ? '<span class="latest-pill">Актуальная</span>' : recommended ? '<span class="latest-pill">Для вашего ПК</span>' : "") +
       '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">' +
       (state.instances.some((item) => item.mcVersion === version.id && (item.loader || "vanilla") === state.versionLoader && isInstalled(item)) ? "Выбрать" : "Установить") +
       '</button></div>';
@@ -368,7 +368,7 @@ function renderDownloads() {
   $("#home-downloads-value").textContent = String(active.length);
   const container = $("#downloads-list");
   if (!state.tasks.length) {
-    container.innerHTML = '<div class="empty-state"><strong>ЗАГРУЗОК ПОКА НЕТ</strong><span>Тут будут видны установка Minecraft, Java, Fabric и файлы из каталога.</span></div>';
+    container.innerHTML = '<div class="empty-state"><strong>Загрузок пока нет</strong><span>Тут будут видны установка Minecraft, Java, Fabric и файлы из каталога.</span></div>';
     return;
   }
   container.innerHTML = [...state.tasks].sort((a, b) => b.createdAt - a.createdAt).map((task) => {
@@ -583,7 +583,7 @@ async function searchCatalog() {
   const query = $("#catalog-search").value.trim();
   const instance = selectedInstance();
   const container = $("#catalog-grid");
-  container.innerHTML = '<div class="empty-state loading-state"><div class="loader-spinner"></div><strong>ИЩЕМ ДОПОЛНЕНИЯ</strong><span>Получаем результаты каталога.</span></div>';
+  container.innerHTML = '<div class="empty-state loading-state"><div class="loader-spinner"></div><strong>Ищем дополнения</strong><span>Получаем результаты каталога.</span></div>';
   try {
     state.projects = await api.searchProjects({
       query,
@@ -592,7 +592,7 @@ async function searchCatalog() {
     });
     renderCatalog();
   } catch (error) {
-    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">!</div><strong>КАТАЛОГ НЕДОСТУПЕН</strong><span>' + escapeHtml(error.message || "Проверь подключение к интернету.") + '</span></div>';
+    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">!</div><strong>Каталог недоступен</strong><span>' + escapeHtml(error.message || "Проверь подключение к интернету.") + '</span></div>';
   }
 }
 
@@ -959,12 +959,12 @@ async function refreshBootstrap(showMessage = true) {
       $("#skin-empty-large").hidden = true;
       $("#skin-file-label").textContent = "Скин загружен";
     }
-    $("#connection-status").textContent = "СИСТЕМА ГОТОВА";
+    $("#connection-status").textContent = "Система готова";
     $("#connection-status").parentElement.classList.add("connected");
     if (showMessage) showToast("Данные обновлены.");
     return data;
   } catch (error) {
-    $("#connection-status").textContent = "НЕТ СОЕДИНЕНИЯ";
+    $("#connection-status").textContent = "Нет соединения";
     showToast(error.message || "Не удалось загрузить данные.", "error");
   }
 }
@@ -1181,7 +1181,7 @@ function positionTour() {
   $("#tour-title").textContent = step.title;
   $("#tour-copy").textContent = step.text;
   $("#tour-back-btn").hidden = state.tourIndex === 0;
-  $("#tour-next-btn").textContent = state.tourIndex === tourSteps.length - 1 ? "ГОТОВО" : "ДАЛЕЕ";
+  $("#tour-next-btn").textContent = state.tourIndex === tourSteps.length - 1 ? "Готово" : "Далее";
 }
 
 function startTour(index = 0, fromHelp = false) {

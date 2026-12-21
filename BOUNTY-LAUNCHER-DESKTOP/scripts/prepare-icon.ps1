@@ -27,6 +27,21 @@ for ($i = 0; $i -lt $entryCount; $i++) {
     $offset = [BitConverter]::ToUInt32($sourceBytes, $entryOffset + 12)
     if ($length -eq 0 -or $offset + $length -gt $sourceBytes.Length) { continue }
 
+    # Select a PNG-backed ICO frame; the largest legacy DIB frame is not a
+    # standard bitmap stream and is intentionally skipped.
+    if ($length -lt 8) { continue }
+    $isPng = (
+        $sourceBytes[$offset] -eq 137 -and
+        $sourceBytes[$offset + 1] -eq 80 -and
+        $sourceBytes[$offset + 2] -eq 78 -and
+        $sourceBytes[$offset + 3] -eq 71 -and
+        $sourceBytes[$offset + 4] -eq 13 -and
+        $sourceBytes[$offset + 5] -eq 10 -and
+        $sourceBytes[$offset + 6] -eq 26 -and
+        $sourceBytes[$offset + 7] -eq 10
+    )
+    if (-not $isPng) { continue }
+
     $area = $width * $height
     if ($area -gt $bestArea) {
         $bestArea = $area

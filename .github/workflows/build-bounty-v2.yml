@@ -31,13 +31,12 @@ jobs:
         with:
           node-version: "22.16.0"
 
-      - name: Prepare high-resolution BOUNTY icon
-        shell: powershell
-        run: ./BOUNTY-LAUNCHER-DESKTOP/scripts/create-icon.ps1
-
       - name: Install dependencies
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: npm install --no-audit --no-fund
+
+      - name: Prepare high-resolution BOUNTY icon
+        run: node ./BOUNTY-LAUNCHER-DESKTOP/scripts/prepare-icon.cjs
 
       - name: Build Windows installer
         working-directory: BOUNTY-LAUNCHER-DESKTOP

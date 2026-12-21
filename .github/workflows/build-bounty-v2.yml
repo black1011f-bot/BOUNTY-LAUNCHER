@@ -1,4 +1,4 @@
-name: Build BOUNTY LAUNCHER v2 (Windows)
+name: Build BOUNTY LAUNCHER v2.9.0 (Windows)
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-launcher-v2-windows-2-8-1
+  group: bounty-launcher-v2-windows-2-9-0
   cancel-in-progress: true
 
 jobs:
@@ -25,6 +25,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+
+      - name: Set up Java 25 for BOUNTY Client
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -54,14 +60,14 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v2.8.1
-          name: BOUNTY LAUNCHER v2.8.1
+          tag_name: bounty-launcher-v2.9.0
+          name: BOUNTY LAUNCHER v2.9.0
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false
           generate_release_notes: false
           body: |
-            BOUNTY LAUNCHER v2.8.1 — исправлена интерактивность игрового оверлея, добавлено обнаружение Minecraft Java, запущенного из офлайн-лаунчеров, автоматический выбор свободной горячей клавиши и возврат в игру после закрытия меню. Оверлей не требует модов и аддонов.
+            BOUNTY LAUNCHER v2.9.0 — добавлен BOUNTY Client с настоящим меню внутри Minecraft Java. Поддерживаемый профиль автоматически устанавливает необходимые компоненты; игровое меню открывается Right Shift. Функции чит-клиента ограничены одиночным офлайн-миром. Оформление меню — чёрно-белое, категории переведены на русский.
 
             Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe

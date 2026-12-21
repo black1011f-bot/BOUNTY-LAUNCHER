@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - 'branding/**'
+      - 'bounty-menu/**'
       - '.github/actions/**'
       - '.github/workflows/build-prism.yml'
       - 'README.md'
@@ -53,6 +54,30 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           path: bounty-overlay
+
+      - name: Set up Java 21 for the built-in BOUNTY MENU
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle for the built-in BOUNTY MENU
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Build embedded BOUNTY MENU runtime
+        shell: pwsh
+        working-directory: bounty-overlay/bounty-menu
+        run: |
+          gradle --no-daemon clean build copyBountyRuntimeMods
+          if ($LASTEXITCODE -ne 0) { throw 'BOUNTY MENU build failed.' }
+          $menuJar = Get-ChildItem 'build/libs/bounty-menu-*.jar' | Where-Object { $_.Name -notlike '*sources*' } | Select-Object -First 1
+          $apiJar = Get-ChildItem 'build/runtime-mods/fabric-api-*.jar' | Select-Object -First 1
+          if (-not $menuJar) { throw 'Built-in BOUNTY MENU jar was not produced.' }
+          if (-not $apiJar) { throw 'Fabric API runtime dependency was not resolved.' }
+          Copy-Item $menuJar.FullName (Join-Path $env:GITHUB_WORKSPACE 'bounty-menu-embedded.jar') -Force
+          Copy-Item $apiJar.FullName (Join-Path $env:GITHUB_WORKSPACE 'fabric-api-embedded.jar') -Force
 
       - name: Set up Python for BOUNTY icon and source package
         uses: actions/setup-python@v7.1.0
@@ -168,7 +193,7 @@ jobs:
 
             This build applies BOUNTY branding and a monochrome interface while retaining the upstream Minecraft instance and launch engine, cancellable tasks, and OpenGL skin preview.
 
-            The corresponding patched source archive is attached. See the included LICENSE and BOUNTY-CUSTOMIZATION/PRISM-BASE.md for source and attribution details.
+            The corresponding patched source archive is attached. The built-in BOUNTY MENU runtime is bundled with the Windows setup and portable package. It activates automatically in Minecraft Java 1.21.11 Fabric instances; no manual JAR installation is needed. See the included LICENSE and BOUNTY-CUSTOMIZATION/PRISM-BASE.md for source and attribution details.
 
             Microsoft and CurseForge integrations require BOUNTY-owned API credentials configured by the repository maintainer.
         env:

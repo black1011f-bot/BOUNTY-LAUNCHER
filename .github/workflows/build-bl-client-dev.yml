@@ -1,0 +1,118 @@
+name: Build BL-Client Android DEV
+# Development validation only. This workflow builds and verifies the APK locally in CI.
+# It deliberately does not upload APK artifacts or create/publish GitHub releases.
+
+on:
+  push:
+    branches:
+      - bl-client-dev
+    paths:
+      - '.github/workflows/build-bl-client-dev.yml'
+      - 'tools/brand_bl_java.py'
+      - 'BL_CLIENT_VERSION'
+      - 'BL-CLIENT-ANDROID/**'
+      - 'third_party/AmberLauncher'
+      - 'BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bl-client-dev-validation
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout BL-Client source and pinned Java launcher
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Accept Android SDK licenses and install platform 37
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then
+            SDKM="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -x "$SDKM"
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "platforms;android-37" || echo "Android 37 will be resolved by Gradle if unavailable in the runner cache."
+
+      - name: Apply BL-Client branding and development patches
+        run: python3 tools/brand_bl_java.py
+
+      - name: Verify development version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          [[ "$VERSION" == "0.8.4" ]]
+          echo "Building BL-Client development version $VERSION"
+
+      - name: Restore development test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: bl-client-dev-debug-signing-v1
+
+      - name: Prepare development test signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=BL-Client DEV Test,O=Bounty Gaming,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+
+      - name: Build development APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd third_party/AmberLauncher
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify APK package, version, SDK, ABI and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          unzip -tq "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
+          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-Client'"
+          printf '%s\n' "$BADGING" | grep -F "versionName:'0.8.4'"
+          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
+          printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
+          printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
+          if "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
+            echo "ERROR: APK is marked testOnly."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          sha256sum "$APK"

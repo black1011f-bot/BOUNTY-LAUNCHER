@@ -88,10 +88,11 @@ jobs:
               for info in src.infolist():
                   data = src.read(info.filename)
                   item = copy.copy(info)
-                  if info.filename.endswith(".dex"):
+                  is_native_library = info.filename.startswith("lib/") and info.filename.endswith(".so")
+                  if info.filename.endswith(".dex") or is_native_library:
                       item.compress_type = zipfile.ZIP_STORED
                   dst.writestr(item, data)
-          print("Stored compiled DEX bytecode without compression; no filler files added.")
+          print("Stored compiled DEX and real native .so libraries without compression; no filler files added.")
           PY
           BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           "$BUILD_TOOLS/zipalign" -f -p 4 "$RUNNER_TEMP/bl-client-uncompressed-dex.apk" "$RUNNER_TEMP/bl-client-aligned.apk"

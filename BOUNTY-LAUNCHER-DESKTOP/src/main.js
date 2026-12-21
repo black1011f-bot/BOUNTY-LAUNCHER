@@ -35,7 +35,6 @@ import { unzipSync } from "fflate";
 import { resolveJavaRuntimeTarget } from "./java-runtime-target.js";
 
 const VERSION_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
-const VERSION_MANIFEST_PATH = path.join(app.getPath("userData"), "minecraft-version-manifest.json");
 let cachedVersionsAt = 0;
 async function loadMinecraftVersionManifest({ force = false, signal } = {}) {
   const now = Date.now();
@@ -69,6 +68,7 @@ app.on("before-quit", () => {
   downloadAgent.destroy();
 });
 const USER_DATA = app.getPath("userData");
+const VERSION_MANIFEST_PATH = path.join(USER_DATA, "minecraft-version-manifest.json");
 const SETTINGS_PATH = path.join(USER_DATA, "settings.json");
 const INSTANCES_PATH = path.join(USER_DATA, "instances.json");
 const INSTANCES_ROOT = path.join(USER_DATA, "instances");

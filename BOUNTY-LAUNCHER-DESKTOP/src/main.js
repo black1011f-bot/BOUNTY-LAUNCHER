@@ -382,15 +382,25 @@ async function installRuntimeManifest(manifest, destination, signal, taskId, maj
 }
 
 async function ensureJava(resolved, signal, taskId) {
+  const major = Number(resolved.javaVersion?.majorVersion || 21);
   const settings = await getSettings();
-  if (settings.javaPath && existsSync(settings.javaPath)) return settings.javaPath;
+  const destination = path.join(RUNTIMES_ROOT, "java-" + major);
+  if (settings.javaPath && existsSync(settings.javaPath)) {
+    const configured = path.resolve(settings.javaPath).toLowerCase();
+    const managedRoot = path.resolve(RUNTIMES_ROOT).toLowerCase() + path.sep.toLowerCase();
+    const expectedRoot = path.resolve(destination).toLowerCase() + path.sep.toLowerCase();
+    // A user-selected Java path is respected. An automatically downloaded
+    // runtime is reused only for the major version it was installed for.
+    if (!configured.startsWith(managedRoot) || configured.startsWith(expectedRoot)) {
+      return settings.javaPath;
+    }
+  }
+
   const systemJava = findSystemJava();
   if (systemJava) {
     await saveSettings({ javaPath: systemJava });
     return systemJava;
   }
-
-  const major = Number(resolved.javaVersion?.majorVersion || 21);
   const runtimeTarget = major <= 8
     ? "jre-legacy"
     : major <= 16
@@ -407,7 +417,7 @@ async function ensureJava(resolved, signal, taskId) {
   ];
   const existing = exeCandidates.find((candidate) => existsSync(candidate));
   if (existing) {
-    await saveSettings({ javaPath: existing });
+    await saveSettings({ javaPath: existing, javaMajor: major });
     return existing;
   }
 
@@ -428,7 +438,7 @@ async function ensureJava(resolved, signal, taskId) {
   if (!existsSync(executable)) {
     throw new Error("Java установилась, но исполняемый файл не найден.");
   }
-  await saveSettings({ javaPath: executable });
+  await saveSettings({ javaPath: executable, javaMajor: major });
   return executable;
 }
 

@@ -65,3 +65,8 @@ print("BL Client branding patch completed.")
 edit("app/src/main/res/layout/fragment_home.xml", [
     ('android:text="Xelo Client"', 'android:text="BL Client"'),
 ])
+
+edit("app/src/main/java/com/origin/launcher/fragments/SettingsFragment.java", [
+    ("    discordUserText = fragmentView.findViewById(R.id.discord_user_text);",
+     "    discordUserText = fragmentView.findViewById(R.id.discord_user_text);\n    if (discordLoginButton != null) discordLoginButton.setVisibility(View.GONE);\n    if (discordStatusText != null) discordStatusText.setVisibility(View.GONE);\n    if (discordUserText != null) discordUserText.setVisibility(View.GONE);"),
+])

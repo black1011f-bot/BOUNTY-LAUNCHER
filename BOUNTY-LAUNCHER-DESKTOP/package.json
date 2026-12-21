@@ -15,7 +15,7 @@
     "build": "npm run build:icon && npm run build:assets && npm run build:ui && npm run build:main",
     "dev": "npm run build:assets && concurrently \"vite --host 127.0.0.1 --port 4173\" \"wait-on http://127.0.0.1:4173 && electron .\"",
     "dist:win": "npm run build && electron-builder --win nsis",
-    "build:icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-icon.ps1"
+    "build:icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-icon.ps1"
   },
   "dependencies": {
     "@xmcl/core": "2.15.1",
@@ -45,12 +45,12 @@
     ],
     "extraResources": [
       {
-        "from": "build/BOUNTY-LAUNCHER.ico",
+        "from": "assets/BOUNTY-LAUNCHER.ico",
         "to": "BOUNTY-LAUNCHER.ico"
       }
     ],
     "win": {
-      "icon": "build/BOUNTY-LAUNCHER.ico",
+      "icon": "assets/BOUNTY-LAUNCHER.ico",
       "target": [
         {
           "target": "nsis",

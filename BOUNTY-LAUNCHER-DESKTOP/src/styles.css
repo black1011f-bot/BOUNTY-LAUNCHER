@@ -490,3 +490,18 @@ button,input,select,textarea,a,[role="button"]{-webkit-app-region:no-drag}
 .auto-optimize-row .secondary-button{flex:0 0 auto}
 .auto-optimize-status{min-width:0;flex:1 1 180px;color:#9da5ab;font-size:11px;line-height:1.45}
 .auto-optimize-row .secondary-button:disabled{opacity:.55;cursor:wait}
+
+
+/* Multi-provider content catalog and encrypted CurseForge key settings */
+.catalog-source-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px 0 12px;color:#b5bcc1;font-size:11px}
+.catalog-source-row>span{font-weight:650;color:#d8dcdf}
+.catalog-source-tabs{display:flex;align-items:center;gap:4px;padding:3px;border:1px solid #363c42;border-radius:7px;background:#141719}
+.catalog-source-tabs button{min-height:31px;padding:0 12px;border:0;border-radius:5px;background:transparent;color:#abb2b8;font-size:11px;font-weight:650;cursor:pointer}
+.catalog-source-tabs button.selected{background:#e7e9eb;color:#111315}
+.catalog-source-tabs button:hover:not(.selected){background:#292e33;color:#fff}
+.catalog-source-row small{color:#969fa6;font-size:10px;line-height:1.45}
+.curseforge-settings-card{grid-column:1/-1}
+.curseforge-key-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.curseforge-key-actions button{min-height:35px;font-size:11px}
+#curseforge-key-status{display:block;margin-top:9px}
+@media(max-width:620px){.catalog-source-row{align-items:flex-start;flex-direction:column}.curseforge-key-actions{align-items:stretch;flex-direction:column}.curseforge-key-actions button{width:100%}}

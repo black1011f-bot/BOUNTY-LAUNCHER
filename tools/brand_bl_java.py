@@ -1020,8 +1020,8 @@ print("BL-Client Android landscape navigation and section chrome applied.")
 manifest_path = APP / "src/main/AndroidManifest.xml"
 manifest_text = manifest_path.read_text(encoding="utf-8")
 manifest_text, main_count = re.subn(
-    r'(<activity\\s+android:name="\\.MainActivity"[\\s\\S]*?android:screenOrientation=")[^"]+(")',
-    r'\\1portrait\\2',
+    r'(<activity\s+android:name="\.MainActivity"[\s\S]*?android:screenOrientation=")[^"]+(")',
+    r'\1portrait\2',
     manifest_text,
     count=1
 )
@@ -1029,8 +1029,8 @@ if main_count != 1:
     raise SystemExit("BL-Client portrait MainActivity orientation anchor not found")
 # Minecraft remains landscape while the app shell is portrait.
 manifest_text, game_count = re.subn(
-    r'(<activity\\s+android:name="\\.GameActivity"[\\s\\S]*?android:screenOrientation=")[^"]+(")',
-    r'\\1sensorLandscape\\2',
+    r'(<activity\s+android:name="\.GameActivity"[\s\S]*?android:screenOrientation=")[^"]+(")',
+    r'\1sensorLandscape\2',
     manifest_text,
     count=1
 )

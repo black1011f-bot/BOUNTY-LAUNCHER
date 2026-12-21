@@ -67,8 +67,5 @@
       "createStartMenuShortcut": true,
       "shortcutName": "BOUNTY LAUNCHER"
     }
-  },
-  "overrides": {
-    "@xmcl/unzip": "2.1.2"
   }
 }

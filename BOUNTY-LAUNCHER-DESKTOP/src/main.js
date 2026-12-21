@@ -597,6 +597,52 @@ async function installModrinthProject(projectId, projectType, instanceId, signal
   return { filename: file.filename, destination, version: latest.version_number };
 }
 
+async function launchInstance(instanceId, signal, taskId) {
+  const instances = await readInstances();
+  const instance = instances.find((item) => item.id === instanceId);
+  if (!instance) throw new Error("Игровой профиль не найден.");
+  if (!instance.installedVersion) throw new Error("Minecraft ещё не установлен. Нажми «Скачать и играть».");
+
+  signal.throwIfAborted();
+  updateTask(taskId, 8, "Проверяем файлы Minecraft");
+  const resolved = await Version.parse(instance.path, instance.installedVersion);
+  const javaPath = await ensureJava(resolved, signal, taskId);
+  signal.throwIfAborted();
+
+  const settings = await getSettings();
+  updateTask(taskId, 96, "Запускаем Minecraft");
+  const child = await launchMinecraft({
+    gamePath: instance.path,
+    resourcePath: instance.path,
+    javaPath,
+    version: resolved,
+    gameProfile: {
+      id: offlineUuid(settings.nickname || "Player"),
+      name: settings.nickname || "Player",
+    },
+    accessToken: "0",
+    userType: "legacy",
+    launcherName: "BOUNTY LAUNCHER",
+    launcherBrand: "BOUNTY GAMING",
+    minMemory: 1024,
+    maxMemory: Math.max(2048, Number(settings.ramMb) || 4096),
+    extraExecOption: {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: false,
+    },
+  });
+  child.on("error", (error) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("launcher:error", {
+        message: error?.message || "Не удалось запустить Minecraft.",
+      });
+    }
+  });
+  child.unref();
+  return { instanceId, pid: child.pid || null };
+}
+
 async function chooseSkin() {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: "Выбрать скин Minecraft",

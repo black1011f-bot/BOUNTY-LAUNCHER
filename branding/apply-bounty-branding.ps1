@@ -298,4 +298,414 @@ if (-not $installer.Contains('BOUNTY_MENU_EMBEDDED_INSTALL')) {
     Write-Utf8 $installerTemplate $installer
 }
 
-Write-Host 'BOUNTY modern UI, built-in menu integration, motion, shortcuts and branding patch applied successfully.'
+
+# BOUNTY DASHBOARD REDESIGN — replace Prism's visible shell with the BOUNTY home experience.
+# Existing instance model/actions remain the source of truth; these controls are real launcher actions.
+$heroSource = Join-Path $PSScriptRoot 'bounty-night.jpg'
+if (-not (Test-Path $heroSource)) { throw "Missing BOUNTY hero artwork: $heroSource" }
+$heroDir = Join-Path $root 'launcher/resources/backgrounds'
+New-Item -ItemType Directory -Force -Path $heroDir | Out-Null
+Copy-Item $heroSource (Join-Path $heroDir 'bounty-night.jpg') -Force
+
+$qrcPath = Join-Path $programInfo 'bountylauncher.qrc.in'
+$qrc = [System.IO.File]::ReadAllText($qrcPath)
+if (-not $qrc.Contains('bounty/hero.jpg')) {
+    $qrc = $qrc.Replace('</qresource>', '        <file alias="bounty/hero.jpg">../launcher/resources/backgrounds/bounty-night.jpg</file>' + [Environment]::NewLine + '    </qresource>')
+    Write-Utf8 $qrcPath $qrc
+}
+
+$mainHeaderPath = Join-Path $root 'launcher/ui/MainWindow.h'
+$mainHeader = [System.IO.File]::ReadAllText($mainHeaderPath)
+if (-not $mainHeader.Contains('// BOUNTY_DASHBOARD_MEMBERS')) {
+    $mainHeader = $mainHeader.Replace('class QLabel;', 'class QLabel;' + [Environment]::NewLine + 'class QPushButton;')
+    $memberAnchor = '    Task* m_versionLoadTask = nullptr;'
+    $memberBlock = @'
+    // BOUNTY_DASHBOARD_MEMBERS
+    QLabel* m_bountySelectedName = nullptr;
+    QLabel* m_bountySelectedStatus = nullptr;
+    QLabel* m_bountySelectedIcon = nullptr;
+    QPushButton* m_bountyLaunchButton = nullptr;
+    QPushButton* m_bountyEditButton = nullptr;
+    // BOUNTY_DASHBOARD_MEMBERS_END
+
+    Task* m_versionLoadTask = nullptr;
+'@
+    if (-not $mainHeader.Contains($memberAnchor)) { throw 'MainWindow member insertion point not found.' }
+    $mainHeader = $mainHeader.Replace($memberAnchor, $memberBlock.TrimEnd())
+    Write-Utf8 $mainHeaderPath $mainHeader
+}
+
+$mainWindow = [System.IO.File]::ReadAllText($mainWindowPath)
+if (-not $mainWindow.Contains('// BOUNTY_DASHBOARD_BEGIN')) {
+    $includeAnchor = '#include <QHBoxLayout>'
+    $mainWindow = $mainWindow.Replace(
+        $includeAnchor,
+        $includeAnchor + [Environment]::NewLine +
+        '#include <QFrame>' + [Environment]::NewLine +
+        '#include <QPixmap>' + [Environment]::NewLine +
+        '#include <QPushButton>' + [Environment]::NewLine +
+        '#include <QVBoxLayout>' + [Environment]::NewLine +
+        '#include <QScrollBar>'
+    )
+
+    $dashboardPatch = @'
+        // BOUNTY_DASHBOARD_BEGIN
+        view->setObjectName(QStringLiteral("bountyInstancesView"));
+        view->setMinimumHeight(260);
+        view->viewport()->setStyleSheet(QStringLiteral("background: #111315; border: 0;"));
+
+        auto* bountyRoot = new QWidget(ui->centralWidget);
+        bountyRoot->setObjectName(QStringLiteral("bountyRoot"));
+        auto* bountyRootLayout = new QHBoxLayout(bountyRoot);
+        bountyRootLayout->setContentsMargins(0, 0, 0, 0);
+        bountyRootLayout->setSpacing(0);
+
+        auto* bountySidebar = new QFrame(bountyRoot);
+        bountySidebar->setObjectName(QStringLiteral("bountySidebar"));
+        bountySidebar->setFixedWidth(208);
+        auto* bountySidebarLayout = new QVBoxLayout(bountySidebar);
+        bountySidebarLayout->setContentsMargins(18, 24, 18, 18);
+        bountySidebarLayout->setSpacing(8);
+
+        auto* bountyBrandRow = new QHBoxLayout();
+        auto* bountyLogo = new QLabel(bountySidebar);
+        bountyLogo->setFixedSize(44, 44);
+        bountyLogo->setAlignment(Qt::AlignCenter);
+        bountyLogo->setPixmap(APPLICATION->logo().pixmap(QSize(44, 44)));
+        bountyBrandRow->addWidget(bountyLogo);
+        auto* bountyBrandText = new QVBoxLayout();
+        auto* bountyBrand = new QLabel(QStringLiteral("BOUNTY"), bountySidebar);
+        bountyBrand->setObjectName(QStringLiteral("bountyBrand"));
+        auto* bountyBrandSub = new QLabel(QStringLiteral("LAUNCHER"), bountySidebar);
+        bountyBrandSub->setObjectName(QStringLiteral("bountyBrandSub"));
+        bountyBrandText->addWidget(bountyBrand);
+        bountyBrandText->addWidget(bountyBrandSub);
+        bountyBrandRow->addLayout(bountyBrandText);
+        bountyBrandRow->addStretch(1);
+        bountySidebarLayout->addLayout(bountyBrandRow);
+
+        auto* bountyWorkspaceLabel = new QLabel(tr("РАБОЧЕЕ ПРОСТРАНСТВО"), bountySidebar);
+        bountyWorkspaceLabel->setObjectName(QStringLiteral("bountySectionLabel"));
+        bountyWorkspaceLabel->setContentsMargins(6, 24, 0, 4);
+        bountySidebarLayout->addWidget(bountyWorkspaceLabel);
+
+        auto makeBountyNav = [bountySidebar](const QString& mark, const QString& text) {
+            auto* button = new QPushButton(QStringLiteral("%1   %2").arg(mark, text), bountySidebar);
+            button->setObjectName(QStringLiteral("bountyNavButton"));
+            button->setCheckable(true);
+            button->setAutoExclusive(true);
+            button->setMinimumHeight(44);
+            button->setCursor(Qt::PointingHandCursor);
+            button->setFocusPolicy(Qt::NoFocus);
+            return button;
+        };
+
+        auto* bountyOverviewButton = makeBountyNav(QStringLiteral("⌂"), tr("Обзор"));
+        auto* bountyBuildsButton = makeBountyNav(QStringLiteral("▦"), tr("Мои сборки"));
+        auto* bountyModsButton = makeBountyNav(QStringLiteral("⬡"), tr("Модификации"));
+        auto* bountySkinsButton = makeBountyNav(QStringLiteral("◇"), tr("Скины"));
+        auto* bountySettingsButton = makeBountyNav(QStringLiteral("⚙"), tr("Настройки"));
+        bountyOverviewButton->setChecked(true);
+        bountySidebarLayout->addWidget(bountyOverviewButton);
+        bountySidebarLayout->addWidget(bountyBuildsButton);
+        bountySidebarLayout->addWidget(bountyModsButton);
+        bountySidebarLayout->addWidget(bountySkinsButton);
+        bountySidebarLayout->addWidget(bountySettingsButton);
+        bountySidebarLayout->addStretch(1);
+
+        auto* bountyAccountButton = new QPushButton(tr("УЧЁТНАЯ ЗАПИСЬ   ›"), bountySidebar);
+        bountyAccountButton->setObjectName(QStringLiteral("bountyAccountButton"));
+        bountyAccountButton->setMinimumHeight(42);
+        bountyAccountButton->setCursor(Qt::PointingHandCursor);
+        bountySidebarLayout->addWidget(bountyAccountButton);
+        auto* bountySidebarFooter = new QLabel(QStringLiteral("BOUNTY GAMING   •   PC"), bountySidebar);
+        bountySidebarFooter->setObjectName(QStringLiteral("bountySidebarFooter"));
+        bountySidebarLayout->addWidget(bountySidebarFooter);
+
+        auto* bountyContent = new QWidget(bountyRoot);
+        bountyContent->setObjectName(QStringLiteral("bountyContent"));
+        auto* bountyContentLayout = new QVBoxLayout(bountyContent);
+        bountyContentLayout->setContentsMargins(26, 22, 26, 20);
+        bountyContentLayout->setSpacing(16);
+
+        auto* bountyHeader = new QHBoxLayout();
+        auto* bountyHeaderText = new QVBoxLayout();
+        auto* bountyEyebrow = new QLabel(QStringLiteral("BOUNTY GAMING  /  MINECRAFT"), bountyContent);
+        bountyEyebrow->setObjectName(QStringLiteral("bountyEyebrow"));
+        auto* bountyPageTitle = new QLabel(tr("Игровой центр"), bountyContent);
+        bountyPageTitle->setObjectName(QStringLiteral("bountyPageTitle"));
+        bountyHeaderText->addWidget(bountyEyebrow);
+        bountyHeaderText->addWidget(bountyPageTitle);
+        bountyHeader->addLayout(bountyHeaderText);
+        bountyHeader->addStretch(1);
+
+        auto* bountyMoreMenu = new QMenu(this);
+        bountyMoreMenu->addAction(ui->actionCheckUpdate);
+        bountyMoreMenu->addSeparator();
+        bountyMoreMenu->addAction(ui->actionViewLauncherRootFolder);
+        bountyMoreMenu->addAction(ui->actionViewLogsFolder);
+        bountyMoreMenu->addSeparator();
+        bountyMoreMenu->addActions(ui->helpMenu->actions());
+        auto* bountyMoreButton = new QPushButton(tr("ЕЩЁ"), bountyContent);
+        bountyMoreButton->setObjectName(QStringLiteral("bountyGhostButton"));
+        bountyMoreButton->setMenu(bountyMoreMenu);
+        bountyHeader->addWidget(bountyMoreButton);
+
+        auto* bountyNewButton = new QPushButton(tr("+  СОЗДАТЬ СБОРКУ"), bountyContent);
+        bountyNewButton->setObjectName(QStringLiteral("bountySecondaryButton"));
+        bountyHeader->addWidget(bountyNewButton);
+        bountyContentLayout->addLayout(bountyHeader);
+
+        auto* bountyHero = new QFrame(bountyContent);
+        bountyHero->setObjectName(QStringLiteral("bountyHero"));
+        bountyHero->setMinimumHeight(224);
+        auto* bountyHeroLayout = new QHBoxLayout(bountyHero);
+        bountyHeroLayout->setContentsMargins(26, 22, 14, 14);
+        bountyHeroLayout->setSpacing(18);
+
+        auto* bountyHeroCopy = new QVBoxLayout();
+        bountyHeroCopy->setSpacing(8);
+        auto* bountyHeroTag = new QLabel(tr("ТВОЯ ИГРА  •  ТВОИ ПРАВИЛА"), bountyHero);
+        bountyHeroTag->setObjectName(QStringLiteral("bountyHeroTag"));
+        auto* bountyHeroTitle = new QLabel(tr("Твой мир.\nТвои правила."), bountyHero);
+        bountyHeroTitle->setObjectName(QStringLiteral("bountyHeroTitle"));
+        bountyHeroTitle->setWordWrap(true);
+        auto* bountyHeroDescription = new QLabel(
+            tr("Запускай Minecraft, управляй сборками и настраивай игру в одном месте."),
+            bountyHero);
+        bountyHeroDescription->setObjectName(QStringLiteral("bountyHeroDescription"));
+        bountyHeroDescription->setWordWrap(true);
+        bountyHeroCopy->addWidget(bountyHeroTag);
+        bountyHeroCopy->addWidget(bountyHeroTitle);
+        bountyHeroCopy->addWidget(bountyHeroDescription);
+        bountyHeroCopy->addStretch(1);
+
+        auto* bountyHeroButtons = new QHBoxLayout();
+        bountyHeroButtons->setSpacing(10);
+        m_bountyLaunchButton = new QPushButton(tr("ЗАПУСТИТЬ СБОРКУ"), bountyHero);
+        m_bountyLaunchButton->setObjectName(QStringLiteral("bountyPrimaryButton"));
+        m_bountyLaunchButton->setMinimumHeight(44);
+        m_bountyLaunchButton->setEnabled(false);
+        auto* bountyHeroCreateButton = new QPushButton(tr("СОЗДАТЬ"), bountyHero);
+        bountyHeroCreateButton->setObjectName(QStringLiteral("bountyHeroCreateButton"));
+        bountyHeroCreateButton->setMinimumHeight(44);
+        bountyHeroButtons->addWidget(m_bountyLaunchButton);
+        bountyHeroButtons->addWidget(bountyHeroCreateButton);
+        bountyHeroCopy->addLayout(bountyHeroButtons);
+        bountyHeroLayout->addLayout(bountyHeroCopy, 1);
+
+        auto* bountyHeroArt = new QLabel(bountyHero);
+        bountyHeroArt->setObjectName(QStringLiteral("bountyHeroArt"));
+        bountyHeroArt->setFixedSize(340, 194);
+        bountyHeroArt->setAlignment(Qt::AlignCenter);
+        const QPixmap bountyHeroPixmap(QStringLiteral(":/bounty/hero.jpg"));
+        if (!bountyHeroPixmap.isNull()) {
+            bountyHeroArt->setPixmap(bountyHeroPixmap.scaled(
+                QSize(340, 194), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+        } else {
+            bountyHeroArt->setText(QStringLiteral("BOUNTY"));
+        }
+        bountyHeroLayout->addWidget(bountyHeroArt, 0, Qt::AlignVCenter);
+        bountyContentLayout->addWidget(bountyHero);
+
+        auto* bountyLibraryRow = new QHBoxLayout();
+        bountyLibraryRow->setSpacing(14);
+
+        auto* bountyLibraryCard = new QFrame(bountyContent);
+        bountyLibraryCard->setObjectName(QStringLiteral("bountyCard"));
+        auto* bountyLibraryLayout = new QVBoxLayout(bountyLibraryCard);
+        bountyLibraryLayout->setContentsMargins(18, 15, 18, 14);
+        bountyLibraryLayout->setSpacing(10);
+        auto* bountyLibraryHeader = new QHBoxLayout();
+        auto* bountyLibraryTitle = new QLabel(tr("Мои сборки"), bountyLibraryCard);
+        bountyLibraryTitle->setObjectName(QStringLiteral("bountyCardTitle"));
+        auto* bountyLibraryHint = new QLabel(tr("УСТАНОВЛЕННЫЕ ВЕРСИИ"), bountyLibraryCard);
+        bountyLibraryHint->setObjectName(QStringLiteral("bountySectionLabel"));
+        bountyLibraryHeader->addWidget(bountyLibraryTitle);
+        bountyLibraryHeader->addStretch(1);
+        bountyLibraryHeader->addWidget(bountyLibraryHint);
+        bountyLibraryLayout->addLayout(bountyLibraryHeader);
+        bountyLibraryLayout->addWidget(view, 1);
+        bountyLibraryRow->addWidget(bountyLibraryCard, 1);
+
+        auto* bountyDetailsCard = new QFrame(bountyContent);
+        bountyDetailsCard->setObjectName(QStringLiteral("bountyDetailsCard"));
+        bountyDetailsCard->setMinimumWidth(248);
+        bountyDetailsCard->setMaximumWidth(286);
+        auto* bountyDetailsLayout = new QVBoxLayout(bountyDetailsCard);
+        bountyDetailsLayout->setContentsMargins(18, 18, 18, 18);
+        bountyDetailsLayout->setSpacing(10);
+        auto* bountyDetailsEyebrow = new QLabel(tr("ВЫБРАННАЯ СБОРКА"), bountyDetailsCard);
+        bountyDetailsEyebrow->setObjectName(QStringLiteral("bountySectionLabel"));
+        m_bountySelectedIcon = new QLabel(bountyDetailsCard);
+        m_bountySelectedIcon->setObjectName(QStringLiteral("bountySelectedIcon"));
+        m_bountySelectedIcon->setFixedSize(76, 76);
+        m_bountySelectedIcon->setAlignment(Qt::AlignCenter);
+        m_bountySelectedIcon->setPixmap(APPLICATION->logo().pixmap(QSize(64, 64)));
+        m_bountySelectedName = new QLabel(tr("Выбери сборку"), bountyDetailsCard);
+        m_bountySelectedName->setObjectName(QStringLiteral("bountySelectedName"));
+        m_bountySelectedName->setWordWrap(true);
+        m_bountySelectedStatus = new QLabel(tr("Нет выбранной сборки"), bountyDetailsCard);
+        m_bountySelectedStatus->setObjectName(QStringLiteral("bountySelectedStatus"));
+        auto* bountyDetailsDivider = new QFrame(bountyDetailsCard);
+        bountyDetailsDivider->setFrameShape(QFrame::HLine);
+        bountyDetailsDivider->setObjectName(QStringLiteral("bountyDetailsDivider"));
+        m_bountyEditButton = new QPushButton(tr("НАСТРОИТЬ СБОРКУ"), bountyDetailsCard);
+        m_bountyEditButton->setObjectName(QStringLiteral("bountySecondaryButton"));
+        m_bountyEditButton->setMinimumHeight(40);
+        m_bountyEditButton->setEnabled(false);
+        auto* bountyFolderButton = new QPushButton(tr("ОТКРЫТЬ ПАПКУ"), bountyDetailsCard);
+        bountyFolderButton->setObjectName(QStringLiteral("bountyGhostButton"));
+        bountyFolderButton->setMinimumHeight(38);
+        bountyDetailsLayout->addWidget(bountyDetailsEyebrow);
+        bountyDetailsLayout->addSpacing(8);
+        bountyDetailsLayout->addWidget(m_bountySelectedIcon, 0, Qt::AlignLeft);
+        bountyDetailsLayout->addWidget(m_bountySelectedName);
+        bountyDetailsLayout->addWidget(m_bountySelectedStatus);
+        bountyDetailsLayout->addSpacing(4);
+        bountyDetailsLayout->addWidget(bountyDetailsDivider);
+        bountyDetailsLayout->addStretch(1);
+        bountyDetailsLayout->addWidget(m_bountyEditButton);
+        bountyDetailsLayout->addWidget(bountyFolderButton);
+        bountyLibraryRow->addWidget(bountyDetailsCard, 0);
+        bountyContentLayout->addLayout(bountyLibraryRow, 1);
+
+        bountyRootLayout->addWidget(bountySidebar);
+        bountyRootLayout->addWidget(bountyContent, 1);
+        ui->horizontalLayout->addWidget(bountyRoot);
+
+        connect(bountyOverviewButton, &QPushButton::clicked, this, [view] {
+            view->verticalScrollBar()->setValue(0);
+        });
+        connect(bountyBuildsButton, &QPushButton::clicked, this, [view] {
+            view->verticalScrollBar()->setValue(0);
+        });
+        connect(bountyModsButton, &QPushButton::clicked, this, [this] { ui->actionViewCentralModsFolder->trigger(); });
+        connect(bountySkinsButton, &QPushButton::clicked, this, [this] { ui->actionManageSkins->trigger(); });
+        connect(bountySettingsButton, &QPushButton::clicked, this, [this] { ui->actionSettings->trigger(); });
+        connect(bountyNewButton, &QPushButton::clicked, this, [this] { ui->actionAddInstance->trigger(); });
+        connect(bountyHeroCreateButton, &QPushButton::clicked, this, [this] { ui->actionAddInstance->trigger(); });
+        connect(m_bountyLaunchButton, &QPushButton::clicked, this, [this] { ui->actionLaunchInstance->trigger(); });
+        connect(m_bountyEditButton, &QPushButton::clicked, this, [this] { ui->actionEditInstance->trigger(); });
+        connect(bountyFolderButton, &QPushButton::clicked, this, [this] { ui->actionViewSelectedInstFolder->trigger(); });
+        connect(bountyAccountButton, &QPushButton::clicked, this, [this, bountyAccountButton] {
+            if (auto* accountMenu = ui->actionAccountsButton->menu()) {
+                accountMenu->exec(bountyAccountButton->mapToGlobal(QPoint(0, bountyAccountButton->height())));
+            }
+        });
+
+        bountyRoot->setStyleSheet(R"BOUNTY_STYLE(
+            QWidget#bountyRoot { background: #090A0C; color: #F4F4F4; }
+            QWidget#bountyContent { background: #090A0C; }
+            QFrame#bountySidebar { background: #101113; border-right: 1px solid #27292D; }
+            QLabel#bountyBrand { color: #FFFFFF; font-size: 15pt; font-weight: 800; letter-spacing: 2px; }
+            QLabel#bountyBrandSub { color: #85888E; font-size: 8pt; font-weight: 700; letter-spacing: 3px; }
+            QLabel#bountySectionLabel, QLabel#bountyEyebrow, QLabel#bountyHeroTag { color: #96999F; font-size: 8pt; font-weight: 700; letter-spacing: 1px; }
+            QLabel#bountySidebarFooter { color: #696C72; font-size: 8pt; padding-top: 12px; }
+            QLabel#bountyPageTitle { color: #FFFFFF; font-size: 21pt; font-weight: 800; }
+            QPushButton#bountyNavButton { text-align: left; background: transparent; color: #AEB1B7; border: 1px solid transparent; border-radius: 10px; padding: 9px 12px; font-size: 10pt; font-weight: 600; }
+            QPushButton#bountyNavButton:hover { background: #1D1F22; color: #FFFFFF; }
+            QPushButton#bountyNavButton:checked { background: #292C30; color: #FFFFFF; border: 1px solid #3B3E43; }
+            QPushButton#bountyAccountButton { text-align: left; background: #1A1C1F; color: #E5E5E5; border: 1px solid #34373C; border-radius: 9px; padding: 8px 11px; }
+            QFrame#bountyHero { background: #17191C; border: 1px solid #34373C; border-radius: 16px; }
+            QLabel#bountyHeroTitle { color: #FFFFFF; font-size: 25pt; font-weight: 900; }
+            QLabel#bountyHeroDescription { color: #CFD0D3; font-size: 10pt; }
+            QLabel#bountyHeroArt { background: #1B1D20; border: 1px solid #44474C; border-radius: 12px; }
+            QFrame#bountyCard, QFrame#bountyDetailsCard { background: #121416; border: 1px solid #303338; border-radius: 14px; }
+            QLabel#bountyCardTitle { color: #FFFFFF; font-size: 14pt; font-weight: 800; }
+            QLabel#bountySelectedIcon { background: #202226; border: 1px solid #41444A; border-radius: 12px; }
+            QLabel#bountySelectedName { color: #FFFFFF; font-size: 14pt; font-weight: 800; }
+            QLabel#bountySelectedStatus { color: #A5A8AE; font-size: 9pt; }
+            QFrame#bountyDetailsDivider { background: #34373C; max-height: 1px; border: 0; }
+            QPushButton#bountyPrimaryButton { background: #F1F1F1; color: #101113; border: 1px solid #FFFFFF; border-radius: 9px; padding: 10px 17px; font-weight: 800; letter-spacing: 1px; }
+            QPushButton#bountyPrimaryButton:hover { background: #D7D7D7; }
+            QPushButton#bountyPrimaryButton:disabled { background: #37393D; color: #85888E; border-color: #484B50; }
+            QPushButton#bountySecondaryButton { background: #292C30; color: #FFFFFF; border: 1px solid #45484E; border-radius: 9px; padding: 9px 13px; font-weight: 700; }
+            QPushButton#bountySecondaryButton:hover { background: #383B40; border-color: #70747B; }
+            QPushButton#bountySecondaryButton:disabled { color: #71747A; background: #1B1D20; border-color: #303338; }
+            QPushButton#bountyHeroCreateButton, QPushButton#bountyGhostButton { background: transparent; color: #D1D3D7; border: 1px solid #4A4D53; border-radius: 9px; padding: 9px 13px; font-weight: 700; }
+            QPushButton#bountyHeroCreateButton:hover, QPushButton#bountyGhostButton:hover { background: #25282C; color: #FFFFFF; }
+            QFrame#bountyCard QScrollBar:vertical { background: #121416; width: 10px; }
+            QFrame#bountyCard QScrollBar::handle:vertical { background: #4B4F55; border-radius: 5px; }
+        )BOUNTY_STYLE");
+
+        // Hide the old Prism toolbar shell. Its actions stay wired to the new BOUNTY controls and menus.
+        ui->menuBar->hide();
+        ui->mainToolBar->hide();
+        ui->instanceToolBar->hide();
+        ui->newsToolBar->hide();
+        ui->statusBar->hide();
+        setMinimumSize(1080, 680);
+        // BOUNTY_DASHBOARD_END
+'@
+    $viewAnchor = '        ui->horizontalLayout->addWidget(view);'
+    if (-not $mainWindow.Contains($viewAnchor)) { throw 'Main instance view insertion point not found.' }
+    $mainWindow = $mainWindow.Replace($viewAnchor, $dashboardPatch.TrimEnd())
+
+    $mainWindow = $mainWindow.Replace(
+        'void MainWindow::updateMainToolBar()' + [Environment]::NewLine + '{' + [Environment]::NewLine +
+        '    ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());' + [Environment]::NewLine +
+        '    ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());' + [Environment]::NewLine + '}',
+        'void MainWindow::updateMainToolBar()' + [Environment]::NewLine + '{' + [Environment]::NewLine +
+        '    // BOUNTY_DASHBOARD_TOOLBARS_HIDDEN' + [Environment]::NewLine +
+        '    ui->menuBar->hide();' + [Environment]::NewLine +
+        '    ui->mainToolBar->hide();' + [Environment]::NewLine +
+        '    ui->instanceToolBar->hide();' + [Environment]::NewLine +
+        '    ui->newsToolBar->hide();' + [Environment]::NewLine + '}'
+    )
+
+    $instanceAnchor = '        updateInstanceToolIcon(m_selectedInstance->iconKey());'
+    $instanceUpdates = @'
+        updateInstanceToolIcon(m_selectedInstance->iconKey());
+        if (m_bountySelectedName) {
+            m_bountySelectedName->setText(m_selectedInstance->name());
+        }
+        if (m_bountySelectedStatus) {
+            m_bountySelectedStatus->setText(m_selectedInstance->isRunning() ? tr("ЗАПУЩЕНА") : tr("ГОТОВА К ЗАПУСКУ"));
+        }
+        if (m_bountySelectedIcon) {
+            m_bountySelectedIcon->setPixmap(m_changeIconButton->icon().pixmap(QSize(64, 64)));
+        }
+        if (m_bountyLaunchButton) {
+            m_bountyLaunchButton->setEnabled(ui->actionLaunchInstance->isEnabled());
+        }
+        if (m_bountyEditButton) {
+            m_bountyEditButton->setEnabled(ui->actionEditInstance->isEnabled());
+        }
+'@
+    if (-not $mainWindow.Contains('// BOUNTY_DASHBOARD_INSTANCE_STATE')) {
+        if (-not $mainWindow.Contains($instanceAnchor)) { throw 'Instance state update anchor not found.' }
+        $mainWindow = $mainWindow.Replace($instanceAnchor, $instanceUpdates.TrimEnd() + [Environment]::NewLine + '        // BOUNTY_DASHBOARD_INSTANCE_STATE')
+    }
+
+    $emptyAnchor = '    updateInstanceToolIcon("default");'
+    $emptyUpdate = @'
+    updateInstanceToolIcon("default");
+    if (m_bountySelectedName) {
+        m_bountySelectedName->setText(tr("Выбери сборку"));
+    }
+    if (m_bountySelectedStatus) {
+        m_bountySelectedStatus->setText(tr("Нет выбранной сборки"));
+    }
+    if (m_bountySelectedIcon) {
+        m_bountySelectedIcon->setPixmap(APPLICATION->logo().pixmap(QSize(64, 64)));
+    }
+    if (m_bountyLaunchButton) {
+        m_bountyLaunchButton->setEnabled(false);
+    }
+    if (m_bountyEditButton) {
+        m_bountyEditButton->setEnabled(false);
+    }
+'@
+    if (-not $mainWindow.Contains('// BOUNTY_DASHBOARD_EMPTY_STATE')) {
+        if (-not $mainWindow.Contains($emptyAnchor)) { throw 'Empty instance state anchor not found.' }
+        $mainWindow = $mainWindow.Replace($emptyAnchor, $emptyUpdate.TrimEnd() + [Environment]::NewLine + '    // BOUNTY_DASHBOARD_EMPTY_STATE')
+    }
+    Write-Utf8 $mainWindowPath $mainWindow
+}
+
+# Keep the entire launcher in the BOUNTY black/white visual language, including dialogs.
+$mainUiPath = Join-Path $root 'launcher/ui/MainWindow.ui'
+if (-not (Test-Path $mainUiPath)) { throw "Missing main window UI: $mainUiPath" }
+
+Write-Host 'BOUNTY custom BOUNTY dashboard, built-in menu integration, motion, shortcuts and branding patch applied successfully.'

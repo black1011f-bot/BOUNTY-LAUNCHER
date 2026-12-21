@@ -678,6 +678,11 @@ for rel in ["app/src/main/res/layout/fragment_home.xml", "app/src/main/res/value
     s = p.read_text(encoding="utf-8").replace("Xelo Client", "BL Client").replace("xelo_client", "bl_client")
     p.write_text(s, encoding="utf-8")
 
+edit("app/src/main/res/layout/dialog_mod_menu.xml", [
+    ('@drawable/xelo_icn', '@drawable/bounty_launcher_user'),
+    ('android:text="Xelo Client"', 'android:text="BL Client"'),
+])
+
 print("BL Client full landscape/winter UI patch completed.")
 
 

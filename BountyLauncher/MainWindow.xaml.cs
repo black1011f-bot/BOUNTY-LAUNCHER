@@ -423,12 +423,49 @@ public partial class MainWindow : Window
         AddBox(group, -0.23, 0.05, 0, 0.42, 1.0, 0.44, leftLeg);
         AddBox(group, 0.23, 0.05, 0, 0.42, 1.0, 0.44, rightLeg);
 
+        if (skin is not null && skin.PixelWidth >= 64 && skin.PixelHeight >= 64)
+        {
+            AddSkinFace(group, skin, new Int32Rect(8, 8, 8, 8), 0, 2.25, 0.452, 0.9, 0.9);
+            AddSkinFace(group, skin, new Int32Rect(20, 20, 8, 12), 0, 1.15, 0.242, 0.9, 1.25);
+            AddSkinFace(group, skin, new Int32Rect(36, 52, 4, 12), -0.62, 1.15, 0.212, 0.32, 1.2);
+            AddSkinFace(group, skin, new Int32Rect(44, 20, 4, 12), 0.62, 1.15, 0.212, 0.32, 1.2);
+            AddSkinFace(group, skin, new Int32Rect(20, 52, 4, 12), -0.23, 0.05, 0.222, 0.42, 1.0);
+            AddSkinFace(group, skin, new Int32Rect(4, 20, 4, 12), 0.23, 0.05, 0.222, 0.42, 1.0);
+        }
+
         SkinViewport.Children.Clear();
         SkinViewport.Camera = new PerspectiveCamera(
-            new Point3D(3.1, 2.3, 4.4),
-            new Vector3D(-3.1, -1.15, -4.4),
-            new Vector3D(0, 1, 0), 42);
+            new Point3D(2.4, 2.15, 5.8),
+            new Vector3D(-2.4, -1.2, -5.8),
+            new Vector3D(0, 1, 0), 36);
         SkinViewport.Children.Add(new ModelVisual3D { Content = group });
+    }
+
+    private static void AddSkinFace(Model3DGroup group, BitmapSource skin, Int32Rect region,
+        double x, double y, double z, double width, double height)
+    {
+        if (skin.PixelWidth < region.X + region.Width || skin.PixelHeight < region.Y + region.Height)
+            return;
+
+        var crop = new CroppedBitmap(skin, region);
+        crop.Freeze();
+        var material = new DiffuseMaterial(new ImageBrush(crop)
+        {
+            Stretch = Stretch.Fill,
+            ViewportUnits = BrushMappingMode.RelativeToBoundingBox
+        });
+        var mesh = new MeshGeometry3D();
+        mesh.Positions.Add(new Point3D(x - width / 2, y - height / 2, z));
+        mesh.Positions.Add(new Point3D(x + width / 2, y - height / 2, z));
+        mesh.Positions.Add(new Point3D(x + width / 2, y + height / 2, z));
+        mesh.Positions.Add(new Point3D(x - width / 2, y + height / 2, z));
+        mesh.TextureCoordinates.Add(new System.Windows.Point(0, 1));
+        mesh.TextureCoordinates.Add(new System.Windows.Point(1, 1));
+        mesh.TextureCoordinates.Add(new System.Windows.Point(1, 0));
+        mesh.TextureCoordinates.Add(new System.Windows.Point(0, 0));
+        mesh.TriangleIndices.Add(0); mesh.TriangleIndices.Add(1); mesh.TriangleIndices.Add(2);
+        mesh.TriangleIndices.Add(0); mesh.TriangleIndices.Add(2); mesh.TriangleIndices.Add(3);
+        group.Children.Add(new GeometryModel3D(mesh, material) { BackMaterial = material });
     }
 
     private static Color AverageColor(BitmapSource source, Int32Rect region, Color fallback)

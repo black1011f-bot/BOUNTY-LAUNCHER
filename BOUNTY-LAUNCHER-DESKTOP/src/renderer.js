@@ -226,10 +226,10 @@ function renderHome() {
   $("#home-downloads-value").textContent = String(state.tasks.filter((task) => task.status === "running" || task.status === "cancelling").length);
   $("#hero-instance-name").textContent = instance ? instance.name : "Minecraft Java Edition";
   $("#hero-instance-description").textContent = instance
-    ? "Minecraft " + (instance.mcVersion || "—") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + " · отдельная игровая папка"
+    ? "Minecraft " + (instance.mcVersion || "—") + " · " + (instance.loader === "bounty" ? "BOUNTY Client" : instance.loader === "fabric" ? "Fabric" : "Vanilla") + " · отдельная игровая папка"
     : "Скачай игру один раз — лаунчер сам подготовит файлы и Java.";
   $("#hero-version-tag").textContent = instance ? "MINECRAFT " + (instance.mcVersion || "—") : "MINECRAFT JAVA";
-  $("#hero-loader-tag").textContent = instance?.loader === "fabric" ? "FABRIC" : "VANILLA";
+  $("#hero-loader-tag").textContent = instance?.loader === "bounty" ? "BOUNTY CLIENT" : instance?.loader === "fabric" ? "FABRIC" : "VANILLA";
   $("#play-btn-label").textContent = instance ? (isInstalled(instance) ? "Играть" : "Скачать игру") : "Скачать Minecraft";
   $("#hero-bottom-status").textContent = instance
     ? (isInstalled(instance) ? "Сборка готова к запуску" : "Сборка ожидает установки")
@@ -248,7 +248,7 @@ function renderHomeInstanceStrip() {
   }
   container.innerHTML = recent.map((instance) => (
     '<button class="instance-mini ' + (instance.id === state.selectedInstanceId ? "selected" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' +
-      '<span class="mini-instance-copy"><strong>' + escapeHtml(instance.name) + '</strong><small>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + '</small></span></button>'
+      '<span class="mini-instance-copy"><strong>' + escapeHtml(instance.name) + '</strong><small>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (instance.loader === "bounty" ? "BOUNTY Client" : instance.loader === "fabric" ? "Fabric" : "Vanilla") + '</small></span></button>'
   )).join("");
 }
 
@@ -259,7 +259,7 @@ function renderInstanceContext() {
   if (!instance) {
     context.innerHTML = '<span class="context-marker"></span> Сначала создай сборку — каталог покажет совместимые дополнения.';
   } else {
-    context.innerHTML = '<span class="context-marker"></span> Выбрана сборка <strong>' + escapeHtml(instance.name) + '</strong> · Minecraft ' + escapeHtml(instance.mcVersion || "—") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla");
+    context.innerHTML = '<span class="context-marker"></span> Выбрана сборка <strong>' + escapeHtml(instance.name) + '</strong> · Minecraft ' + escapeHtml(instance.mcVersion || "—") + " · " + (instance.loader === "bounty" ? "BOUNTY Client" : instance.loader === "fabric" ? "Fabric" : "Vanilla");
   }
 }
 
@@ -293,7 +293,7 @@ function renderInstances() {
     return '<article class="instance-card ' + (active ? "active-instance" : "") + '">' +
       '<div class="instance-card-art"><img class="instance-game-art" src="' + gameImage + '" alt="Minecraft Java Edition" loading="lazy">' +
       '<span class="instance-card-edition">MINECRAFT JAVA</span><span class="instance-card-code">' + escapeHtml(instance.mcVersion || "—") + '</span></div>' +
-      '<div class="instance-card-info"><div class="instance-card-title"><h3>' + escapeHtml(instance.name) + '</h3><span class="instance-card-tag">' + (instance.loader === "fabric" ? "FABRIC" : "VANILLA") + '</span></div>' +
+      '<div class="instance-card-info"><div class="instance-card-title"><h3>' + escapeHtml(instance.name) + '</h3><span class="instance-card-tag">' + (instance.loader === "bounty" ? "BOUNTY CLIENT" : instance.loader === "fabric" ? "FABRIC" : "VANILLA") + '</span></div>' +
       '<span>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (installed ? "Установлена" : "Не установлена") + '</span></div>' +
       '<div class="instance-card-actions"><button class="instance-select-button ' + (active ? "chosen" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' + (active ? "Выбрана" : "Выбрать") + '</button>' +
       '<button class="instance-play-button" data-instance-action="' + escapeHtml(instance.id) + '">' + (installed ? "Запустить" : "Установить") + '</button>' +
@@ -477,7 +477,7 @@ async function startInstall(instance, version = instance?.mcVersion || state.lat
   let target = instance;
   try {
     if (!version) throw new Error("Не удалось получить список версий. Проверь подключение к интернету.");
-    loader = loader === "fabric" ? "fabric" : "vanilla";
+    loader = loader === "bounty" ? "bounty" : loader === "fabric" ? "fabric" : "vanilla";
 
     // Every Minecraft version + loader combination has its own profile.
     if (!target || target.mcVersion !== version || (target.loader || "vanilla") !== loader) {
@@ -487,7 +487,7 @@ async function startInstall(instance, version = instance?.mcVersion || state.lat
     }
 
     if (!target) {
-      const suffix = loader === "fabric" ? " Fabric" : "";
+      const suffix = loader === "bounty" ? " BOUNTY Client" : loader === "fabric" ? " Fabric" : "";
       target = await api.createInstance({
         name: "Minecraft " + version + suffix,
         mcVersion: version,
@@ -500,7 +500,7 @@ async function startInstall(instance, version = instance?.mcVersion || state.lat
     await selectInstance(target.id);
     if (isInstalled(target)) {
       navigate("home");
-      showToast("Minecraft " + version + (loader === "fabric" ? " · Fabric" : "") + " уже установлен. Он выбран в библиотеке.");
+      showToast("Minecraft " + version + (loader === "bounty" ? " · BOUNTY Client" : loader === "fabric" ? " · Fabric" : "") + " уже установлен. Он выбран в библиотеке.");
       return { alreadyInstalled: true, instanceId: target.id };
     }
 
@@ -511,7 +511,7 @@ async function startInstall(instance, version = instance?.mcVersion || state.lat
       loaderVersion: target.loaderVersion || "latest",
     });
     navigate("downloads");
-    showToast("Установка Minecraft " + version + (loader === "fabric" ? " · Fabric" : "") + " началась.");
+    showToast("Установка Minecraft " + version + (loader === "bounty" ? " · BOUNTY Client" : loader === "fabric" ? " · Fabric" : "") + " началась.");
     return result;
   } catch (error) {
     showToast(error.message || "Не удалось начать установку.", "error");
@@ -520,7 +520,7 @@ async function startInstall(instance, version = instance?.mcVersion || state.lat
 
 async function playOrInstall() {
   const instance = selectedInstance();
-  if (!instance) return startInstall(null, state.latest, "vanilla");
+  if (!instance) return startInstall(null, state.latest, "bounty");
   if (!isInstalled(instance)) return startInstall(instance);
   try {
     const result = await api.launchInstance(instance.id);
@@ -543,7 +543,7 @@ function fillVersionSelect(select, selectedValue = state.latest) {
 function openCreateModal() {
   fillVersionSelect($("#new-instance-version"), state.latest);
   $("#new-instance-name").value = "";
-  $("#new-instance-loader").value = "vanilla";
+  $("#new-instance-loader").value = "bounty";
   $("#instance-modal").hidden = false;
   setTimeout(() => $("#new-instance-name").focus(), 50);
 }
@@ -556,6 +556,10 @@ async function confirmCreateInstance() {
   const name = $("#new-instance-name").value.trim();
   const mcVersion = $("#new-instance-version").value || state.latest;
   const loader = $("#new-instance-loader").value;
+  if (loader === "bounty" && mcVersion !== "26.4.1") {
+    showToast("BOUNTY Client сейчас собран для Minecraft 26.4.1. Выбери эту версию или другой загрузчик.", "error");
+    return;
+  }
   if (!name) {
     showToast("Введи название сборки.", "error");
     $("#new-instance-name").focus();
@@ -1098,6 +1102,7 @@ function attachEvents() {
     if (event.target.id === "instance-modal") closeCreateModal();
   });
   $("#create-instance-confirm").addEventListener("click", confirmCreateInstance);
+  $("#bounty-client-btn")?.addEventListener("click", openCreateModal);
   $("#instance-search").addEventListener("input", renderInstances);
   $("#version-search").addEventListener("input", renderVersions);
   $("#version-filter").addEventListener("click", (event) => {

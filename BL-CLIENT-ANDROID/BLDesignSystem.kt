@@ -46,9 +46,9 @@ fun BLSectionHeader(
     onAction: (() -> Unit)? = null
 ) {
     Box(
-        modifier = modifier.fillMaxWidth().height(88.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
+        modifier = modifier.fillMaxWidth().height(92.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
     ) {
         Image(
             painter = painterResource(R.drawable.bl_minecraft_world),
@@ -72,14 +72,14 @@ fun BLSectionHeader(
             Text(
                 "BL-CLIENT  /  MINECRAFT JAVA",
                 color = Color.White.copy(alpha = 0.68f),
-                fontSize = 7.sp,
+                fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.45.sp
             )
             Text(
                 title,
                 color = Color.White,
-                fontSize = 17.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.35.sp,
                 maxLines = 1
@@ -87,7 +87,7 @@ fun BLSectionHeader(
             Text(
                 subtitle,
                 color = Color(0xFFD4D8DE),
-                fontSize = 9.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1
             )

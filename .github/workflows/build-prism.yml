@@ -18,6 +18,7 @@ on:
       - prism-rework
     paths:
       - 'branding/**'
+      - 'bounty-menu/**'
       - '.github/actions/**'
       - '.github/workflows/build-prism.yml'
       - 'README.md'

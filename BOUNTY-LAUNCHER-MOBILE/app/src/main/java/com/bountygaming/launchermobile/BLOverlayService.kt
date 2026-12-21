@@ -30,8 +30,7 @@ class BLOverlayService : Service() {
     private var downY = 0f
     private var originX = 0
     private var originY = 0
-    private val enabled = linkedSetOf<String>()
-    private val items = listOf("FPS", "КООРДИНАТЫ", "ЗДОРОВЬЕ", "БРОНЯ")
+    
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -135,12 +134,12 @@ class BLOverlayService : Service() {
     ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(180) }
 
     private fun showBubble() {
-        params = baseParams(dp(58), dp(58))
+        params = baseParams(dp(42), dp(42))
         val bubble = makeBubble()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            addView(bubble, LinearLayout.LayoutParams(dp(58), dp(58)))
+            addView(bubble, LinearLayout.LayoutParams(dp(42), dp(42)))
         }
         root?.let { wm.addView(it, params) }
     }
@@ -159,8 +158,8 @@ class BLOverlayService : Service() {
         if (expanded) { collapse(); return }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = bg(Color.rgb(17, 17, 17), dp(20).toFloat())
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = bg(Color.rgb(17, 17, 17), dp(16).toFloat())
             elevation = dp(14).toFloat()
         }
         val top = LinearLayout(this).apply {
@@ -169,16 +168,16 @@ class BLOverlayService : Service() {
         }
         val title = TextView(this).apply {
             text = "BL  /  OVERLAY"
-            textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
         }
         title.setOnTouchListener(dragListener { })
-        top.addView(title, LinearLayout.LayoutParams(0, dp(36), 1f))
+        top.addView(title, LinearLayout.LayoutParams(0, dp(32), 1f))
         val close = TextView(this).apply {
             text = "×"; textSize = 25f; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setPadding(dp(10), 0, dp(4), 0)
             setOnClickListener { collapse() }
         }
-        top.addView(close, LinearLayout.LayoutParams(dp(38), dp(36)))
+        top.addView(close, LinearLayout.LayoutParams(dp(32), dp(32)))
         val powerOff = TextView(this).apply {
             text = "⏻"; textSize = 20f; gravity = Gravity.CENTER
             setTextColor(Color.rgb(255, 125, 125))
@@ -186,7 +185,7 @@ class BLOverlayService : Service() {
             contentDescription = "Выключить BL-Overlay"
             setOnClickListener { disableOverlayPreference(); stopSelf() }
         }
-        top.addView(powerOff, LinearLayout.LayoutParams(dp(38), dp(36)))
+        top.addView(powerOff, LinearLayout.LayoutParams(dp(32), dp(32)))
         panel.addView(top)
         panel.addView(View(this).apply { setBackgroundColor(Color.rgb(55, 55, 55)) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
@@ -200,65 +199,29 @@ class BLOverlayService : Service() {
             textSize = 11f; setTextColor(Color.LTGRAY)
             setPadding(0, 0, 0, dp(8))
         })
-        items.forEach { item -> panel.addView(makeToggle(item)) }
+        panel.addView(TextView(this).apply {
+            text = "Игровые показатели появятся после установки совместимого HUD-аддона и его активации в мире."
+            textSize = 11f; setTextColor(Color.LTGRAY)
+            setPadding(0, dp(8), 0, dp(4))
+        })
         panel.addView(TextView(this).apply {
             text = "Перетащи панель за верхнюю строку"
-            textSize = 10f; setTextColor(Color.GRAY)
-            setPadding(0, dp(8), 0, 0)
+            textSize = 9f; setTextColor(Color.LTGRAY)
+            setPadding(0, dp(4), 0, 0)
         })
         host.removeAllViews()
-        host.addView(panel, LinearLayout.LayoutParams(dp(292), ViewGroup.LayoutParams.WRAP_CONTENT))
-        params.width = dp(300)
+        host.addView(panel, LinearLayout.LayoutParams(dp(252), ViewGroup.LayoutParams.WRAP_CONTENT))
+        params.width = dp(260)
         params.height = WindowManager.LayoutParams.WRAP_CONTENT
         wm.updateViewLayout(host, params)
         expanded = true
     }
 
-    private fun makeToggle(name: String): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(10), 0)
-            background = bg(Color.rgb(34, 34, 34), dp(12).toFloat())
-        }
-        val label = TextView(this).apply {
-            val glyph = when (name) {
-                "FPS" -> "◷"
-                "КООРДИНАТЫ" -> "⌖"
-                "ЗДОРОВЬЕ" -> "♡"
-                else -> "◇"
-            }
-            text = "$glyph   $name"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-        }
-        row.addView(label, LinearLayout.LayoutParams(0, dp(42), 1f))
-        val state = TextView(this).apply {
-            textSize = 10f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-        }
-        fun refresh() {
-            val on = enabled.contains(name)
-            state.text = if (on) "ВКЛ" else "ВЫКЛ"
-            state.setTextColor(if (on) Color.BLACK else Color.LTGRAY)
-            state.background = bg(if (on) Color.WHITE else Color.rgb(65, 65, 65), dp(9).toFloat())
-        }
-        refresh()
-        row.addView(state)
-        row.setOnClickListener {
-            if (!enabled.add(name)) enabled.remove(name)
-            refresh()
-        }
-        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
-        lp.bottomMargin = dp(6)
-        row.layoutParams = lp
-        return row
-    }
-
     private fun collapse() {
         val host = root ?: return
         host.removeAllViews()
-        host.addView(makeBubble(), LinearLayout.LayoutParams(dp(58), dp(58)))
-        params.width = dp(58); params.height = dp(58)
+        host.addView(makeBubble(), LinearLayout.LayoutParams(dp(42), dp(42)))
+        params.width = dp(42); params.height = dp(42)
         wm.updateViewLayout(host, params)
         expanded = false
     }

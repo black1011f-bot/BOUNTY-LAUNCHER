@@ -19,6 +19,8 @@ edit("app/build.gradle", [
     ("applicationId \"com.origin.launcher\"", "applicationId \"com.bountygaming.blclient\""),
     ('versionName "1.6"', 'versionName "1.0"'),
     ('applicationIdSuffix ".beta"', ''),
+    ('versionNameSuffix "-beta"', ''),
+    ('useLegacyPackaging = true', 'useLegacyPackaging = false'),
 ])
 
 edit("app/src/main/res/values/strings.xml", [
@@ -74,6 +76,7 @@ edit("app/src/main/java/com/origin/launcher/fragments/SettingsFragment.java", [
 
 # --- Full BL Client interface overhaul (landscape / Russian / winter) ---
 import shutil
+import re
 
 def write(rel, content):
     p = ROOT / rel
@@ -81,28 +84,89 @@ def write(rel, content):
     p.write_text(content, encoding="utf-8")
     print(f"Created/replaced {rel}")
 
-# Use the user's supplied BL launcher artwork already stored in the parent repository.
+# Use both exact images supplied by the user.
 project_root = ROOT.parent.parent
-user_logo = project_root / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp"
-if user_logo.exists():
-    target_logo = ROOT / "app/src/main/res/drawable-nodpi/bounty_launcher_user.webp"
-    target_logo.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(user_logo, target_logo)
+source_assets = {
+    project_root / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp":
+        ROOT / "app/src/main/res/drawable-nodpi/bounty_launcher_user.webp",
+    project_root / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp":
+        ROOT / "app/src/main/res/drawable-nodpi/bl_overlay_user.webp",
+}
+for source, target in source_assets.items():
+    if not source.exists():
+        raise FileNotFoundError("Required user artwork is missing: " + str(source))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    print("Installed supplied artwork: " + target.name)
+
+# Use the supplied overlay image for the floating in-game mod-menu button.
+old_mod_icon = ROOT / "app/src/main/res/drawable/ic_modmenu.xml"
+if old_mod_icon.exists():
+    old_mod_icon.unlink()
+shutil.copy2(
+    project_root / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp",
+    ROOT / "app/src/main/res/drawable-nodpi/ic_modmenu.webp"
+)
+
+# Apply the user's launcher icon in the home page and loading screen.
+for rel in ("app/src/main/res/layout/fragment_home.xml",
+            "app/src/main/res/layout/activity_main.xml"):
+    p = ROOT / rel
+    content = p.read_text(encoding="utf-8")
+    content = content.replace("@drawable/ic_bl_brand", "@drawable/bounty_launcher_user")
+    p.write_text(content, encoding="utf-8")
+
+# Add the supplied overlay image to the built-in mods page.
+mods_layout = ROOT / "app/src/main/res/layout/activity_inbuilt_mods.xml"
+content = mods_layout.read_text(encoding="utf-8")
+marker = '        <ImageButton\n            android:id="@+id/customise_inbuilt_mod_button"'
+icon = '''        <ImageView
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="10dp"
+            android:src="@drawable/bl_overlay_user"
+            android:scaleType="fitCenter"
+            android:contentDescription="Игровой оверлей" />
+
+'''
+if marker in content:
+    content = content.replace(marker, icon + marker)
+mods_layout.write_text(content, encoding="utf-8")
 
 # The launcher UI is landscape-first. Minecraft itself remains landscape as well.
 manifest = ROOT / "app/src/main/AndroidManifest.xml"
 m = manifest.read_text(encoding="utf-8")
-m = m.replace(
-    'android:name=".activity.MainActivity"\n            android:exported="true"',
-    'android:name=".activity.MainActivity"\n            android:screenOrientation="sensorLandscape"\n            android:configChanges="orientation|screenSize|keyboardHidden"\n            android:exported="true"')
-# The upstream activity already declares portrait; replace it instead of adding
-# a second android:screenOrientation attribute (duplicate XML attributes break the build).
-m = m.replace(
-    'android:name=".activity.InbuiltModsActivity"\n            android:theme=',
-    'android:name=".activity.InbuiltModsActivity"\n            android:theme=')
-m = m.replace(
-    'android:name=".activity.InbuiltModsActivity"\n            android:theme="@style/Base.Theme.FullScreen"\n            android:screenOrientation="portrait"',
-    'android:name=".activity.InbuiltModsActivity"\n            android:theme="@style/Base.Theme.FullScreen"\n            android:screenOrientation="sensorLandscape"')
+
+def force_landscape(xml, activity_name):
+    pattern = re.compile(
+        r'(<activity\b(?=[^>]*android:name="' + re.escape(activity_name) + r'")[^>]*)(/?>)',
+        re.DOTALL
+    )
+    def replace_tag(match):
+        tag = re.sub(r'\s+android:screenOrientation="[^"]+"', "", match.group(1))
+        tag += '\n            android:screenOrientation="sensorLandscape"'
+        return tag + match.group(2)
+    updated, count = pattern.subn(replace_tag, xml, count=1)
+    if count == 0:
+        print("NOTICE: activity not found for landscape: " + activity_name)
+    return updated
+
+for activity_name in (
+    ".activity.MainActivity",
+    ".activity.InbuiltModsActivity",
+    ".activity.InbuiltModsCustomizeActivity",
+    ".activity.CrashActivity",
+):
+    m = force_landscape(m, activity_name)
+
+m = m.replace('android:icon="@mipmap/ic_launcher"',
+              'android:icon="@drawable/bounty_launcher_user"')
+if 'android:roundIcon=' not in m:
+    m = m.replace('android:icon="@drawable/bounty_launcher_user"',
+                  'android:icon="@drawable/bounty_launcher_user"\n        android:roundIcon="@drawable/bounty_launcher_user"')
+else:
+    m = re.sub(r'android:roundIcon="[^"]+"',
+               'android:roundIcon="@drawable/bounty_launcher_user"', m)
 manifest.write_text(m, encoding="utf-8")
 
 # Rebuild the home page as a two-column landscape dashboard while preserving

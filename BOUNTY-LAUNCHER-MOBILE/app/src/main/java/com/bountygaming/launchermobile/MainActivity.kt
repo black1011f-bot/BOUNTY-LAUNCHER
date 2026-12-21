@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
     private fun launchGame() {
         val prefs = getSharedPreferences("bl_launcher", MODE_PRIVATE)
         if (Settings.canDrawOverlays(this) && prefs.getBoolean("overlay_enabled", false)) {
-            try { startService(Intent(this, BLOverlayService::class.java)) } catch (_: Exception) {}
+            try { startOverlayService() } catch (_: Exception) {}
         }
         val intent = packageManager.getLaunchIntentForPackage(MC)
         if (intent == null) { Toast.makeText(this, "Minecraft не найдена. Установи игру и вернись сюда.", Toast.LENGTH_LONG).show(); return }

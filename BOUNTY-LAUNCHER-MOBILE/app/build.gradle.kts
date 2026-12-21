@@ -8,11 +8,11 @@ android {
     namespace = "com.bountygaming.launchermobile"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.bountygaming.launchermobile"
+        applicationId = "com.bountygaming.launchermobile.v2"
         minSdk = 23
         targetSdk = 35
-        versionCode = 13
-        versionName = "2.0"
+        versionCode = 14
+        versionName = "2.1"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {

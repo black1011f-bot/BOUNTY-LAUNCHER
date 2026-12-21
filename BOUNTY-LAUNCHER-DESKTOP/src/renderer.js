@@ -925,7 +925,7 @@ function resizeSkinViewers() {
   });
 }
 
-let snowEnabled = true;
+let snowEnabled = false;
 let snowFrameId = 0;
 let snowLastFrame = 0;
 
@@ -1126,7 +1126,9 @@ function attachEvents() {
   $("#skin-upload-btn").addEventListener("click", chooseSkin);
   $("#skin-photo-add-btn").addEventListener("click", () => $("#skin-photo-input").click());
   $("#skin-photo-input").addEventListener("change", (event) => {
-    insertPhotoIntoSkin(event.target.files?.[0]).catch((error) => showToast(error.message, "error"));
+    const file = event.target.files?.[0];
+    if (file) insertPhotoIntoSkin(file).then(() => showToast("Фотография добавлена. Нажми «Сохранить скин»."))
+      .catch((error) => showToast(error.message || "Не удалось добавить фотографию.", "error"));
     event.target.value = "";
   });
   $("#skin-save-btn").addEventListener("click", saveEditedSkin);

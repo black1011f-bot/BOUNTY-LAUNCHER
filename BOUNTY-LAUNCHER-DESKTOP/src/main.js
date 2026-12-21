@@ -1139,7 +1139,7 @@ function ensureGameOverlay() {
     backgroundColor: "#00000000",
     resizable: false,
     movable: true,
-    focusable: false,
+    focusable: true,
     skipTaskbar: true,
     alwaysOnTop: true,
     hasShadow: false,
@@ -1160,8 +1160,31 @@ function ensureGameOverlay() {
   return overlayWindow;
 }
 
+function getActiveMinecraftProcessId() {
+  if (minecraftChild && !minecraftChild.killed && minecraftChild.exitCode === null && Number(minecraftChild.pid) > 0) {
+    return Number(minecraftChild.pid);
+  }
+  if (process.platform !== "win32") return 0;
+  const command = "$pattern = 'net\\.minecraft\\.client\\.main\\.Main|net\\.minecraft\\.launchwrapper\\.Launch|net\\.fabricmc\\.loader\\.impl\\.launch\\.knot\\.KnotClient|cpw\\.mods\\.bootstraplauncher\\.BootstrapLauncher|org\\.quiltmc\\.loader\\.impl\\.launch\\.knot\\.KnotClient'; " +
+    "$p = Get-CimInstance Win32_Process -Filter \"Name='javaw.exe' OR Name='java.exe'\" | " +
+    "Where-Object { $_.CommandLine -match $pattern } | Select-Object -First 1 -ExpandProperty ProcessId; " +
+    "if ($p) { [Console]::Write($p) }";
+  try {
+    const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 2500,
+    });
+    if (result.error || result.status !== 0) return 0;
+    const pid = Number(String(result.stdout || "").trim());
+    return Number.isSafeInteger(pid) && pid > 0 ? pid : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function showGameOverlay() {
-  if (!minecraftChild || minecraftChild.killed || minecraftChild.exitCode !== null) return false;
+  if (!getActiveMinecraftProcessId()) return false;
   const win = ensureGameOverlay();
   const point = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(point);
@@ -1174,13 +1197,15 @@ function showGameOverlay() {
     height: bounds.height,
   });
   win.setAlwaysOnTop(true, "screen-saver");
-  win.showInactive();
+  win.setIgnoreMouseEvents(false);
+  win.show();
+  win.focus();
   win.moveTop();
   return true;
 }
 
 function toggleGameOverlay() {
-  if (!minecraftChild || minecraftChild.killed || minecraftChild.exitCode !== null) return;
+  if (!getActiveMinecraftProcessId()) return;
   if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) hideGameOverlay();
   else showGameOverlay();
 }

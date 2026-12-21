@@ -47,7 +47,6 @@ jobs:
         uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.13'
-          cache: pip
 
       - name: Install icon tooling
         run: python -m pip install --upgrade pip pillow

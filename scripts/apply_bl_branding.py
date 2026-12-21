@@ -95,7 +95,14 @@ m = manifest.read_text(encoding="utf-8")
 m = m.replace(
     'android:name=".activity.MainActivity"\n            android:exported="true"',
     'android:name=".activity.MainActivity"\n            android:screenOrientation="sensorLandscape"\n            android:configChanges="orientation|screenSize|keyboardHidden"\n            android:exported="true"')
-m = m.replace('android:name=".activity.InbuiltModsActivity"\n            android:theme=', 'android:name=".activity.InbuiltModsActivity"\n            android:screenOrientation="sensorLandscape"\n            android:theme=')
+# The upstream activity already declares portrait; replace it instead of adding
+# a second android:screenOrientation attribute (duplicate XML attributes break the build).
+m = m.replace(
+    'android:name=".activity.InbuiltModsActivity"\n            android:theme=',
+    'android:name=".activity.InbuiltModsActivity"\n            android:theme=')
+m = m.replace(
+    'android:name=".activity.InbuiltModsActivity"\n            android:theme="@style/Base.Theme.FullScreen"\n            android:screenOrientation="portrait"',
+    'android:name=".activity.InbuiltModsActivity"\n            android:theme="@style/Base.Theme.FullScreen"\n            android:screenOrientation="sensorLandscape"')
 manifest.write_text(m, encoding="utf-8")
 
 # Rebuild the home page as a two-column landscape dashboard while preserving

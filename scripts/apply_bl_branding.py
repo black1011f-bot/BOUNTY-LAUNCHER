@@ -1131,3 +1131,11 @@ if default_theme_path.exists():
         purple_theme_path.write_text(json.dumps(winter_theme, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 print("Completed Russian BL branding, monochrome themes and legacy data migration.")
+
+
+# The folder path is normalized earlier in the script; re-apply the visible
+# Russian label after that normalization so this dialog is fully localized.
+edit("app/src/main/java/com/origin/launcher/fragments/OptionsEditorFragment.java", [
+    ('"Version Isolation (/games/bl_client/minecraft/)"',
+     '"Изоляция версий (/games/bl_client/minecraft/)"'),
+])

@@ -39,11 +39,6 @@ jobs:
       CMAKE_PRESET: ci
 
     steps:
-      - name: Checkout BOUNTY customization
-        uses: actions/checkout@v7.0.1
-        with:
-          path: bounty-overlay
-
       - name: Checkout pinned Prism Launcher source
         uses: actions/checkout@v7.0.1
         with:
@@ -51,6 +46,11 @@ jobs:
           ref: 4ecd732a012a914871bb7ef59c49fdb2f705ddb4
           submodules: true
           persist-credentials: false
+
+      - name: Checkout BOUNTY customization
+        uses: actions/checkout@v7.0.1
+        with:
+          path: bounty-overlay
 
       - name: Set up Python for BOUNTY icon and source package
         uses: actions/setup-python@v7.1.0

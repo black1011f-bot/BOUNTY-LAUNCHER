@@ -3,6 +3,7 @@ package com.bountygaming.launchermobile
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -41,6 +42,10 @@ class BLOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!SettingsCompat.canDraw(this)) {
             stopSelf()
             return START_NOT_STICKY
@@ -68,11 +73,16 @@ class BLOverlayService : Service() {
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-        }.setSmallIcon(applicationInfo.icon)
+        }.setSmallIcon(R.drawable.ic_stat_bl)
             .setContentTitle("BL-Overlay активен")
             .setContentText("Кнопка BL доступна поверх Minecraft")
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
+            .addAction(0, "Выключить BL", PendingIntent.getService(
+                this, 732,
+                Intent(this, BLOverlayService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ))
             .build()
 
         if (Build.VERSION.SDK_INT >= 34) {
@@ -149,6 +159,14 @@ class BLOverlayService : Service() {
             setOnClickListener { collapse() }
         }
         top.addView(close, LinearLayout.LayoutParams(dp(38), dp(36)))
+        val powerOff = TextView(this).apply {
+            text = "⏻"; textSize = 20f; gravity = Gravity.CENTER
+            setTextColor(Color.rgb(255, 125, 125))
+            setPadding(dp(6), 0, dp(4), 0)
+            contentDescription = "Выключить BL-Overlay"
+            setOnClickListener { stopSelf() }
+        }
+        top.addView(powerOff, LinearLayout.LayoutParams(dp(38), dp(36)))
         panel.addView(top)
         panel.addView(View(this).apply { setBackgroundColor(Color.rgb(55, 55, 55)) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
@@ -245,11 +263,13 @@ class BLOverlayService : Service() {
     override fun onDestroy() {
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)
+        else @Suppress("DEPRECATION") stopForeground(true)
         super.onDestroy()
     }
 
     companion object {
+        const val ACTION_STOP = "com.bountygaming.launchermobile.action.STOP_OVERLAY"
         private const val CHANNEL_ID = "bl_overlay_service"
         private const val NOTIFICATION_ID = 731
     }

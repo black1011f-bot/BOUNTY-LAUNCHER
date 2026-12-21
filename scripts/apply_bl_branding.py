@@ -139,7 +139,7 @@ m = manifest.read_text(encoding="utf-8")
 
 def force_landscape(xml, activity_name):
     pattern = re.compile(
-        r'(<activity\b(?=[^>]*android:name="' + re.escape(activity_name) + r'")[^>]*)(/?>)',
+        r'(<activity\b(?=[^>]*android:name="' + re.escape(activity_name) + r'")[^>]*?)(/?>)',
         re.DOTALL
     )
     def replace_tag(match):

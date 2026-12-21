@@ -709,3 +709,126 @@ $mainUiPath = Join-Path $root 'launcher/ui/MainWindow.ui'
 if (-not (Test-Path $mainUiPath)) { throw "Missing main window UI: $mainUiPath" }
 
 Write-Host 'BOUNTY custom BOUNTY dashboard, built-in menu integration, motion, shortcuts and branding patch applied successfully.'
+
+
+# BOUNTY WINTER EXPERIENCE — snowfall, animated start, click sounds and complete cat removal.
+$mainWindowPath = Join-Path $root 'launcher/ui/MainWindow.cpp'
+$mainWindow = [System.IO.File]::ReadAllText($mainWindowPath)
+if (-not $mainWindow.Contains('#include "BountyUIComponents.h"')) {
+    $includeAnchor = '#include "ui_MainWindow.h"'
+    if (-not $mainWindow.Contains($includeAnchor)) { throw 'MainWindow UI include anchor not found.' }
+    $mainWindow = $mainWindow.Replace($includeAnchor, $includeAnchor + [Environment]::NewLine + '#include "BountyUIComponents.h"')
+}
+
+if (-not $mainWindow.Contains('// BOUNTY_WINTER_EXPERIENCE_BEGIN')) {
+    $constructorAnchor = '    retranslateUi();' + [Environment]::NewLine + '}'
+    $constructorPatch = @'
+    retranslateUi();
+
+    // BOUNTY_WINTER_EXPERIENCE_BEGIN
+    // Remove every user-facing way to enable the old cat background.
+    ui->actionCAT->setChecked(false);
+    ui->actionCAT->setEnabled(false);
+    ui->actionCAT->setVisible(false);
+    ui->mainToolBar->removeAction(ui->actionCAT);
+    ui->viewMenu->removeAction(ui->actionCAT);
+    ui->actionViewCatPackFolder->setEnabled(false);
+    ui->actionViewCatPackFolder->setVisible(false);
+    ui->foldersMenu->removeAction(ui->actionViewCatPackFolder);
+    if (m_catSeparator) m_catSeparator->setVisible(false);
+    APPLICATION->settings()->set("EnableCat", false);
+    APPLICATION->settings()->set("TheCat", false);
+    if (view) view->setPaintCat(false);
+
+    // Every clickable control gets a short pulse; menus and actions get a soft
+    // system click sound. The filter suppresses duplicate beeps for buttons
+    // that trigger an QAction behind the scenes.
+    auto* bountyInteractionSounds = new BountyUI::InteractionFilter();
+    bountyInteractionSounds->setParent(qApp);
+    qApp->installEventFilter(bountyInteractionSounds);
+    for (QAction* bountyAction : findChildren<QAction*>()) {
+        connect(bountyAction, &QAction::triggered, this,
+                [bountyInteractionSounds] { bountyInteractionSounds->actionTriggered(); });
+    }
+    for (QComboBox* bountyCombo : findChildren<QComboBox*>()) {
+        connect(bountyCombo, QOverload<int>::of(&QComboBox::activated), this,
+                [](int) { QApplication::beep(); });
+    }
+    if (view) {
+        connect(view, &QAbstractItemView::clicked, this,
+                [](const QModelIndex&) { QApplication::beep(); });
+    }
+
+    // Snow remains a light, transparent overlay and never blocks interaction.
+    auto* bountySnow = new BountyUI::SnowOverlay(this);
+    bountySnow->setGeometry(rect());
+    bountySnow->show();
+    bountySnow->raise();
+
+    // A one-time branded opening animation fades into the dashboard.
+    QTimer::singleShot(160, this, [this] {
+        auto* bountyIntro = new BountyUI::IntroOverlay(this);
+        bountyIntro->begin();
+    });
+    // BOUNTY_WINTER_EXPERIENCE_END
+}
+'@
+    if (-not $mainWindow.Contains($constructorAnchor)) { throw 'MainWindow constructor end not found for winter experience.' }
+    $mainWindow = $mainWindow.Replace($constructorAnchor, $constructorPatch)
+    Write-Utf8 $mainWindowPath $mainWindow
+}
+
+# The cat feature is removed from Appearance settings, not merely hidden on the home screen.
+$appearancePath = Join-Path $root 'launcher/ui/widgets/AppearanceWidget.cpp'
+$appearance = [System.IO.File]::ReadAllText($appearancePath)
+if (-not $appearance.Contains('// BOUNTY_DISABLE_CAT_FEATURE')) {
+    $setupAnchor = '    m_ui->setupUi(this);'
+    $setupPatch = @'
+    m_ui->setupUi(this);
+
+    // BOUNTY_DISABLE_CAT_FEATURE — remove cat pack selection, controls and preview.
+    m_ui->catPackLabel->hide();
+    m_ui->catPackComboBox->hide();
+    m_ui->catPackFolder->hide();
+    m_ui->catSettingsBox->hide();
+    m_ui->catPreview->hide();
+    m_ui->icon10->hide();
+    APPLICATION->settings()->set("EnableCat", false);
+    APPLICATION->settings()->set("TheCat", false);
+'@
+    if (-not $appearance.Contains($setupAnchor)) { throw 'AppearanceWidget setup anchor not found for cat removal.' }
+    $appearance = $appearance.Replace($setupAnchor, $setupPatch.TrimEnd())
+
+    $loadAnchor = '        loadSettings();'
+    $loadPatch = @'
+        loadSettings();
+        m_ui->enableCatCheckBox->setChecked(false);
+        m_ui->catOpacitySlider->setValue(100);
+        m_ui->catFitComboBox->setCurrentIndex(0);
+        APPLICATION->settings()->set("EnableCat", false);
+        APPLICATION->settings()->set("TheCat", false);
+'@
+    if (-not $appearance.Contains($loadAnchor)) { throw 'AppearanceWidget loadSettings anchor not found.' }
+    $appearance = $appearance.Replace($loadAnchor, $loadPatch.TrimEnd())
+
+    $oldCatApply = @'
+    const bool catEnabled = m_ui->enableCatCheckBox->isChecked();
+    settings->set("EnableCat", catEnabled);
+    if (!catEnabled) {
+        settings->set("TheCat", false);
+    }
+    settings->set("CatOpacity", m_ui->catOpacitySlider->value());
+    auto catFit = m_ui->catFitComboBox->currentIndex();
+    settings->set("CatFit", catFit == 0 ? "fit" : catFit == 1 ? "fill" : "strech");
+'@
+    $newCatApply = @'
+    // BOUNTY_DISABLE_CAT_FEATURE — this background option is permanently disabled.
+    settings->set("EnableCat", false);
+    settings->set("TheCat", false);
+'@
+    if (-not $appearance.Contains($oldCatApply)) { throw 'AppearanceWidget cat settings block not found.' }
+    $appearance = $appearance.Replace($oldCatApply, $newCatApply.TrimEnd())
+    Write-Utf8 $appearancePath $appearance
+}
+
+Write-Host 'BOUNTY winter animation, interaction feedback and cat-feature removal applied.'

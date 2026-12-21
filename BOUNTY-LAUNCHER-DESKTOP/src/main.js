@@ -538,14 +538,13 @@ async function prepareBountyOverlay(instance, settings, signal, taskId) {
       fetch: fetchWithRetry,
     });
     const fabricVersion = await Version.parse(instance.path, installedVersion);
-    const dependencyTask = installDependenciesTask(fabricVersion, {
+    await runInstallTaskWithRetry(() => installDependenciesTask(fabricVersion, {
       signal,
       agent: { dispatcher: downloadAgent },
       dispatcher: downloadAgent,
       assetsDownloadConcurrency: 4,
       librariesDownloadConcurrency: 4,
-    });
-    await runInstallTaskWithProgress(dependencyTask, taskId, "Подготавливаем библиотеки встроенного клиента", signal);
+    }), taskId, "Подготавливаем библиотеки встроенного клиента", signal);
   }
   signal.throwIfAborted();
   await installBountyOverlayPayload(instance.path, settings);
@@ -924,7 +923,7 @@ async function downloadWithProgressAttempt(url, destination, signal, taskId, lab
   const request = (offset) => undiciFetch(url, {
     signal,
     dispatcher: downloadAgent,
-    headers: { ...requestHeaders, ...(offset > 0 ? { Range: "bytes=" + offset + "-" } : {}) },
+    headers: { "user-agent": "BOUNTY-LAUNCHER/3.1.3", ...requestHeaders, ...(offset > 0 ? { Range: "bytes=" + offset + "-" } : {}) },
   });
   let response = await request(existing);
   if (response.status === 416 && existing > 0) {

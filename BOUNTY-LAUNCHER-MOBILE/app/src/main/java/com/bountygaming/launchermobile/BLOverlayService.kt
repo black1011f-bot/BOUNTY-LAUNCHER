@@ -131,12 +131,9 @@ class BLOverlayService : Service() {
     }
 
     private fun makeBubble() = TextView(this).apply {
-        text = "BL"
-        textSize = 19f
-        setTextColor(Color.WHITE)
+        text = ""
         gravity = Gravity.CENTER
-        typeface = Typeface.DEFAULT_BOLD
-        background = bg(Color.rgb(20, 20, 20), dp(30).toFloat())
+        background = getDrawable(R.drawable.ic_overlay)
         elevation = dp(9).toFloat()
         setOnTouchListener(dragListener { togglePanel() })
         contentDescription = "Открыть BL-Overlay"

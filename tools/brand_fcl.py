@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply deterministic BL-Client branding to the pinned Fold Craft Launcher source."""
+"""Apply deterministic BL-Client 0.0.1 branding and first-run improvements."""
 from __future__ import annotations
 
 import re
@@ -19,8 +19,11 @@ def replace_once(path: Path, pattern: str, replacement: str, description: str) -
     path.write_text(updated, encoding="utf-8")
 
 
-def replace_string(path: Path, name: str, value: str, required: bool = False) -> None:
+def set_string(path: Path, name: str, value: str, required: bool = False) -> None:
+    """Replace an Android string resource or add it when a locale lacks it."""
     if not path.is_file():
+        if required:
+            raise FileNotFoundError(path)
         return
     escaped = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     pattern = rf'(<string\s+name="{re.escape(name)}"[^>]*>).*?(</string>)'
@@ -32,10 +35,17 @@ def replace_string(path: Path, name: str, value: str, required: bool = False) ->
         count=1,
         flags=re.DOTALL,
     )
-    if count:
-        path.write_text(updated, encoding="utf-8")
-    elif required:
-        raise RuntimeError(f"Required string {name!r} was not found in {path}")
+    if count == 0:
+        if required and "</resources>" not in original:
+            raise RuntimeError(f"Cannot add required string {name!r} to {path}")
+        if "</resources>" not in original:
+            return
+        updated = original.replace(
+            "</resources>",
+            f'    <string name="{name}">{escaped}</string>\n</resources>',
+            1,
+        )
+    path.write_text(updated, encoding="utf-8")
 
 
 def main() -> int:
@@ -51,9 +61,9 @@ def main() -> int:
     gradle = app / "build.gradle.kts"
     replace_once(gradle, r'applicationId\s*=\s*"com\.tungsten\.fcl"',
                  'applicationId = "com.bountygaming.blclient"', "Android application ID")
-    replace_once(gradle, r"versionCode\s*=\s*1353", "versionCode = 1", "Android version code")
+    replace_once(gradle, r"versionCode\s*=\s*1353", "versionCode = 2", "Android version code")
     replace_once(gradle, r'versionName\s*=\s*"1\.3\.5\.3"',
-                 'versionName = "0.0.0"', "Android version name")
+                 'versionName = "0.0.1"', "Android version name")
 
     settings = repo / "settings.gradle.kts"
     replace_once(settings, r'rootProject\.name\s*=\s*"Fold Craft Launcher"',
@@ -64,14 +74,56 @@ def main() -> int:
     if not values_files:
         raise SystemExit("FCL string resources were not found.")
     for strings in values_files:
-        replace_string(strings, "app_name", "BL-Client", required=(strings.parent.name == "values"))
-        replace_string(strings, "about_launcher", "BL-Client")
-        replace_string(strings, "about_developer", "Bounty Gaming")
-        replace_string(strings, "splash_title", "Welcome to BL-Client")
-        replace_string(strings, "splash_permission_msg",
-                       "BL-Client needs storage access to install and manage Minecraft Java Edition files.")
-        replace_string(strings, "about_desc",
-                       "BL-Client is an unofficial Android launcher for Minecraft: Java Edition, developed by Bounty Gaming. Third-party components retain their original licenses and notices in the source distribution.")
+        set_string(strings, "app_name", "BL-Client", required=(strings.parent.name == "values"))
+        set_string(strings, "about_launcher", "BL-Client")
+        set_string(strings, "about_developer", "Bounty Gaming")
+        set_string(strings, "splash_title", "Welcome to BL-Client")
+        set_string(strings, "splash_permission_msg",
+                   "BL-Client needs storage access to install and manage Minecraft Java Edition files.")
+        set_string(strings, "about_desc",
+                   "BL-Client is an unofficial Android launcher for Minecraft: Java Edition, developed by Bounty Gaming. Third-party components retain their original licenses and notices in the source distribution.")
+
+    # Localized first-run walkthrough and controller setup help.
+    ru = resources / "values-ru" / "strings.xml"
+    ru_guides = {
+        "splash_title": "Добро пожаловать в BL-Client",
+        "guide_account": "Здесь можно добавить аккаунт для входа в Minecraft Java Edition.",
+        "guide_version_card": "Нажми на карточку версии, чтобы выбрать или установить нужную версию Minecraft.",
+        "guide_start": "Когда версия установлена и выбрана, нажми «Играть».",
+        "guide_manage": "Здесь находятся настройки игры, моды, сохранения и ресурсы.",
+        "guide_download": "Здесь можно загружать версии игры и совместимые дополнения.",
+        "guide_controller": "Настраивай экранные кнопки: перемещай их, меняй размер и прозрачность. Во время игры панель управления открывается свайпом от левого края.",
+        "guide_multiplayer": "Здесь находятся функции сетевой игры.",
+    }
+    for key, value in ru_guides.items():
+        set_string(ru, key, value)
+
+    # Keep a one-time, in-game hint so the left-edge drawer is discoverable.
+    jvm_activity = app / "src" / "main" / "java" / "com" / "tungsten" / "fcl" / "activity" / "JVMActivity.java"
+    replacement = (
+        "        setContentView(R.layout.activity_jvm);\n"
+        "\n"
+        "        if (menuType == MenuType.GAME && !getSharedPreferences(\"BLClient\", Context.MODE_PRIVATE)\n"
+        "                .getBoolean(\"left_overlay_tip_shown\", false)) {\n"
+        "            getWindow().getDecorView().postDelayed(() -> {\n"
+        "                if (isFinishing() || isDestroyed()) return;\n"
+        "                android.widget.Toast.makeText(\n"
+        "                        JVMActivity.this,\n"
+        "                        \"BL-Client: проведи пальцем от левого края экрана к центру, чтобы открыть меню. Свайп обратно влево — закрыть. Управление можно редактировать внутри меню.\",\n"
+        "                        android.widget.Toast.LENGTH_LONG\n"
+        "                ).show();\n"
+        "                getSharedPreferences(\"BLClient\", Context.MODE_PRIVATE).edit()\n"
+        "                        .putBoolean(\"left_overlay_tip_shown\", true)\n"
+        "                        .apply();\n"
+        "            }, 2500L);\n"
+        "        }"
+    )
+    replace_once(
+        jvm_activity,
+        r'(?m)^        setContentView\(R\.layout\.activity_jvm\);$',
+        replacement,
+        "one-time left-edge overlay tip",
+    )
 
     colors = resources / "values" / "colors.xml"
     replace_once(colors, r'<color\s+name="default_theme_color">.*?</color>',
@@ -93,7 +145,7 @@ def main() -> int:
         "left-edge in-game drawer",
     )
 
-    print("BL-Client branding applied. The pinned upstream source remains in its own submodule.")
+    print("BL-Client 0.0.1 branding and first-run improvements applied.")
     return 0
 
 

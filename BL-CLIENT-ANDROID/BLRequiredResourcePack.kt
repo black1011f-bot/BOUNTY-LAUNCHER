@@ -31,7 +31,11 @@ object BLRequiredResourcePack {
         require(packsDir.isDirectory || packsDir.mkdirs()) { "Не удалось создать папку текстур." }
         val target = File(packsDir, FILE_NAME)
 
-        if (!isValidPack(target)) {
+        val packWasValid = isValidPack(target)
+        val optionsFile = File(gameDir, "options.txt")
+        val wasExplicitlyDisabled = packWasValid && optionsFile.isFile && !isEnabled(gameDir, target.name)
+
+        if (!packWasValid) {
             val bytes = downloadPack() ?: context.assets.open(ASSET_NAME).use { it.readBytes() }
             require(sha256(bytes) == EXPECTED_SHA256) { "Контрольная сумма встроенного набора не совпадает." }
             require(isValidArchive(bytes)) { "Архив обязательных текстур повреждён." }
@@ -54,6 +58,23 @@ object BLRequiredResourcePack {
 
         forceEnabled(gameDir, target.name)
         require(isValidPack(target)) { "Проверка обязательного набора текстур не пройдена." }
+        if (wasExplicitlyDisabled) {
+            error("Обязательный набор текстур был отключён. Он восстановлен и включён — нажми «Играть» ещё раз.")
+        }
+    }
+
+    private fun isEnabled(gameDir: File, fileName: String): Boolean {
+        val options = File(gameDir, "options.txt")
+        val line = if (options.isFile) {
+            options.useLines { lines -> lines.firstOrNull { it.startsWith("resourcePacks:") } }
+        } else null
+        val raw = line?.substringAfter(':') ?: return false
+        return try {
+            val packs = JSONArray(raw)
+            (0 until packs.length()).any { packs.optString(it) == "file/$fileName" }
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun downloadPack(): ByteArray? {

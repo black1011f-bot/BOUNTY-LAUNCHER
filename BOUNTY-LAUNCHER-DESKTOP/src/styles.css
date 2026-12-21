@@ -513,3 +513,8 @@ button:disabled{opacity:.42;cursor:not-allowed}
 .loader-choice{border-color:#3a424c}
 .loader-choice button{min-width:76px}
 .version-row .version-install-button{min-width:108px}
+
+
+/* Never let Electron's draggable title-bar region swallow launcher controls. */
+button, input, select, textarea, a, [role="button"]{-webkit-app-region:no-drag}
+.windowbar-center,.windowbar-center *{-webkit-app-region:no-drag}

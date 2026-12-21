@@ -4,7 +4,8 @@ import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
+import os from "node:os";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
@@ -41,6 +42,9 @@ const RUNTIMES_ROOT = path.join(USER_DATA, "runtimes");
 const SKIN_PATH = path.join(USER_DATA, "selected-skin.png");
 const modrinth = new ModrinthV2Client();
 const activeTasks = new Map();
+const retryTasks = new Map();
+const taskProgressReaders = new Map();
+const taskProgressTimers = new Map();
 let mainWindow;
 let cachedVersions = null;
 
@@ -69,18 +73,28 @@ async function readJson(file, fallback) {
   }
 }
 
+function getMaxRamMb() {
+  const totalMb = Math.floor(os.totalmem() / 1048576);
+  const reservedMb = Math.max(1536, Math.floor(totalMb * 0.25));
+  return Math.max(1024, Math.floor((totalMb - reservedMb) / 512) * 512);
+}
+
 async function getSettings() {
   const saved = await readJson(SETTINGS_PATH, {});
-  return { ...defaultSettings, ...saved, instancesRoot: saved.instancesRoot || INSTANCES_ROOT };
+  const maxRam = getMaxRamMb();
+  const settings = { ...defaultSettings, ...saved, instancesRoot: saved.instancesRoot || INSTANCES_ROOT };
+  settings.ramMb = Math.min(maxRam, Math.max(1024, Number(settings.ramMb) || Math.min(4096, maxRam)));
+  return settings;
 }
 
 async function saveSettings(next) {
   const current = await getSettings();
+  const maxRam = getMaxRamMb();
   const updated = {
     ...current,
     ...next,
     nickname: String(next.nickname ?? current.nickname).trim().replace(/[^A-Za-z0-9_]/g, "").slice(0, 16) || "Player",
-    ramMb: Math.min(32768, Math.max(1024, Number(next.ramMb ?? current.ramMb) || 4096)),
+    ramMb: Math.min(maxRam, Math.max(1024, Number(next.ramMb ?? current.ramMb) || Math.min(4096, maxRam))),
   };
   await fs.mkdir(updated.instancesRoot, { recursive: true });
   await fs.writeFile(SETTINGS_PATH, JSON.stringify(updated, null, 2));
@@ -114,7 +128,14 @@ function publishTask(taskId, patch) {
   }
 }
 
-function createBackgroundTask(title, operation) {
+function stopTaskProgress(taskId) {
+  const timer = taskProgressTimers.get(taskId);
+  if (timer) clearInterval(timer);
+  taskProgressTimers.delete(taskId);
+  taskProgressReaders.delete(taskId);
+}
+
+function createBackgroundTask(title, operation, resumable = false) {
   const id = randomUUID();
   const controller = new AbortController();
   const state = {
@@ -123,16 +144,20 @@ function createBackgroundTask(title, operation) {
     detail: "Подготовка…",
     status: "running",
     progress: 0,
+    canResume: !!resumable,
     createdAt: Date.now(),
   };
   activeTasks.set(id, { controller, state });
+  if (resumable) retryTasks.set(id, { title, operation });
   publishTask(id, {});
   Promise.resolve()
     .then(() => operation(controller.signal, id))
     .then((result) => {
+      retryTasks.delete(id);
       publishTask(id, {
         status: "completed",
         progress: 100,
+        canResume: false,
         detail: "Готово",
         result: result ?? null,
       });
@@ -141,32 +166,52 @@ function createBackgroundTask(title, operation) {
       const cancelled = controller.signal.aborted || error?.name === "AbortError";
       publishTask(id, {
         status: cancelled ? "cancelled" : "failed",
-        detail: cancelled ? "Загрузка отменена" : (error?.message || "Неизвестная ошибка"),
+        canResume: retryTasks.has(id),
+        detail: cancelled ? "Загрузка остановлена. Можно продолжить." : (error?.message || "Неизвестная ошибка"),
       });
     })
     .finally(() => {
+      stopTaskProgress(id);
       setTimeout(() => activeTasks.delete(id), 12000);
     });
   return id;
 }
 
 function updateTask(taskId, progress, detail) {
+  const active = activeTasks.get(taskId);
+  const current = Number(active?.state?.progress || 0);
   publishTask(taskId, {
-    progress: Math.max(0, Math.min(99, Number(progress) || 0)),
+    progress: Math.max(current, Math.min(99, Number(progress) || 0)),
     detail: String(detail || ""),
   });
 }
 
 function makeInstallTracker(taskId, title, start, span) {
   return (event) => {
-    const progress = event?.payload?.progress;
-    const current = Number(progress?.progress ?? 0);
-    const total = Number(progress?.total ?? 0);
-    if (total > 0) {
-      updateTask(taskId, start + Math.min(1, current / total) * span, title);
-    } else {
-      updateTask(taskId, start, title);
+    const tracker = event?.payload?.progress;
+    if (!tracker || typeof tracker !== "object") return;
+    let readers = taskProgressReaders.get(taskId);
+    if (!readers) {
+      readers = new Map();
+      taskProgressReaders.set(taskId, readers);
     }
+    readers.set(tracker, { tracker, title, start, span });
+    if (taskProgressTimers.has(taskId)) return;
+
+    const timer = setInterval(() => {
+      const active = activeTasks.get(taskId);
+      const entries = [...(taskProgressReaders.get(taskId)?.values() || [])];
+      if (!active || active.controller.signal.aborted || !entries.length) return;
+      const latest = entries[entries.length - 1];
+      const sameStage = entries.filter((entry) => entry.start === latest.start && entry.span === latest.span);
+      const total = sameStage.reduce((sum, entry) => sum + Math.max(0, Number(entry.tracker.total) || 0), 0);
+      const downloaded = sameStage.reduce((sum, entry) => sum + Math.max(0, Number(entry.tracker.progress) || 0), 0);
+      if (total > 0) {
+        const percent = latest.start + Math.min(1, downloaded / total) * latest.span;
+        updateTask(taskId, percent, latest.title + " · " + (downloaded / 1048576).toFixed(1) + " / " + (total / 1048576).toFixed(1) + " МБ");
+      }
+    }, 150);
+    taskProgressTimers.set(taskId, timer);
   };
 }
 
@@ -337,7 +382,7 @@ async function installRuntimeManifest(manifest, destination, signal, taskId, maj
       }
 
       if (!valid) {
-        const temporary = target + ".bounty-download-" + randomUUID();
+        const temporary = target + ".bounty-partial";
         try {
           const result = await downloadWithProgress(
             raw.url,
@@ -355,7 +400,7 @@ async function installRuntimeManifest(manifest, destination, signal, taskId, maj
           }
           await fs.rename(temporary, target);
         } catch (error) {
-          await fs.rm(temporary, { force: true }).catch(() => undefined);
+          if (!signal.aborted) await fs.rm(temporary, { force: true }).catch(() => undefined);
           throw error;
         }
       }
@@ -491,24 +536,56 @@ async function searchProjects({ query = "", projectType = "mod", instanceId = ""
 }
 
 async function downloadWithProgress(url, destination, signal, taskId, label, silent = false) {
-  const response = await fetch(url, { signal });
-  if (!response.ok || !response.body) throw new Error("Не удалось скачать файл (" + response.status + ").");
-  const total = Number(response.headers.get("content-length") || 0);
-  let current = 0;
-  const sha1 = createHash("sha1");
   await fs.mkdir(path.dirname(destination), { recursive: true });
+  let existing = 0;
+  try {
+    existing = (await fs.stat(destination)).size;
+  } catch {
+    existing = 0;
+  }
+
+  const request = (offset) => fetch(url, {
+    signal,
+    headers: offset > 0 ? { Range: "bytes=" + offset + "-" } : {},
+  });
+  let response = await request(existing);
+  if (response.status === 416 && existing > 0) {
+    await fs.rm(destination, { force: true });
+    existing = 0;
+    response = await request(0);
+  }
+  if (!response.ok || !response.body) throw new Error("Не удалось скачать файл (" + response.status + ").");
+  if (existing > 0 && response.status !== 206) existing = 0;
+
+  const responseLength = Number(response.headers.get("content-length") || 0);
+  const rangeTotal = Number((response.headers.get("content-range") || "").match(/\/(\d+)$/)?.[1] || 0);
+  const total = rangeTotal || (responseLength > 0 ? responseLength + existing : 0);
+  let current = existing;
+  const sha1 = createHash("sha1");
+  if (existing > 0) {
+    for await (const chunk of createReadStream(destination)) sha1.update(chunk);
+  }
+
   const progress = new Transform({
     transform(chunk, encoding, callback) {
       current += chunk.length;
       sha1.update(chunk);
       if (!silent) {
         const percent = total > 0 ? Math.floor((current / total) * 100) : 0;
-        updateTask(taskId, Math.min(95, percent), label + (total ? " · " + Math.round(current / 1048576) + " / " + Math.max(1, Math.round(total / 1048576)) + " МБ" : ""));
+        const detail = total
+          ? label + " · " + (current / 1048576).toFixed(1) + " / " + (total / 1048576).toFixed(1) + " МБ"
+          : label + " · " + (current / 1048576).toFixed(1) + " МБ";
+        updateTask(taskId, total > 0 ? Math.min(98, percent) : 0, detail);
       }
       callback(null, chunk);
     },
   });
-  await pipeline(Readable.fromWeb(response.body), progress, createWriteStream(destination), { signal });
+  await pipeline(
+    Readable.fromWeb(response.body),
+    progress,
+    createWriteStream(destination, { flags: existing > 0 ? "a" : "w" }),
+    { signal },
+  );
   return { size: current, sha1: sha1.digest("hex") };
 }
 
@@ -521,7 +598,20 @@ async function installMrpackFiles(entries, signal, taskId) {
       const index = cursor++;
       if (index >= entries.length) return;
       const entry = entries[index];
-      const temporaryPath = entry.path + ".bounty-download-" + randomUUID();
+      let alreadyDownloaded = false;
+      try {
+        const existing = await fs.readFile(entry.path);
+        alreadyDownloaded = (!entry.size || existing.length === entry.size) &&
+          (!entry.sha1 || createHash("sha1").update(existing).digest("hex").toLowerCase() === String(entry.sha1).toLowerCase());
+      } catch {
+        alreadyDownloaded = false;
+      }
+      if (alreadyDownloaded) {
+        completed += 1;
+        updateTask(taskId, 82 + (completed / Math.max(1, entries.length)) * 10, "Проверены файлы сборки: " + completed + " / " + entries.length);
+        continue;
+      }
+      const temporaryPath = entry.path + ".bounty-partial";
       let lastError = null;
       for (const url of entry.urls) {
         try {
@@ -531,7 +621,7 @@ async function installMrpackFiles(entries, signal, taskId) {
             signal,
             taskId,
             "Загружаем файлы модпака",
-            true,
+            false,
           );
           if (entry.size > 0 && result.size !== entry.size) {
             throw new Error("Размер файла не совпадает с манифестом: " + path.basename(entry.path));
@@ -544,7 +634,7 @@ async function installMrpackFiles(entries, signal, taskId) {
           lastError = null;
           break;
         } catch (error) {
-          await fs.rm(temporaryPath, { force: true }).catch(() => undefined);
+          if (!signal.aborted && /SHA-1|размер файла/i.test(error?.message || "")) await fs.rm(temporaryPath, { force: true }).catch(() => undefined);
           lastError = error;
           if (signal.aborted) throw error;
         }
@@ -702,12 +792,12 @@ async function installModrinthProject(projectId, projectType, instanceId, signal
     if (!file?.url || !file?.filename || !file.filename.toLowerCase().endsWith(".mrpack")) {
       throw new Error("Главный файл модпака не имеет формат .mrpack.");
     }
-    const archivePath = path.join(USER_DATA, "downloads", "modpacks", randomUUID() + ".mrpack");
+    const archivePath = path.join(USER_DATA, "downloads", "modpacks", slugify(projectId) + ".mrpack");
     try {
       await downloadWithProgress(file.url, archivePath, signal, taskId, "Скачиваем модпак");
       return await importMrpackArchive(archivePath, project.title, signal, taskId);
     } catch (error) {
-      await fs.rm(archivePath, { force: true }).catch(() => undefined);
+      if (!signal.aborted) await fs.rm(archivePath, { force: true }).catch(() => undefined);
       throw error;
     }
   }
@@ -804,6 +894,32 @@ async function getSkinData() {
   }
 }
 
+function decodePngDataUrl(value) {
+  const match = String(value || "").match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) throw new Error("Ожидается изображение PNG.");
+  const bytes = Buffer.from(match[1], "base64");
+  if (!bytes.length || bytes.length > 15 * 1024 * 1024) throw new Error("Размер изображения должен быть не более 15 МБ.");
+  return bytes;
+}
+
+async function saveSkinTexture(dataUrl) {
+  const bytes = decodePngDataUrl(dataUrl);
+  await fs.writeFile(SKIN_PATH, bytes);
+  return "data:image/png;base64," + bytes.toString("base64");
+}
+
+async function exportSkinPreview(dataUrl) {
+  const bytes = decodePngDataUrl(dataUrl);
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: "Сохранить 3D-изображение скина",
+    defaultPath: path.join(app.getPath("pictures"), "BOUNTY-Skin-3D.png"),
+    filters: [{ name: "PNG", extensions: ["png"] }],
+  });
+  if (result.canceled || !result.filePath) return null;
+  await fs.writeFile(result.filePath, bytes);
+  return result.filePath;
+}
+
 async function getBootstrap() {
   await ensureUserFolders();
   const settings = await getSettings();
@@ -827,6 +943,10 @@ async function getBootstrap() {
     versions,
     latest,
     skin: await getSkinData(),
+    memory: {
+      totalMb: Math.floor(os.totalmem() / 1048576),
+      maxRamMb: getMaxRamMb(),
+    },
   };
 }
 
@@ -839,7 +959,7 @@ function createWindow() {
     height: 940,
     minWidth: 1120,
     minHeight: 720,
-    backgroundColor: "#08090b",
+    backgroundColor: "#f4f4f2",
     frame: false,
     show: false,
     icon: existsSync(iconPath) ? iconPath : undefined,
@@ -924,9 +1044,8 @@ ipcMain.handle("instances:select", async (_event, instanceId) => {
   return instanceId;
 });
 ipcMain.handle("task:install-instance", async (_event, args) => {
-  const taskId = createBackgroundTask("Установка Minecraft", async (signal, id) =>
-    installInstance(args.instanceId, args.minecraftVersion, args.loader || "vanilla", args.loaderVersion || "latest", signal, id)
-  );
+  const operation = (signal, id) => installInstance(args.instanceId, args.minecraftVersion, args.loader || "vanilla", args.loaderVersion || "latest", signal, id);
+  const taskId = createBackgroundTask("Установка Minecraft", operation, true);
   return { taskId };
 });
 ipcMain.handle("task:launch-instance", async (_event, instanceId) => {
@@ -936,10 +1055,19 @@ ipcMain.handle("task:launch-instance", async (_event, instanceId) => {
   return { taskId };
 });
 ipcMain.handle("task:install-project", async (_event, args) => {
-  const taskId = createBackgroundTask("Установка файла", async (signal, id) =>
-    installModrinthProject(args.projectId, args.projectType || "mod", args.instanceId, signal, id)
-  );
+  const operation = (signal, id) => installModrinthProject(args.projectId, args.projectType || "mod", args.instanceId, signal, id);
+  const taskId = createBackgroundTask("Установка файла", operation, true);
   return { taskId };
+});
+ipcMain.handle("task:resume", async (_event, taskId) => {
+  const retry = retryTasks.get(taskId);
+  if (!retry) throw new Error("Для этой задачи уже нет данных продолжения. Запусти установку повторно.");
+  retryTasks.delete(taskId);
+  const nextTaskId = createBackgroundTask(retry.title, retry.operation, true);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("task:update", { id: taskId, status: "resuming", canResume: false, detail: "Продолжаем загрузку…" });
+  }
+  return { taskId: nextTaskId };
 });
 ipcMain.handle("task:cancel", async (_event, taskId) => {
   const task = activeTasks.get(taskId);
@@ -951,6 +1079,8 @@ ipcMain.handle("task:cancel", async (_event, taskId) => {
 ipcMain.handle("mods:search", async (_event, args) => searchProjects(args || {}));
 ipcMain.handle("skin:choose", async () => chooseSkin());
 ipcMain.handle("skin:get", async () => getSkinData());
+ipcMain.handle("skin:save", async (_event, dataUrl) => saveSkinTexture(dataUrl));
+ipcMain.handle("skin:export-preview", async (_event, dataUrl) => exportSkinPreview(dataUrl));
 ipcMain.handle("license:show", async () => {
   const noticePath = path.join(__dirname, "licenses", "THIRD-PARTY-NOTICES.md");
   if (existsSync(noticePath)) return fs.readFile(noticePath, "utf8");

@@ -19,6 +19,10 @@ const state = {
   skin: "",
   currentPage: "home",
   pendingProject: null,
+  maxRamMb: 4096,
+  totalRamMb: 8192,
+  skinEditorReady: false,
+  tourIndex: 0,
 };
 
 let skinViewers = [];
@@ -157,27 +161,36 @@ function renderInstanceContext() {
 
 function renderInstances() {
   const query = ($("#instance-search")?.value || "").trim().toLowerCase();
-  const visible = state.instances.filter((instance) => instance.name.toLowerCase().includes(query));
+  const visible = state.instances.filter((instance) =>
+    (instance.name || "").toLowerCase().includes(query) ||
+    (instance.mcVersion || "").toLowerCase().includes(query)
+  );
   $("#instance-total").textContent = visible.length + " СБОРОК";
   const container = $("#instance-grid");
   if (!visible.length) {
-    container.innerHTML = '<div class="empty-state wide-empty"><div class="empty-state-icon">▦</div><strong>' +
-      (query ? "НИЧЕГО НЕ НАЙДЕНО" : "СБОРКИ ПОКА НЕ СОЗДАНЫ") +
-      '</strong><span>' + (query ? "Попробуй изменить запрос." : "Создай отдельный игровой профиль для своей версии Minecraft.") +
-      '</span><button class="primary-button" id="empty-create-btn">СОЗДАТЬ СБОРКУ <span>＋</span></button></div>';
+    container.innerHTML = '<div class="empty-state wide-empty"><strong>' +
+      (query ? "НИЧЕГО НЕ НАЙДЕНО" : "СБОРОК ПОКА НЕТ") +
+      '</strong><span>' + (query ? "Измени поисковый запрос." : "Создай профиль, чтобы хранить несколько версий Minecraft отдельно.") +
+      '</span><button class="primary-button" id="empty-create-btn">СОЗДАТЬ СБОРКУ</button></div>';
     $("#empty-create-btn")?.addEventListener("click", openCreateModal);
     return;
   }
+  const gameImage = "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/screenshots/PDP-US-Bundle-Screenshot-2.png?v=1737055163597";
   container.innerHTML = visible.map((instance) => {
     const active = instance.id === state.selectedInstanceId;
     const installed = isInstalled(instance);
     return '<article class="instance-card ' + (active ? "active-instance" : "") + '">' +
-      '<div class="instance-card-top"><span class="instance-card-tag">' + (instance.loader === "fabric" ? "FABRIC" : "VANILLA") + '</span><button class="more-button" data-instance-menu="' + escapeHtml(instance.id) + '" title="Действия">···</button></div>' +
-      '<div class="instance-card-art"><div class="instance-orbit"></div><div class="instance-card-emblem"><img src="/bounty.ico" alt=""></div><span class="instance-card-code">B / ' + escapeHtml(instance.mcVersion || "—") + '</span></div>' +
-      '<div class="instance-card-info"><h3>' + escapeHtml(instance.name) + '</h3><span>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (installed ? "Установлена" : "Не установлена") + '</span></div>' +
+      '<div class="instance-card-art"><img class="instance-game-art" src="' + gameImage + '" alt="Minecraft Java Edition" loading="lazy">' +
+      '<span class="instance-card-edition">MINECRAFT JAVA</span><span class="instance-card-code">' + escapeHtml(instance.mcVersion || "—") + '</span></div>' +
+      '<div class="instance-card-info"><div class="instance-card-title"><h3>' + escapeHtml(instance.name) + '</h3><span class="instance-card-tag">' + (instance.loader === "fabric" ? "FABRIC" : "VANILLA") + '</span></div>' +
+      '<span>' + escapeHtml(instance.mcVersion || "Версия не выбрана") + " · " + (installed ? "Установлена" : "Не установлена") + '</span></div>' +
       '<div class="instance-card-actions"><button class="instance-select-button ' + (active ? "chosen" : "") + '" data-select-instance="' + escapeHtml(instance.id) + '">' + (active ? "ВЫБРАНА" : "ВЫБРАТЬ") + '</button>' +
-      '<button class="instance-play-button" data-instance-action="' + escapeHtml(instance.id) + '">' + (installed ? "▶" : "↓") + '</button></div></article>';
+      '<button class="instance-play-button" data-instance-action="' + escapeHtml(instance.id) + '">' + (installed ? "ЗАПУСТИТЬ" : "УСТАНОВИТЬ") + '</button>' +
+      '<button class="instance-delete-button" data-delete-instance="' + escapeHtml(instance.id) + '">УДАЛИТЬ</button></div></article>';
   }).join("");
+  container.querySelectorAll("img.instance-game-art").forEach((img) => {
+    img.addEventListener("error", () => img.closest(".instance-card-art")?.classList.add("image-unavailable"), { once: true });
+  });
 }
 
 function renderVersions() {
@@ -237,24 +250,33 @@ function renderDownloads() {
   const active = state.tasks.filter((task) => task.status === "running" || task.status === "cancelling");
   $("#downloads-active").textContent = String(active.length);
   $("#downloads-completed").textContent = String(state.tasks.filter((task) => task.status === "completed").length);
-  $("#downloads-failed").textContent = String(state.tasks.filter((task) => task.status === "failed").length);
+  $("#downloads-failed").textContent = String(state.tasks.filter((task) => task.status === "failed" || task.status === "cancelled").length);
   $("#active-download-count").textContent = String(active.length);
   $("#home-downloads-value").textContent = String(active.length);
   const container = $("#downloads-list");
   if (!state.tasks.length) {
-    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">↓</div><strong>ПОКА НЕТ ЗАГРУЗОК</strong><span>Когда начнётся установка, процесс появится здесь.</span></div>';
+    container.innerHTML = '<div class="empty-state"><strong>ЗАГРУЗОК ПОКА НЕТ</strong><span>Тут будут видны установка Minecraft, Java, Fabric и файлы из каталога.</span></div>';
     return;
   }
   container.innerHTML = [...state.tasks].sort((a, b) => b.createdAt - a.createdAt).map((task) => {
-    const status = task.status === "completed" ? "ЗАВЕРШЕНО" : task.status === "failed" ? "ОШИБКА" :
-      task.status === "cancelled" ? "ОТМЕНЕНО" : task.status === "cancelling" ? "ОТМЕНА" : "В ПРОЦЕССЕ";
-    const cancel = (task.status === "running" || task.status === "cancelling")
-      ? '<button class="cancel-download" data-cancel-task="' + escapeHtml(task.id) + '">ОТМЕНИТЬ</button>'
+    const status = task.status === "completed" ? "Завершено" :
+      task.status === "failed" ? "Ошибка" :
+      task.status === "cancelled" ? "Остановлено" :
+      task.status === "resuming" ? "Продолжается" :
+      task.status === "cancelling" ? "Остановка" : "Загрузка";
+    const activeTask = task.status === "running" || task.status === "cancelling";
+    const cancel = activeTask
+      ? '<button class="cancel-download" data-cancel-task="' + escapeHtml(task.id) + '" ' + (task.status === "cancelling" ? "disabled" : "") + '>ОСТАНОВИТЬ</button>'
       : "";
-    return '<div class="download-row"><div class="download-icon">' + (task.status === "completed" ? "✓" : task.status === "failed" ? "!" : "↓") + '</div>' +
-      '<div class="download-main"><div class="download-title-row"><strong>' + escapeHtml(task.title) + '</strong><span class="download-status ' + escapeHtml(task.status) + '">' + status + '</span></div>' +
-      '<span class="download-detail">' + escapeHtml(task.detail || "") + '</span><div class="download-progress"><span style="width:' + Math.max(0, Math.min(100, Number(task.progress || 0))) + '%"></span></div></div>' +
-      '<div class="download-percent">' + Math.round(task.progress || 0) + '%</div>' + cancel + '</div>';
+    const resume = task.canResume && (task.status === "cancelled" || task.status === "failed")
+      ? '<button class="resume-download" data-resume-task="' + escapeHtml(task.id) + '">ПРОДОЛЖИТЬ</button>'
+      : "";
+    const percent = Math.max(0, Math.min(100, Number(task.progress || 0)));
+    return '<article class="download-row"><div class="download-main">' +
+      '<div class="download-title-row"><strong>' + escapeHtml(task.title) + '</strong><span class="download-status ' + escapeHtml(task.status) + '">' + status + '</span></div>' +
+      '<span class="download-detail">' + escapeHtml(task.detail || "") + '</span>' +
+      '<div class="download-progress"><span style="width:' + percent + '%"></span></div></div>' +
+      '<div class="download-percent">' + Math.round(percent) + '%</div><div class="download-actions">' + cancel + resume + '</div></article>';
   }).join("");
 }
 
@@ -265,6 +287,12 @@ function setTask(task) {
   state.tasks = state.tasks.slice(0, 14);
   renderDownloads();
 
+  if (task.status === "resuming") {
+    const previous = state.tasks.findIndex((item) => item.id === task.id);
+    if (previous >= 0) state.tasks[previous] = { ...state.tasks[previous], ...task, canResume: false };
+    renderDownloads();
+    return;
+  }
   if (task.status === "completed" && task.title === "Запуск Minecraft") {
     showToast("Minecraft запущен.");
     return;
@@ -465,7 +493,12 @@ async function installProject(projectId, projectType) {
 function updateSettingsFields() {
   const settings = state.settings;
   $("#settings-nickname").value = settings.nickname || "Player";
-  $("#ram-slider").value = String(settings.ramMb || 4096);
+  $("#ram-slider").max = String(state.maxRamMb || 4096);
+  $("#ram-slider").min = "1024";
+  $("#ram-slider").step = "512";
+  $("#ram-slider").value = String(Math.min(state.maxRamMb || 4096, settings.ramMb || 4096));
+  $("#ram-max-value").textContent = (state.maxRamMb / 1024).toFixed(1).replace(".", ",") + " ГБ";
+  $("#ram-limit-hint").textContent = "Всего ОЗУ: " + (state.totalRamMb / 1024).toFixed(1).replace(".", ",") + " ГБ. Часть памяти оставляется системе.";
   $("#java-path-input").value = settings.javaPath || "";
   $("#instances-path-label").textContent = settings.instancesRoot || "";
   $("#snow-toggle").checked = settings.snowEnabled !== false;
@@ -477,7 +510,10 @@ function updateSettingsFields() {
 }
 
 function updateRamLabel() {
-  const value = Number($("#ram-slider").value || 4096);
+  const slider = $("#ram-slider");
+  const max = Number(slider.max || state.maxRamMb || 4096);
+  const value = Math.min(max, Math.max(1024, Number(slider.value || 2048)));
+  slider.value = String(value);
   $("#ram-value-label").textContent = (value / 1024).toFixed(value % 1024 === 0 ? 0 : 1).replace(".", ",") + " ГБ";
 }
 
@@ -510,14 +546,118 @@ async function chooseSkin() {
   try {
     const dataUrl = await api.chooseSkin();
     if (!dataUrl) return;
+    await loadSkinIntoEditor(dataUrl);
     state.skin = dataUrl;
     loadSkinIntoViewers(dataUrl);
     $("#skin-file-label").textContent = "Скин загружен";
     $("#skin-empty-large").hidden = true;
     $("#skin-empty").hidden = true;
-    showToast("Скин загружен в 3D-просмотр.");
+    showToast("Скин загружен.");
   } catch (error) {
     showToast(error.message || "Не удалось открыть скин.", "error");
+  }
+}
+
+async function loadSkinIntoEditor(dataUrl) {
+  const canvas = $("#skin-editor-buffer");
+  const preview = $("#skin-editor-preview");
+  if (!canvas || !preview) return;
+  const image = new Image();
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error("Не удалось прочитать изображение скина."));
+    image.src = dataUrl;
+  });
+  if (!((image.width === 64 && image.height === 64) || (image.width === 64 && image.height === 32))) {
+    throw new Error("Размер скина должен быть 64×64 или 64×32 пикселя.");
+  }
+  const context = canvas.getContext("2d");
+  context.clearRect(0, 0, 64, 64);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(image, 0, 0, 64, image.height);
+  const previewContext = preview.getContext("2d");
+  previewContext.imageSmoothingEnabled = false;
+  previewContext.clearRect(0, 0, 64, 64);
+  previewContext.drawImage(canvas, 0, 0);
+  state.skinEditorReady = true;
+}
+
+async function insertPhotoIntoSkin(file) {
+  if (!file || !state.skinEditorReady) {
+    showToast("Сначала загрузи PNG-скин.", "error");
+    return;
+  }
+  if (!file.type.startsWith("image/") || file.size > 12 * 1024 * 1024) {
+    showToast("Выбери изображение до 12 МБ.", "error");
+    return;
+  }
+  const image = new Image();
+  const photoUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Не удалось прочитать фотографию."));
+    reader.readAsDataURL(file);
+  });
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error("Не удалось открыть фотографию."));
+    image.src = photoUrl;
+  });
+
+  const areas = {
+    head: [8, 8, 8, 8],
+    body: [20, 20, 8, 12],
+    arm: [44, 20, 4, 12],
+    leg: [4, 20, 4, 12],
+  };
+  const [x, y, width, height] = areas[$("#skin-photo-target").value] || areas.head;
+  const canvas = $("#skin-editor-buffer");
+  const context = canvas.getContext("2d");
+  const scale = Math.max(width / image.width, height / image.height);
+  const cropWidth = width / scale;
+  const cropHeight = height / scale;
+  const cropX = (image.width - cropWidth) / 2;
+  const cropY = (image.height - cropHeight) / 2;
+  context.imageSmoothingEnabled = true;
+  context.drawImage(image, cropX, cropY, cropWidth, cropHeight, x, y, width, height);
+  const preview = $("#skin-editor-preview");
+  const previewContext = preview.getContext("2d");
+  previewContext.clearRect(0, 0, 64, 64);
+  previewContext.imageSmoothingEnabled = false;
+  previewContext.drawImage(canvas, 0, 0);
+  state.skin = canvas.toDataURL("image/png");
+  loadSkinIntoViewers(state.skin);
+  $("#skin-file-label").textContent = "Изменения не сохранены";
+  $("#skin-empty-large").hidden = true;
+  $("#skin-empty").hidden = true;
+}
+
+async function saveEditedSkin() {
+  if (!state.skinEditorReady) {
+    showToast("Сначала загрузи скин.", "error");
+    return;
+  }
+  try {
+    state.skin = await api.saveSkin($("#skin-editor-buffer").toDataURL("image/png"));
+    loadSkinIntoViewers(state.skin);
+    $("#skin-file-label").textContent = "Скин сохранён";
+    showToast("Изменённый скин сохранён.");
+  } catch (error) {
+    showToast(error.message || "Не удалось сохранить скин.", "error");
+  }
+}
+
+async function export3DSkin() {
+  const canvas = $("#skin-canvas-large");
+  if (!state.skin || !canvas) {
+    showToast("Сначала загрузи скин.", "error");
+    return;
+  }
+  try {
+    const result = await api.exportSkinPreview(canvas.toDataURL("image/png"));
+    if (result) showToast("3D-изображение сохранено.");
+  } catch (error) {
+    showToast(error.message || "Не удалось сохранить 3D-изображение.", "error");
   }
 }
 
@@ -529,6 +669,7 @@ function initSkinViewers() {
         canvas,
         width: Math.max(220, canvas.clientWidth || 280),
         height: Math.max(250, canvas.clientHeight || 360),
+        preserveDrawingBuffer: true,
       });
       viewer.autoRotate = true;
       viewer.zoom = 0.78;
@@ -601,7 +742,7 @@ function startSnow() {
         if (flake.x < -10) flake.x = width + 10;
         if (flake.x > width + 10) flake.x = -10;
         context.beginPath();
-        context.fillStyle = "rgba(255,255,255," + flake.alpha + ")";
+        context.fillStyle = "rgba(55,55,55," + (flake.alpha * 0.42) + ")";
         context.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
         context.fill();
       }
@@ -617,6 +758,8 @@ async function refreshBootstrap(showMessage = true) {
   try {
     const data = await api.bootstrap();
     state.settings = data.settings || {};
+    state.maxRamMb = Number(data.memory?.maxRamMb) || 4096;
+    state.totalRamMb = Number(data.memory?.totalMb) || 8192;
     state.instances = data.instances || [];
     state.versions = data.versions || [];
     state.latest = data.latest || "";
@@ -631,13 +774,15 @@ async function refreshBootstrap(showMessage = true) {
     renderVersions();
     renderInstanceContext();
     if (state.skin) {
+      loadSkinIntoEditor(state.skin).catch((error) => showToast(error.message, "error"));
       $("#skin-empty").hidden = true;
       $("#skin-empty-large").hidden = true;
       $("#skin-file-label").textContent = "Скин загружен";
     }
     $("#connection-status").textContent = "СИСТЕМА ГОТОВА";
     $("#connection-status").parentElement.classList.add("connected");
-    if (showMessage) showToast("Данные лаунчера обновлены.");
+    if (showMessage) showToast("Данные обновлены.");
+    return data;
   } catch (error) {
     $("#connection-status").textContent = "НЕТ СОЕДИНЕНИЯ";
     showToast(error.message || "Не удалось загрузить данные.", "error");
@@ -670,7 +815,24 @@ function attachEvents() {
     if (projectButton) installProject(projectButton.dataset.installProject, projectButton.dataset.projectType);
 
     const cancelButton = event.target.closest("[data-cancel-task]");
-    if (cancelButton) api.cancelTask(cancelButton.dataset.cancelTask).then(() => showToast("Отменяем загрузку…"));
+    if (cancelButton) api.cancelTask(cancelButton.dataset.cancelTask).then(() => showToast("Останавливаем загрузку…"));
+    const resumeButton = event.target.closest("[data-resume-task]");
+    if (resumeButton) {
+      resumeButton.disabled = true;
+      api.resumeTask(resumeButton.dataset.resumeTask).then(() => showToast("Продолжаем загрузку…"))
+        .catch((error) => showToast(error.message || "Не удалось продолжить загрузку.", "error"));
+    }
+    const deleteButton = event.target.closest("[data-delete-instance]");
+    if (deleteButton) {
+      const instanceId = deleteButton.dataset.deleteInstance;
+      const instance = state.instances.find((item) => item.id === instanceId);
+      if (instance && window.confirm("Удалить сборку «" + instance.name + "» вместе с её файлами?")) {
+        api.deleteInstance(instanceId).then(async () => {
+          await refreshBootstrap(false);
+          showToast("Сборка удалена.");
+        }).catch((error) => showToast(error.message || "Не удалось удалить сборку.", "error"));
+      }
+    }
 
     const menuButton = event.target.closest("[data-instance-menu]");
     if (menuButton) instanceContextMenu(menuButton.dataset.instanceMenu);
@@ -713,6 +875,13 @@ function attachEvents() {
   });
 
   $("#skin-upload-btn").addEventListener("click", chooseSkin);
+  $("#skin-photo-add-btn").addEventListener("click", () => $("#skin-photo-input").click());
+  $("#skin-photo-input").addEventListener("change", (event) => {
+    insertPhotoIntoSkin(event.target.files?.[0]).catch((error) => showToast(error.message, "error"));
+    event.target.value = "";
+  });
+  $("#skin-save-btn").addEventListener("click", saveEditedSkin);
+  $("#skin-export-btn").addEventListener("click", export3DSkin);
   $("#skin-upload-secondary").addEventListener("click", chooseSkin);
   $("#skin-edit-home").addEventListener("click", chooseSkin);
   $("#edit-profile-btn").addEventListener("click", () => navigate("settings"));
@@ -722,6 +891,11 @@ function attachEvents() {
     if (error) showToast(error, "error");
   }));
   $("#refresh-btn").addEventListener("click", () => refreshBootstrap(true));
+  $("#help-btn").addEventListener("click", () => startTour(0, true));
+  $("#tour-next-btn").addEventListener("click", () => moveTour(1));
+  $("#tour-back-btn").addEventListener("click", () => moveTour(-1));
+  $("#tour-skip-btn").addEventListener("click", closeTour);
+  $("#tour-close-btn").addEventListener("click", closeTour);
   $("#show-licenses-btn").addEventListener("click", async () => {
     const output = $("#license-output");
     output.textContent = await api.showLicenses();
@@ -745,6 +919,9 @@ function attachEvents() {
 
   document.addEventListener("click", (event) => {
     if (event.target.closest("button")) playClick();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("#tour-overlay").hidden) closeTour();
   });
 }
 
@@ -781,6 +958,63 @@ function instanceContextMenu(instanceId) {
   }
 }
 
+
+const tourSteps = [
+  { page: "home", target: ".hero-card", title: "Главный экран", text: "Отсюда можно запустить выбранную сборку или перейти к библиотеке. После первой установки кнопка будет запускать Minecraft." },
+  { page: "versions", target: "#version-loader-filter", title: "Версии и загрузчики", text: "Выбирай любую версию Minecraft. Переключатель Vanilla / Fabric создаёт отдельные установки, они не мешают друг другу." },
+  { page: "catalog", target: "#catalog-type-tabs", title: "Каталог дополнений", text: "Здесь отдельные категории модов, шейдеров, ресурспаков и готовых сборок. Для модов нужна подходящая установленная версия." },
+  { page: "instances", target: "#instance-grid", title: "Твоя библиотека", text: "Каждая версия хранится отдельно. Можно выбрать, запустить или удалить ненужную сборку." },
+  { page: "skins", target: ".skins-layout", title: "3D-скин и редактор", text: "Загрузи PNG, добавь фото на лицо, корпус, руку или ногу, сохрани текстуру и экспортируй изображение 3D-просмотра." },
+  { page: "downloads", target: ".downloads-list", title: "Загрузки", text: "Здесь отображается прогресс. Активную загрузку можно остановить, а остановленную — продолжить." },
+  { page: "settings", target: "#ram-slider", title: "Память и оформление", text: "Максимум ОЗУ рассчитывается по установленной памяти компьютера. Снег, анимации и звуки включаются отдельно." },
+];
+
+function positionTour() {
+  const step = tourSteps[state.tourIndex];
+  const target = step && $(step.target);
+  const spotlight = $("#tour-spotlight");
+  const card = $("#tour-card");
+  if (!target || !spotlight || !card) return;
+  const rect = target.getBoundingClientRect();
+  spotlight.style.top = Math.max(8, rect.top - 7) + "px";
+  spotlight.style.left = Math.max(8, rect.left - 7) + "px";
+  spotlight.style.width = Math.max(42, rect.width + 14) + "px";
+  spotlight.style.height = Math.max(32, rect.height + 14) + "px";
+  const cardWidth = Math.min(360, window.innerWidth - 32);
+  card.style.width = cardWidth + "px";
+  card.style.left = Math.min(Math.max(16, rect.left), window.innerWidth - cardWidth - 16) + "px";
+  card.style.top = rect.bottom + 225 < window.innerHeight ? (rect.bottom + 16) + "px" : Math.max(16, rect.top - 235) + "px";
+  $("#tour-step-number").textContent = "ШАГ " + (state.tourIndex + 1) + " ИЗ " + tourSteps.length;
+  $("#tour-title").textContent = step.title;
+  $("#tour-copy").textContent = step.text;
+  $("#tour-back-btn").hidden = state.tourIndex === 0;
+  $("#tour-next-btn").textContent = state.tourIndex === tourSteps.length - 1 ? "ГОТОВО" : "ДАЛЕЕ";
+}
+
+function startTour(index = 0, fromHelp = false) {
+  state.tourIndex = Math.max(0, Math.min(tourSteps.length - 1, index));
+  navigate(tourSteps[state.tourIndex].page);
+  $("#tour-overlay").hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(positionTour));
+  window.addEventListener("resize", positionTour);
+}
+
+function moveTour(direction) {
+  const next = state.tourIndex + direction;
+  if (next < 0) return;
+  if (next >= tourSteps.length) return closeTour();
+  state.tourIndex = next;
+  navigate(tourSteps[next].page);
+  requestAnimationFrame(() => requestAnimationFrame(positionTour));
+}
+
+function closeTour() {
+  $("#tour-overlay").hidden = true;
+  window.removeEventListener("resize", positionTour);
+  state.settings = { ...state.settings, onboardingCompleted: true };
+  api.saveSettings({ onboardingCompleted: true }).catch(() => undefined);
+}
+
 function initSplash() {
   const splash = $("#splash");
   setTimeout(() => splash.classList.add("hide"), 1150);
@@ -803,12 +1037,14 @@ function initApp() {
   startSnow();
   initSkinViewers();
   initSplash();
-  refreshBootstrap(false).then(() => {
+  refreshBootstrap(false).then((data) => {
     if (state.skin) {
+      loadSkinIntoEditor(state.skin).catch((error) => showToast(error.message, "error"));
       loadSkinIntoViewers(state.skin);
       $("#skin-empty").hidden = true;
       $("#skin-empty-large").hidden = true;
     }
+    if (data && state.settings.onboardingCompleted !== true) startTour(0);
   });
   if ("ResizeObserver" in window) {
     const observer = new ResizeObserver(() => resizeSkinViewers());

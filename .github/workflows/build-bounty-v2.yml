@@ -1,0 +1,62 @@
+name: Build BOUNTY LAUNCHER v2 (Windows)
+
+on:
+  push:
+    branches:
+      - bounty-launcher-v2
+    paths:
+      - "BOUNTY-LAUNCHER-DESKTOP/**"
+      - ".github/workflows/build-bounty-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-x64:
+    name: Windows x64 installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout BOUNTY source
+        uses: actions/checkout@v4
+        with:
+          ref: bounty-launcher-v2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+          cache: npm
+          cache-dependency-path: BOUNTY-LAUNCHER-DESKTOP/package.json
+
+      - name: Install dependencies
+        working-directory: BOUNTY-LAUNCHER-DESKTOP
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows installer
+        working-directory: BOUNTY-LAUNCHER-DESKTOP
+        run: npm run dist:win
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOUNTY-LAUNCHER-v2-Windows-x64
+          path: BOUNTY-LAUNCHER-DESKTOP/release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bounty-launcher-v2.0.0
+          name: BOUNTY LAUNCHER v2.0.0
+          target_commitish: bounty-launcher-v2
+          prerelease: true
+          make_latest: false
+          generate_release_notes: false
+          body: |
+            BOUNTY LAUNCHER v2.0.0 — независимый desktop-релиз с интерфейсом BOUNTY.
+
+            Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
+          files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe
+          fail_on_unmatched_files: true

@@ -96,8 +96,8 @@ jobs:
           make_latest: false
           generate_release_notes: false
           body: |
-            BOUNTY LAUNCHER v3.1.0 — дополнительно исправлена загрузка Java runtime: общая сетевая сессия с ограничением подключений, тайм-аут 60 секунд, повторы с возобновлением частичного файла и проверкой SHA-1. Та же защита используется для Fabric и загрузки файлов модпаков. Добавлен отдельный тест манифеста и исполняемого файла Java 25.
+            BOUNTY LAUNCHER v3.1.0 — полный официальный Minecraft Version Manifest v2 с release, snapshot, old_beta и old_alpha; поиск, фильтры Alpha/Beta и сортировка; выбор конкретной версии без автоматической подстановки последней; кэш каталога на 6 часов; определение Java для старых и новых выпусков.
 
-            Полный официальный Minecraft Version Manifest v2: release, snapshot, old_beta и old_alpha. Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
+            Windows x64 installer. CI проверяет установку Alpha a1.2.6, Beta b1.7.3, Minecraft 1.8.9, 1.12.2, 1.16.5, 1.20.1 и последнего релиза, включая метаданные, клиентский JAR и зависимости.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe
           fail_on_unmatched_files: true

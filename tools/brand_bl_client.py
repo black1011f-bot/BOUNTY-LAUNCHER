@@ -88,8 +88,8 @@ def copy_brand_icons(client: Path, repo_root: Path) -> None:
         path = adaptive / name
         if path.exists():
             text = path.read_text(encoding="utf-8")
-            text = text.replace("@drawable/ic_leaf_logo", "@drawable/bl_launcher_brand")
             text = text.replace("@drawable/ic_leaf_logo_mono", "@drawable/bl_launcher_brand")
+            text = text.replace("@drawable/ic_leaf_logo", "@drawable/bl_launcher_brand")
             text = text.replace('android:inset="26.0%"', 'android:inset="10.0%"')
             path.write_text(text, encoding="utf-8")
 

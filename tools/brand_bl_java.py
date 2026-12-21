@@ -1178,3 +1178,202 @@ dashboard_text = dashboard_text.replace(pack_gate_anchor, pack_gate + pack_gate_
 dashboard.write_text(dashboard_text, encoding="utf-8")
 
 print("BL-Client required monochrome resource pack bundled and launch-gated with SHA-256 verification.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client mobile page pass: portrait account profile, compact settings categories,
+# and a centered in-game panel rather than the inherited edge-side sheet.
+# ---------------------------------------------------------------------------
+accounts_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
+accounts_text = accounts_screen.read_text(encoding="utf-8")
+
+# A portrait profile is stacked: the 3D skin preview first, then account details.
+detail_start = accounts_text.index("private fun AccountDetailCard(")
+detail_end = accounts_text.index("/** Satu baris info", detail_start)
+detail_block = accounts_text[detail_start:detail_end]
+detail_block = detail_block.replace(
+    "    Row(\n        modifier = modifier",
+    "    Column(\n        modifier = modifier",
+    1
+)
+detail_block = detail_block.replace(
+    "        horizontalArrangement = Arrangement.spacedBy(12.dp)",
+    "        verticalArrangement = Arrangement.spacedBy(8.dp)",
+    1
+)
+detail_block = detail_block.replace(
+    ".weight(1.05f)\n                .fillMaxHeight(),",
+    ".fillMaxWidth()\n                .height(180.dp),",
+    1
+)
+detail_block = detail_block.replace(
+    ".weight(1.05f)\n                .fillMaxHeight()",
+    ".fillMaxWidth()\n                .wrapContentHeight()",
+    1
+)
+detail_block = detail_block.replace(
+    "Spacer(modifier = Modifier.weight(1f))",
+    "Spacer(modifier = Modifier.height(8.dp))",
+    1
+)
+accounts_text = accounts_text[:detail_start] + detail_block + accounts_text[detail_end:]
+
+# Put the active 3D profile above the scrollable account list instead of squeezing both into columns.
+accounts_else_start = """        } else {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {"""
+accounts_else_end = """        }
+    }
+
+    // DIALOG: SKIN & JUBAH"""
+if accounts_else_start not in accounts_text:
+    raise SystemExit("BL-Client portrait accounts container anchor not found")
+start = accounts_text.index(accounts_else_start)
+end = accounts_text.index(accounts_else_end, start)
+new_accounts_body = """        } else {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                val acc = currentAccount
+                if (acc != null) {
+                    AccountDetailCard(
+                        account = acc,
+                        refreshing = refreshing,
+                        onEdit = { openWardrobe(acc) },
+                        onOpenSkin = { openWardrobe(acc) },
+                        onRefresh = {
+                            val accType = acc.safeAccountType
+                            if (accType != "microsoft" && accType != "elyby") return@AccountDetailCard
+                            coroutineScope.launch {
+                                refreshing = true
+                                val refreshResult = if (accType == "elyby") {
+                                    ElyByAuthService.refreshElyByAccount(acc)
+                                } else {
+                                    MicrosoftAuthService.refreshMicrosoftAccount(acc)
+                                }
+                                refreshResult
+                                    .onSuccess { fresh ->
+                                        AccountManager.updateAccount(context, fresh)
+                                        if (accType == "microsoft") SkinUtils.refreshMojangTextures(fresh.uuid)
+                                        Toast.makeText(context, "Авторизация обновлена", Toast.LENGTH_SHORT).show()
+                                    }
+                                    .onFailure { e ->
+                                        Toast.makeText(
+                                            context,
+                                            e.message ?: "Не удалось обновить авторизацию",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                refreshing = false
+                            }
+                        },
+                        onDelete = { accountToDelete = acc },
+                        modifier = Modifier.fillMaxWidth().height(340.dp)
+                    )
+                }
+                Text(
+                    "АККАУНТЫ",
+                    color = AmberUi.Text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    letterSpacing = 1.sp
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 10.dp)
+                ) {
+                    items(accounts, key = { it.id }) { item ->
+                        AccountListCard(
+                            account = item,
+                            isCurrent = item.id == currentAccount?.id,
+                            onClick = { AccountManager.selectAccount(item) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // DIALOG: SKIN & JUBAH"""
+accounts_text = accounts_text[:start] + new_accounts_body + accounts_text[end + len(accounts_else_end):]
+accounts_screen.write_text(accounts_text, encoding="utf-8")
+
+# Settings categories become horizontal chips for all portrait screens, never a left desktop rail.
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+if "val chipNav = embedded && compactNav" not in settings_text:
+    raise SystemExit("BL-Client mobile settings navigation anchor not found")
+settings_text = settings_text.replace("val chipNav = embedded && compactNav", "val chipNav = true", 1)
+settings_text = settings_text.replace('Triple(0, "Game", Icons.Outlined.ViewInAr)', 'Triple(0, "Игра", Icons.Outlined.ViewInAr)')
+settings_text = settings_text.replace('Triple(1, "Kontrol", Icons.Outlined.SportsEsports)', 'Triple(1, "Управление", Icons.Outlined.SportsEsports)')
+settings_text = settings_text.replace('Triple(2, "Tampilan", Icons.Outlined.Image)', 'Triple(2, "Графика и интерфейс", Icons.Outlined.Image)')
+settings_text = settings_text.replace('Triple(3, "Tentang", Icons.Outlined.Info)', 'Triple(3, "О клиенте", Icons.Outlined.Info)')
+settings_text = settings_text.replace('            Triple(4, "Rust", Icons.Outlined.Memory),\n', '')
+for old, new in (
+    ('Icons.Outlined.Speed to "Performa"', 'Icons.Outlined.Speed to "Производительность"'),
+    ('Icons.Outlined.Layers to "Grafis"', 'Icons.Outlined.Layers to "Графика"'),
+    ('Icons.Outlined.Videocam to "Rekam & Streamer"', 'Icons.Outlined.Videocam to "Запись и стрим"'),
+    ('Icons.Outlined.Tune to "Lanjutan"', 'Icons.Outlined.Tune to "Дополнительно"'),
+    ('Icons.Outlined.TouchApp to "Sentuh"', 'Icons.Outlined.TouchApp to "Сенсор"'),
+    ('Icons.Outlined.Keyboard to "Keyboard & mouse"', 'Icons.Outlined.Keyboard to "Клавиатура и мышь"'),
+    ('Icons.Outlined.Gamepad to "Controller"', 'Icons.Outlined.Gamepad to "Геймпад"'),
+    ('Icons.Outlined.Settings to "Umum"', 'Icons.Outlined.Settings to "Общие"'),
+    ('Icons.Outlined.Palette to "Warna & gaya"', 'Icons.Outlined.Palette to "Внешний вид"'),
+    ('Icons.Outlined.Image to "Latar & efek"', 'Icons.Outlined.Image to "Фон и эффекты"')
+):
+    settings_text = settings_text.replace(old, new)
+settings_text = settings_text.replace(
+    '                        if (searching || section == 4) {',
+    '                        if (false) {',
+    1
+)
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+# The in-game menu is a centered BL surface with rounded corners, leaving visible gameplay around it.
+game_menu = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuSheet.kt"
+game_menu_text = game_menu.read_text(encoding="utf-8")
+def patch_game_menu(old, new, label):
+    global game_menu_text
+    if old not in game_menu_text:
+        raise SystemExit(f"BL-Client in-game layout anchor missing: {label}")
+    game_menu_text = game_menu_text.replace(old, new, 1)
+
+patch_game_menu(
+    "val panelShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)",
+    "val panelShape = RoundedCornerShape(24.dp)",
+    "rounded centered panel"
+)
+patch_game_menu(
+    "            contentAlignment = Alignment.CenterEnd",
+    "            contentAlignment = Alignment.Center",
+    "center game menu"
+)
+patch_game_menu(
+    "                    .fillMaxHeight()\n                    // fractionWidthCapped: pecahan lebar layar tetapi paling lebar 380dp (lihat penjelasannya).\n                    .fractionWidthCapped(0.56f, 380.dp)",
+    "                    .fillMaxHeight(0.92f)\n                    .fractionWidthCapped(0.72f, 520.dp)",
+    "mobile in-game panel dimensions"
+)
+patch_game_menu(
+    "WindowInsets.displayCutout.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)",
+    "WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical)",
+    "centered panel safe insets"
+)
+patch_game_menu(
+    'text = "Menu",',
+    'text = "МЕНЮ BL-CLIENT",',
+    "BL in-game menu title"
+)
+patch_game_menu(
+    'text = "$instanceName  ·  $mcVersion",',
+    'text = "$instanceName  ·  Minecraft $mcVersion",',
+    "BL game header metadata"
+)
+game_menu.write_text(game_menu_text, encoding="utf-8")
+
+print("BL-Client portrait account page, chip-based settings and centered in-game menu applied.")

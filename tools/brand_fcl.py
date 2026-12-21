@@ -74,15 +74,15 @@ def main() -> int:
                        "BL-Client is an unofficial Android launcher for Minecraft: Java Edition, developed by Bounty Gaming. Third-party components retain their original licenses and notices in the source distribution.")
 
     colors = resources / "values" / "colors.xml"
-    replace_once(colors, r'(<color\s+name="default_theme_color">).*?(</color>)',
-                 r'\g<1>#202020\g<2>', "default theme color")
-    replace_once(colors, r'(<color\s+name="default_theme_color_dark">).*?(</color>)',
-                 r'\g<1>#000000\g<2>', "dark theme color")
-    replace_once(colors, r'(<color\s+name="ui_bg_color">).*?(</color>)',
-                 r'\g<1>#40FFFFFF\g<2>', "overlay background")
+    replace_once(colors, r'<color\s+name="default_theme_color">.*?</color>',
+                 '<color name="default_theme_color">#202020</color>', "default theme color")
+    replace_once(colors, r'<color\s+name="default_theme_color_dark">.*?</color>',
+                 '<color name="default_theme_color_dark">#000000</color>', "dark theme color")
+    replace_once(colors, r'<color\s+name="ui_bg_color">.*?</color>',
+                 '<color name="ui_bg_color">#40FFFFFF</color>', "overlay background")
     night_colors = resources / "values-night" / "colors.xml"
-    replace_once(night_colors, r'(<color\s+name="dialog_background">).*?(</color>)',
-                 r'\g<1>#181818\g<2>', "night dialog background")
+    replace_once(night_colors, r'<color\s+name="dialog_background">.*?</color>',
+                 '<color name="dialog_background">#181818</color>', "night dialog background")
 
     game_menu = app / "src" / "main" / "java" / "com" / "tungsten" / "fcl" / "control" / "GameMenu.java"
     replace_once(

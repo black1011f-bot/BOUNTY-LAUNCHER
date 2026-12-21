@@ -382,7 +382,7 @@ def patch_splash(client: Path) -> None:
                            "import android.graphics.Color;\nimport android.media.MediaPlayer;\nimport android.os.SystemClock;",
                            "splash audio imports")
     text = require_replace(text, "    private ActivitySplashBinding binding;",
-                           "    private ActivitySplashBinding binding;\\n    private MediaPlayer introPlayer;\\n    private long splashStartedAt;",
+                           "    private ActivitySplashBinding binding;\n    private MediaPlayer introPlayer;\n    private long splashStartedAt;",
                            "splash audio fields")
     text = require_replace(text, "        setContentView(binding.getRoot());",
                            """        setContentView(binding.getRoot());
@@ -405,7 +405,7 @@ def patch_splash(client: Path) -> None:
         }
         super.onDestroy();""",
                            "splash audio release")
-    text = require_replace(text, "    private void navigateToMain() {\\n        if (!resumed || !ready || navigated || isFinishing() || isDestroyed() || !hasWindowFocus()) return;",
+    text = require_replace(text, "    private void navigateToMain() {\n        if (!resumed || !ready || navigated || isFinishing() || isDestroyed() || !hasWindowFocus()) return;",
                            """    private void navigateToMain() {
         if (!resumed || !ready || navigated || isFinishing() || isDestroyed() || !hasWindowFocus()) return;
         long remaining = 1800L - (SystemClock.elapsedRealtime() - splashStartedAt);

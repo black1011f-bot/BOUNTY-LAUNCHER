@@ -208,7 +208,7 @@ replace(
 replace(
     game_activity,
     "    val gameCursorMode by ZLBridgeStates.cursorMode.collectAsState()\n",
-    "    val gameCursorMode by ZLBridgeStates.cursorMode.collectAsState()\n    val blUiPrefs = remember(context) { context.getSharedPreferences(\"bl_client_ui\", Context.MODE_PRIVATE) }\n    var showBlGameHint by remember { mutableStateOf(false) }\n    LaunchedEffect(isGameRendering, gameCursorMode) {\n        if (isGameRendering && gameCursorMode == CURSOR_DISABLED &&\n            !blUiPrefs.getBoolean(\"first_game_hint_done\", false)) {\n            showBlGameHint = true\n        }\n    }\n",
+    "    val gameCursorMode by ZLBridgeStates.cursorMode.collectAsState()\n    val blUiPrefs = remember(context) { context.getSharedPreferences(\"bl_client_ui\", Context.MODE_PRIVATE) }\n    var showBlGameHint by remember { mutableStateOf(false) }\n    var hasSeenMinecraftMenuCursor by remember { mutableStateOf(false) }\n    LaunchedEffect(isGameRendering, gameCursorMode) {\n        if (isGameRendering) {\n            if (gameCursorMode == CURSOR_ENABLED) hasSeenMinecraftMenuCursor = true\n            if (hasSeenMinecraftMenuCursor && gameCursorMode == CURSOR_DISABLED &&\n                !blUiPrefs.getBoolean(\"first_game_hint_done\", false)) {\n                showBlGameHint = true\n            }\n        }\n    }\n",
     "BL first-world hint state"
 )
 replace(

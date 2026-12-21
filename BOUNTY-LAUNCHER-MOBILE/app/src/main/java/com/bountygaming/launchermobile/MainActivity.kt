@@ -19,6 +19,9 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -107,7 +110,7 @@ class MainActivity : ComponentActivity() {
         }
         try {
             getSharedPreferences("bl_launcher", MODE_PRIVATE).edit().putBoolean("overlay_enabled", true).apply()
-            startService(Intent(this, BLOverlayService::class.java))
+            startOverlayService()
             Toast.makeText(this, "Кнопка BL появится поверх приложений.", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
             Toast.makeText(this, "Не удалось запустить BL-Overlay.", Toast.LENGTH_LONG).show()
@@ -167,176 +170,102 @@ private fun LauncherScreen(
     onOverlayPermission: () -> Unit, onStartOverlay: () -> Unit, onStopOverlay: () -> Unit,
     onNotificationSettings: () -> Unit
 ) {
-    val bg = Color(0xFF08090B)
-    val rail = Color(0xFF111317)
-    val card = Color(0xFF171A20)
-    val line = Color(0xFF292E37)
-    val white = Color(0xFFF4F6F8)
-    val muted = Color(0xFF9AA3AF)
-    val accent = Color(0xFFE7EDF5)
-    var page by remember { mutableStateOf(0) }
+    val bg = Color(0xFF080A0D)
+    val card = Color(0xFF171C23)
+    val card2 = Color(0xFF202833)
+    val white = Color(0xFFFFFFFF)
+    val muted = Color(0xFFD0D7E0)
+    val accent = Color(0xFFEAF1FA)
+    var page by remember { mutableIntStateOf(0) }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = bg, surface = card, primary = accent,
-        onPrimary = bg, onBackground = white, onSurface = white
+        onPrimary = bg, onBackground = white, onSurface = white,
+        secondary = Color(0xFFB8C8DB)
     )) {
-        Row(
-            Modifier.fillMaxSize().background(bg).padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        Column(
+            Modifier.fillMaxSize().background(bg)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                Modifier.width(166.dp).fillMaxHeight()
-                    .background(rail, RoundedCornerShape(22.dp)).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher),
-                    contentDescription = "BOUNTY LAUNCHER",
-                    modifier = Modifier.size(58.dp)
-                )
-                Text("BOUNTY", fontSize = 17.sp, fontWeight = FontWeight.Black, color = white, letterSpacing = 1.sp)
-                Text("LAUNCHER  /  BEDROCK", fontSize = 8.sp, color = muted, letterSpacing = 1.sp)
-                HorizontalDivider(color = line, modifier = Modifier.padding(vertical = 5.dp))
-                NavigationRailItem(
-                    selected = page == 0, onClick = { page = 0 },
-                    icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
-                    label = { Text("Главная", fontSize = 11.sp) }
-                )
-                NavigationRailItem(
-                    selected = page == 1, onClick = { page = 1 },
-                    icon = { Icon(Icons.Filled.Extension, contentDescription = null) },
-                    label = { Text("Функции", fontSize = 11.sp) }
-                )
-                NavigationRailItem(
-                    selected = page == 2, onClick = { page = 2 },
-                    icon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                    label = { Text("Оверлей", fontSize = 11.sp) }
-                )
-                Spacer(Modifier.weight(1f))
-                Text("BL GAMING", color = muted, fontSize = 9.sp, letterSpacing = 2.sp)
-                Text("ANDROID  •  ${Build.VERSION.RELEASE}", color = Color(0xFF68717D), fontSize = 8.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.ic_launcher), "BOUNTY LAUNCHER", Modifier.size(54.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("BOUNTY LAUNCHER", color = white, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    Text("MINECRAFT BEDROCK", color = muted, fontSize = 11.sp, letterSpacing = 1.2.sp)
+                }
+                Text(if (installed) "ИГРА НАЙДЕНА" else "ИГРА НЕ НАЙДЕНА",
+                    color = if (installed) Color(0xFF9FE0B2) else Color(0xFFFFC078),
+                    fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(card2, RoundedCornerShape(30.dp)).padding(horizontal = 10.dp, vertical = 8.dp))
             }
 
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            when (page) { 0 -> "Игровой центр"; 1 -> "Игровые функции"; else -> "BL Overlay" },
-                            fontSize = 24.sp, fontWeight = FontWeight.Bold, color = white
-                        )
-                        Text("Управление Minecraft Bedrock", fontSize = 11.sp, color = muted)
-                    }
-                    Text(
-                        if (installed) "MINECRAFT НАЙДЕНА" else "MINECRAFT НЕ УСТАНОВЛЕНА",
-                        fontSize = 9.sp, color = if (installed) Color(0xFF9ED9AE) else muted,
-                        modifier = Modifier.background(card, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
-
-                when (page) {
-                    0 -> {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Card(Modifier.weight(1f).fillMaxHeight(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(20.dp)) {
-                                Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("MINECRAFT BEDROCK", color = muted, fontSize = 10.sp, letterSpacing = 1.sp)
-                                    Text(version ?: "Не установлена", color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                    Text(if (installed) "Игра готова к запуску" else "Установи Minecraft, чтобы продолжить", color = muted, fontSize = 11.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    Button(
-                                        onClick = onLaunch, enabled = installed,
-                                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = bg)
-                                    ) { Text("ЗАПУСТИТЬ ИГРУ", fontWeight = FontWeight.Bold) }
-                                    OutlinedButton(onClick = onInstall, enabled = !installed, modifier = Modifier.fillMaxWidth()) {
-                                        Text("ОТКРЫТЬ GOOGLE PLAY")
-                                    }
-                                }
-                            }
-                            Card(Modifier.weight(1f).fillMaxHeight(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(20.dp)) {
-                                Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("БЫСТРЫЙ ДОСТУП", color = muted, fontSize = 10.sp, letterSpacing = 1.sp)
-                                    Text("BL Overlay", color = white, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                    Text("Плавающая панель поверх Minecraft. Её можно открыть, переместить и выключить отдельно.", color = muted, fontSize = 12.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    Button(
-                                        onClick = onStartOverlay, enabled = overlayAllowed,
-                                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = bg)
-                                    ) { Text("ВКЛЮЧИТЬ ОВЕРЛЕЙ") }
-                                    OutlinedButton(onClick = { page = 2 }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("НАСТРОЙКИ ОВЕРЛЕЯ")
-                                    }
-                                }
-                            }
-                        }
-                        Text("Версия приложения 1.7  •  Android / Bedrock", color = Color(0xFF65707D), fontSize = 9.sp)
-                    }
-                    1 -> {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                FeatureCard("ВИЗУАЛЬНЫЕ ФУНКЦИИ", "HUD, координаты и индикаторы", "Требуется совместимый ресурс-пак или аддон.")
-                                FeatureCard("ИГРОВЫЕ МЕХАНИКИ", "Передвижение и способности", "Работают только если их добавляет установленный behavior-пак.")
-                            }
-                            Card(Modifier.weight(1f).fillMaxHeight(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(20.dp)) {
-                                Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("БИБЛИОТЕКА ДОПОЛНЕНИЙ", color = muted, fontSize = 10.sp, letterSpacing = 1.sp)
-                                    Text("Импорт пакетов", fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                    Text("BL передаст .mcpack или .mcaddon в Minecraft. После импорта включи набор в настройках мира.", color = muted, fontSize = 12.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    Button(onClick = onImport, enabled = installed, modifier = Modifier.fillMaxWidth().height(46.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = bg)) {
-                                        Text("ИМПОРТИРОВАТЬ АДДОН")
-                                    }
-                                }
-                            }
-                        }
-                        Text("BL не внедряет код в Minecraft и не обходит защиту серверов. Функции подключаются через совместимые Bedrock-пакеты.", color = muted, fontSize = 9.sp)
-                    }
-                    else -> {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Card(Modifier.weight(1.2f).fillMaxHeight(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(20.dp)) {
-                                Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                    Text("ПЛАВАЮЩАЯ ПАНЕЛЬ", color = muted, fontSize = 10.sp, letterSpacing = 1.sp)
-                                    Text("BL Overlay", color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                    Text("Показывает отдельную кнопку поверх игры. Нажми её, чтобы открыть панель.", color = muted, fontSize = 12.sp)
-                                    Text(if (overlayAllowed) "РАЗРЕШЕНИЕ ВЫДАНО" else "НУЖНО РАЗРЕШЕНИЕ", color = if (overlayAllowed) Color(0xFF9ED9AE) else Color(0xFFE7B56F), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.weight(1f))
-                                    OutlinedButton(onClick = onOverlayPermission, modifier = Modifier.fillMaxWidth()) { Text("РАЗРЕШЕНИЕ ПОВЕРХ ОКОН") }
-                                    Button(onClick = onStartOverlay, enabled = overlayAllowed, modifier = Modifier.fillMaxWidth().height(44.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = bg)) { Text("ЗАПУСТИТЬ") }
-                                    OutlinedButton(onClick = onStopOverlay, modifier = Modifier.fillMaxWidth()) { Text("ВЫКЛЮЧИТЬ ОВЕРЛЕЙ") }
-                                }
-                            }
-                            Card(Modifier.weight(1f).fillMaxHeight(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(20.dp)) {
-                                Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("ДОПОЛНИТЕЛЬНО", color = muted, fontSize = 10.sp, letterSpacing = 1.sp)
-                                    Text("Доступ к уведомлениям", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                    Text("Необязательное разрешение Android. Сейчас приложение не читает содержимое уведомлений.", color = muted, fontSize = 11.sp)
-                                    Text(if (notificationAllowed) "ДОСТУП ВКЛЮЧЁН" else "ДОСТУП ВЫКЛЮЧЕН", color = muted, fontSize = 10.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    OutlinedButton(onClick = onNotificationSettings, modifier = Modifier.fillMaxWidth()) { Text("НАСТРОИТЬ ДОСТУП") }
-                                }
-                            }
-                        }
-                        Text("Если кнопка не появляется, проверь разрешение «Поверх других приложений» для BL-Launcher.", color = muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Главная", "Аддоны", "Оверлей").forEachIndexed { index, label ->
+                    val selected = page == index
+                    TextButton(onClick = { page = index }, modifier = Modifier.background(if (selected) accent else card2, RoundedCornerShape(12.dp))) {
+                        Text(label, color = if (selected) bg else white, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }
+
+            when (page) {
+                0 -> {
+                    PanelCard {
+                        Text("Игровой центр", color = white, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Minecraft Bedrock " + (version ?: "не установлена"), color = muted, fontSize = 14.sp)
+                        Text(if (installed) "Игра установлена. Запускай её прямо отсюда." else "Установи Minecraft Bedrock, чтобы пользоваться импортом дополнений.", color = muted, fontSize = 13.sp)
+                        Button(onClick = onLaunch, enabled = installed, modifier = Modifier.fillMaxWidth().height(48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg, disabledContainerColor = Color(0xFF414B58), disabledContentColor = white)) {
+                            Text("ЗАПУСТИТЬ MINECRAFT", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = onInstall, enabled = !installed, modifier = Modifier.fillMaxWidth()) { Text("ОТКРЫТЬ GOOGLE PLAY", color = white) }
+                    }
+                    PanelCard {
+                        Text("BL Overlay", color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Плавающая кнопка поверх игры. Нажми «Включить», затем сверни BL и открой Minecraft.", color = muted, fontSize = 13.sp)
+                        Button(onClick = onStartOverlay, enabled = overlayAllowed, modifier = Modifier.fillMaxWidth().height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg, disabledContainerColor = Color(0xFF414B58), disabledContentColor = white)) { Text("ВКЛЮЧИТЬ ОВЕРЛЕЙ") }
+                        if (!overlayAllowed) OutlinedButton(onClick = onOverlayPermission, modifier = Modifier.fillMaxWidth()) { Text("ВЫДАТЬ РАЗРЕШЕНИЕ", color = white) }
+                    }
+                }
+                1 -> {
+                    PanelCard {
+                        Text("Библиотека дополнений", color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Аддоны Bedrock скачиваются внутри BL и передаются в Minecraft для импорта. После импорта активируй набор в настройках своего мира.", color = muted, fontSize = 13.sp)
+                        Text("HUD / F3 PANEL", color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Координаты, биом, направление, скорость, здоровье мобов и мини-карта. Совместимость зависит от версии Minecraft.", color = muted, fontSize = 12.sp)
+                        OutlinedButton(onClick = onImport, enabled = installed, modifier = Modifier.fillMaxWidth()) { Text("ИМПОРТИРОВАТЬ ФАЙЛ С УСТРОЙСТВА", color = white) }
+                        Text("Встроенная загрузка из каталога ещё подключается. Не буду показывать кнопки, которые ничего не делают.", color = Color(0xFFFFC078), fontSize = 12.sp)
+                    }
+                }
+                else -> {
+                    PanelCard {
+                        Text("Настройки оверлея", color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text(if (overlayAllowed) "Разрешение «Поверх других приложений» выдано." else "Нужно разрешение Android на показ поверх других приложений.", color = muted, fontSize = 13.sp)
+                        OutlinedButton(onClick = onOverlayPermission, modifier = Modifier.fillMaxWidth()) { Text("РАЗРЕШЕНИЕ ПОВЕРХ ОКОН", color = white) }
+                        Button(onClick = onStartOverlay, enabled = overlayAllowed, modifier = Modifier.fillMaxWidth().height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg, disabledContainerColor = Color(0xFF414B58), disabledContentColor = white)) { Text("ЗАПУСТИТЬ ОВЕРЛЕЙ") }
+                        OutlinedButton(onClick = onStopOverlay, modifier = Modifier.fillMaxWidth()) { Text("ВЫКЛЮЧИТЬ ОВЕРЛЕЙ", color = Color(0xFFFFA0A0)) }
+                    }
+                    PanelCard {
+                        Text("Уведомления", color = white, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Доступ к уведомлениям сейчас не нужен для работы плавающей панели.", color = muted, fontSize = 12.sp)
+                        Text(if (notificationAllowed) "Доступ включён" else "Доступ выключен", color = muted, fontSize = 12.sp)
+                        OutlinedButton(onClick = onNotificationSettings, modifier = Modifier.fillMaxWidth()) { Text("НАСТРОИТЬ УВЕДОМЛЕНИЯ", color = white) }
+                    }
+                }
+            }
+            Text("BL GAMING  •  Версия приложения 1.8", color = Color(0xFFB5C0CD), fontSize = 11.sp)
         }
     }
 }
 
 @Composable
-private fun FeatureCard(title: String, subtitle: String, detail: String) {
-    Card(
-        Modifier.fillMaxWidth().height(132.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF171A20)),
-        shape = RoundedCornerShape(20.dp)
-    ) {
-        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = Color(0xFF9AA3AF), fontSize = 9.sp, letterSpacing = 1.sp)
-            Text(subtitle, color = Color(0xFFF4F6F8), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(detail, color = Color(0xFF9AA3AF), fontSize = 11.sp)
-        }
+private fun PanelCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF171C23))) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
     }
 }

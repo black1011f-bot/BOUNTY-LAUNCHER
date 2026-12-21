@@ -1310,14 +1310,14 @@ function attachEvents() {
     const button = event.target.closest("[data-filter]");
     if (!button) return;
     state.versionFilter = button.dataset.filter;
-    for (const item of $("#version-filter button")) item.classList.toggle("selected", item === button);
+    for (const item of $$("#version-filter button")) item.classList.toggle("selected", item === button);
     renderVersions();
   });
   $("#version-loader-filter").addEventListener("click", (event) => {
     const button = event.target.closest("[data-loader]");
     if (!button) return;
     state.versionLoader = button.dataset.loader === "fabric" ? "fabric" : "vanilla";
-    for (const item of $("#version-loader-filter button")) item.classList.toggle("selected", item === button);
+    for (const item of $$("#version-loader-filter button")) item.classList.toggle("selected", item === button);
     renderVersions();
   });
   $("#catalog-search-btn").addEventListener("click", searchCatalog);
@@ -1328,7 +1328,7 @@ function attachEvents() {
     const button = event.target.closest("[data-type]");
     if (!button) return;
     state.projectType = button.dataset.type;
-    for (const item of $("#catalog-type-tabs button")) item.classList.toggle("selected", item === button);
+    for (const item of $$("#catalog-type-tabs button")) item.classList.toggle("selected", item === button);
     searchCatalog();
   });
 

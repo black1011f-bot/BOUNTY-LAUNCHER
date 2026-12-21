@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - 'branding/**'
+      - '.github/actions/**'
       - '.github/workflows/build-prism.yml'
       - 'README.md'
       - 'PRISM-BASE.md'
@@ -16,6 +17,7 @@ on:
       - prism-rework
     paths:
       - 'branding/**'
+      - '.github/actions/**'
       - '.github/workflows/build-prism.yml'
       - 'README.md'
       - 'PRISM-BASE.md'
@@ -75,6 +77,7 @@ jobs:
           Copy-Item 'bounty-overlay\PRISM-BASE.md' 'BOUNTY-CUSTOMIZATION\PRISM-BASE.md' -Force
           Copy-Item 'bounty-overlay\LICENSE' 'BOUNTY-CUSTOMIZATION\LICENSE' -Force
           Copy-Item 'bounty-overlay\branding' 'BOUNTY-CUSTOMIZATION\branding' -Recurse -Force
+          Copy-Item 'bounty-overlay\.github\actions' 'BOUNTY-CUSTOMIZATION\.github\actions' -Recurse -Force
           Copy-Item 'bounty-overlay\.github\workflows\build-prism.yml' 'BOUNTY-CUSTOMIZATION\build-prism.yml' -Force
 
       - name: Setup Prism build dependencies

@@ -83,7 +83,27 @@ jobs:
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: BL-Client-0.0.0-Android-ARM64-debug
+          name: BL-Client-0.0.1-Android-ARM64-debug
           path: third_party/FoldCraftLauncher/FCL/build/outputs/apk/fordebug/*.apk
           if-no-files-found: error
           compression-level: 0
+
+      - name: Publish standalone APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find FCL/build/outputs/apk/fordebug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -s "$APK"
+          TAG="v0.0.1"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "BL-Client 0.0.1" \
+              --notes "BL-Client Android Java Edition preview for ARM64 devices. Download the standalone APK asset; no ZIP extraction is required." \
+              --prerelease
+          fi

@@ -618,6 +618,8 @@ translations = {
     "Unlock":"Открепить", "Opacity":"Прозрачность", "Enable":"Включить",
     "Disable":"Отключить", "Move":"Переместить", "Edit":"Изменить",
     "Default":"По умолчанию", "Search":"Поиск", "Version":"Версия",
+    "Xelo Client":"BL Client", "Utility":"Инструменты", "QoL":"Удобство",
+    "Stats":"Статистика", "Back":"Назад",
     "Install":"Установить", "Download":"Скачать", "Refresh":"Обновить",
     "Loading...":"Загрузка...", "Error":"Ошибка", "Warning":"Внимание",
     "General Settings":"Основные настройки", "Privacy":"Конфиденциальность",

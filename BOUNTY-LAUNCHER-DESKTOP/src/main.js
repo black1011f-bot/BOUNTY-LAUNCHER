@@ -1014,7 +1014,6 @@ async function chooseSkin() {
   const width = bytes.readUInt32BE(16);
   const height = bytes.readUInt32BE(20);
   if (width !== 64 || ![32, 64].includes(height)) throw new Error("Размер скина Minecraft должен быть 64×64 или 64×32 пикселя. Для обычной фотографии используй «Вставить фото».");
-  await fs.writeFile(SKIN_PATH, bytes);
   return "data:image/png;base64," + bytes.toString("base64");
 }
 

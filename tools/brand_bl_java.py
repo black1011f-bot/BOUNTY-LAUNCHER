@@ -263,12 +263,12 @@ about_text = about_screen.read_text(encoding="utf-8")
 for old, new in (
     (
         'description = "Peluncur ini. Kode sumbernya terbuka dan boleh dipelajari, diubah, dan dibagikan lagi dengan syarat GPL-3.0 yang sama."',
-        'description = "Fondasi teknis launcher Java yang digunakan BL-Client. Lisensi GPL-3.0 dan atribusi proyek serta penulis asli tetap dipertahankan."'
+        'description = "Компоненты Minecraft Java, используемые в BL-Client. Сохранены лицензия GPL-3.0 и авторские уведомления разработчиков."'
     ),
     ('title = "Tentang AmberLauncher"', 'title = "Tentang BL-Client"'),
     (
         'body = "AmberLauncher adalah peluncur independen hasil modifikasi dari NUX Launcher, yang sendirinya berasal dari Zalith Launcher 2 dan PojavLauncher. Aplikasi ini bukan aplikasi resmi Zalith Launcher Team, NUX Launcher, maupun Mojang Studios."',
-        'body = "BL-Client adalah klien Minecraft Java Edition untuk Android dari Bounty Gaming. Antarmuka dan pengalaman pengguna dikembangkan khusus untuk BL-Client. Fondasi mesin launcher memakai komponen dari AmberLauncher, NUX Launcher, Zalith Launcher 2, dan PojavLauncher; lihat daftar proyek dan lisensi di bawah. BL-Client bukan aplikasi resmi Mojang Studios atau Microsoft."'
+        'body = "BL-Client — клиент Minecraft Java Edition для Android от Bounty Gaming. Интерфейс и пользовательские функции разработаны специально для BL-Client. Авторские уведомления, открытые лицензии и список используемых компонентов сохранены в разделе источников. BL-Client не является официальным приложением Mojang Studios или Microsoft."'
     ),
     ('subtitle = "Lisensi yang menaungi AmberLauncher."', 'subtitle = "Lisensi BL-Client dan kepatuhan terhadap komponen sumber terbuka."'),
     ('text = "AmberLauncher",', 'text = "BL-Client",'),
@@ -319,7 +319,7 @@ update_prompt = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/AmberUp
 replace(
     update_prompt,
     "Android perlu izin agar AmberLauncher bisa memasang pembaruannya sendiri.",
-    "Android perlu izin agar BL-Client bisa memasang pembaruannya sendiri.",
+    "Разреши BL-Client устанавливать обновления приложения.",
     "BL-Client update permission prompt"
 )
 
@@ -1371,3 +1371,321 @@ patch_game_menu(
 game_menu.write_text(game_menu_text, encoding="utf-8")
 
 print("BL-Client portrait account page, chip-based settings and centered in-game menu applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.7.0 — full portrait navigation for creation and content screens,
+# strictly monochrome controls/HUD, and removal of non-product display modes.
+# ---------------------------------------------------------------------------
+
+# Account screen: use a real portrait stack for the 3D model and account details.
+accounts_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
+accounts_text = accounts_screen.read_text(encoding="utf-8")
+detail_start = accounts_text.index("private fun AccountDetailCard(")
+detail_end = accounts_text.index("/** Satu baris info", detail_start)
+detail_block = accounts_text[detail_start:detail_end]
+detail_block = detail_block.replace(
+    ".weight(0.85f)\n                .fillMaxHeight(),",
+    ".fillMaxWidth()\n                .height(180.dp),",
+    1
+)
+detail_block = detail_block.replace(
+    ".weight(1.2f)\n                .fillMaxHeight()",
+    ".fillMaxWidth()\n                .wrapContentHeight()",
+    1
+)
+accounts_text = accounts_text[:detail_start] + detail_block + accounts_text[detail_end:]
+accounts_screen.write_text(accounts_text, encoding="utf-8")
+
+# Create-version page: turn the old left loader rail into a horizontal chip row on portrait phones.
+create_instance = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CreateInstanceScreen.kt"
+ci_text = create_instance.read_text(encoding="utf-8")
+ci_parent = """        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(148.dp)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {"""
+ci_mobile_parent = """        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {"""
+if ci_parent not in ci_text:
+    raise SystemExit("BL-Client mobile loader-picker conversion anchor missing")
+ci_text = ci_text.replace(ci_parent, ci_mobile_parent, 1)
+ci_loader_old = """                CI_LOADERS.forEach { loader ->
+                    val glyph: (@Composable () -> Unit)? =
+                        if (hasLoaderGlyph(loader.id)) ({ LoaderGlyph(loader.id, Modifier.size(22.dp)) }) else null
+                    AmberSideItem(
+                        icon = loader.icon,
+                        leading = glyph,
+                        label = loader.label,
+                        selected = selectedLoader == loader.id,
+                        onClick = {
+                            if (selectedLoader != loader.id) {
+                                selectedLoader = loader.id
+                                // Versi sebelumnya belum tentu didukung loader baru: pilih ulang. Mesin Rust
+                                // hanya punya satu versi, jadi langsung terpilih.
+                                selectedVersion = if (loader.id == StarlingEngine.LOADER_ID) {
+                                    StarlingEngine.SUPPORTED_MC_VERSION
+                                } else {
+                                    null
+                                }
+                                expanded = false
+                                scope.launch { listState.scrollToItem(0) }
+                            }
+                        }
+                    )
+                }
+            }
+
+            Column("""
+ci_loader_new = """                CI_LOADERS.forEach { loader ->
+                    val selected = selectedLoader == loader.id
+                    val glyph: (@Composable () -> Unit)? =
+                        if (hasLoaderGlyph(loader.id)) ({ LoaderGlyph(loader.id, Modifier.size(17.dp)) }) else null
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) Color(0xFF292D33) else Color(0xFF14171C))
+                            .border(
+                                1.dp,
+                                if (selected) Color(0xFFE7E9ED) else Color(0xFF30343B),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                if (selectedLoader != loader.id) {
+                                    selectedLoader = loader.id
+                                    selectedVersion = if (loader.id == StarlingEngine.LOADER_ID) {
+                                        StarlingEngine.SUPPORTED_MC_VERSION
+                                    } else {
+                                        null
+                                    }
+                                    expanded = false
+                                    scope.launch { listState.scrollToItem(0) }
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        if (glyph != null) glyph() else Icon(
+                            loader.icon,
+                            contentDescription = null,
+                            tint = if (selected) Color.White else Color(0xFFADB3BD),
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            loader.label,
+                            color = if (selected) Color.White else Color(0xFFB5BBC4),
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Column("""
+if ci_loader_old not in ci_text:
+    raise SystemExit("BL-Client loader chip replacement block missing")
+ci_text = ci_text.replace(ci_loader_old, ci_loader_new, 1)
+ci_text = ci_text.replace(
+    """    ) {
+        // =========================================================================
+        // BARIS ATAS: navigasi | ringkasan pilihan + nama instance + tombol Install""",
+    """    ) {
+        BLSectionHeader(
+            title = "СОЗДАТЬ СБОРКУ",
+            subtitle = "Выбери версию Minecraft и нужный загрузчик"
+        )
+        Spacer(Modifier.height(9.dp))
+        // =========================================================================
+        // BARIS ATAS: навигация, имя сборки и установка""",
+    1
+)
+create_instance.write_text(ci_text, encoding="utf-8")
+
+# Mods/content page: categories are scrollable chips above a full-width result list.
+mods_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt"
+mods_text = mods_screen.read_text(encoding="utf-8")
+mods_parent = """        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(148.dp)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                MODS_TYPE_ITEMS.filter { !rustEngine || HorizonContent.supports(it.first) || it.first == WorldInstaller.ITEM_TYPE }.forEach { (typeId, typeLabel, typeIcon) ->
+                    AmberSideItem(
+                        icon = typeIcon,
+                        label = typeLabel,
+                        selected = activeType == typeId,
+                        onClick = {
+                            activeTypeState = typeId
+                            selectedCategory = "Semua"
+                        }
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {"""
+mods_mobile_parent = """        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                contentPadding = PaddingValues(vertical = 1.dp)
+            ) {
+                items(
+                    MODS_TYPE_ITEMS.filter { !rustEngine || HorizonContent.supports(it.first) || it.first == WorldInstaller.ITEM_TYPE },
+                    key = { it.first }
+                ) { (typeId, typeLabel, typeIcon) ->
+                    val selected = activeType == typeId
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) Color(0xFF292D33) else Color(0xFF14171C))
+                            .border(
+                                1.dp,
+                                if (selected) Color(0xFFE7E9ED) else Color(0xFF30343B),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                activeTypeState = typeId
+                                selectedCategory = "Semua"
+                            }
+                            .padding(horizontal = 11.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            typeIcon,
+                            contentDescription = null,
+                            tint = if (selected) Color.White else Color(0xFFADB3BD),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            modsPlainLabel(typeLabel),
+                            color = if (selected) Color.White else Color(0xFFB5BBC4),
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) {"""
+if mods_parent not in mods_text:
+    raise SystemExit("BL-Client mobile content-category conversion anchor missing")
+mods_text = mods_text.replace(mods_parent, mods_mobile_parent, 1)
+mods_screen.write_text(mods_text, encoding="utf-8")
+
+# Keep the entire UI grayscale even when a previous build stored a user accent/tint preference.
+amber_ui = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberUi.kt"
+amber_text = amber_ui.read_text(encoding="utf-8")
+amber_text = amber_text.replace(
+    "accentPreset = amberAccentFromId(id)",
+    "accentPreset = AMBER_ACCENTS.first()"
+)
+amber_text = amber_text.replace(
+    """        tintOn = on
+        tintHue = hue.coerceIn(0, 359)
+        tintTone = tone.coerceIn(0, 100)""",
+    """        tintOn = false
+        tintHue = 0
+        tintTone = 0"""
+)
+amber_text = amber_text.replace("Color(0xFF2FDC7A)", "Color(0xFFD4D8DE)")
+amber_text = amber_text.replace("Color(0xFFE5575A)", "Color(0xFFB8BDC5)")
+amber_text = amber_text.replace("Color(0xD11B1720)", "Color(0xD1111418)")
+amber_ui.write_text(amber_text, encoding="utf-8")
+
+# In-game touch controls: white/grey idle/pressed states, no yellow highlights or saved colour tints.
+control_skin = APP / "src/main/java/com/israadev/nuxlauncher/ui/control/ControlSkin.kt"
+control_text = control_skin.read_text(encoding="utf-8")
+control_text = control_text.replace("val Ink = Color(0xFF111111)", "val Ink = Color(0xFF08090B)")
+control_text = control_text.replace("val Yellow = Color(0xFFFFD60A)", "val Yellow = Color(0xFFF4F5F7)")
+control_text = control_text.replace("val YellowSoft = Color(0xFFFFE566)", "val YellowSoft = Color(0xFFB8BDC5)")
+control_text = control_text.replace(
+    "tint = if (b.isSystem) 0 else ControlLook.normalizeColor(b.color),",
+    "tint = 0,"
+)
+control_skin.write_text(control_text, encoding="utf-8")
+
+# The desktop workspace is not part of this Android product. Hide its switch and engine-only settings.
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+settings_text = re.sub(
+    r'^\s*Triple\(4, "Rust", Icons\.Outlined\.Memory\),\s*\n',
+    '',
+    settings_text,
+    flags=re.MULTILINE
+)
+settings_text = settings_text.replace(
+    "if (searching || section == 4) {",
+    "if (false && (searching || section == 4)) {"
+)
+settings_text = settings_text.replace(
+    'SettingsGroup("Mode Desktop") {',
+    'if (false) SettingsGroup("Mode Desktop") {'
+)
+settings_text = settings_text.replace(
+    "Bahasa teks di launcher. Berlaku langsung tanpa memulai ulang.",
+    "Язык интерфейса BL-Client. Применяется сразу, без перезапуска."
+)
+settings_text = settings_text.replace(
+    "Menampilkan AmberLauncher beserta versi Minecraft dan loader",
+    "Отображает BL-Client, версию Minecraft и загрузчик"
+)
+settings_text = settings_text.replace(
+    "Perlihatkan aktivitas di launcher",
+    "Показывать активность BL-Client"
+)
+settings_text = settings_text.replace(
+    "launcher",
+    "BL-Client"
+)
+settings_text = settings_text.replace(
+    "Launcher",
+    "BL-Client"
+)
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+# Remove upstream product wording from account/mod visible copy while preserving source/license notices.
+for file_path in (
+    APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt",
+    APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt",
+    APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/AmberHelpDialog.kt",
+):
+    visible_text = file_path.read_text(encoding="utf-8")
+    visible_text = visible_text.replace("AmberLauncher", "BL-Client").replace("launcher", "BL-Client").replace("Launcher", "BL-Client")
+    file_path.write_text(visible_text, encoding="utf-8")
+
+print("BL-Client mobile screen layouts, monochrome theme/HUD and Android-only settings applied.")

@@ -695,7 +695,11 @@ async function saveSettings() {
     updateSettingsFields();
     renderHome();
     $("#settings-feedback").textContent = "НАСТРОЙКИ СОХРАНЕНЫ";
-    showToast("Настройки сохранены.");
+    if (state.settings.overlayHotkeyRegistered === false) {
+      showToast("Эта клавиша занята другой программой. Оставлена прежняя настройка.", "error");
+    } else {
+      showToast("Настройки сохранены.");
+    }
   } catch (error) {
     showToast(error.message || "Не удалось сохранить настройки.", "error");
   }

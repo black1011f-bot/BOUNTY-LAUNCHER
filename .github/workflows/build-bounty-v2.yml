@@ -54,14 +54,14 @@ jobs:
       - name: Publish prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bounty-launcher-v2.3.0
-          name: BOUNTY LAUNCHER v2.3.0
+          tag_name: bounty-launcher-v2.4.0
+          name: BOUNTY LAUNCHER v2.4.0
           target_commitish: bounty-launcher-v2
           prerelease: true
           make_latest: false
           generate_release_notes: false
           body: |
-            BOUNTY LAUNCHER v2.3.0 — независимый desktop-релиз с интерфейсом BOUNTY.
+            BOUNTY LAUNCHER v2.4.0 — тёмная тема и оптимизация производительности с интерфейсом BOUNTY.
 
             Windows x64 installer. Список сторонних компонентов и лицензий доступен в разделе «О программе» внутри приложения.
           files: BOUNTY-LAUNCHER-DESKTOP/release/*.exe

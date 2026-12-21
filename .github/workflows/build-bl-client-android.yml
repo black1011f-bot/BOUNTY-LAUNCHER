@@ -7,12 +7,13 @@ on:
     paths:
       - '.github/workflows/build-bl-client-android.yml'
       - 'tools/brand_bl_java.py'
+      - 'BL_CLIENT_VERSION'
       - 'third_party/AmberLauncher'
       - 'BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: bl-client-android-java
@@ -50,6 +51,15 @@ jobs:
       - name: Apply BL-Client branding
         run: python3 tools/brand_bl_java.py
 
+      - name: Read BL-Client version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          [[ "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Build BL-Client APK
         shell: bash
         run: |
@@ -70,13 +80,35 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.bountygaming.blclient'"
           "$AAPT" dump badging "$APK" | grep -F "application-label:'BL-Client'"
           mkdir -p dist
-          cp "$APK" dist/BL-Client-Android-0.0.1-debug.apk
-          sha256sum dist/BL-Client-Android-0.0.1-debug.apk
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='$VERSION'"
+          mkdir -p dist
+          cp "$APK" "dist/BL-Client-Android-$VERSION-arm64-debug.apk"
+          sha256sum "dist/BL-Client-Android-$VERSION-arm64-debug.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BL-Client-Android-0.0.1
-          path: dist/BL-Client-Android-0.0.1-debug.apk
+          name: BL-Client-Android-${{ steps.meta.outputs.version }}
+          path: dist/BL-Client-Android-${{ steps.meta.outputs.version }}-arm64-debug.apk
           if-no-files-found: error
           compression-level: 0
+
+      - name: Publish public APK release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          APK="dist/BL-Client-Android-$VERSION-arm64-debug.apk"
+          TAG="v$VERSION"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$APK" \\
+              --repo "$GITHUB_REPOSITORY" \\
+              --target "$GITHUB_SHA" \\
+              --title "BL-Client $VERSION" \\
+              --notes "BL-Client for Android (Minecraft Java Edition).\n\nDownload the ARM64 APK below. This is a debug-signed test build; reinstalling over an existing build signed with a different key may require uninstalling the old app first."
+          fi

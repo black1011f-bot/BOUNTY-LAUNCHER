@@ -22,7 +22,7 @@ replace(gradle, 'applicationId = "com.itsvynzzzz.amberlauncher"',
 replace(gradle, 'versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 100 + it } ?: 10',
         'versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 100 + it } ?: 1',
         "versionCode")
-replace(gradle, '?: "\${baseVersionName()}+dev"',
+replace(gradle, '?: "${baseVersionName()}+dev"',
         '?: "0.0.1"', "default versionName")
 
 strings = APP / "src/main/res/values/strings.xml"

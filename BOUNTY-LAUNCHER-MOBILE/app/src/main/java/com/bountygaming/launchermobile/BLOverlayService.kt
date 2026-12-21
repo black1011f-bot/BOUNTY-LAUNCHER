@@ -176,7 +176,7 @@ class BLOverlayService : Service() {
             setPadding(0, dp(10), 0, dp(5))
         })
         panel.addView(TextView(this).apply {
-            text = "Это внешний HUD. Для чтения игровых значений потребуется Bedrock-аддон."
+            text = "Внешний HUD BL. Игровые данные подключаются отдельно, если функция этого требует."
             textSize = 11f; setTextColor(Color.LTGRAY)
             setPadding(0, 0, 0, dp(8))
         })
@@ -202,7 +202,13 @@ class BLOverlayService : Service() {
             background = bg(Color.rgb(34, 34, 34), dp(12).toFloat())
         }
         val label = TextView(this).apply {
-            text = name; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+            val glyph = when (name) {
+                "FPS" -> "◷"
+                "КООРДИНАТЫ" -> "⌖"
+                "ЗДОРОВЬЕ" -> "♡"
+                else -> "◇"
+            }
+            text = "\$glyph   \$name"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
         }
         row.addView(label, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -260,11 +266,12 @@ class BLOverlayService : Service() {
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun onDestroy() {
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)
-        else @Suppress("DEPRECATION") stopForeground(true)
+        else stopForeground(true)
         super.onDestroy()
     }
 

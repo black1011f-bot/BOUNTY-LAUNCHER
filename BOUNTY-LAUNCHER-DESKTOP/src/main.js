@@ -170,7 +170,7 @@ function makeInstallTracker(taskId, title, start, span) {
   };
 }
 
-async function installBaseMinecraft(instance, minecraftVersion, signal, taskId) {
+async function installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader) {
   signal.throwIfAborted();
   const manifest = cachedVersions || await getVersionList({ signal });
   cachedVersions = manifest;
@@ -184,7 +184,7 @@ async function installBaseMinecraft(instance, minecraftVersion, signal, taskId) 
   const resolved = await install(
     entry,
     instance.path,
-    { signal, tracker: makeInstallTracker(taskId, "Устанавливаем Minecraft", 8, 84) },
+    { signal, tracker: makeInstallTracker(taskId, "Устанавливаем Minecraft", 8, loader === "fabric" ? 42 : 84) },
   );
   return resolved;
 }
@@ -195,7 +195,7 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   if (!instance) throw new Error("Сборка не найдена.");
 
   await fs.mkdir(instance.path, { recursive: true });
-  let resolved = await installBaseMinecraft(instance, minecraftVersion, signal, taskId);
+  let resolved = await installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader);
   let installedVersion = minecraftVersion;
   let resolvedLoaderVersion = loaderVersion || "";
 
@@ -259,6 +259,21 @@ function offlineUuid(username) {
     hex.slice(16, 20),
     hex.slice(20, 32),
   ].join("-");
+}
+
+function getJavaMajor(javaPath) {
+  try {
+    const result = spawnSync(javaPath, ["-version"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 5000,
+    });
+    const output = String(result.stderr || "") + "\n" + String(result.stdout || "");
+    const match = output.match(/version\\s+"(?:1\\.)?(\\d+)/i);
+    return match ? Number(match[1]) : 0;
+  } catch {
+    return 0;
+  }
 }
 
 function findSystemJava() {
@@ -397,8 +412,8 @@ async function ensureJava(resolved, signal, taskId) {
   }
 
   const systemJava = findSystemJava();
-  if (systemJava) {
-    await saveSettings({ javaPath: systemJava });
+  if (systemJava && getJavaMajor(systemJava) === major) {
+    await saveSettings({ javaPath: systemJava, javaMajor: major });
     return systemJava;
   }
   const runtimeTarget = major <= 8

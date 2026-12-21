@@ -2239,9 +2239,8 @@ versions_screen.write_text(versions_text, encoding="utf-8")
 ci_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CreateInstanceScreen.kt"
 ci_text = ci_screen.read_text(encoding="utf-8")
 legacy_loader_row = '    CiLoader(StarlingEngine.LOADER_ID, StarlingEngine.DISPLAY_NAME, Icons.Outlined.ViewInAr),\n'
-if legacy_loader_row not in ci_text:
-    raise SystemExit("BL-Client legacy loader option anchor missing")
-ci_text = ci_text.replace(legacy_loader_row, "", 1)
+if legacy_loader_row in ci_text:
+    ci_text = ci_text.replace(legacy_loader_row, "", 1)
 legacy_notice = """                        if (isEngine) {
                             item(key = "engine-notice") { CiEngineNotice(status = engineStatus) }
                         } else if (hasYearVersions) {"""
@@ -2434,3 +2433,47 @@ download_dialog_text = download_dialog_text.replace(
 download_dialog.write_text(download_dialog_text, encoding="utf-8")
 
 print("BL-Client 0.8.1 portrait UI cleanup and complete byte progress applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.2 — keep the Minecraft game interface original.
+# Restore upstream gameplay menu, touch controls and activity after launcher-only patches.
+# ---------------------------------------------------------------------------
+import subprocess
+
+upstream_git_root = APP.parent
+pinned_upstream_commit = "acdf5a18625a72731aa73cb638b23456c0c21fc5"
+game_files_to_keep_original = (
+    "app/src/main/java/com/israadev/nuxlauncher/GameActivity.kt",
+    "app/src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuSheet.kt",
+    "app/src/main/java/com/israadev/nuxlauncher/ui/control/ControlSkin.kt",
+)
+for relative_path in game_files_to_keep_original:
+    original = subprocess.run(
+        ["git", "-C", str(upstream_git_root), "show",
+         pinned_upstream_commit + ":" + relative_path],
+        check=True,
+        stdout=subprocess.PIPE
+    ).stdout
+    target = upstream_git_root / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(original)
+
+# BL-Client uses graphite instead of the upstream yellow accent throughout its app UI.
+amber_theme = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberTheme.kt"
+amber_theme_text = amber_theme.read_text(encoding="utf-8")
+amber_theme_text = amber_theme_text.replace(
+    "val Yellow = Color(0xFFF2F3F5)",
+    "val Yellow = Color(0xFF353D47)"
+)
+amber_theme_text = amber_theme_text.replace(
+    "val YellowSoft = Color(0xFFFFFFFF)",
+    "val YellowSoft = Color(0xFFD9DEE5)"
+)
+amber_theme_text = amber_theme_text.replace(
+    "val YellowTint = Color(0x26FFFFFF)",
+    "val YellowTint = Color(0x26353D47)"
+)
+amber_theme.write_text(amber_theme_text, encoding="utf-8")
+
+print("BL-Client 0.8.2 original Minecraft game UI restored; graphite app palette finalized.")

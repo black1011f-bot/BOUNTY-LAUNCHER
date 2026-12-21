@@ -1,0 +1,68 @@
+name: Build BL-Client Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - bl-client-android-foldcraft
+    paths:
+      - '.gitmodules'
+      - 'third_party/FoldCraftLauncher'
+      - 'tools/brand_fcl.py'
+      - '.github/workflows/build-bl-client-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bl-client-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout BL-Client with pinned Android source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "platform-tools" \
+            "cmake;3.22.1" \
+            "ndk;27.0.12077973"
+
+      - name: Apply BL-Client branding and Android-specific patches
+        run: python3 tools/brand_fcl.py third_party/FoldCraftLauncher
+
+      - name: Build ARM64 debug APK
+        working-directory: third_party/FoldCraftLauncher
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assemblefordebug -Darch=arm64 --no-daemon
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BL-Client-0.0.0-Android-ARM64-debug
+          path: third_party/FoldCraftLauncher/FCL/build/outputs/apk/fordebug/*.apk
+          if-no-files-found: error
+          compression-level: 0

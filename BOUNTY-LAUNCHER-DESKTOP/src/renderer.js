@@ -785,6 +785,10 @@ async function searchCatalog() {
 
 async function installProject(projectId, projectType, source = state.catalogSource) {
   let instance = selectedInstance();
+  if (source === "curseforge" && projectType === "mod" && instance && instance.loader !== "fabric") {
+    showToast("Для установки модов CurseForge выбери сборку Fabric. Ресурспаки и шейдеры работают в Vanilla.", "error");
+    return;
+  }
   if (projectType !== "modpack") {
     try {
       if (!instance) {
@@ -792,7 +796,7 @@ async function installProject(projectId, projectType, source = state.catalogSour
         instance = await api.createInstance({
           name: "Minecraft",
           mcVersion: state.latest,
-          loader: "vanilla",
+          loader: source === "curseforge" && projectType === "mod" ? "fabric" : "vanilla",
           loaderVersion: "latest",
         });
         await refreshBootstrap(false);

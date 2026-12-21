@@ -955,3 +955,60 @@ dashboard_text = dashboard_text.replace(
 dashboard.write_text(dashboard_text, encoding="utf-8")
 
 print("BL-Client 0.6.0 desktop-style shell and navigation applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client Android landscape polish: one navigation surface per section.
+# Runs from the pinned upstream tree at build time; all existing handlers/data remain.
+# ---------------------------------------------------------------------------
+accounts_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
+accounts_text = accounts_screen.read_text(encoding="utf-8")
+accounts_header = """        BLSectionHeader(
+            title = "АККАУНТЫ",
+            subtitle = "Профили, авторизация и оформление персонажа"
+        )"""
+accounts_header_action = """        BLSectionHeader(
+            title = "АККАУНТЫ",
+            subtitle = "Профили, авторизация и оформление персонажа",
+            actionLabel = "ДОБАВИТЬ АККАУНТ",
+            onAction = { showAddAccountDialog = true }
+        )"""
+if accounts_header in accounts_text:
+    accounts_text = accounts_text.replace(accounts_header, accounts_header_action, 1)
+account_nav_start = "        // Baris atas: navigasi di kiri, tambah akun di kanan"
+account_nav_end = "        if (accounts.isEmpty())"
+if account_nav_start in accounts_text:
+    start = accounts_text.index(account_nav_start)
+    end = accounts_text.index(account_nav_end, start)
+    accounts_text = accounts_text[:start] + accounts_text[end:]
+elif "onAction = { showAddAccountDialog = true }" not in accounts_text:
+    raise SystemExit("BL-Client account navigation cleanup anchor missing")
+accounts_screen.write_text(accounts_text, encoding="utf-8")
+
+mods_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt"
+mods_text = mods_screen.read_text(encoding="utf-8")
+mods_nav_start = """            AmberNavPill(
+                active = "mods","""
+mods_nav_end = """            if (mainMode == "browse") {"""
+if mods_nav_start in mods_text:
+    start = mods_text.index(mods_nav_start)
+    end = mods_text.index(mods_nav_end, start)
+    mods_text = mods_text[:start] + mods_text[end:]
+elif 'active = "mods",' in mods_text:
+    raise SystemExit("BL-Client mods navigation cleanup could not safely identify its end")
+mods_screen.write_text(mods_text, encoding="utf-8")
+
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+settings_nav_start = """                AmberNavPill(
+                    active = "settings","""
+settings_nav_end = """                Spacer(modifier = Modifier.weight(1f))"""
+if settings_nav_start in settings_text:
+    start = settings_text.index(settings_nav_start)
+    end = settings_text.index(settings_nav_end, start)
+    settings_text = settings_text[:start] + settings_text[end:]
+elif 'active = "settings",' in settings_text:
+    raise SystemExit("BL-Client settings navigation cleanup could not safely identify its end")
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+print("BL-Client Android landscape navigation and section chrome applied.")

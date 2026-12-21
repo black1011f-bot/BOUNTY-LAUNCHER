@@ -117,7 +117,8 @@ async function saveSettings(next) {
   let overlayHotkeyRegistered = true;
   if (next?.overlayHotkey !== undefined) {
     overlayHotkeyRegistered = registerOverlayHotkey(updated.overlayHotkey);
-    if (!overlayHotkeyRegistered) updated.overlayHotkey = current.overlayHotkey || "F8";
+    if (overlayHotkeyRegistered) updated.overlayHotkey = registeredOverlayHotkey;
+    else updated.overlayHotkey = current.overlayHotkey || "F8";
   }
   await fs.writeFile(SETTINGS_PATH, JSON.stringify(updated, null, 2));
   return { ...updated, overlayHotkeyRegistered };
@@ -1217,14 +1218,25 @@ function normalizeOverlayHotkey(value) {
 
 function registerOverlayHotkey(value) {
   if (!app.isReady()) return false;
-  const accelerator = normalizeOverlayHotkey(value);
-  if (registeredOverlayHotkey === accelerator && globalShortcut.isRegistered(accelerator)) return true;
-  const registered = globalShortcut.register(accelerator, toggleGameOverlay);
-  if (!registered) return false;
-  if (registeredOverlayHotkey && registeredOverlayHotkey !== accelerator) {
+  const preferred = normalizeOverlayHotkey(value);
+  const candidates = [preferred, "F8", "F7", "F6", "F9", "F10", "F11", "F12", "Shift+F10"]
+    .filter((item, index, list) => list.indexOf(item) === index);
+  let selected = "";
+  for (const accelerator of candidates) {
+    if (registeredOverlayHotkey === accelerator && globalShortcut.isRegistered(accelerator)) {
+      selected = accelerator;
+      break;
+    }
+    if (globalShortcut.register(accelerator, toggleGameOverlay)) {
+      selected = accelerator;
+      break;
+    }
+  }
+  if (!selected) return false;
+  if (registeredOverlayHotkey && registeredOverlayHotkey !== selected) {
     globalShortcut.unregister(registeredOverlayHotkey);
   }
-  registeredOverlayHotkey = accelerator;
+  registeredOverlayHotkey = selected;
   return true;
 }
 
@@ -1264,7 +1276,7 @@ ipcMain.handle("overlay:bootstrap", async () => {
   const settings = await getSettings();
   return {
     nickname: settings.nickname || "Player",
-    hotkey: normalizeOverlayHotkey(settings.overlayHotkey),
+    hotkey: registeredOverlayHotkey || normalizeOverlayHotkey(settings.overlayHotkey),
     intro: settings.overlayIntroSeen !== true,
     icon: "bounty.ico",
     skin: await getSkinData(),
@@ -1399,7 +1411,10 @@ app.whenReady().then(async () => {
   app.setName(APP_NAME);
   createWindow();
   const settings = await getSettings();
-  registerOverlayHotkey(settings.overlayHotkey || "F8");
+  const overlayHotkeyReady = registerOverlayHotkey(settings.overlayHotkey || "F8");
+  if (overlayHotkeyReady && settings.overlayHotkey !== registeredOverlayHotkey) {
+    await saveSettings({ overlayHotkey: registeredOverlayHotkey });
+  }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

@@ -216,7 +216,7 @@ private fun LauncherScreen(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Text("BL-Launcher 1.2 • Android / Bedrock", color = Color(0xFF666666), fontSize = 10.sp)
+                Text("BL-Launcher 1.3 • Android / Bedrock", color = Color(0xFF666666), fontSize = 10.sp)
             }
         }
     }

@@ -112,16 +112,16 @@ function renderHome() {
   $("#home-ram-value").textContent = Math.round((settings.ramMb || 4096) / 1024) + " ГБ";
   $("#home-ram-bar").style.width = Math.min(100, ((settings.ramMb || 4096) / 16384) * 100) + "%";
   $("#home-downloads-value").textContent = String(state.tasks.filter((task) => task.status === "running" || task.status === "cancelling").length);
-  $("#hero-instance-name").textContent = instance ? instance.name : "Создай свою первую сборку";
+  $("#hero-instance-name").textContent = instance ? instance.name : "Minecraft Java Edition";
   $("#hero-instance-description").textContent = instance
     ? "Minecraft " + (instance.mcVersion || "—") + " · " + (instance.loader === "fabric" ? "Fabric" : "Vanilla") + " · отдельная игровая папка"
-    : "Выбери версию Minecraft, настрой загрузчик и запускай игру.";
-  $("#hero-version-tag").textContent = instance ? "MINECRAFT " + (instance.mcVersion || "—") : "ВЕРСИЯ НЕ ВЫБРАНА";
+    : "Скачай игру один раз — лаунчер сам подготовит файлы и Java.";
+  $("#hero-version-tag").textContent = instance ? "MINECRAFT " + (instance.mcVersion || "—") : "MINECRAFT JAVA";
   $("#hero-loader-tag").textContent = instance?.loader === "fabric" ? "FABRIC" : "VANILLA";
-  $("#play-btn-label").textContent = instance ? (isInstalled(instance) ? "ЗАПУСТИТЬ ИГРУ" : "УСТАНОВИТЬ ИГРУ") : "СОЗДАТЬ СБОРКУ";
+  $("#play-btn-label").textContent = instance ? (isInstalled(instance) ? "ИГРАТЬ" : "СКАЧАТЬ ИГРУ") : "СКАЧАТЬ MINECRAFT";
   $("#hero-bottom-status").textContent = instance
     ? (isInstalled(instance) ? "СБОРКА ГОТОВА К ЗАПУСКУ" : "СБОРКА ОЖИДАЕТ УСТАНОВКИ")
-    : "ЛАУНЧЕР ГОТОВ К НАСТРОЙКЕ";
+    : "ГОТОВ К УСТАНОВКЕ MINECRAFT";
   $("#home-profile-mode").textContent = "OFFLINE";
   renderHomeInstanceStrip();
   renderInstanceContext();
@@ -337,7 +337,7 @@ async function confirmCreateInstance() {
     closeCreateModal();
     await refreshBootstrap(false);
     navigate("home");
-    showToast("Сборка создана. Теперь установи игру.");
+    showToast("Профиль создан. Можно скачивать Minecraft.");
   } catch (error) {
     showToast(error.message || "Не удалось создать сборку.", "error");
   }

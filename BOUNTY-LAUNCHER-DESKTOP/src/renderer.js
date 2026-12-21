@@ -307,8 +307,8 @@ function renderDownloads() {
       : "";
     const total = Math.max(0, Number(task.totalBytes) || 0);
     const downloaded = Math.max(0, Number(task.downloadedBytes) || 0);
-    const percent = total > 0 ? Math.max(0, Math.min(100, downloaded / total * 100)) : Math.max(0, Math.min(100, Number(task.progress || 0)));
-    const detail = total > 0 ? formatBytes(downloaded) + " из " + formatBytes(total) : (task.detail || "");
+    const percent = task.status === "completed" ? 100 : total > 0 ? Math.max(0, Math.min(100, downloaded / total * 100)) : Math.max(0, Math.min(100, Number(task.progress || 0)));
+    const detail = task.status === "completed" ? "Загрузка завершена" : total > 0 ? formatBytes(downloaded) + " из " + formatBytes(total) : (task.detail || "");
     return '<article class="download-row" data-task-id="' + escapeHtml(task.id) + '"><div class="download-main">' +
       '<div class="download-title-row"><strong>' + escapeHtml(task.title) + '</strong><span class="download-status ' + escapeHtml(task.status) + '">' + status + '</span></div>' +
       '<span class="download-detail" data-download-detail>' + escapeHtml(detail) + '</span>' +
@@ -332,8 +332,8 @@ function setTask(task) {
       const current = state.tasks.find((item) => item.id === task.id) || task;
       const total = Math.max(0, Number(current.totalBytes) || 0);
       const downloaded = Math.max(0, Number(current.downloadedBytes) || 0);
-      const percent = total > 0 ? Math.max(0, Math.min(100, downloaded / total * 100)) : Math.max(0, Math.min(100, Number(current.progress || 0)));
-      const detail = total > 0 ? formatBytes(downloaded) + " из " + formatBytes(total) : (current.detail || "");
+      const percent = current.status === "completed" ? 100 : total > 0 ? Math.max(0, Math.min(100, downloaded / total * 100)) : Math.max(0, Math.min(100, Number(current.progress || 0)));
+      const detail = current.status === "completed" ? "Загрузка завершена" : total > 0 ? formatBytes(downloaded) + " из " + formatBytes(total) : (current.detail || "");
       row.querySelector("[data-download-detail]").textContent = detail;
       row.querySelector("[data-download-bar]").style.width = percent + "%";
       row.querySelector("[data-download-percent]").textContent = Math.round(percent) + "%";
@@ -840,6 +840,11 @@ async function refreshBootstrap(showMessage = true) {
     const data = await api.bootstrap();
     state.settings = data.settings || {};
     state.hardware = data.hardware || {};
+    const hardwareNote = $("#version-hardware-note");
+    if (hardwareNote) {
+      const ram = (Number(state.hardware.ramMb || data.memory?.totalMb || 0) / 1024).toFixed(1).replace(".", ",");
+      hardwareNote.textContent = (state.hardware.cpu || "CPU не определён") + " · " + ram + " ГБ ОЗУ · рекомендованный максимум " + (state.hardware.recommendedMaxVersion || "1.16.5");
+    }
     state.maxRamMb = Number(data.memory?.maxRamMb) || 4096;
     state.totalRamMb = Number(data.memory?.totalMb) || 8192;
     state.instances = data.instances || [];

@@ -35,7 +35,7 @@ jobs:
         run: python3 scripts/apply_bl_branding.py
       - name: Validate BL Client cleanup and game lifecycle
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           APP="third_party/Xelo-Client/app/src/main"
           grep -Fq 'games/bl_client/crash_logs' "$APP/java/com/origin/launcher/Launcher/Application.kt"
           grep -Fq '"xelo_client"' "$APP/java/com/origin/launcher/Launcher/Application.kt"
@@ -48,7 +48,7 @@ jobs:
           ! grep -Fq 'Xelo Client' "$APP/res/layout/fragment_about.xml"
           grep -Fq 'BL Client v' "$APP/java/com/origin/launcher/fragments/AboutFragment.java"
           grep -Fq '@drawable/bl_overlay_user' "$APP/res/layout/dialog_mod_menu.xml"
-          grep -Fq 'BL Client' "$APP/src/main/java/com/origin/launcher/utils/XeloDocumentsProvider.kt"
+          grep -Fq 'BL Client' "$APP/java/com/origin/launcher/utils/XeloDocumentsProvider.kt"
           grep -Fq 'games/bl_client/minecraft/' "$APP/java/com/origin/launcher/versions/VersionManager.java"
           ! grep -Fq 'Process.killProcess' "$APP/java/com/origin/launcher/Launcher/MinecraftActivity.kt"
           echo "BL Client identity, crash-log path and normal game-exit flow verified."

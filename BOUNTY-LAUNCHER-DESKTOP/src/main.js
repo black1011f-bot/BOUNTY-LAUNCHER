@@ -34,6 +34,35 @@ import { ModrinthV2Client } from "@xmcl/modrinth";
 import { unzipSync } from "fflate";
 import { resolveJavaRuntimeTarget } from "./java-runtime-target.js";
 
+const VERSION_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+const VERSION_MANIFEST_PATH = path.join(app.getPath("userData"), "minecraft-version-manifest.json");
+let cachedVersionsAt = 0;
+async function loadMinecraftVersionManifest({ force = false, signal } = {}) {
+  const now = Date.now();
+  if (!force && cachedVersions && now - cachedVersionsAt < 21600000) return cachedVersions;
+  const diskCache = force ? null : await readJson(VERSION_MANIFEST_PATH, null);
+  if (diskCache?.manifest?.versions?.length && now - Number(diskCache.cachedAt || 0) < 21600000) {
+    cachedVersions = diskCache.manifest; cachedVersionsAt = Number(diskCache.cachedAt) || now; return cachedVersions;
+  }
+  try {
+    signal?.throwIfAborted();
+    const response = await undiciFetch(VERSION_MANIFEST_URL, { dispatcher: downloadAgent, signal, headers: { "user-agent": "BOUNTY-LAUNCHER/3.1.0" } });
+    if (!response.ok) throw new Error("Каталог Minecraft недоступен: HTTP " + response.status);
+    const manifest = await response.json();
+    if (!Array.isArray(manifest?.versions) || !manifest.versions.length || !manifest.latest?.release) throw new Error("Официальный манифест Minecraft имеет неверный формат.");
+    cachedVersions = manifest; cachedVersionsAt = now;
+    await fs.mkdir(path.dirname(VERSION_MANIFEST_PATH), { recursive: true });
+    const temp = VERSION_MANIFEST_PATH + ".tmp";
+    await fs.writeFile(temp, JSON.stringify({ cachedAt: now, manifest }), "utf8");
+    await fs.rename(temp, VERSION_MANIFEST_PATH);
+    return manifest;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (diskCache?.manifest?.versions?.length) { cachedVersions = diskCache.manifest; cachedVersionsAt = Number(diskCache.cachedAt) || now; return cachedVersions; }
+    throw error;
+  }
+}
+
 const APP_NAME = "BOUNTY LAUNCHER";
 app.setName(APP_NAME);
 app.on("before-quit", () => {
@@ -256,8 +285,7 @@ function runInstallTaskWithProgress(rootTask, taskId, title, signal) {
 
 async function installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader) {
   signal.throwIfAborted();
-  const manifest = cachedVersions || await getVersionList({ signal });
-  cachedVersions = manifest;
+  const manifest = await loadMinecraftVersionManifest({ signal });
   const entry = manifest.versions.find((item) => item.id === minecraftVersion);
   if (!entry) throw new Error("Версия Minecraft не найдена в официальном каталоге.");
 
@@ -622,9 +650,22 @@ async function installRuntimeManifest(manifest, destination, signal, taskId, maj
 }
 
 async function ensureJava(resolved, signal, taskId) {
-  const major = Number(resolved.javaVersion?.majorVersion || 0);
-  if (!major) throw new Error("В метаданных Minecraft не указана требуемая версия Java. Обнови каталог версий.");
   const versionId = String(resolved.id || resolved.version || "Minecraft");
+  const parsedMajor = Number(resolved.javaVersion?.majorVersion || 0);
+  const legacyJavaMajor = (() => {
+    const legacy = versionId.match(/^1\.(\d+)(?:\.(\d+))?/);
+    if (legacy) {
+      const minor = Number(legacy[1]);
+      if (minor <= 16) return 8;
+      if (minor === 17) return 16;
+      if (minor === 18 || minor === 19) return 17;
+      if (minor === 20) return Number(legacy[2] || 0) >= 5 ? 21 : 17;
+      return minor >= 21 ? 21 : 17;
+    }
+    const modern = versionId.match(/^(\d+)\./);
+    return modern && Number(modern[1]) >= 25 ? 25 : 17;
+  })();
+  const major = parsedMajor || legacyJavaMajor;
   const settings = await getSettings();
   const destination = path.join(RUNTIMES_ROOT, "java-" + major);
   const managedRoot = path.resolve(RUNTIMES_ROOT).toLowerCase() + path.sep.toLowerCase();
@@ -1190,7 +1231,7 @@ async function getBootstrap() {
   let versions = [];
   let latest = "";
   try {
-    cachedVersions = await getVersionList();
+    cachedVersions = await loadMinecraftVersionManifest();
     versions = cachedVersions.versions.map((item) => ({
       id: item.id,
       type: item.type,
@@ -1285,7 +1326,7 @@ function createWindow() {
 
 ipcMain.handle("app:bootstrap", () => getBootstrap());
 ipcMain.handle("app:versions", async () => {
-  cachedVersions = await getVersionList();
+  cachedVersions = await loadMinecraftVersionManifest({ force: true });
   return {
     latest: cachedVersions.latest?.release || "",
     versions: cachedVersions.versions.map((item) => ({
@@ -1311,11 +1352,15 @@ ipcMain.handle("instances:create", async (_event, options) => {
   let id = base;
   let index = 2;
   while (instances.some((item) => item.id === id)) id = base + "-" + index++;
+  const selectedVersion = String(options?.mcVersion || "").trim();
+  if (!selectedVersion) throw new Error("Сначала выбери конкретную версию Minecraft в каталоге.");
+  const versionManifest = await loadMinecraftVersionManifest();
+  if (!versionManifest.versions.some((item) => item.id === selectedVersion)) throw new Error("Выбранная версия отсутствует в официальном каталоге Minecraft.");
   const instance = {
     id,
     name,
     path: path.join(settings.instancesRoot, id),
-    mcVersion: options?.mcVersion || cachedVersions?.latest?.release || "26.4.1",
+    mcVersion: selectedVersion,
     loader: options?.loader === "fabric" ? "fabric" : "vanilla",
     loaderVersion: options?.loaderVersion || "latest",
     installedVersion: "",

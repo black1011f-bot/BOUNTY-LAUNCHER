@@ -184,13 +184,12 @@ def patch_strings(client: Path) -> None:
     download_ru = client / "app/src/main/res/values-ru/strings_game_download.xml"
     download_ru.parent.mkdir(parents=True, exist_ok=True)
     if not download_ru.exists():
-        download_ru.write_text(
-            '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n'
-            '    <string name="game_download_source_versions">Облачные версии</string>\\n'
-            '    <string name="game_download_version_source">Облачный каталог версий Minecraft Bedrock ARM64 от 1.21.80.</string>\\n'
-            '</resources>\\n',
-            encoding="utf-8"
-        )
+        download_ru.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_download_source_versions">Облачные версии</string>
+    <string name="game_download_version_source">Облачный каталог версий Minecraft Bedrock ARM64 от 1.21.80.</string>
+</resources>
+""", encoding="utf-8")
     else:
         replace_string(download_ru, "game_download_source_versions", "Облачные версии")
         replace_string(download_ru, "game_download_version_source",
@@ -264,7 +263,7 @@ def patch_java(client: Path) -> None:
     main = client / "app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java"
     text = main.read_text(encoding="utf-8")
     text = require_replace(text, "import java.util.ArrayList;",
-                            "import java.io.File;\\nimport java.io.FileOutputStream;\\nimport java.io.IOException;\\nimport java.io.InputStream;\\nimport java.util.ArrayList;",
+                            "import java.io.File;\nimport java.io.FileOutputStream;\nimport java.io.IOException;\nimport java.io.InputStream;\nimport java.util.ArrayList;",
                             "MainActivity imports")
     marker = "        binding.manageModsButton.setOnClickListener(v -> openModsFullscreen());"
     text = require_replace(text, marker, marker + """
@@ -380,7 +379,7 @@ def patch_splash(client: Path) -> None:
     splash = client / "app/src/main/java/org/levimc/launcher/ui/activities/SplashActivity.java"
     text = splash.read_text(encoding="utf-8")
     text = require_replace(text, "import android.graphics.Color;",
-                           "import android.graphics.Color;\\nimport android.media.MediaPlayer;\\nimport android.os.SystemClock;",
+                           "import android.graphics.Color;\nimport android.media.MediaPlayer;\nimport android.os.SystemClock;",
                            "splash audio imports")
     text = require_replace(text, "    private ActivitySplashBinding binding;",
                            "    private ActivitySplashBinding binding;\\n    private MediaPlayer introPlayer;\\n    private long splashStartedAt;",
@@ -396,7 +395,7 @@ def patch_splash(client: Path) -> None:
             }
         } catch (Exception ignored) { }""",
                            "splash audio start")
-    text = require_replace(text, "        removeFirstFrameListener();\\n        binding.getRoot().removeCallbacks(openLauncher);\\n        super.onDestroy();",
+    text = require_replace(text, "        removeFirstFrameListener();\n        binding.getRoot().removeCallbacks(openLauncher);\n        super.onDestroy();",
                            """        removeFirstFrameListener();
         binding.getRoot().removeCallbacks(openLauncher);
         if (introPlayer != null) {

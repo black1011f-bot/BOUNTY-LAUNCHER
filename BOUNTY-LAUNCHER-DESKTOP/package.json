@@ -1,6 +1,6 @@
 {
   "name": "bounty-launcher-desktop",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "BOUNTY LAUNCHER — original desktop Minecraft launcher",
   "type": "module",
@@ -9,6 +9,7 @@
     "node": ">=22.16.0"
   },
   "scripts": {
+    "check:installer-api": "node scripts/check-installer-api.cjs",
     "build:assets": "node scripts/copy-assets.cjs",
     "build:ui": "vite build",
     "build:main": "esbuild src/main.js --bundle --platform=node --format=cjs --target=node22 --external:electron --outfile=dist/main.cjs && node scripts/copy-main-assets.cjs",

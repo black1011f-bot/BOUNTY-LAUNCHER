@@ -4,6 +4,10 @@ const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld("bounty", {
   bootstrap: invoke("app:bootstrap"),
+  overlayBootstrap: invoke("overlay:bootstrap"),
+  hideOverlay: invoke("overlay:hide"),
+  completeOverlayIntro: invoke("overlay:setup-complete"),
+  setOverlayHotkey: invoke("overlay:set-hotkey"),
   versions: invoke("app:versions"),
   saveSettings: invoke("settings:save"),
   openInstancesFolder: invoke("settings:open-folder"),

@@ -114,9 +114,13 @@ async function saveSettings(next) {
     ramMb: Math.min(maxRam, Math.max(1024, Number(next.ramMb ?? current.ramMb) || Math.min(4096, maxRam))),
   };
   await fs.mkdir(updated.instancesRoot, { recursive: true });
+  let overlayHotkeyRegistered = true;
+  if (next?.overlayHotkey !== undefined) {
+    overlayHotkeyRegistered = registerOverlayHotkey(updated.overlayHotkey);
+    if (!overlayHotkeyRegistered) updated.overlayHotkey = current.overlayHotkey || "F8";
+  }
   await fs.writeFile(SETTINGS_PATH, JSON.stringify(updated, null, 2));
-  if (next?.overlayHotkey !== undefined) registerOverlayHotkey(updated.overlayHotkey);
-  return updated;
+  return { ...updated, overlayHotkeyRegistered };
 }
 
 async function readInstances() {
@@ -991,7 +995,7 @@ async function launchInstance(instanceId, signal, taskId) {
     if (minecraftChild !== child || child.exitCode !== null) return;
     const latestSettings = await getSettings();
     if (latestSettings.overlayIntroSeen !== true) showGameOverlay();
-  }, 2200);
+  }, 4200);
   return { instanceId, pid: child.pid || null };
 }
 
@@ -1184,14 +1188,13 @@ function registerOverlayHotkey(value) {
   if (!app.isReady()) return false;
   const accelerator = normalizeOverlayHotkey(value);
   if (registeredOverlayHotkey === accelerator && globalShortcut.isRegistered(accelerator)) return true;
-  if (registeredOverlayHotkey) globalShortcut.unregister(registeredOverlayHotkey);
   const registered = globalShortcut.register(accelerator, toggleGameOverlay);
-  if (registered) {
-    registeredOverlayHotkey = accelerator;
-    return true;
+  if (!registered) return false;
+  if (registeredOverlayHotkey && registeredOverlayHotkey !== accelerator) {
+    globalShortcut.unregister(registeredOverlayHotkey);
   }
-  registeredOverlayHotkey = "";
-  return false;
+  registeredOverlayHotkey = accelerator;
+  return true;
 }
 
 function createWindow() {

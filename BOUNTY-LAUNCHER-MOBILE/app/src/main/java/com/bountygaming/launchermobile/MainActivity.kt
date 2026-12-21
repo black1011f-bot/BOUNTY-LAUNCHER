@@ -38,12 +38,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         refresh()
         setContent {
-            LauncherScreen(
-                version, installed, overlayAllowed, notificationAllowed,
-                ::launchGame, ::openStore, ::pickAddon,
-                ::requestOverlayPermission, ::startOverlay, ::stopOverlay,
-                ::openNotificationSettings
-            )
+            var showIntro by remember { mutableStateOf(true) }
+            Box(Modifier.fillMaxSize()) {
+                LauncherScreen(
+                    version, installed, overlayAllowed, notificationAllowed,
+                    ::launchGame, ::openStore, ::pickAddon,
+                    ::requestOverlayPermission, ::startOverlay, ::stopOverlay,
+                    ::openNotificationSettings
+                )
+                if (showIntro) WinterIntro(onFinished = { showIntro = false })
+            }
         }
     }
 
@@ -138,11 +142,13 @@ private fun LauncherScreen(
     val muted = Color(0xFF999999)
     var page by remember { mutableStateOf(0) }
     MaterialTheme(colorScheme = darkColorScheme(background = bg, surface = panel, primary = white, onPrimary = bg, onBackground = white, onSurface = white)) {
-        Row(Modifier.fillMaxSize().background(bg).padding(18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        Box(Modifier.fillMaxSize().background(bg)) {
+            WinterSnow(Modifier.fillMaxSize(), density = 0.65f)
+            Row(Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Column(Modifier.width(220.dp).fillMaxHeight().background(panel, RoundedCornerShape(20.dp)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("BL", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("BL-Launcher", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                AnimatedBrandTitle()
                 Text("ANDROID • BEDROCK", color = muted, fontSize = 10.sp)
                 HorizontalDivider(color = Color(0xFF383838))
                 NavigationRailItem(selected = page == 0, onClick = { page = 0 }, icon = { Text("▶") }, label = { Text("Играть") })
@@ -213,5 +219,6 @@ private fun LauncherScreen(
                 Text("BL-Launcher 1.2 • Android / Bedrock", color = Color(0xFF666666), fontSize = 10.sp)
             }
         }
+    }
     }
 }

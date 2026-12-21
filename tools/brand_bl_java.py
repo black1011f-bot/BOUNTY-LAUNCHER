@@ -219,6 +219,17 @@ replace(
 )
 
 
+
+# The Android product is Minecraft Java Edition only. Hide the unrelated experimental engine
+# from the version/instance picker while leaving the underlying source available for legal history.
+create_instance = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CreateInstanceScreen.kt"
+replace(
+    create_instance,
+    '    CiLoader(StarlingEngine.LOADER_ID, StarlingEngine.DISPLAY_NAME, Icons.Outlined.ViewInAr),\\n',
+    '',
+    "Minecraft Java-only loader picker"
+)
+
 # Remove upstream product naming from player-facing screens while keeping the legal source list
 # in About intact. The first About project card continues to identify AmberLauncher as an upstream.
 settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"

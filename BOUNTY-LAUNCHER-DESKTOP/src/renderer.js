@@ -17,6 +17,7 @@ const state = {
   projects: [],
   skin: "",
   currentPage: "home",
+  pendingProject: null,
 };
 
 let skinViewers = [];
@@ -219,6 +220,14 @@ function renderCatalog(results = state.projects) {
       '<button class="project-install-button" data-install-project="' + escapeHtml(project.id) + '" data-project-type="' + escapeHtml(project.projectType || state.projectType) + '">' +
       (state.projectType === "modpack" ? "СКАЧАТЬ СБОРКУ" : "УСТАНОВИТЬ") + ' <span>→</span></button></article>';
   }).join("");
+  container.querySelectorAll("img.project-icon").forEach((img) => {
+    img.addEventListener("error", () => {
+      const fallback = document.createElement("div");
+      fallback.className = "project-icon project-icon-empty";
+      fallback.textContent = img.closest(".project-card")?.querySelector(".project-title-copy strong")?.textContent?.slice(0, 1) || "M";
+      img.replaceWith(fallback);
+    }, { once: true });
+  });
 }
 
 function renderDownloads() {
@@ -255,8 +264,14 @@ function setTask(task) {
   if (task.status === "completed" && task.result?.instanceId) {
     state.selectedInstanceId = task.result.instanceId;
     api.selectInstance(task.result.instanceId).catch(() => undefined);
-    refreshBootstrap(false);
-    showToast("Сборка добавлена в список профилей.");
+    refreshBootstrap(false).then(() => {
+      const pending = state.pendingProject;
+      if (pending && pending.instanceId === task.result.instanceId) {
+        state.pendingProject = null;
+        installProject(pending.projectId, pending.projectType);
+      }
+    });
+    showToast("Minecraft установлен и добавлен в библиотеку.");
   } else if (task.status === "completed" && task.result?.filename) {
     showToast("Файл " + task.result.filename + " загружен.");
   } else if (task.status === "failed") {
@@ -378,15 +393,30 @@ async function searchCatalog() {
 }
 
 async function installProject(projectId, projectType) {
-  const instance = selectedInstance();
-  if (!instance && projectType !== "modpack") {
-    showToast("Сначала создай или выбери сборку.", "error");
-    navigate("instances");
-    return;
-  }
-  if (instance && !isInstalled(instance) && projectType !== "modpack") {
-    showToast("Сначала установи Minecraft в выбранную сборку.", "error");
-    return;
+  let instance = selectedInstance();
+  if (projectType !== "modpack") {
+    try {
+      if (!instance) {
+        if (!state.latest) throw new Error("Список версий недоступен. Проверь подключение к интернету.");
+        instance = await api.createInstance({
+          name: "Minecraft",
+          mcVersion: state.latest,
+          loader: "vanilla",
+          loaderVersion: "latest",
+        });
+        await refreshBootstrap(false);
+        await selectInstance(instance.id);
+      }
+      if (!isInstalled(instance)) {
+        state.pendingProject = { projectId, projectType, instanceId: instance.id };
+        await startInstall(instance);
+        showToast("Сначала устанавливаем Minecraft. Дополнение загрузится автоматически.");
+        return;
+      }
+    } catch (error) {
+      showToast(error.message || "Не удалось подготовить Minecraft.", "error");
+      return;
+    }
   }
   try {
     const result = await api.installProject({
@@ -395,7 +425,7 @@ async function installProject(projectId, projectType) {
       instanceId: instance?.id || "",
     });
     navigate("downloads");
-    showToast(projectType === "modpack" ? "Загрузка архива сборки начата." : "Загрузка дополнения начата.");
+    showToast(projectType === "modpack" ? "Установка сборки началась." : "Загрузка дополнения началась.");
     return result;
   } catch (error) {
     showToast(error.message || "Не удалось начать загрузку.", "error");

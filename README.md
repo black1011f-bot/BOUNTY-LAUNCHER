@@ -1,6 +1,22 @@
-# BL-Client 0.0.0
+# BL-Client 0.0.1
 
 BL-Client is the Android launcher edition of Bounty Gaming for **Minecraft: Java Edition**. The Windows launcher remains a separate desktop target.
+
+## What's new in 0.0.1
+
+- Android package version is now `0.0.1` (version code 2), so it can update a prior 0.0.0 install when the package signature matches.
+- Added a one-time in-game hint for opening and closing the left-edge controls drawer.
+- Improved first-run walkthrough text in Russian, including clearer controller-editing instructions.
+- Added a direct standalone APK release asset so users do not have to extract an APK from the Actions ZIP artifact.
+- Fixed the Android SDK setup in the CI workflow.
+
+## Download
+
+The direct ARM64 APK is published as the GitHub Release asset:
+
+https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/tag/v0.0.1
+
+Choose the `.apk` file, not the Actions ZIP archive. The Actions ZIP is retained for build diagnostics and contains the same APK.
 
 ## Android source base
 
@@ -16,19 +32,19 @@ The submodule is pinned to a specific upstream commit so builds do not silently 
 
 ## BL-Client requirements
 
-- Product name: **BL-Client**. Initial app version: **0.0.0**.
+- Product name: **BL-Client**. Current app version: **0.0.1**.
 - Android, Minecraft Java Edition only. Bedrock/mobile companion code is removed from this branch.
 - Landscape-first interface, black/white visual system, rounded surfaces and readable modern typography.
-- First-run onboarding covering accounts, installing versions, controls and performance settings. It must be dismissible and available again from Help.
+- The existing first-run launcher walkthrough explains the account, version, play, management, download and controls areas.
 - Minecraft version catalog and installation progress, including cancellation. Java runtimes and mod loaders are offered only where compatible with the selected game version.
-- In-game controls drawer opened with a swipe from the left edge and closed by swiping it back or using its close handle. When closed, it must not obstruct gameplay.
-- A short one-time tip on the first world entry explains the left-edge drawer and control editing. It can be reopened from Help.
-- Control editor should explain each action and allow users to move, resize, stretch, adjust opacity, add/remove buttons and save layouts/presets.
-- Performance settings for RAM, FPS, resolution and renderer. Defaults must be conservative on 6 GB devices; compatibility and performance depend on the phone and Minecraft version.
+- In-game controls drawer opened with a swipe from the left edge and closed by swiping it back. When closed, it does not obstruct gameplay.
+- A one-time hint on the first game launch explains the left-edge drawer. Controller-editing instructions are included in the first-run walkthrough.
+- The control editor retains the upstream layout system; users can configure on-screen buttons and save control layouts.
+- Performance settings for RAM, FPS, resolution and renderer. Compatibility and performance depend on the phone and Minecraft version.
 
 ## Build locally
 
-Requirements: Git with submodule support, Python 3, JDK 17, Android SDK 36, Android NDK 27.0.12077973 and CMake 3.22.1.
+Requirements: Git with submodule support, Python 3, JDK 17, Android SDK 35, Android NDK 27.0.12077973 and CMake 3.22.1.
 
 ```bash
 git clone --recurse-submodules https://github.com/black1011f-bot/BOUNTY-LAUNCHER.git
@@ -40,21 +56,23 @@ cd third_party/FoldCraftLauncher
 ./gradlew assemblefordebug -Darch=arm64 --no-daemon
 ```
 
-The CI workflow builds an ARM64 debug APK for testing. A release APK is not published until signing, runtime compatibility and the BL-Client UI are verified.
+The CI workflow builds an ARM64 debug APK, retains a ZIP artifact for diagnostics, and publishes the standalone APK as a GitHub Release asset.
 
 ## Current implementation status
 
 - [x] Separate Android Java Edition branch.
 - [x] FCL source pinned as a Git submodule.
 - [x] Bedrock companion app and its Android build workflow removed from this branch.
-- [x] Build-time branding patch sets BL-Client, version 0.0.0 and the black/white base palette.
-- [x] Left-edge drawer is unlocked in the gameplay overlay.
-- [ ] Custom BL-Client onboarding and first-world tip.
-- [ ] Finish the control editor changes and layout presets.
-- [ ] Verify ARM64 build and test on real Android devices.
-- [ ] Produce a signed release APK.
+- [x] BL-Client branding and version 0.0.1.
+- [x] Black/white base palette.
+- [x] Left-edge in-game drawer enabled.
+- [x] One-time in-game hint for opening the drawer.
+- [x] First-run Russian walkthrough copy.
+- [x] CI creates a direct APK release asset.
+- [ ] Verify installation and gameplay on a physical Android device.
+- [ ] Finish additional BL-specific UI customization and control presets.
 
-This list describes work in this branch; it does not claim that an APK has already been built or tested.
+This list distinguishes automated build success from real-device testing. No claim is made that every game version or mod works on every Android device.
 
 ## Legal
 

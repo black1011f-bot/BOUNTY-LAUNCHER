@@ -507,3 +507,9 @@ button:disabled{opacity:.42;cursor:not-allowed}
   .main-content{margin-left:62px;padding:0 13px 15px}
   .topline-right .top-settings-button{display:none}
 }
+
+
+.version-toolbar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.loader-choice{border-color:#3a424c}
+.loader-choice button{min-width:76px}
+.version-row .version-install-button{min-width:108px}

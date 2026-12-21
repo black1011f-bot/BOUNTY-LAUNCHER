@@ -14,6 +14,7 @@ const state = {
   tasks: [],
   projectType: "mod",
   versionFilter: "all",
+  versionSort: "newest",
   hardware: {},
   versionLoader: "vanilla",
   projects: [],
@@ -461,38 +462,34 @@ function renderInstances() {
   }
 }
 
+function versionTypeLabel(type) {
+  return ({ release: "Релиз", snapshot: "Снапшот", old_beta: "Beta", old_alpha: "Alpha" })[type] || "Другая версия";
+}
 function renderVersions() {
   const query = ($("#version-search")?.value || "").trim().toLowerCase();
   const maxRecommended = state.hardware?.recommendedMaxVersion || "1.16.5";
   const visible = state.versions.filter((version) => {
     const matchesQuery = version.id.toLowerCase().includes(query);
-    const compatible = version.type === "release" &&
-      (maxRecommended === "latest" || compareMinecraftVersions(version.id, maxRecommended) <= 0);
-    const matchesFilter = state.versionFilter === "all"
-      ? true
-      : state.versionFilter === "recommended"
-        ? compatible
-        : version.type === state.versionFilter;
+    const compatible = version.type === "release" && (maxRecommended === "latest" || compareMinecraftVersions(version.id, maxRecommended) <= 0);
+    const matchesFilter = state.versionFilter === "all" ? true : state.versionFilter === "recommended" ? compatible : version.type === state.versionFilter;
     return matchesQuery && matchesFilter;
+  }).sort((left, right) => {
+    if (state.versionSort === "oldest") return String(left.releaseTime || "").localeCompare(String(right.releaseTime || ""));
+    if (state.versionSort === "name-asc") return left.id.localeCompare(right.id, "en", { numeric: true });
+    return String(right.releaseTime || "").localeCompare(String(left.releaseTime || ""));
   });
   const container = $("#version-list");
-  if (!visible.length) {
-    container.innerHTML = '<div class="empty-inline">Нет версий, подходящих под этот поиск.</div>';
-    return;
-  }
+  if (!visible.length) { container.innerHTML = '<div class="empty-inline">Нет версий, подходящих под этот поиск.</div>'; return; }
   container.innerHTML = visible.map((version) => {
     const isLatest = version.id === state.latest;
     const date = version.releaseTime ? new Date(version.releaseTime).toLocaleDateString("ru-RU") : "—";
-    const recommended = version.type === "release" &&
-      (maxRecommended === "latest" || compareMinecraftVersions(version.id, maxRecommended) <= 0);
+    const recommended = version.type === "release" && (maxRecommended === "latest" || compareMinecraftVersions(version.id, maxRecommended) <= 0);
+    const alreadyInstalled = state.instances.some((item) => item.mcVersion === version.id && ((item.loader || "vanilla") === state.versionLoader || (version.id === "26.4.1" && item.overlayManaged)) && isInstalled(item));
     return '<div class="version-row"><div class="version-type-dot ' + (version.type === "release" ? "release" : "snapshot") + '"></div>' +
-      '<div class="version-name"><strong>' + escapeHtml(version.id) + '</strong><span>' +
-      (version.type === "release" ? "Официальный релиз" : version.type === "snapshot" ? "Тестовая версия" : "Архивная версия") + '</span></div>' +
+      '<div class="version-name"><strong>' + escapeHtml(version.id) + '</strong><span>' + escapeHtml(versionTypeLabel(version.type)) + '</span></div>' +
       '<div class="version-date">' + escapeHtml(date) + '</div>' +
-      (isLatest ? '<span class="latest-pill">Актуальная</span>' : recommended ? '<span class="latest-pill">Для вашего ПК</span>' : "") +
-      '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">' +
-      (state.instances.some((item) => item.mcVersion === version.id && ((item.loader || "vanilla") === state.versionLoader || (version.id === "26.4.1" && item.overlayManaged)) && isInstalled(item)) ? "Выбрать" : "Установить") +
-      '</button></div>';
+      (isLatest ? '<span class="latest-pill">Актуальная</span>' : recommended ? '<span class="latest-pill">Рекомендуется</span>' : "") +
+      '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">' + (alreadyInstalled ? "Выбрать" : "Установить") + '</button></div>';
   }).join("");
 }
 
@@ -681,7 +678,7 @@ async function startInstall(instance, version = instance?.mcVersion || state.lat
 
 async function playOrInstall() {
   const instance = selectedInstance();
-  if (!instance) return startInstall(null, state.latest, "vanilla");
+  if (!instance) { navigate("versions"); showToast("Сначала выбери версию Minecraft и создай профиль."); return; }
   if (!isInstalled(instance)) return startInstall(instance);
   try {
     const result = await api.launchInstance(instance.id);
@@ -694,8 +691,9 @@ async function playOrInstall() {
 }
 
 function fillVersionSelect(select, selectedValue = state.latest) {
-  const available = state.versions.filter((version) => version.type === "release");
-  const chosen = available.some((version) => version.id === selectedValue) ? selectedValue : (available[0]?.id || "");
+  const available = state.versions;
+  const remembered = state.settings.lastSelectedVersion || selectedValue;
+  const chosen = available.some((version) => version.id === remembered) ? remembered : (available.find((version) => version.type === "release")?.id || "");
   select.innerHTML = available
     .map((version) => '<option value="' + escapeHtml(version.id) + '" ' + (version.id === chosen ? "selected" : "") + '>' + escapeHtml(version.id) + '</option>')
     .join("");
@@ -723,6 +721,7 @@ async function confirmCreateInstance() {
     return;
   }
   try {
+    if (!mcVersion) throw new Error("Выбери версию Minecraft.");
     const instance = await api.createInstance({ name, mcVersion, loader, loaderVersion: "latest" });
     state.instances.push(instance);
     state.selectedInstanceId = instance.id;
@@ -1222,6 +1221,8 @@ function attachEvents() {
     const versionButton = event.target.closest("[data-install-version]");
     if (versionButton) {
       const instance = selectedInstance();
+      state.settings.lastSelectedVersion = versionButton.dataset.installVersion;
+      api.saveSettings({ lastSelectedVersion: state.settings.lastSelectedVersion }).catch(() => undefined);
       startInstall(instance, versionButton.dataset.installVersion, state.versionLoader || "vanilla");
     }
 
@@ -1262,6 +1263,7 @@ function attachEvents() {
   $("#create-instance-confirm").addEventListener("click", confirmCreateInstance);
   $("#instance-search").addEventListener("input", renderInstances);
   $("#version-search").addEventListener("input", renderVersions);
+  $("#version-sort")?.addEventListener("change", (event) => { state.versionSort = event.target.value || "newest"; renderVersions(); });
   $("#version-filter").addEventListener("click", (event) => {
     const button = event.target.closest("[data-filter]");
     if (!button) return;

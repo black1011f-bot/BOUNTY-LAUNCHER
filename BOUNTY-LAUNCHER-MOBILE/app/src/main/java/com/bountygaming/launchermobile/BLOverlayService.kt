@@ -43,6 +43,7 @@ class BLOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            disableOverlayPreference()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -93,6 +94,13 @@ class BLOverlayService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+    }
+
+    private fun disableOverlayPreference() {
+        getSharedPreferences("bl_launcher", MODE_PRIVATE).edit()
+            .putBoolean("overlay_enabled", false)
+            .putBoolean("overlay_permission_pending", false)
+            .apply()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -164,7 +172,7 @@ class BLOverlayService : Service() {
             setTextColor(Color.rgb(255, 125, 125))
             setPadding(dp(6), 0, dp(4), 0)
             contentDescription = "Выключить BL-Overlay"
-            setOnClickListener { stopSelf() }
+            setOnClickListener { disableOverlayPreference(); stopSelf() }
         }
         top.addView(powerOff, LinearLayout.LayoutParams(dp(38), dp(36)))
         panel.addView(top)

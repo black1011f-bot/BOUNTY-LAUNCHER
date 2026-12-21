@@ -1,56 +1,43 @@
 # BOUNTY LAUNCHER
 
-An independent Minecraft launcher by Bounty Gaming. The Windows edition is the main desktop launcher and uses an original monochrome interface.
+**BOUNTY LAUNCHER** is an independently branded Windows build based on the open-source Prism Launcher project. It is not an official Prism Launcher or Minecraft release.
 
-## Windows — direct download
+## What is changed
 
-- **[Download BOUNTY-LAUNCHER-Windows.exe](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/bounty-launcher-windows-v1.0/BOUNTY-LAUNCHER-Windows.exe)**
+- BOUNTY name, application ID, executable name and monochrome voxel logo.
+- Dark black/white Qt theme with readable text, rounded controls, and clear hover/selected states.
+- Larger 16:9 main window.
+- Larger skin-management preview area. Prism's existing OpenGL renderer displays the actual Minecraft skin on a 3D model (Classic/Steve and Slim/Alex), rather than a flat set of colour blocks.
+- The task progress dialog uses the label **Cancel**. Its existing task-abort action is retained, so cancellable downloads and installs can be stopped.
+- Prism's Minecraft instance manager, version installation, mod-loader/modpack support, Microsoft account flow and other upstream functionality are retained.
 
-The Windows build is a self-contained, single-file Windows x64 executable. The .NET 8 runtime is included.
+## Windows build
 
-### Windows features
+The `prism-rework` branch contains a GitHub Actions workflow. It checks out the pinned Prism Launcher source, applies the BOUNTY patch, creates the icon and builds/packages the Windows x64 application.
 
-- Minecraft Java Edition version catalog, including official releases and older versions.
-- Offline profile with a custom nickname (3–16 Latin letters, digits or underscores).
-- Microsoft sign-in through the CmlLib authentication flow for accounts that own Minecraft: Java Edition.
-- Automatic installation/repair of missing Minecraft files and required Java runtime.
-- RAM allocation selector.
-- PNG skin import and a 3D character preview; after Microsoft sign-in, the launcher attempts to load the account's official skin.
-- Saves the selected nickname, version and memory setting locally.
-- 16:9 desktop layout with a black-and-white BOUNTY identity.
+The Windows package is built using the upstream Prism CMake/Qt/vcpkg toolchain. It is not a .NET launcher and is not a one-file self-contained EXE: the setup installer installs the application and its required Qt/native runtime files. A portable ZIP is also produced.
 
-### Account limitations
+## Microsoft and CurseForge configuration
 
-An offline profile is not a Microsoft account and does not grant a Minecraft licence. It works for single-player and servers configured to allow offline-mode accounts. Servers that require authenticated Microsoft sessions, Realms and other premium services require a Microsoft account that owns Minecraft: Java Edition.
+This is a derivative build, so it must not reuse Prism Launcher's platform API credentials.
 
-A PNG skin selected for an offline profile is used for the launcher's preview. To display a custom skin inside an offline game, the game/server must separately support a skin mod or skin service. Microsoft account skins are retrieved from the official Minecraft profile when available.
+- To enable Microsoft authentication in the BOUNTY build, configure the GitHub Actions repository secret `BOUNTY_MSA_CLIENT_ID` with a Microsoft identity application Client ID that is configured for the Minecraft/Xbox sign-in flow and the appropriate redirect settings.
+- To enable CurseForge integration, configure `BOUNTY_CURSEFORGE_API_KEY` with an API key issued for this derivative application and in accordance with CurseForge's current third-party API terms.
 
-The first launch requires an internet connection to download Minecraft libraries, assets and Java. The launcher executable does not contain Minecraft game files. Windows Microsoft sign-in may require the Microsoft Edge WebView2 Runtime.
+If these secrets are not configured, those integrations may be unavailable. Modrinth functionality is not dependent on the CurseForge API key.
 
-## Build Windows from source
+## License and source
 
-Requirements:
-- Windows 10/11 x64
-- .NET 8 SDK
+Prism Launcher is licensed under **GNU GPL v3.0**. This BOUNTY derivative remains under GPL-3.0. The upstream copyright notices and credits must be preserved. Modified files carry BOUNTY change markers where applicable.
 
-Commands:
+The GitHub Actions release includes the corresponding modified source archive. The source branch and the pinned upstream source are also available here:
 
-```powershell
-dotnet restore BountyLauncher/BountyLauncher.csproj
-dotnet build BountyLauncher/BountyLauncher.csproj -c Release
-dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
-```
+- BOUNTY customization: [this repository](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/tree/prism-rework)
+- Upstream source: [PrismLauncher/PrismLauncher](https://github.com/PrismLauncher/PrismLauncher)
+- Pinned upstream revision: [4ecd732a012a914871bb7ef59c49fdb2f705ddb4](https://github.com/PrismLauncher/PrismLauncher/commit/4ecd732a012a914871bb7ef59c49fdb2f705ddb4)
 
-GitHub Actions builds on `windows-latest`, uploads a workflow artifact and updates the direct Windows release asset.
-
-## Android companion
-
-The repository also contains a separate Android companion for an already-installed Minecraft Bedrock app. It detects the installed game and can pass supported add-on files to Minecraft for import. It does not install or distribute Minecraft itself.
-
-## Third-party project references
-
-The Windows launcher uses [CmlLib.Core](https://github.com/CmlLib/CmlLib.Core) for Minecraft version installation and launching, plus its Microsoft authentication package. The interface and BOUNTY-specific application code are maintained in this repository.
+Read the included [LICENSE](LICENSE) before redistributing binaries. Source recipients must receive the corresponding source under GPL-3.0.
 
 ## Disclaimer
 
-BOUNTY LAUNCHER is an unofficial third-party project and is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft is a trademark of Microsoft.
+BOUNTY LAUNCHER is an unofficial third-party project. It is not affiliated with, endorsed by, or associated with Mojang Studios, Microsoft, or the Prism Launcher project. Minecraft is a trademark of Microsoft.

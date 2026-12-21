@@ -41,7 +41,7 @@ jobs:
           ! grep -Fq 'games/xelo_client' "$APP/java/com/origin/launcher/Launcher/Application.kt"
           grep -Fq 'setNativeLibPath(applicationInfo.nativeLibraryDir)' "$APP/java/com/origin/launcher/Launcher/Application.kt"
           grep -Fq 'setLoadNativeWithLinker(true)' "$APP/java/com/origin/launcher/Launcher/Application.kt"
-          grep -Fq 'io.github.shiqos:xcrash-android-lib:3.1.1-alpha1' "$APP/../build.gradle" || grep -Fq 'io.github.shiqos:xcrash-android-lib:3.1.1-alpha1' "third_party/Xelo-Client/app/build.gradle"
+          grep -Fq 'io.github.shiqos:xcrash-android-lib:3.1.1-alpha1' "third_party/Xelo-Client/app/build.gradle"
           grep -Fq '@drawable/bounty_launcher_user' "$APP/res/layout/fragment_about.xml"
           ! grep -Fq 'Xelo Client' "$APP/res/layout/fragment_about.xml"
           ! grep -Fq 'Process.killProcess' "$APP/java/com/origin/launcher/Launcher/MinecraftActivity.kt"

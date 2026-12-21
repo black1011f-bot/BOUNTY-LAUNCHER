@@ -1,56 +1,56 @@
 # BOUNTY LAUNCHER
 
-Two native launchers with a shared monochrome BOUNTY identity:
+An independent Minecraft launcher by Bounty Gaming. The Windows edition is the main desktop launcher and uses an original monochrome interface.
 
-- **Windows:** Minecraft Java Edition launcher (WPF / .NET 8 / CmlLib.Core).
-- **Android:** launcher companion for an already-installed Minecraft Bedrock app (Kotlin / Jetpack Compose).
-- **Bedrock add-on:** optional player radar pack for worlds and servers where behavior packs are allowed.
+## Windows — direct download
 
-## Direct downloads
+- **[Download BOUNTY-LAUNCHER-Windows.exe](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/bounty-launcher-windows-v1.0/BOUNTY-LAUNCHER-Windows.exe)**
 
-- [Windows x64 — BOUNTY-LAUNCHER-Windows.exe](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/windows-latest/BOUNTY-LAUNCHER-Windows.exe)
-- [Android — BOUNTY-LAUNCHER-BEDROCK.apk](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/windows-latest/BOUNTY-LAUNCHER-BEDROCK.apk)
-- [Bedrock player radar — BOUNTY-PLAYER-RADAR.mcpack](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/download/windows-latest/BOUNTY-PLAYER-RADAR.mcpack)
+The Windows build is a self-contained, single-file Windows x64 executable. The .NET 8 runtime is included.
 
-GitHub Actions also provides separate workflow artifacts. The direct Release links above download the actual files.
+### Windows features
 
-## Windows launcher
+- Minecraft Java Edition version catalog, including official releases and older versions.
+- Offline profile with a custom nickname (3–16 Latin letters, digits or underscores).
+- Microsoft sign-in through the CmlLib authentication flow for accounts that own Minecraft: Java Edition.
+- Automatic installation/repair of missing Minecraft files and required Java runtime.
+- RAM allocation selector.
+- PNG skin import and a 3D character preview; after Microsoft sign-in, the launcher attempts to load the account's official skin.
+- Saves the selected nickname, version and memory setting locally.
+- 16:9 desktop layout with a black-and-white BOUNTY identity.
 
-- Loads available Minecraft versions and selects the newest release by release time.
-- Allows a local offline nickname (3–16 Latin letters, digits, or underscore).
-- Downloads missing files for the selected Java Edition version and launches it.
-- Lets the user select the memory allocation.
-- Published as a self-contained, single-file Windows x64 EXE; the .NET runtime is included.
+### Account limitations
 
-The first game launch still needs internet access to download Minecraft libraries, assets, and the Java runtime. The EXE contains the launcher, not the Minecraft game files.
+An offline profile is not a Microsoft account and does not grant a Minecraft licence. It works for single-player and servers configured to allow offline-mode accounts. Servers that require authenticated Microsoft sessions, Realms and other premium services require a Microsoft account that owns Minecraft: Java Edition.
 
-## Android launcher
+A PNG skin selected for an offline profile is used for the launcher's preview. To display a custom skin inside an offline game, the game/server must separately support a skin mod or skin service. Microsoft account skins are retrieved from the official Minecraft profile when available.
 
-- Detects the installed Minecraft Bedrock package `com.mojang.minecraftpe`.
-- Displays the installed game version and launches the installed app.
-- Shows the BOUNTY app icon inside the launcher as well as in Android's app launcher.
-- Provides a direct download button for the BOUNTY PLAYER RADAR behavior pack.
-- Does not download, update, replace, downgrade, or modify Minecraft itself.
+The first launch requires an internet connection to download Minecraft libraries, assets and Java. The launcher executable does not contain Minecraft game files. Windows Microsoft sign-in may require the Microsoft Edge WebView2 Runtime.
 
-The target version shown by the app is informational; the version already installed on the phone is the version that launches.
+## Build Windows from source
 
-## BOUNTY PLAYER RADAR
+Requirements:
+- Windows 10/11 x64
+- .NET 8 SDK
 
-The optional Bedrock behavior pack uses the official `@minecraft/server` API (`PlayerWaypoint` and `LocatorBar`) to show markers for other players on the in-game locator bar. It tracks players in the same dimension and respects hidden/spectator states.
+Commands:
 
-This is a radar marker, not a wallhack that draws player models through blocks. The add-on must be imported and activated in the world's Behavior Packs settings. On a multiplayer server, the server owner must install and enable it. It cannot be activated on public servers that do not allow behavior packs.
+```powershell
+dotnet restore BountyLauncher/BountyLauncher.csproj
+dotnet build BountyLauncher/BountyLauncher.csproj -c Release
+dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+```
 
-See [BedrockRadar/README.md](BedrockRadar/README.md) for installation steps.
+GitHub Actions builds on `windows-latest`, uploads a workflow artifact and updates the direct Windows release asset.
 
-## Limitations
+## Android companion
 
-- An offline Java profile is not a Microsoft account. Servers that require Microsoft authentication will reject it.
-- Mod loaders, mod management, Microsoft sign-in, in-game overlays, and friend-to-friend internet relay are not implemented.
-- No launcher can guarantee zero lag; performance depends on the device, Java runtime, drivers, Minecraft version, and network.
-- The Android APK is signed for direct testing/sideloading. It is not a Play Store production release.
+The repository also contains a separate Android companion for an already-installed Minecraft Bedrock app. It detects the installed game and can pass supported add-on files to Minecraft for import. It does not install or distribute Minecraft itself.
 
-## Build and verification
+## Third-party project references
 
-GitHub Actions builds both native apps on updates to their source folders and supports manual runs from the Actions tab. The Bedrock radar workflow validates and packages the behavior pack as an importable `.mcpack` file.
+The Windows launcher uses [CmlLib.Core](https://github.com/CmlLib/CmlLib.Core) for Minecraft version installation and launching, plus its Microsoft authentication package. The interface and BOUNTY-specific application code are maintained in this repository.
 
-This is an unofficial third-party launcher and is not affiliated with Mojang or Microsoft.
+## Disclaimer
+
+BOUNTY LAUNCHER is an unofficial third-party project and is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft is a trademark of Microsoft.

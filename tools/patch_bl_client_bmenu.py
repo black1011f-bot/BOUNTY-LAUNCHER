@@ -157,7 +157,7 @@ fun BLClientBMenu(
                 ) {
                     Text(
                         if (waitingForKey) "Нажми новую клавишу…" else
-                            "Клавиша открытия: \${KeyEvent.keyCodeToString(keyCode)}",
+                            "Клавиша открытия: ${KeyEvent.keyCodeToString(keyCode)}",
                         color = Color.White
                     )
                 }

@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        val prefs = getPreferences(MODE_PRIVATE)
+        val prefs = getSharedPreferences("bl_launcher", MODE_PRIVATE)
         if (overlayAllowed && (prefs.getBoolean("overlay_enabled", false) || prefs.getBoolean("overlay_permission_pending", false))) {
             prefs.edit().putBoolean("overlay_enabled", true).putBoolean("overlay_permission_pending", false).apply()
             try { startService(Intent(this, BLOverlayService::class.java)) } catch (_: Exception) {}
@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
 
     private fun requestOverlayPermission() {
         if (!Settings.canDrawOverlays(this)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("overlay_permission_pending", true).apply()
+            getSharedPreferences("bl_launcher", MODE_PRIVATE).edit().putBoolean("overlay_permission_pending", true).apply()
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         } else startOverlay()
     }
@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         try {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("overlay_enabled", true).apply()
+            getSharedPreferences("bl_launcher", MODE_PRIVATE).edit().putBoolean("overlay_enabled", true).apply()
             startService(Intent(this, BLOverlayService::class.java))
             Toast.makeText(this, "Кнопка BL появится поверх приложений.", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopOverlay() {
-        getPreferences(MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).putBoolean("overlay_permission_pending", false).apply()
+        getSharedPreferences("bl_launcher", MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).putBoolean("overlay_permission_pending", false).apply()
         stopService(Intent(this, BLOverlayService::class.java))
     }
 
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
 
     private fun launchGame() {
         if (Settings.canDrawOverlays(this)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("overlay_enabled", true).apply()
+            getSharedPreferences("bl_launcher", MODE_PRIVATE).edit().putBoolean("overlay_enabled", true).apply()
             try { startService(Intent(this, BLOverlayService::class.java)) } catch (_: Exception) {}
         }
         val intent = packageManager.getLaunchIntentForPackage(MC)

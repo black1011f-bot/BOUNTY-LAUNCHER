@@ -483,3 +483,10 @@ button,input,select,textarea,a,[role="button"]{-webkit-app-region:no-drag}
 .help-section>.secondary-button,.help-section>.primary-button{margin-top:7px}
 @media(max-width:900px){.help-layout{grid-template-columns:1fr}.help-index{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.help-index{grid-template-columns:1fr 1fr}.help-section{padding:15px}.help-section h2{font-size:17px}}
+
+
+/* Automatic performance recommendation */
+.auto-optimize-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.auto-optimize-row .secondary-button{flex:0 0 auto}
+.auto-optimize-status{min-width:0;flex:1 1 180px;color:#9da5ab;font-size:11px;line-height:1.45}
+.auto-optimize-row .secondary-button:disabled{opacity:.55;cursor:wait}

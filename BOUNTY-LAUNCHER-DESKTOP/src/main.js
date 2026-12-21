@@ -34,6 +34,8 @@ import { ModrinthV2Client } from "@xmcl/modrinth";
 import { unzipSync } from "fflate";
 
 const APP_NAME = "BOUNTY LAUNCHER";
+const BOUNTY_CLIENT_MC_VERSION = "26.4.1";
+const BOUNTY_CLIENT_MODRINTH_ID = "P7dR8mSH";
 app.setName(APP_NAME);
 app.on("before-quit", () => {
   downloadAgent.destroy();
@@ -302,12 +304,18 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   const instance = instances.find((item) => item.id === instanceId);
   if (!instance) throw new Error("Сборка не найдена.");
 
+  const bountyClient = loader === "bounty";
+  const requiresFabric = loader === "fabric" || bountyClient;
+  if (bountyClient && minecraftVersion !== BOUNTY_CLIENT_MC_VERSION) {
+    throw new Error("BOUNTY Client сейчас поддерживает Minecraft " + BOUNTY_CLIENT_MC_VERSION + ". Для другой версии выбери Vanilla или Fabric.");
+  }
+
   await fs.mkdir(instance.path, { recursive: true });
-  let resolved = await installBaseMinecraft(instance, minecraftVersion, signal, taskId, loader);
+  let resolved = await installBaseMinecraft(instance, minecraftVersion, signal, taskId, requiresFabric ? "fabric" : "vanilla");
   let installedVersion = minecraftVersion;
   let resolvedLoaderVersion = loaderVersion || "";
 
-  if (loader === "fabric") {
+  if (requiresFabric) {
     signal.throwIfAborted();
     if (!resolvedLoaderVersion || resolvedLoaderVersion === "latest") {
       updateTask(taskId, 37, "Получаем совместимые версии Fabric");
@@ -317,7 +325,7 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
       resolvedLoaderVersion = selectedLoader?.loader?.version || "";
       if (!resolvedLoaderVersion) throw new Error("Для этой версии Minecraft не найден Fabric.");
     }
-    updateTask(taskId, 42, "Устанавливаем Fabric " + resolvedLoaderVersion);
+    updateTask(taskId, 42, "Устанавливаем Fabric");
     installedVersion = await installFabric({
       minecraftVersion,
       version: resolvedLoaderVersion,
@@ -326,10 +334,10 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
     });
     resolved = await Version.parse(instance.path, installedVersion);
   } else if (loader !== "vanilla") {
-    throw new Error("В этой сборке пока доступны Vanilla и Fabric.");
+    throw new Error("В этой сборке пока доступны Vanilla, Fabric и BOUNTY Client.");
   }
 
-  if (loader === "fabric") {
+  if (requiresFabric) {
     const dependencyTask = installDependenciesTask(resolved, {
       signal,
       agent: { dispatcher: downloadAgent },
@@ -342,6 +350,10 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
     );
   }
 
+  if (bountyClient) {
+    await installBountyClientFiles(instance, minecraftVersion, signal, taskId);
+  }
+
   signal.throwIfAborted();
   const latestInstances = await readInstances();
   const index = latestInstances.findIndex((item) => item.id === instanceId);
@@ -350,7 +362,7 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
       ...latestInstances[index],
       mcVersion: minecraftVersion,
       loader: loader || "vanilla",
-      loaderVersion: loader === "fabric" ? resolvedLoaderVersion : "",
+      loaderVersion: requiresFabric ? resolvedLoaderVersion : "",
       installedVersion,
       installedAt: new Date().toISOString(),
     };
@@ -854,6 +866,54 @@ async function importMrpackArchive(archivePath, projectTitle, signal, taskId) {
   };
 }
 
+async function installBountyClientFiles(instance, minecraftVersion, signal, taskId) {
+  if (minecraftVersion !== BOUNTY_CLIENT_MC_VERSION) {
+    throw new Error("BOUNTY Client сейчас подготовлен для Minecraft " + BOUNTY_CLIENT_MC_VERSION + ". Выбери эту версию или создай профиль Vanilla.");
+  }
+
+  updateTask(taskId, 86, "Устанавливаем BOUNTY Client");
+  const bundledJar = app.isPackaged
+    ? path.join(process.resourcesPath, "BOUNTY-CLIENT", "Wurst-Client.jar")
+    : path.join(app.getAppPath(), "client", "Wurst-Client.jar");
+  const jarStat = await fs.stat(bundledJar).catch(() => null);
+  if (!jarStat?.isFile() || jarStat.size < 100000) {
+    throw new Error("В установщике отсутствует встроенный BOUNTY Client. Переустанови актуальную версию лаунчера.");
+  }
+
+  const modsFolder = path.join(instance.path, "mods");
+  await fs.mkdir(modsFolder, { recursive: true });
+  const bundledTarget = path.join(modsFolder, "BOUNTY-Client.jar");
+  await fs.copyFile(bundledJar, bundledTarget);
+
+  signal.throwIfAborted();
+  updateTask(taskId, 89, "Подбираем Fabric API");
+  const versions = await modrinth.getProjectVersions(BOUNTY_CLIENT_MODRINTH_ID, {
+    loaders: ["fabric"],
+    gameVersions: [minecraftVersion],
+  }, signal);
+  if (!versions.length) {
+    throw new Error("Не найдена совместимая версия Fabric API для Minecraft " + minecraftVersion + ".");
+  }
+
+  const latest = versions[0];
+  const file = (latest.files || []).find((item) => item.primary) || (latest.files || [])[0];
+  if (!file?.url || !file?.filename) throw new Error("В версии Fabric API отсутствует файл.");
+  const apiTarget = path.join(modsFolder, path.basename(file.filename));
+  let validApi = false;
+  try {
+    const stat = await fs.stat(apiTarget);
+    validApi = stat.isFile() && (!file.size || stat.size === file.size);
+  } catch {
+    validApi = false;
+  }
+  if (!validApi) {
+    await downloadWithProgress(file.url, apiTarget, signal, taskId, "Устанавливаем Fabric API");
+  }
+  updateTask(taskId, 94, "BOUNTY Client готов к запуску");
+  return { client: "Wurst 7.58 BOUNTY build", fabricApi: latest.version_number };
+}
+
+
 async function installModrinthProject(projectId, projectType, instanceId, signal, taskId) {
   if (projectType === "modpack") {
     updateTask(taskId, 4, "Получаем информацию о модпаке");
@@ -879,7 +939,9 @@ async function installModrinthProject(projectId, projectType, instanceId, signal
   const instance = instances.find((item) => item.id === instanceId);
   if (!instance) throw new Error("Сначала выбери сборку для установки файла.");
 
-  const modrinthLoaders = instance.loader && instance.loader !== "vanilla" ? [instance.loader] : undefined;
+  const modrinthLoaders = instance.loader && instance.loader !== "vanilla"
+    ? [instance.loader === "bounty" ? "fabric" : instance.loader]
+    : undefined;
   updateTask(taskId, 5, "Подбираем совместимую версию проекта");
   const versions = await modrinth.getProjectVersions(projectId, {
     loaders: modrinthLoaders,
@@ -995,7 +1057,7 @@ async function launchInstance(instanceId, signal, taskId) {
   setTimeout(async () => {
     if (minecraftChild !== child || child.exitCode !== null) return;
     const latestSettings = await getSettings();
-    if (latestSettings.overlayIntroSeen !== true) showGameOverlay();
+    if (instance.loader !== "bounty" && latestSettings.overlayIntroSeen !== true) showGameOverlay();
   }, 4200);
   return { instanceId, pid: child.pid || null };
 }
@@ -1322,7 +1384,7 @@ ipcMain.handle("instances:create", async (_event, options) => {
     name,
     path: path.join(settings.instancesRoot, id),
     mcVersion: options?.mcVersion || cachedVersions?.latest?.release || "1.21.11",
-    loader: options?.loader === "fabric" ? "fabric" : "vanilla",
+    loader: options?.loader === "bounty" ? "bounty" : options?.loader === "fabric" ? "fabric" : "vanilla",
     loaderVersion: options?.loaderVersion || "latest",
     installedVersion: "",
     createdAt: new Date().toISOString(),

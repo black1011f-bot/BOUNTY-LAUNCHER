@@ -151,8 +151,8 @@ replace(
 )
 replace(
     dashboard,
-    '                            onOpenAbout = { showAboutDialog = true },',
-    '                            onOpenAbout = { showAboutDialog = true },\n                            onOpenHelp = { showBlGuide = true },',
+    '                            rendererLabel = rendererLabel,\\n                            onOpenAbout = { showAboutDialog = true },',
+    '                            rendererLabel = rendererLabel,\\n                            onOpenAbout = { showAboutDialog = true },\\n                            onOpenHelp = { showBlGuide = true },',
     "BL help action"
 )
 replace(

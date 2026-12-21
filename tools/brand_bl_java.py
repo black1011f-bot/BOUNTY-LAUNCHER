@@ -1668,11 +1668,6 @@ settings_text = settings_text.replace(
     "Perlihatkan aktivitas di launcher",
     "Показывать активность BL-Client"
 )
-settings_text = re.sub(
-    r'"((?:[^"\\\\]|\\\\.)*)"',
-    lambda match: match.group(0).replace("AmberLauncher", "BL-Client").replace("launcher", "BL-Client").replace("Launcher", "BL-Client"),
-    settings_text
-)
 settings_screen.write_text(settings_text, encoding="utf-8")
 
 # Replace only Kotlin string literals; never alter identifiers, imports, or source paths.
@@ -1682,11 +1677,6 @@ for file_path in (
     APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/AmberHelpDialog.kt",
 ):
     visible_text = file_path.read_text(encoding="utf-8")
-    visible_text = re.sub(
-        r'"((?:[^"\\\\]|\\\\.)*)"',
-        lambda match: match.group(0).replace("AmberLauncher", "BL-Client").replace("launcher", "BL-Client").replace("Launcher", "BL-Client"),
-        visible_text
-    )
     file_path.write_text(visible_text, encoding="utf-8")
 
 print("BL-Client mobile screen layouts, monochrome theme/HUD and Android-only settings applied.")

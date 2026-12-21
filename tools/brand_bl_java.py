@@ -2782,3 +2782,93 @@ downloader.write_text(download_text, encoding="utf-8")
 
 print("BL-Client 0.8.4 resumable download engine applied.")
 print("BL-Client 0.8.3 final polish applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client DEV — background updater notifications.
+# The same foreground service now labels Minecraft installs and client updates separately.
+# ---------------------------------------------------------------------------
+download_service = APP / "src/main/java/com/israadev/nuxlauncher/core/download/DownloadKeepAliveService.kt"
+replace(
+    download_service,
+    '        private const val NOTIFICATION_ID = 4109',
+    '''        private const val NOTIFICATION_ID = 4109
+        private const val EXTRA_NOTIFICATION_TITLE = "bl_download_notification_title"
+        private const val EXTRA_NOTIFICATION_TEXT = "bl_download_notification_text"''',
+    "BL download notification extras"
+)
+replace(
+    download_service,
+    '''        fun start(context: Context) {
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, DownloadKeepAliveService::class.java))
+            } catch (_: Throwable) {''',
+    '''        fun start(
+            context: Context,
+            notificationTitle: String = Tr.t("Mengunduh Minecraft"),
+            notificationText: String = Tr.t("Unduhan lanjut di latar belakang. Jangan tutup paksa aplikasi.")
+        ) {
+            try {
+                val intent = Intent(context, DownloadKeepAliveService::class.java).apply {
+                    putExtra(EXTRA_NOTIFICATION_TITLE, notificationTitle)
+                    putExtra(EXTRA_NOTIFICATION_TEXT, notificationText)
+                }
+                ContextCompat.startForegroundService(context, intent)
+            } catch (_: Throwable) {''',
+    "BL configurable download foreground service"
+)
+replace(
+    download_service,
+    "        startAsForeground()",
+    "        startAsForeground(intent)",
+    "BL foreground notification intent"
+)
+replace(
+    download_service,
+    "    private fun startAsForeground() {",
+    "    private fun startAsForeground(intent: Intent?) {",
+    "BL foreground notification parameters"
+)
+replace(
+    download_service,
+    '''            val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle(Tr.t("Mengunduh Minecraft"))
+                .setContentText(Tr.t("Unduhan lanjut di latar belakang. Jangan tutup paksa aplikasi."))''',
+    '''            val notificationTitle = intent?.getStringExtra(EXTRA_NOTIFICATION_TITLE)
+                ?: Tr.t("Mengunduh Minecraft")
+            val notificationText = intent?.getStringExtra(EXTRA_NOTIFICATION_TEXT)
+                ?: Tr.t("Unduhan lanjut di latar belakang. Jangan tutup paksa aplikasi.")
+            val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle(notificationTitle)
+                .setContentText(notificationText)''',
+    "BL dynamic foreground notification content"
+)
+
+update_manager = APP / "src/main/java/com/israadev/nuxlauncher/core/update/UpdateManager.kt"
+replace(
+    update_manager,
+    '''        if (downloadJob?.isActive == true) return
+        val token = ApkDownloader.CancelToken()
+        downloadToken = token
+        downloadJob = scope.launch { runDownload(app, update, token) }''',
+    '''        if (downloadJob?.isActive == true) return
+        val token = ApkDownloader.CancelToken()
+        downloadToken = token
+        com.israadev.nuxlauncher.core.download.DownloadKeepAliveService.start(
+            app,
+            "Обновление BL-Client",
+            "Загрузка обновления продолжается в фоне."
+        )
+        downloadJob = scope.launch {
+            try {
+                runDownload(app, update, token)
+            } finally {
+                com.israadev.nuxlauncher.core.download.DownloadKeepAliveService.stop(app)
+            }
+        }''',
+    "BL app updater foreground download"
+)
+
+print("BL-Client background updater notification patch applied.")

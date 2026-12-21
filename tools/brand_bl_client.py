@@ -181,7 +181,9 @@ def patch_strings(client: Path) -> None:
         replace_string(download_en, "game_download_source_versions", "Cloud versions")
         replace_string(download_en, "game_download_version_source",
                        "Cloud catalogue of Minecraft Bedrock ARM64 versions from 1.21.80 onward.")
-    download_ru = client / "app/src/main/res/values-ru/strings_game_download.xml"
+    download_ru = client / "app/src/main/res/values-ru/strings_updates.xml"
+    if not download_ru.exists():
+        download_ru = client / "app/src/main/res/values-ru/strings_game_download.xml"
     download_ru.parent.mkdir(parents=True, exist_ok=True)
     if not download_ru.exists():
         download_ru.write_text("""<?xml version="1.0" encoding="utf-8"?>

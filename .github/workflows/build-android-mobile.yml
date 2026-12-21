@@ -6,11 +6,13 @@ on:
       - main
     paths:
       - 'BOUNTY-LAUNCHER-MOBILE/**'
-      - 'tools/generate_assets.py.gz'
+      - 'tools/generate_assets.py.gz.b64'
       - '.github/workflows/build-android-mobile.yml'
+
 concurrency:
   group: bl-launcher-android-build
   cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,6 +24,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
       - name: Reuse the same debug signing key on future updates
         uses: actions/cache@v4
         with:
@@ -35,6 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check --quiet pillow numpy
+          base64 --decode tools/generate_assets.py.gz.b64 > tools/generate_assets.py.gz
+          gzip -t tools/generate_assets.py.gz
           gzip -dc tools/generate_assets.py.gz > tools/generate_assets.py
           python -m py_compile tools/generate_assets.py
           python tools/generate_assets.py
@@ -72,7 +80,7 @@ jobs:
           unzip -l "$APK" | grep -F 'assets/addons/BL-Skin-Collection.mcpack'
           unzip -l "$APK" | grep -F 'res/raw/bl_intro.wav'
           APK_BYTES=$(stat -c%s "$APK")
-          APK_MIB=$(awk "BEGIN { printf \\"%.2f\\", $APK_BYTES / 1048576 }")
+          APK_MIB=$(awk "BEGIN { printf \"%.2f\", $APK_BYTES / 1048576 }")
           echo "Final APK size: ${APK_MIB} MiB (${APK_BYTES} bytes)"
           if [ "$APK_BYTES" -lt $((50 * 1024 * 1024)) ]; then
             echo "APK is below 50 MiB. Refusing to publish it."

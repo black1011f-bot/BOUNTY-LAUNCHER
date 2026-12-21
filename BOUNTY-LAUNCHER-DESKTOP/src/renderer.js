@@ -1,4 +1,5 @@
 import * as skinview3d from "skinview3d";
+import { recommendPerformanceSettings } from "./performance-recommendations.js";
 import "./styles.css";
 
 const api = window.bounty;
@@ -812,7 +813,9 @@ function updateSettingsFields() {
   $("#ram-slider").step = "512";
   $("#ram-slider").value = String(Math.min(state.maxRamMb || 4096, settings.ramMb || 4096));
   $("#ram-max-value").textContent = (state.maxRamMb / 1024).toFixed(1).replace(".", ",") + " ГБ";
-  $("#ram-limit-hint").textContent = "Всего ОЗУ: " + (state.totalRamMb / 1024).toFixed(1).replace(".", ",") + " ГБ. Часть памяти оставляется системе.";
+  $("#ram-limit-hint").textContent = state.totalRamMb > 0
+    ? "Всего ОЗУ: " + (state.totalRamMb / 1024).toFixed(1).replace(".", ",") + " ГБ. Часть памяти оставляется системе."
+    : "Не удалось определить объём ОЗУ. Для Windows оставлен безопасный резерв; проверь значение вручную.";
   $("#java-path-input").value = settings.javaPath || "";
   $("#instances-path-label").textContent = settings.instancesRoot || "";
   $("#snow-toggle").checked = settings.snowEnabled !== false;
@@ -826,6 +829,37 @@ function updateSettingsFields() {
   updateRamLabel();
   document.body.classList.toggle("no-motion", settings.motionEnabled === false);
   toggleSnow(settings.snowEnabled !== false);
+}
+
+function autoOptimizeSettings() {
+  const button = $("#auto-optimize-btn");
+  const status = $("#auto-optimize-status");
+  if (button) button.disabled = true;
+  try {
+    const recommendation = recommendPerformanceSettings(state.hardware, {
+      totalMb: state.totalRamMb,
+      maxRamMb: state.maxRamMb,
+    });
+    const slider = $("#ram-slider");
+    const maximum = Math.max(1024, Number(state.maxRamMb) || recommendation.ramMb);
+    slider.max = String(maximum);
+    slider.value = String(Math.min(maximum, recommendation.ramMb));
+    $("#graphics-preset").value = recommendation.graphicsPreset;
+    updateRamLabel();
+    const tierLabel = recommendation.tier === "high" ? "Высокая производительность"
+      : recommendation.tier === "balanced" ? "Сбалансированный режим" : "Максимум FPS";
+    if (status) {
+      status.textContent = tierLabel + ". " + recommendation.explanation +
+        (recommendation.detected ? "" : " Проверь характеристики вручную, если они отображаются неверно.");
+    }
+    showToast("Автоподбор готов. Проверь параметры и нажми «Сохранить».");
+  } catch (error) {
+    console.error("Automatic performance selection failed:", error);
+    if (status) status.textContent = "Не удалось подобрать настройки. Ручной выбор остаётся доступен.";
+    showToast("Автоподбор недоступен. Выбери параметры вручную.", "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 function updateRamLabel() {
@@ -1166,14 +1200,15 @@ async function refreshBootstrap(showMessage = true) {
   try {
     const data = await api.bootstrap();
     state.settings = data.settings || {};
-    state.hardware = data.hardware || {};
+    state.hardware = data.hardware && typeof data.hardware === "object" ? data.hardware : {};
     const hardwareNote = $("#version-hardware-note");
     if (hardwareNote) {
       const ram = (Number(state.hardware.ramMb || data.memory?.totalMb || 0) / 1024).toFixed(1).replace(".", ",");
       hardwareNote.textContent = (state.hardware.cpu || "CPU не определён") + " · " + ram + " ГБ ОЗУ · рекомендованный максимум " + (state.hardware.recommendedMaxVersion || "1.16.5");
     }
-    state.maxRamMb = Number(data.memory?.maxRamMb) || 4096;
-    state.totalRamMb = Number(data.memory?.totalMb) || 8192;
+    const memoryInfo = data.memory && typeof data.memory === "object" ? data.memory : {};
+    state.maxRamMb = Number(memoryInfo.maxRamMb) > 0 ? Math.floor(Number(memoryInfo.maxRamMb)) : 4096;
+    state.totalRamMb = Number(memoryInfo.totalMb) > 0 ? Math.floor(Number(memoryInfo.totalMb)) : (Number(state.hardware.ramMb) > 0 ? Math.floor(Number(state.hardware.ramMb)) : 0);
     state.instances = Array.isArray(data.instances) ? data.instances : [];
     state.versions = Array.isArray(data.versions) ? data.versions : [];
     state.latest = data.latest || "";
@@ -1205,6 +1240,7 @@ async function refreshBootstrap(showMessage = true) {
 
 function attachEvents() {
   attachSkinDropTargets();
+  $("#auto-optimize-btn")?.addEventListener("click", autoOptimizeSettings);
   document.addEventListener("click", (event) => {
     const nav = event.target.closest("[data-page]");
     if (nav) navigate(nav.dataset.page);

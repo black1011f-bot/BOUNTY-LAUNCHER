@@ -14,6 +14,7 @@ const state = {
   tasks: [],
   projectType: "mod",
   versionFilter: "release",
+  versionLoader: "vanilla",
   projects: [],
   skin: "",
   currentPage: "home",
@@ -199,7 +200,9 @@ function renderVersions() {
       (version.type === "release" ? "Официальный релиз" : version.type === "snapshot" ? "Тестовая версия" : "Архивная версия") + '</span></div>' +
       '<div class="version-date">' + escapeHtml(date) + '</div>' +
       (isLatest ? '<span class="latest-pill">АКТУАЛЬНАЯ</span>' : "") +
-      '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">УСТАНОВИТЬ <span>↓</span></button></div>';
+      '<button class="version-install-button" data-install-version="' + escapeHtml(version.id) + '">' +
+      (state.instances.some((item) => item.mcVersion === version.id && (item.loader || "vanilla") === state.versionLoader && isInstalled(item)) ? "ВЫБРАТЬ" : "УСТАНОВИТЬ") +
+      ' <span>↓</span></button></div>';
   }).join("");
 }
 
@@ -281,28 +284,45 @@ function setTask(task) {
   }
 }
 
-async function startInstall(instance, version = instance?.mcVersion || state.latest, loader = instance?.loader || "vanilla") {
+async function startInstall(instance, version = instance?.mcVersion || state.latest, loader = instance?.loader || state.versionLoader || "vanilla") {
   let target = instance;
   try {
+    if (!version) throw new Error("Не удалось получить список версий. Проверь подключение к интернету.");
+    loader = loader === "fabric" ? "fabric" : "vanilla";
+
+    // Every Minecraft version + loader combination has its own profile.
+    if (!target || target.mcVersion !== version || (target.loader || "vanilla") !== loader) {
+      target = state.instances.find((item) =>
+        item.mcVersion === version && (item.loader || "vanilla") === loader
+      ) || null;
+    }
+
     if (!target) {
-      if (!version) throw new Error("Не удалось получить список версий. Проверь подключение к интернету.");
+      const suffix = loader === "fabric" ? " Fabric" : "";
       target = await api.createInstance({
-        name: "Minecraft",
+        name: "Minecraft " + version + suffix,
         mcVersion: version,
-        loader: loader || "vanilla",
+        loader,
         loaderVersion: "latest",
       });
       await refreshBootstrap(false);
-      await selectInstance(target.id);
     }
+
+    await selectInstance(target.id);
+    if (isInstalled(target)) {
+      navigate("home");
+      showToast("Minecraft " + version + (loader === "fabric" ? " · Fabric" : "") + " уже установлен. Он выбран в библиотеке.");
+      return { alreadyInstalled: true, instanceId: target.id };
+    }
+
     const result = await api.installInstance({
       instanceId: target.id,
-      minecraftVersion: version || target.mcVersion,
-      loader: loader || target.loader || "vanilla",
+      minecraftVersion: version,
+      loader,
       loaderVersion: target.loaderVersion || "latest",
     });
     navigate("downloads");
-    showToast("Загрузка Minecraft началась.");
+    showToast("Установка Minecraft " + version + (loader === "fabric" ? " · Fabric" : "") + " началась.");
     return result;
   } catch (error) {
     showToast(error.message || "Не удалось начать установку.", "error");
@@ -633,7 +653,7 @@ function attachEvents() {
     const versionButton = event.target.closest("[data-install-version]");
     if (versionButton) {
       const instance = selectedInstance();
-      startInstall(instance, versionButton.dataset.installVersion, instance?.loader || "vanilla");
+      startInstall(instance, versionButton.dataset.installVersion, state.versionLoader || "vanilla");
     }
 
     const projectButton = event.target.closest("[data-install-project]");
@@ -661,6 +681,13 @@ function attachEvents() {
     if (!button) return;
     state.versionFilter = button.dataset.filter;
     $$("#version-filter button").forEach((item) => item.classList.toggle("selected", item === button));
+    renderVersions();
+  });
+  $("#version-loader-filter").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-loader]");
+    if (!button) return;
+    state.versionLoader = button.dataset.loader === "fabric" ? "fabric" : "vanilla";
+    $("#version-loader-filter button").forEach((item) => item.classList.toggle("selected", item === button));
     renderVersions();
   });
   $("#catalog-search-btn").addEventListener("click", searchCatalog);
@@ -751,8 +778,18 @@ function initSplash() {
 }
 
 function initApp() {
+  window.addEventListener("error", (event) => {
+    console.error("BOUNTY renderer error:", event.error || event.message);
+    showToast("Ошибка интерфейса: " + (event.message || "неизвестная ошибка"), "error");
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    const message = event.reason?.message || String(event.reason || "неизвестная ошибка");
+    console.error("BOUNTY unhandled rejection:", event.reason);
+    showToast("Ошибка действия: " + message, "error");
+  });
   attachEvents();
   api.onTaskUpdate(setTask);
+  api.onLauncherError?.((error) => showToast(error?.message || "Не удалось запустить Minecraft.", "error"));
   startSnow();
   initSkinViewers();
   initSplash();

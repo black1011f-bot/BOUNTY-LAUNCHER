@@ -48,7 +48,9 @@ jobs:
           test -s "$APK"
           unzip -tq "$APK"
           jarsigner -verify "$APK"
-          aapt dump badging "$APK" | grep -F "versionName='${VERSION_NAME}'"
+          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          test -n "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='${VERSION_NAME}'"
           mkdir -p dist
           cp "$APK" "dist/BL-Launcher-Android-${VERSION_NAME}.apk"
           sha256sum "dist/BL-Launcher-Android-${VERSION_NAME}.apk"

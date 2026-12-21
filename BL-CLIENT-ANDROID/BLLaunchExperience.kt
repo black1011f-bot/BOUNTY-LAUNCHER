@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -27,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
+import com.israadev.nuxlauncher.R
 
 private val BLIntroBlack = Color(0xFF070809)
 private val BLIntroPanel = Color(0xFF13161A)
@@ -115,7 +119,12 @@ private fun BLIntroSplash() {
                 color = BLIntroWhite
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("BL", color = BLIntroBlack, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
+                    Image(
+                        painter = painterResource(R.drawable.bl_client_icon),
+                        contentDescription = "BL-Client",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(5.dp)
+                    )
                 }
             }
             Spacer(Modifier.height(20.dp))

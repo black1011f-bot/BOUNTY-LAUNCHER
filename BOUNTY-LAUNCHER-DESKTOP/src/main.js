@@ -12,7 +12,14 @@ import {
   Version,
   launch as launchMinecraft,
 } from "@xmcl/core";
-import {
+import * as installerModule from "@xmcl/installer";
+
+// The published package may be exposed as named exports or under default
+// depending on the CommonJS/ESM entry selected by the bundler.
+const installerApi = typeof installerModule.getVersionList === "function"
+  ? installerModule
+  : (installerModule.default || installerModule);
+const {
   getVersionList,
   installMinecraft,
   completeInstallation,
@@ -20,7 +27,7 @@ import {
   getLoaderArtifactListFor,
   fetchJavaRuntimeManifest,
   installJavaRuntime,
-} from "@xmcl/installer";
+} = installerApi;
 import { ModrinthV2Client } from "@xmcl/modrinth";
 import { unzipSync } from "fflate";
 

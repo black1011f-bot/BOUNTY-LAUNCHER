@@ -1369,11 +1369,6 @@ patch_game_menu(
     'text = "МЕНЮ BL-CLIENT",',
     "BL in-game menu title"
 )
-patch_game_menu(
-    'text = "$instanceName  ·  $mcVersion",',
-    'text = "$instanceName  ·  Minecraft $mcVersion",',
-    "BL game header metadata"
-)
 game_menu.write_text(game_menu_text, encoding="utf-8")
 
 print("BL-Client portrait account page, chip-based settings and centered in-game menu applied.")

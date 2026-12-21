@@ -202,7 +202,9 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
     if (!resolvedLoaderVersion || resolvedLoaderVersion === "latest") {
       updateTask(taskId, 37, "Получаем совместимые версии Fabric");
       const loaders = await getLoaderArtifactListFor(minecraftVersion, { signal });
-      resolvedLoaderVersion = loaders[0]?.loader?.version || "";
+      const selectedLoader = loaders.find((item) => item?.loader?.stable && item?.loader?.version) ||
+        loaders.find((item) => item?.loader?.version);
+      resolvedLoaderVersion = selectedLoader?.loader?.version || "";
       if (!resolvedLoaderVersion) throw new Error("Для этой версии Minecraft не найден Fabric.");
     }
     updateTask(taskId, 42, "Устанавливаем Fabric " + resolvedLoaderVersion);

@@ -11,328 +11,166 @@
   <div id="splash" class="splash">
     <div class="splash-mark"><img src="/bounty.ico" alt=""></div>
     <div class="splash-title">BOUNTY</div>
-    <div class="splash-subtitle">LAUNCHER</div>
+    <div class="splash-subtitle">GAME LAUNCHER</div>
     <div class="splash-line"><span></span></div>
   </div>
-
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
 
   <div class="app-frame">
     <header class="windowbar">
       <div class="windowbar-brand">
         <img src="/bounty.ico" alt="BOUNTY" class="brand-icon">
-        <span class="brand-main">BOUNTY</span>
-        <span class="brand-divider">/</span>
-        <span class="brand-sub">LAUNCHER</span>
-        <span class="build-tag">DESKTOP</span>
+        <div class="brand-wordmark"><strong>BOUNTY</strong><span>LAUNCHER</span></div>
+        <span class="build-tag">JAVA</span>
       </div>
-      <div class="windowbar-center"><span class="window-status-dot"></span> MINECRAFT JAVA EDITION</div>
-      <div class="window-controls">
-        <button class="window-control" id="minimize-btn" aria-label="Свернуть">─</button>
-        <button class="window-control" id="maximize-btn" aria-label="Развернуть">□</button>
-        <button class="window-control close" id="close-btn" aria-label="Закрыть">×</button>
+      <nav class="windowbar-center top-navigation" aria-label="Основная навигация">
+        <button class="nav-item top-nav-item active" data-page="home"><span class="nav-symbol">⌂</span><span>Главная</span></button>
+        <button class="nav-item top-nav-item" data-page="instances"><span class="nav-symbol">▦</span><span>Сборки</span></button>
+        <button class="nav-item top-nav-item" data-page="versions"><span class="nav-symbol">◷</span><span>Версии</span></button>
+        <button class="nav-item top-nav-item" data-page="catalog"><span class="nav-symbol">⌕</span><span>Каталог</span></button>
+        <button class="nav-item top-nav-item" data-page="skins"><span class="nav-symbol">♙</span><span>Скины</span></button>
+        <button class="nav-item top-nav-item" data-page="downloads"><span class="nav-symbol">↓</span><span>Загрузки<span class="nav-count" id="active-download-count">0</span></span></button>
+      </nav>
+      <div class="windowbar-actions">
+        <div class="top-profile">
+          <div class="profile-avatar"><img src="/bounty.ico" alt=""></div>
+          <div class="profile-data"><strong id="sidebar-nickname">Player</strong><span>ЛОКАЛЬНЫЙ ПРОФИЛЬ</span></div>
+          <button class="profile-edit" id="edit-profile-btn" title="Изменить ник">↗</button>
+        </div>
+        <div class="window-controls">
+          <button class="window-control" id="minimize-btn" aria-label="Свернуть">─</button>
+          <button class="window-control" id="maximize-btn" aria-label="Развернуть">□</button>
+          <button class="window-control close" id="close-btn" aria-label="Закрыть">×</button>
+        </div>
       </div>
     </header>
 
     <div class="app-layout">
-      <aside class="sidebar">
-        <div class="sidebar-brand">
-          <div class="sidebar-logo-wrap"><img src="/bounty.ico" alt="BOUNTY"></div>
-          <div class="sidebar-brand-copy">
-            <strong>BOUNTY</strong>
-            <span>GAME LAUNCHER</span>
-          </div>
-        </div>
-
-        <div class="sidebar-label">РАЗДЕЛЫ</div>
-        <nav class="side-nav">
-          <button class="nav-item active" data-page="home">
-            <span class="nav-symbol">⌂</span><span>Главная</span><span class="nav-active-mark"></span>
-          </button>
-          <button class="nav-item" data-page="instances">
-            <span class="nav-symbol">▦</span><span>Мои сборки</span>
-          </button>
-          <button class="nav-item" data-page="versions">
-            <span class="nav-symbol">◷</span><span>Версии игры</span>
-          </button>
-          <button class="nav-item" data-page="catalog">
-            <span class="nav-symbol">⌕</span><span>Каталог</span>
-          </button>
-          <button class="nav-item" data-page="skins">
-            <span class="nav-symbol">♙</span><span>Скины</span>
-          </button>
-          <button class="nav-item" data-page="downloads">
-            <span class="nav-symbol">↓</span><span>Загрузки</span><span class="nav-count" id="active-download-count">0</span>
-          </button>
-        </nav>
-
-        <div class="sidebar-spacer"></div>
-
-        <button class="nav-item nav-bottom" data-page="settings">
-          <span class="nav-symbol">⚙</span><span>Настройки</span>
-        </button>
-        <button class="nav-item nav-bottom" data-page="licenses">
-          <span class="nav-symbol">ⓘ</span><span>О программе</span>
-        </button>
-
-        <div class="sidebar-profile">
-          <div class="profile-avatar"><img src="/bounty.ico" alt=""></div>
-          <div class="profile-data">
-            <strong id="sidebar-nickname">Player</strong>
-            <span>ЛОКАЛЬНЫЙ ПРОФИЛЬ</span>
-          </div>
-          <button class="profile-edit" id="edit-profile-btn" title="Изменить ник">↗</button>
-        </div>
-      </aside>
-
       <main class="main-content">
         <div class="content-topline">
           <div class="breadcrumbs"><span>BOUNTY</span><i>/</i><strong id="breadcrumb-current">Главная</strong></div>
           <div class="topline-right">
             <div class="system-pill"><span class="system-pill-dot"></span><span id="connection-status">ПОДКЛЮЧЕНИЕ</span></div>
             <button class="icon-button" id="refresh-btn" title="Обновить данные">↻</button>
+            <button class="top-settings-button nav-item" data-page="settings"><span class="nav-symbol">⚙</span><span>Настройки</span></button>
+            <button class="top-settings-button nav-item" data-page="licenses"><span class="nav-symbol">ⓘ</span><span>О программе</span></button>
           </div>
         </div>
 
         <section class="page active" id="page-home">
-          <div class="page-heading">
-            <div>
-              <div class="eyebrow"><span class="eyebrow-line"></span> ИГРОВОЙ ЦЕНТР</div>
-              <h1>Твоя игра.<br><span>Твои правила.</span></h1>
-              <p class="heading-copy">Все игровые версии, сборки и дополнения — в одном месте.</p>
-            </div>
-            <div class="heading-meta">
-              <span class="meta-label">ТЕКУЩАЯ ВЕРСИЯ</span>
-              <strong id="home-latest-version">—</strong>
-              <span class="meta-caption">Официальный каталог Minecraft</span>
-            </div>
+          <div class="home-welcome">
+            <div><div class="eyebrow"><span class="eyebrow-line"></span> ИГРОВОЕ ПРОСТРАНСТВО BOUNTY</div><h1>Время <span>играть.</span></h1><p class="heading-copy">Твои миры, настройки и дополнения — собраны в одном месте.</p></div>
+            <div class="welcome-version"><span>ПОСЛЕДНЯЯ ВЕРСИЯ</span><strong id="home-latest-version">—</strong><small>КАТАЛОГ ИГРЫ</small></div>
           </div>
 
-          <div class="home-grid">
+          <div class="home-dashboard">
             <div class="home-main-column">
               <article class="hero-card">
-                <div class="hero-noise"></div>
-                <div class="hero-top">
-                  <div class="hero-badge"><span></span> BOUNTY PLAY</div>
-                  <span class="hero-edition">JAVA EDITION</span>
-                </div>
+                <div class="hero-backdrop-grid"></div><div class="hero-orbit hero-orbit-a"></div><div class="hero-orbit hero-orbit-b"></div>
+                <div class="hero-top"><div class="hero-badge"><span></span> BOUNTY GAME SYSTEM</div><span class="hero-edition">MINECRAFT JAVA</span></div>
                 <div class="hero-content">
                   <div class="hero-copy">
-                    <div class="hero-kicker">ГОТОВ К ИГРЕ?</div>
+                    <div class="hero-kicker">ТВОЯ СЛЕДУЮЩАЯ ИГРА НАЧИНАЕТСЯ ЗДЕСЬ</div>
                     <h2 id="hero-instance-name">Создай свою первую сборку</h2>
-                    <p id="hero-instance-description">Выбери версию Minecraft, настрой загрузчик и запускай игру.</p>
-                    <div class="hero-tags">
-                      <span id="hero-version-tag">ВЕРСИЯ НЕ ВЫБРАНА</span>
-                      <span id="hero-loader-tag">VANILLA</span>
-                    </div>
+                    <p id="hero-instance-description">Выбери версию, собери нужные дополнения и запускай Minecraft.</p>
+                    <div class="hero-tags"><span id="hero-version-tag">ВЕРСИЯ НЕ ВЫБРАНА</span><span id="hero-loader-tag">VANILLA</span></div>
                     <div class="hero-actions">
-                      <button class="primary-button" id="play-btn">
-                        <span class="button-play-icon">▶</span><span id="play-btn-label">СОЗДАТЬ СБОРКУ</span><span class="button-arrow">↗</span>
-                      </button>
-                      <button class="secondary-button" id="manage-instances-btn">МОИ СБОРКИ <span>→</span></button>
+                      <button class="primary-button launch-button" id="play-btn"><span class="button-play-icon">▶</span><span id="play-btn-label">СОЗДАТЬ СБОРКУ</span><span class="button-arrow">↗</span></button>
+                      <button class="secondary-button" id="manage-instances-btn">МОЯ БИБЛИОТЕКА <span>→</span></button>
                     </div>
                   </div>
-                  <div class="hero-art">
-                    <div class="art-ring ring-one"></div>
-                    <div class="art-ring ring-two"></div>
-                    <div class="art-cross"></div>
-                    <div class="art-emblem"><img src="/bounty.ico" alt=""></div>
-                    <div class="art-caption">B / 01</div>
-                  </div>
+                  <div class="hero-art"><div class="art-glow"></div><div class="art-ring ring-one"></div><div class="art-ring ring-two"></div><div class="art-emblem"><img src="/bounty.ico" alt="BOUNTY"></div><div class="art-caption">B / 01</div></div>
                 </div>
-                <div class="hero-bottom">
-                  <div><span class="hero-bottom-dot"></span><span id="hero-bottom-status">ЛАУНЧЕР ГОТОВ К НАСТРОЙКЕ</span></div>
-                  <span class="hero-bottom-right">BOUNTY GAMING</span>
-                </div>
+                <div class="hero-bottom"><div><span class="hero-bottom-dot"></span><span id="hero-bottom-status">ЛАУНЧЕР ГОТОВ К НАСТРОЙКЕ</span></div><span class="hero-bottom-right">MADE FOR YOUR WORLDS</span></div>
               </article>
 
-              <div class="section-header compact-header">
-                <div><div class="section-kicker">ТВОИ ПРОФИЛИ</div><h2>Последние сборки</h2></div>
-                <button class="text-button" data-page="instances">Все сборки <span>→</span></button>
-              </div>
-              <div class="instance-strip" id="home-instance-list">
-                <div class="empty-inline">Здесь появятся твои игровые сборки.</div>
+              <div class="section-header compact-header"><div><div class="section-kicker">БЫСТРЫЙ ДОСТУП</div><h2>Недавние сборки</h2></div><button class="text-button" data-page="instances">Вся библиотека <span>→</span></button></div>
+              <div class="instance-strip" id="home-instance-list"><div class="empty-inline">Здесь появятся твои игровые сборки.</div></div>
+
+              <div class="home-tools-grid">
+                <button class="home-tool-card" data-page="versions"><span class="tool-icon">◷</span><span><strong>Версии игры</strong><small>Релизы и тестовые версии</small></span><i>↗</i></button>
+                <button class="home-tool-card" data-page="catalog"><span class="tool-icon">⌕</span><span><strong>Каталог контента</strong><small>Моды, шейдеры и ресурспаки</small></span><i>↗</i></button>
+                <button class="home-tool-card" data-page="downloads"><span class="tool-icon">↓</span><span><strong>Загрузки</strong><small>Установка и текущие задачи</small></span><i>↗</i></button>
               </div>
             </div>
 
             <aside class="home-side-column">
               <article class="skin-card">
-                <div class="card-topline"><span>ПЕРСОНАЖ</span><span class="live-dot"></span></div>
-                <div class="skin-view-wrap">
-                  <canvas id="skin-canvas"></canvas>
-                  <div class="skin-empty" id="skin-empty">
-                    <div class="skin-empty-icon">♙</div>
-                    <strong>ТВОЙ СКИН</strong>
-                    <span>Загрузи PNG, чтобы увидеть 3D-модель</span>
-                  </div>
-                </div>
-                <div class="skin-card-bottom">
-                  <div><strong id="skin-name">Player</strong><span>ПЕРСОНАЖ MINECRAFT</span></div>
-                  <button class="skin-edit-button" id="skin-edit-home" title="Загрузить скин">＋</button>
-                </div>
+                <div class="card-topline"><span>ТВОЙ ПЕРСОНАЖ</span><span class="live-dot"></span></div>
+                <div class="skin-view-wrap"><canvas id="skin-canvas"></canvas><div class="skin-empty" id="skin-empty"><div class="skin-empty-icon">♙</div><strong>3D-ПЕРСОНАЖ</strong><span>Загрузи PNG-скин Minecraft</span></div></div>
+                <div class="skin-card-bottom"><div><strong id="skin-name">Player</strong><span>ПРОФИЛЬ ИГРОКА</span></div><button class="skin-edit-button" id="skin-edit-home" title="Загрузить скин">＋</button></div>
               </article>
-
               <article class="quick-settings-card">
-                <div class="quick-card-header"><span>БЫСТРЫЕ ПАРАМЕТРЫ</span><span class="quick-card-icon">⌘</span></div>
-                <div class="quick-stat"><div><span>ОПЕРАТИВНАЯ ПАМЯТЬ</span><strong id="home-ram-value">4 ГБ</strong></div><div class="quick-stat-bar"><span id="home-ram-bar"></span></div></div>
-                <div class="quick-stat-row"><span>ПРОФИЛЬ</span><strong id="home-profile-mode">OFFLINE</strong></div>
-                <div class="quick-stat-row"><span>ЗАГРУЗОК</span><strong id="home-downloads-value">0</strong></div>
-                <button class="quick-settings-link" data-page="settings">Настроить параметры <span>→</span></button>
+                <div class="quick-card-header"><span>СИСТЕМА</span><span class="quick-card-icon">⌘</span></div>
+                <div class="quick-stat"><div><span>ВЫДЕЛЕНО ПАМЯТИ</span><strong id="home-ram-value">4 ГБ</strong></div><div class="quick-stat-bar"><span id="home-ram-bar"></span></div></div>
+                <div class="quick-stat-row"><span>ТИП ПРОФИЛЯ</span><strong id="home-profile-mode">OFFLINE</strong></div>
+                <div class="quick-stat-row"><span>АКТИВНЫЕ ЗАДАЧИ</span><strong id="home-downloads-value">0</strong></div>
+                <button class="quick-settings-link" data-page="settings">Открыть настройки <span>→</span></button>
               </article>
+              <div class="home-note"><span class="home-note-mark">B</span><span><strong>ТВОЁ ПРОСТРАНСТВО.</strong><small>Одна программа для управления игрой.</small></span></div>
             </aside>
           </div>
         </section>
 
         <section class="page" id="page-instances">
-          <div class="page-heading single-heading">
-            <div><div class="eyebrow"><span class="eyebrow-line"></span> УПРАВЛЕНИЕ</div><h1>Мои <span>сборки.</span></h1><p class="heading-copy">Отдельные игровые профили, версии и загрузчики.</p></div>
-            <button class="primary-button heading-action" id="create-instance-btn"><span>＋</span> НОВАЯ СБОРКА</button>
-          </div>
-          <div class="toolbar-row">
-            <div class="search-wrap"><span>⌕</span><input id="instance-search" type="search" placeholder="Найти сборку..."></div>
-            <div class="toolbar-caption" id="instance-total">0 СБОРОК</div>
-          </div>
+          <div class="page-heading single-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ТВОЯ КОЛЛЕКЦИЯ</div><h1>Игровая <span>библиотека.</span></h1><p class="heading-copy">Создавай независимые игровые профили и переключайся между ними.</p></div><button class="primary-button heading-action" id="create-instance-btn"><span>＋</span> ДОБАВИТЬ СБОРКУ</button></div>
+          <div class="toolbar-row"><div class="search-wrap"><span>⌕</span><input id="instance-search" type="search" placeholder="Поиск по библиотеке..."></div><div class="toolbar-caption" id="instance-total">0 СБОРОК</div></div>
           <div class="instance-grid" id="instance-grid"></div>
         </section>
 
         <section class="page" id="page-versions">
-          <div class="page-heading single-heading">
-            <div><div class="eyebrow"><span class="eyebrow-line"></span> КАТАЛОГ ИГРЫ</div><h1>Версии <span>Minecraft.</span></h1><p class="heading-copy">Выбери официальный релиз или тестовую версию и установи её в свою сборку.</p></div>
-          </div>
-          <div class="version-toolbar">
-            <div class="search-wrap"><span>⌕</span><input id="version-search" type="search" placeholder="Поиск версии, например 1.21.11"></div>
-            <div class="segmented-control" id="version-filter">
-              <button class="selected" data-filter="release">Релизы</button>
-              <button data-filter="snapshot">Снапшоты</button>
-              <button data-filter="all">Все</button>
-            </div>
-          </div>
-          <div class="version-list" id="version-list"><div class="empty-inline">Загружаем официальный каталог...</div></div>
+          <div class="page-heading single-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ВЫБОР ИГРЫ</div><h1>Версии <span>Minecraft.</span></h1><p class="heading-copy">Выбери нужный релиз и установи его в отдельный игровой профиль.</p></div></div>
+          <div class="version-toolbar"><div class="search-wrap"><span>⌕</span><input id="version-search" type="search" placeholder="Найти версию, например 1.21.11"></div><div class="segmented-control" id="version-filter"><button class="selected" data-filter="release">Релизы</button><button data-filter="snapshot">Снапшоты</button><button data-filter="all">Все версии</button></div></div>
+          <div class="version-list" id="version-list"><div class="empty-inline">Загружаем список версий...</div></div>
         </section>
 
         <section class="page" id="page-catalog">
-          <div class="page-heading single-heading">
-            <div><div class="eyebrow"><span class="eyebrow-line"></span> ДОПОЛНЕНИЯ</div><h1>Каталог <span>контента.</span></h1><p class="heading-copy">Ищи моды, шейдеры и ресурспаки для своей сборки.</p></div>
-          </div>
-          <div class="catalog-toolbar">
-            <div class="search-wrap catalog-search"><span>⌕</span><input id="catalog-search" type="search" placeholder="Название мода или ключевые слова..."><button id="catalog-search-btn">НАЙТИ</button></div>
-            <div class="catalog-type-tabs" id="catalog-type-tabs">
-              <button class="selected" data-type="mod">МОДЫ</button>
-              <button data-type="shader">ШЕЙДЕРЫ</button>
-              <button data-type="resourcepack">РЕСУРСПАКИ</button>
-              <button data-type="modpack">СБОРКИ</button>
-            </div>
-          </div>
+          <div class="page-heading single-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ДОПОЛНИТЕЛЬНЫЙ КОНТЕНТ</div><h1>Каталог <span>миров.</span></h1><p class="heading-copy">Подбери моды, шейдеры, ресурспаки и готовые сборки.</p></div></div>
+          <div class="catalog-toolbar"><div class="search-wrap catalog-search"><span>⌕</span><input id="catalog-search" type="search" placeholder="Что будем искать?"><button id="catalog-search-btn">ПОИСК</button></div><div class="catalog-type-tabs" id="catalog-type-tabs"><button class="selected" data-type="mod">МОДЫ</button><button data-type="shader">ШЕЙДЕРЫ</button><button data-type="resourcepack">РЕСУРСПАКИ</button><button data-type="modpack">СБОРКИ</button></div></div>
           <div class="catalog-context" id="catalog-context"><span class="context-marker"></span> Выбери сборку, чтобы показывать совместимые дополнения.</div>
-          <div class="catalog-grid" id="catalog-grid"><div class="empty-state"><div class="empty-state-icon">⌕</div><strong>НАЙДИ СВОЁ ДОПОЛНЕНИЕ</strong><span>Введи название или выбери категорию.</span></div></div>
+          <div class="catalog-grid" id="catalog-grid"><div class="empty-state"><div class="empty-state-icon">⌕</div><strong>НАЧНИ ПОИСК</strong><span>Введи название или выбери тип контента.</span></div></div>
         </section>
 
         <section class="page" id="page-skins">
-          <div class="page-heading single-heading">
-            <div><div class="eyebrow"><span class="eyebrow-line"></span> ПЕРСОНАЛИЗАЦИЯ</div><h1>Твой <span>персонаж.</span></h1><p class="heading-copy">Загружай скин Minecraft и рассматривай его в 3D.</p></div>
-            <button class="primary-button heading-action" id="skin-upload-btn">＋ ЗАГРУЗИТЬ СКИН</button>
-          </div>
-          <div class="skins-layout">
-            <article class="skin-large-card">
-              <div class="skin-large-top"><span>3D-ПРОСМОТР</span><span>ПЕРЕТАСКИВАЙ ДЛЯ ПОВОРОТА</span></div>
-              <div class="skin-large-view"><canvas id="skin-canvas-large"></canvas><div class="skin-empty large" id="skin-empty-large"><strong>ПЕРСОНАЖ НЕ ВЫБРАН</strong><span>Загрузи PNG-файл скина Minecraft 64×64 или 64×32.</span></div></div>
-              <div class="skin-large-bottom"><span id="skin-file-label">Нет загруженного файла</span><button class="secondary-button" id="skin-upload-secondary">ВЫБРАТЬ PNG</button></div>
-            </article>
-            <aside class="skin-help-card">
-              <div class="section-kicker">ФОРМАТ ФАЙЛА</div><h2>Поддерживаемые скины</h2>
-              <div class="skin-format-preview"><div class="skin-format-grid"></div><div><strong>64 × 64</strong><span>Современный формат</span></div></div>
-              <div class="skin-format-preview"><div class="skin-format-grid old"></div><div><strong>64 × 32</strong><span>Классический формат</span></div></div>
-              <p>Используй PNG-файл. Модель персонажа определится автоматически — обычные и тонкие руки поддерживаются.</p>
-              <div class="skin-note">Скин в окне лаунчера — это предпросмотр. Для офлайн-игры его отображение на сервере зависит от поддержки сервера или установленного мода.</div>
-            </aside>
-          </div>
+          <div class="page-heading single-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ВНЕШНОСТЬ ИГРОКА</div><h1>Твой <span>скин.</span></h1><p class="heading-copy">Загружай свой образ и рассматривай персонажа в интерактивном 3D.</p></div><button class="primary-button heading-action" id="skin-upload-btn">＋ ВЫБРАТЬ СКИН</button></div>
+          <div class="skins-layout"><article class="skin-large-card"><div class="skin-large-top"><span>3D VIEWER</span><span>ПЕРЕТАСКИВАЙ ДЛЯ ПОВОРОТА</span></div><div class="skin-large-view"><canvas id="skin-canvas-large"></canvas><div class="skin-empty large" id="skin-empty-large"><strong>ПЕРСОНАЖ НЕ ВЫБРАН</strong><span>Поддерживаются PNG-файлы 64×64 и 64×32.</span></div></div><div class="skin-large-bottom"><span id="skin-file-label">Нет загруженного файла</span><button class="secondary-button" id="skin-upload-secondary">ВЫБРАТЬ PNG</button></div></article>
+          <aside class="skin-help-card"><div class="section-kicker">ПАМЯТКА</div><h2>Формат скина</h2><div class="skin-format-preview"><div class="skin-format-grid"></div><div><strong>64 × 64</strong><span>Современная модель</span></div></div><div class="skin-format-preview"><div class="skin-format-grid old"></div><div><strong>64 × 32</strong><span>Классическая модель</span></div></div><p>Используй PNG-файл. Тип модели определяется автоматически — обычные и тонкие руки поддерживаются.</p><div class="skin-note">Предпросмотр в лаунчере не меняет внешний вид персонажа на сторонних серверах автоматически.</div></aside></div>
         </section>
 
         <section class="page" id="page-downloads">
-          <div class="page-heading single-heading">
-            <div><div class="eyebrow"><span class="eyebrow-line"></span> ПРОЦЕССЫ</div><h1>Центр <span>загрузок.</span></h1><p class="heading-copy">Следи за установкой версий и дополнений. Любую активную загрузку можно отменить.</p></div>
-          </div>
-          <div class="downloads-summary">
-            <div><span>АКТИВНЫЕ</span><strong id="downloads-active">0</strong></div>
-            <div><span>ЗАВЕРШЁННЫЕ</span><strong id="downloads-completed">0</strong></div>
-            <div><span>ОШИБКИ</span><strong id="downloads-failed">0</strong></div>
-          </div>
-          <div class="downloads-list" id="downloads-list"><div class="empty-state"><div class="empty-state-icon">↓</div><strong>ПОКА НЕТ ЗАГРУЗОК</strong><span>Когда начнётся установка, процесс появится здесь.</span></div></div>
+          <div class="page-heading single-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> АКТИВНОСТЬ</div><h1>Центр <span>загрузок.</span></h1><p class="heading-copy">Все установки и загрузки собраны здесь. Любую активную задачу можно отменить.</p></div></div>
+          <div class="downloads-summary"><div><span>В ПРОЦЕССЕ</span><strong id="downloads-active">0</strong></div><div><span>ЗАВЕРШЕНО</span><strong id="downloads-completed">0</strong></div><div><span>С ОШИБКОЙ</span><strong id="downloads-failed">0</strong></div></div>
+          <div class="downloads-list" id="downloads-list"><div class="empty-state"><div class="empty-state-icon">↓</div><strong>ЗАДАЧ ПОКА НЕТ</strong><span>Когда начнётся установка, она появится в этом списке.</span></div></div>
         </section>
 
         <section class="page" id="page-settings">
-          <div class="page-heading single-heading">
-            <div><div class="eyebrow"><span class="eyebrow-line"></span> ПАРАМЕТРЫ</div><h1>Настройки <span>лаунчера.</span></h1><p class="heading-copy">Настрой путь к файлам игры, память и оформление.</p></div>
-          </div>
+          <div class="page-heading single-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ПЕРСОНАЛЬНАЯ КОНФИГУРАЦИЯ</div><h1>Параметры <span>системы.</span></h1><p class="heading-copy">Настрой производительность, профиль и внешний вид программы.</p></div></div>
           <div class="settings-grid">
-            <article class="settings-card">
-              <div class="settings-card-heading"><div class="settings-icon">♙</div><div><h2>Профиль игрока</h2><p>Имя, которое будет отображаться в игре.</p></div></div>
-              <label class="field-label" for="settings-nickname">ИГРОВОЙ НИК</label>
-              <input class="form-input" id="settings-nickname" maxlength="16" placeholder="Player">
-              <div class="field-hint">3–16 символов: латинские буквы, цифры и знак подчёркивания. Сейчас доступен локальный профиль.</div>
-            </article>
-            <article class="settings-card">
-              <div class="settings-card-heading"><div class="settings-icon">▤</div><div><h2>Оперативная память</h2><p>Максимальный объём памяти для Minecraft.</p></div></div>
-              <div class="ram-value"><strong id="ram-value-label">4 ГБ</strong><span>MAX MEMORY</span></div>
-              <input type="range" min="2048" max="16384" step="1024" id="ram-slider" class="range-slider">
-              <div class="range-marks"><span>2 ГБ</span><span>8 ГБ</span><span>16 ГБ</span></div>
-            </article>
-            <article class="settings-card wide-card">
-              <div class="settings-card-heading"><div class="settings-icon">⌘</div><div><h2>Путь к Java</h2><p>Можно оставить пустым: лаунчер попробует найти или скачать подходящую версию Java автоматически.</p></div></div>
-              <input class="form-input" id="java-path-input" placeholder="Автоматический выбор Java">
-              <div class="field-hint">Укажи полный путь до java.exe, если хочешь использовать собственную установку.</div>
-            </article>
-            <article class="settings-card wide-card">
-              <div class="settings-card-heading"><div class="settings-icon">▧</div><div><h2>Папка игровых сборок</h2><p>Каждый профиль хранится отдельно от остальных.</p></div></div>
-              <div class="path-row"><span id="instances-path-label">Загрузка...</span><button class="secondary-button" id="open-instances-folder">ОТКРЫТЬ ПАПКУ</button></div>
-            </article>
-            <article class="settings-card">
-              <div class="settings-card-heading"><div class="settings-icon">✧</div><div><h2>Внешний вид</h2><p>Анимации и сезонный эффект.</p></div></div>
-              <label class="switch-row"><span><strong>Падающий снег</strong><small>Зимняя анимация на фоне</small></span><input type="checkbox" id="snow-toggle"><i></i></label>
-              <label class="switch-row"><span><strong>Анимации интерфейса</strong><small>Плавные переходы и эффекты</small></span><input type="checkbox" id="motion-toggle"><i></i></label>
-              <label class="switch-row"><span><strong>Звуки нажатий</strong><small>Короткий звук при взаимодействии</small></span><input type="checkbox" id="sound-toggle"><i></i></label>
-            </article>
-            <article class="settings-card save-card">
-              <div><strong>Изменения применяются к новым запускам</strong><span>Сборки и загруженные файлы останутся на месте.</span></div>
-              <button class="primary-button" id="save-settings-btn">СОХРАНИТЬ НАСТРОЙКИ <span>✓</span></button>
-              <div class="save-feedback" id="settings-feedback"></div>
-            </article>
+            <article class="settings-card"><div class="settings-card-heading"><div class="settings-icon">♙</div><div><h2>Профиль игрока</h2><p>Имя локального игрового профиля.</p></div></div><label class="field-label" for="settings-nickname">ИГРОВОЙ НИК</label><input class="form-input" id="settings-nickname" maxlength="16" placeholder="Player"><div class="field-hint">3–16 символов: латинские буквы, цифры и знак подчёркивания. Сейчас доступен локальный профиль.</div></article>
+            <article class="settings-card"><div class="settings-card-heading"><div class="settings-icon">▤</div><div><h2>Оперативная память</h2><p>Максимальная память для Minecraft.</p></div></div><div class="ram-value"><strong id="ram-value-label">4 ГБ</strong><span>MAX MEMORY</span></div><input type="range" min="2048" max="16384" step="1024" id="ram-slider" class="range-slider"><div class="range-marks"><span>2 ГБ</span><span>8 ГБ</span><span>16 ГБ</span></div></article>
+            <article class="settings-card wide-card"><div class="settings-card-heading"><div class="settings-icon">⌘</div><div><h2>Путь к Java</h2><p>Оставь пустым для автоматического поиска подходящей версии Java.</p></div></div><input class="form-input" id="java-path-input" placeholder="Автоматический выбор Java"><div class="field-hint">Укажи полный путь до java.exe, если используешь собственную установку.</div></article>
+            <article class="settings-card wide-card"><div class="settings-card-heading"><div class="settings-icon">▧</div><div><h2>Папка игровых сборок</h2><p>Каждый профиль хранится отдельно от остальных.</p></div></div><div class="path-row"><span id="instances-path-label">Загрузка...</span><button class="secondary-button" id="open-instances-folder">ОТКРЫТЬ ПАПКУ</button></div></article>
+            <article class="settings-card"><div class="settings-card-heading"><div class="settings-icon">✧</div><div><h2>Оформление</h2><p>Управление эффектами интерфейса.</p></div></div><label class="switch-row"><span><strong>Падающий снег</strong><small>Зимняя анимация на фоне</small></span><input type="checkbox" id="snow-toggle"><i></i></label><label class="switch-row"><span><strong>Анимации</strong><small>Плавные переходы и эффекты</small></span><input type="checkbox" id="motion-toggle"><i></i></label><label class="switch-row"><span><strong>Звуки</strong><small>Звук при взаимодействии</small></span><input type="checkbox" id="sound-toggle"><i></i></label></article>
+            <article class="settings-card save-card"><div><strong>Сохранение параметров</strong><span>Игровые сборки и файлы останутся на месте.</span></div><button class="primary-button" id="save-settings-btn">СОХРАНИТЬ <span>✓</span></button><div class="save-feedback" id="settings-feedback"></div></article>
           </div>
         </section>
 
         <section class="page" id="page-licenses">
-          <div class="page-heading single-heading">
-            <div><div class="eyebrow"><span class="eyebrow-line"></span> ИНФОРМАЦИЯ</div><h1>BOUNTY <span>LAUNCHER.</span></h1><p class="heading-copy">Самостоятельный игровой лаунчер от Bounty Gaming.</p></div>
-          </div>
-          <article class="about-card">
-            <div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>DESKTOP EDITION · 2.0</span></div></div>
-            <div class="about-statement">Одна оболочка для запуска игры, игровых сборок, дополнений и настроек.</div>
-            <div class="about-grid"><div><span>РАЗРАБОТЧИК</span><strong>BOUNTY GAMING</strong></div><div><span>ПЛАТФОРМА</span><strong>WINDOWS x64</strong></div><div><span>ИГРА</span><strong>MINECRAFT JAVA</strong></div></div>
-            <button class="secondary-button" id="show-licenses-btn">ОТКРЫТЬ ЛИЦЕНЗИИ И КОМПОНЕНТЫ</button>
-            <pre class="license-output" id="license-output" hidden></pre>
-            <p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p>
-          </article>
+          <div class="page-heading single-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> О ПРОЕКТЕ</div><h1>BOUNTY <span>LAUNCHER.</span></h1><p class="heading-copy">Игровое пространство для Minecraft Java Edition.</p></div></div>
+          <article class="about-card"><div class="about-brand"><img src="/bounty.ico" alt=""><div><strong>BOUNTY LAUNCHER</strong><span>DESKTOP EDITION · 2.0</span></div></div><div class="about-statement">Твои игровые профили, контент и параметры — под единым управлением.</div><div class="about-grid"><div><span>РАЗРАБОТЧИК</span><strong>BOUNTY GAMING</strong></div><div><span>ПЛАТФОРМА</span><strong>WINDOWS x64</strong></div><div><span>ИГРА</span><strong>MINECRAFT JAVA</strong></div></div><button class="secondary-button" id="show-licenses-btn">ЛИЦЕНЗИИ И СТОРОННИЕ КОМПОНЕНТЫ</button><pre class="license-output" id="license-output" hidden></pre><p class="about-disclaimer">Это неофициальный сторонний проект, не связанный с Mojang Studios или Microsoft.</p></article>
         </section>
-
-        <footer class="content-footer"><span>BOUNTY GAMING © 2026</span><span>BUILT FOR PLAY <i>·</i> MADE BY BOUNTY</span></footer>
+        <footer class="content-footer"><span>BOUNTY GAMING © 2026</span><span>YOUR GAME. YOUR SPACE. <i>·</i> BOUNTY</span></footer>
       </main>
     </div>
   </div>
 
   <div class="modal-backdrop" id="instance-modal" hidden>
-    <div class="modal-card">
-      <div class="modal-top"><div><div class="section-kicker">НОВАЯ СБОРКА</div><h2>Создать профиль</h2></div><button class="modal-close" id="modal-close">×</button></div>
-      <label class="field-label" for="new-instance-name">НАЗВАНИЕ СБОРКИ</label>
-      <input class="form-input" id="new-instance-name" placeholder="Например, Survival">
-      <div class="modal-field-grid">
-        <div><label class="field-label" for="new-instance-version">ВЕРСИЯ MINECRAFT</label><select class="form-input" id="new-instance-version"></select></div>
-        <div><label class="field-label" for="new-instance-loader">ЗАГРУЗЧИК</label><select class="form-input" id="new-instance-loader"><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option></select></div>
-      </div>
-      <div class="modal-note">Игровые файлы будут установлены отдельно для этой сборки. Другие профили не затрагиваются.</div>
-      <button class="primary-button modal-submit" id="create-instance-confirm">СОЗДАТЬ СБОРКУ <span>→</span></button>
+    <div class="modal-card"><div class="modal-top"><div><div class="section-kicker">НОВАЯ СБОРКА</div><h2>Создать профиль</h2></div><button class="modal-close" id="modal-close">×</button></div>
+      <label class="field-label" for="new-instance-name">НАЗВАНИЕ СБОРКИ</label><input class="form-input" id="new-instance-name" placeholder="Например, Survival">
+      <div class="modal-field-grid"><div><label class="field-label" for="new-instance-version">ВЕРСИЯ MINECRAFT</label><select class="form-input" id="new-instance-version"></select></div><div><label class="field-label" for="new-instance-loader">ЗАГРУЗЧИК</label><select class="form-input" id="new-instance-loader"><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option></select></div></div>
+      <div class="modal-note">Файлы будут установлены отдельно для этого профиля.</div><button class="primary-button modal-submit" id="create-instance-confirm">СОЗДАТЬ СБОРКУ <span>→</span></button>
     </div>
   </div>
-
   <div class="toast-container" id="toast-container"></div>
   <script type="module" src="/src/renderer.js"></script>
 </body>

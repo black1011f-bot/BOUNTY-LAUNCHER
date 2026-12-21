@@ -841,7 +841,7 @@ async function curseForgeApiRequest(pathOrUrl, apiKey, signal, options = {}) {
 async function searchCurseForgeProjects({ query, projectType, instanceId }) {
   const apiKey = await getCurseForgeApiKey();
   if (!apiKey) {
-    throw new Error("Для каталога CurseForge добавь API-ключ в Настройки → CurseForge. Ключ можно получить на console.curseforge.com.");
+    throw new Error("Для CurseForge нужен одобренный API-ключ: подай заявку через официальную инструкцию CurseForge, дождись одобрения и вставь ключ в Настройки → CurseForge.");
   }
   let gameVersion = "";
   let modLoaderType;
@@ -1318,7 +1318,7 @@ async function importCurseForgeArchive(archivePath, projectTitle, apiKey, signal
 
 async function installCurseForgeProject(projectId, projectType, instanceId, signal, taskId) {
   const apiKey = await getCurseForgeApiKey();
-  if (!apiKey) throw new Error("Добавь API-ключ CurseForge в Настройки → CurseForge.");
+  if (!apiKey) throw new Error("Для CurseForge нужен одобренный API-ключ. Подай заявку по ссылке «Как получить ключ» в настройках, дождись одобрения и добавь ключ.");
   const modId = Number(projectId);
   if (!Number.isSafeInteger(modId) || modId <= 0) throw new Error("У проекта CurseForge некорректный ID.");
 
@@ -1801,7 +1801,7 @@ ipcMain.handle("app:open-release", async () => {
   return true;
 });
 ipcMain.handle("app:open-curseforge-console", async () => {
-  await shell.openExternal("https://console.curseforge.com/");
+  await shell.openExternal("https://support.curseforge.com/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key");
   return true;
 });
 ipcMain.handle("window:minimize", () => mainWindow?.minimize());

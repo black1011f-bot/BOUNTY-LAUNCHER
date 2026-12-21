@@ -687,7 +687,7 @@ function attachEvents() {
     const button = event.target.closest("[data-loader]");
     if (!button) return;
     state.versionLoader = button.dataset.loader === "fabric" ? "fabric" : "vanilla";
-    $("#version-loader-filter button").forEach((item) => item.classList.toggle("selected", item === button));
+    $$("#version-loader-filter button").forEach((item) => item.classList.toggle("selected", item === button));
     renderVersions();
   });
   $("#catalog-search-btn").addEventListener("click", searchCatalog);

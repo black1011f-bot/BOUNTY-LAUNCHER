@@ -113,7 +113,7 @@ for rel in ("app/src/main/res/layout/fragment_home.xml",
             "app/src/main/res/layout/activity_main.xml"):
     p = ROOT / rel
     content = p.read_text(encoding="utf-8")
-    content = content.replace("@drawable/ic_bl_brand", "@drawable/bounty_launcher_user")
+    content = content.replace("@drawable/bounty_launcher_user", "@drawable/bounty_launcher_user")
     p.write_text(content, encoding="utf-8")
 
 # Add the supplied overlay image to the built-in mods page.
@@ -197,7 +197,7 @@ write("app/src/main/res/layout/fragment_home.xml", """<?xml version="1.0" encodi
             <ImageView
                 android:layout_width="42dp"
                 android:layout_height="42dp"
-                android:src="@drawable/ic_bl_brand"
+                android:src="@drawable/bounty_launcher_user"
                 android:contentDescription="BL Client" />
             <LinearLayout
                 android:layout_width="0dp"
@@ -483,7 +483,7 @@ insert = """
             <ImageView
                 android:layout_width="92dp"
                 android:layout_height="92dp"
-                android:src="@drawable/ic_bl_brand"
+                android:src="@drawable/bounty_launcher_user"
                 android:contentDescription="BL Client" />
             <TextView
                 android:layout_width="wrap_content"
@@ -557,7 +557,7 @@ edit("app/src/main/res/values/strings.xml", [
     ('<string name="version_isolation">Version isolation</string>', '<string name="version_isolation">Изоляция версий</string>'),
     ('<string name="inbuilt_mods">Inbuilt Mods</string>', '<string name="inbuilt_mods">Встроенные моды</string>'),
     ('<string name="inbuilt_mods_title">Inbuilt Mods</string>', '<string name="inbuilt_mods_title">Встроенные моды</string>'),
-    ('<string name="inbuilt_mods_subtitle">Internal mods that run without native libraries</string>', '<string name="inbuilt_mods_subtitle">Моды, работающие без дополнительных библиотек</string>'),
+    ('<string name="inbuilt_mods_subtitle">Internal mods that run without native libraries</string>', '<string name="inbuilt_mods_subtitle">Игровой оверлей и встроенные моды. Используй их только в одиночном мире без подключения к сети.</string>'),
     ('<string name="no_inbuilt_mods_available">All inbuilt mods have been added</string>', '<string name="no_inbuilt_mods_available">Все встроенные моды уже добавлены</string>'),
     ('<string name="add">Add</string>', '<string name="add">Добавить</string>'),
     ('<string name="remove">Remove</string>', '<string name="remove">Удалить</string>'),
@@ -614,6 +614,14 @@ translations = {
     "Apply":"Применить", "General":"Основные", "Appearance":"Внешний вид",
     "About":"О приложении", "Support":"Поддержка", "Themes":"Темы",
     "Resource Packs":"Наборы ресурсов", "Maps":"Карты", "Logs":"Журнал",
+    "Customize":"Настроить", "Reset":"Сбросить", "Done":"Готово", "Lock":"Закрепить",
+    "Unlock":"Открепить", "Opacity":"Прозрачность", "Enable":"Включить",
+    "Disable":"Отключить", "Move":"Переместить", "Edit":"Изменить",
+    "Default":"По умолчанию", "Search":"Поиск", "Version":"Версия",
+    "Install":"Установить", "Download":"Скачать", "Refresh":"Обновить",
+    "Loading...":"Загрузка...", "Error":"Ошибка", "Warning":"Внимание",
+    "General Settings":"Основные настройки", "Privacy":"Конфиденциальность",
+    "Appearance Settings":"Внешний вид", "Game Settings":"Настройки игры",
 }
 for base in ["app/src/main/res/layout", "app/src/main/res/menu"]:
     for p in (ROOT / base).glob("*.xml"):

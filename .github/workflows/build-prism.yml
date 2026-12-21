@@ -105,6 +105,13 @@ jobs:
           Copy-Item 'bounty-overlay\branding' 'BOUNTY-CUSTOMIZATION\branding' -Recurse -Force
           Copy-Item 'bounty-overlay\.github\actions' 'BOUNTY-CUSTOMIZATION\.github\actions' -Recurse -Force
           Copy-Item 'bounty-overlay\.github\workflows\build-prism.yml' 'BOUNTY-CUSTOMIZATION\build-prism.yml' -Force
+          New-Item -ItemType Directory -Force 'BOUNTY-CUSTOMIZATION\bounty-menu\src' | Out-Null
+          Copy-Item 'bounty-overlay\bounty-menu\README.md' 'BOUNTY-CUSTOMIZATION\bounty-menu\README.md' -Force
+          Copy-Item 'bounty-overlay\bounty-menu\build.gradle' 'BOUNTY-CUSTOMIZATION\bounty-menu\build.gradle' -Force
+          Copy-Item 'bounty-overlay\bounty-menu\gradle.properties' 'BOUNTY-CUSTOMIZATION\bounty-menu\gradle.properties' -Force
+          Copy-Item 'bounty-overlay\bounty-menu\settings.gradle' 'BOUNTY-CUSTOMIZATION\bounty-menu\settings.gradle' -Force
+          Copy-Item 'bounty-overlay\bounty-menu\src' 'BOUNTY-CUSTOMIZATION\bounty-menu\src' -Recurse -Force
+          Copy-Item 'bounty-overlay\.github\workflows\build-bounty-menu.yml' 'BOUNTY-CUSTOMIZATION\build-bounty-menu.yml' -Force
 
       - name: Setup Prism build dependencies
         uses: ./.github/actions/setup-dependencies

@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("bounty", {
   bootstrap: invoke("app:bootstrap"),
   versions: invoke("app:versions"),
   saveSettings: invoke("settings:save"),
+  saveCurseForgeApiKey: invoke("settings:curseforge-key"),
+  openCurseForgeConsole: invoke("app:open-curseforge-console"),
   openInstancesFolder: invoke("settings:open-folder"),
   createInstance: invoke("instances:create"),
   renameInstance: invoke("instances:rename"),

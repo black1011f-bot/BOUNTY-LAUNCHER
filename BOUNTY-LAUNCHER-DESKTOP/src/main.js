@@ -14,17 +14,12 @@ import {
 } from "@xmcl/core";
 import {
   getVersionList,
-  resolveMinecraftJarInstallFile,
-  resolveLibraryInstallFiles,
-  resolveAssetMetadataInstallFiles,
-  resolveAssetObjectInstallFiles,
-  createDefaultNodeInstallRuntime,
-  executeInstallManifest,
-  createFabricInstallWorkflow,
-  getFabricLoaders,
-  executeInstallWorkflow,
+  installMinecraft,
+  completeInstallation,
+  installFabric,
+  getLoaderArtifactListFor,
   fetchJavaRuntimeManifest,
-  createJavaRuntimeManifestInstallWorkflow,
+  installJavaRuntime,
 } from "@xmcl/installer";
 import { ModrinthV2Client } from "@xmcl/modrinth";
 import { unzipSync } from "fflate";
@@ -155,119 +150,34 @@ function updateTask(taskId, progress, detail) {
   });
 }
 
-function createInstallRuntime(signal) {
-  return createDefaultNodeInstallRuntime({
-    signal,
-    maxConcurrency: 8,
-  });
+function makeInstallTracker(taskId, title, start, span) {
+  return (event) => {
+    const progress = event?.payload?.progress;
+    const current = Number(progress?.progress ?? 0);
+    const total = Number(progress?.total ?? 0);
+    if (total > 0) {
+      updateTask(taskId, start + Math.min(1, current / total) * span, title);
+    } else {
+      updateTask(taskId, start, title);
+    }
+  };
 }
 
-async function executeFilePlan(files, runtime, signal, taskId, title, baseProgress, span) {
-  const validFiles = files.filter(Boolean);
-  if (!validFiles.length) return;
-  await executeInstallManifest(
-    {
-      schemaVersion: 1,
-      tasks: [{ id: "bounty-files-" + randomUUID(), type: "files", files: validFiles }],
-    },
-    runtime,
-    {
-      signal,
-      onEvent(event) {
-        if (event.type === "task-start") {
-          updateTask(taskId, baseProgress, title);
-        }
-        if (event.type === "task-end" && !event.error) {
-          updateTask(taskId, baseProgress + span, title);
-        }
-      },
-    },
-  );
-}
-
-async function installVanilla(instance, minecraftVersion, signal, taskId) {
+async function installBaseMinecraft(instance, minecraftVersion, signal, taskId) {
   signal.throwIfAborted();
-  const manifest = cachedVersions || await getVersionList();
+  const manifest = cachedVersions || await getVersionList({ signal });
   cachedVersions = manifest;
   const entry = manifest.versions.find((item) => item.id === minecraftVersion);
   if (!entry) throw new Error("Версия Minecraft не найдена в официальном каталоге.");
 
-  updateTask(taskId, 3, "Получаем файлы версии " + minecraftVersion);
-  const response = await fetch(entry.url, { signal });
-  if (!response.ok) throw new Error("Не удалось получить описание версии Minecraft.");
-  const versionJson = await response.json();
-
-  const folder = MinecraftFolder.from(instance.path);
-  await fs.mkdir(folder.getVersionRoot(minecraftVersion), { recursive: true });
-  await fs.writeFile(
-    folder.getVersionJson(minecraftVersion),
-    JSON.stringify(versionJson, null, 2),
+  updateTask(taskId, 5, "Получаем описание Minecraft " + minecraftVersion);
+  await fs.mkdir(instance.path, { recursive: true });
+  const resolved = await installMinecraft(
+    { id: entry.id, url: entry.url },
+    instance.path,
+    { signal, tracker: makeInstallTracker(taskId, "Загружаем Minecraft", 8, 24) },
   );
-
-  const resolved = await Version.parse(instance.path, minecraftVersion);
-  const runtime = createInstallRuntime(signal);
-  const files = [
-    resolveMinecraftJarInstallFile(resolved),
-    ...resolveLibraryInstallFiles(resolved.libraries, folder),
-    ...resolveAssetMetadataInstallFiles(resolved, folder),
-  ];
-
-  updateTask(taskId, 8, "Загружаем Minecraft, библиотеки и служебные файлы");
-  await executeFilePlan(files, runtime, signal, taskId, "Загрузка игровых файлов", 8, 34);
-
-  updateTask(taskId, 46, "Проверяем список игровых ресурсов");
-  const assetFiles = await resolveAssetObjectInstallFiles(resolved, folder);
-  await executeFilePlan(assetFiles, runtime, signal, taskId, "Загружаем ресурсы Minecraft", 46, 42);
-
-  return { version: minecraftVersion, resolved };
-}
-
-async function installFabric(instance, minecraftVersion, fabricVersion, signal, taskId) {
-  signal.throwIfAborted();
-  updateTask(taskId, 50, "Устанавливаем Fabric " + fabricVersion);
-  const runtime = createInstallRuntime(signal);
-  const workflow = createFabricInstallWorkflow({
-    minecraftVersion,
-    version: fabricVersion,
-    minecraft: instance.path,
-    side: "client",
-  });
-  const installedVersion = await executeInstallWorkflow(workflow, runtime, {
-    signal,
-    onEvent(event) {
-      if (event.type === "task-start") {
-        updateTask(taskId, 52, "Подготавливаем профиль Fabric");
-      }
-      if (event.type === "task-end" && !event.error) {
-        updateTask(taskId, 63, "Файлы Fabric загружены");
-      }
-    },
-  });
-
-  const folder = MinecraftFolder.from(instance.path);
-  const resolved = await Version.parse(instance.path, installedVersion);
-  const libraries = resolveLibraryInstallFiles(resolved.libraries, folder);
-  const metadata = resolveAssetMetadataInstallFiles(resolved, folder);
-  await executeFilePlan(
-    [...libraries, ...metadata],
-    runtime,
-    signal,
-    taskId,
-    "Загружаем библиотеки Fabric",
-    64,
-    12,
-  );
-  const assets = await resolveAssetObjectInstallFiles(resolved, folder);
-  await executeFilePlan(
-    assets,
-    runtime,
-    signal,
-    taskId,
-    "Проверяем ресурсы игры",
-    77,
-    17,
-  );
-  return { version: installedVersion, resolved };
+  return resolved;
 }
 
 async function installInstance(instanceId, minecraftVersion, loader, loaderVersion, signal, taskId) {
@@ -276,23 +186,38 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   if (!instance) throw new Error("Сборка не найдена.");
 
   await fs.mkdir(instance.path, { recursive: true });
-  await installVanilla(instance, minecraftVersion, signal, taskId);
-
+  let resolved = await installBaseMinecraft(instance, minecraftVersion, signal, taskId);
   let installedVersion = minecraftVersion;
+  let resolvedLoaderVersion = loaderVersion || "";
+
   if (loader === "fabric") {
-    const fabric = loaderVersion || "latest";
-    let resolvedFabricVersion = fabric;
-    if (fabric === "latest") {
-      const loaders = await getFabricLoaders();
-      resolvedFabricVersion = loaders[0]?.version;
-      if (!resolvedFabricVersion) throw new Error("Не удалось получить список версий Fabric.");
+    signal.throwIfAborted();
+    if (!resolvedLoaderVersion || resolvedLoaderVersion === "latest") {
+      updateTask(taskId, 37, "Получаем совместимые версии Fabric");
+      const loaders = await getLoaderArtifactListFor(minecraftVersion, { signal });
+      resolvedLoaderVersion = loaders[0]?.loader?.version || "";
+      if (!resolvedLoaderVersion) throw new Error("Для этой версии Minecraft не найден Fabric.");
     }
-    const result = await installFabric(instance, minecraftVersion, resolvedFabricVersion, signal, taskId);
-    installedVersion = result.version;
+    updateTask(taskId, 42, "Устанавливаем Fabric " + resolvedLoaderVersion);
+    installedVersion = await installFabric({
+      minecraftVersion,
+      version: resolvedLoaderVersion,
+      minecraft: instance.path,
+      signal,
+    });
+    resolved = await Version.parse(instance.path, installedVersion);
   } else if (loader !== "vanilla") {
-    throw new Error("Этот загрузчик пока не включён в первую сборку. Выбери Vanilla или Fabric.");
+    throw new Error("В этой сборке пока доступны Vanilla и Fabric.");
   }
 
+  updateTask(taskId, 54, "Устанавливаем библиотеки и игровые ресурсы");
+  await completeInstallation(resolved, {
+    signal,
+    abortSignal: signal,
+    tracker: makeInstallTracker(taskId, "Проверяем и загружаем игровые файлы", 56, 38),
+  });
+
+  signal.throwIfAborted();
   const latestInstances = await readInstances();
   const index = latestInstances.findIndex((item) => item.id === instanceId);
   if (index >= 0) {
@@ -300,7 +225,7 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
       ...latestInstances[index],
       mcVersion: minecraftVersion,
       loader: loader || "vanilla",
-      loaderVersion: loader === "fabric" ? (loaderVersion || "latest") : "",
+      loaderVersion: loader === "fabric" ? resolvedLoaderVersion : "",
       installedVersion,
       installedAt: new Date().toISOString(),
     };
@@ -352,73 +277,45 @@ async function ensureJava(resolved, signal, taskId) {
     : major <= 16
       ? "java-runtime-alpha"
       : major <= 17
-        ? "java-runtime-gamma"
+        ? "java-runtime-beta"
         : major <= 21
           ? "java-runtime-delta"
-          : "java-runtime-epsilon";
+          : "java-runtime-gamma";
   const destination = path.join(RUNTIMES_ROOT, "java-" + major);
-  const expectedExe = path.join(destination, "bin", "java.exe");
-  if (existsSync(expectedExe)) {
-    await saveSettings({ javaPath: expectedExe });
-    return expectedExe;
+  const exeCandidates = [
+    path.join(destination, "bin", "javaw.exe"),
+    path.join(destination, "bin", "java.exe"),
+  ];
+  const existing = exeCandidates.find((candidate) => existsSync(candidate));
+  if (existing) {
+    await saveSettings({ javaPath: existing });
+    return existing;
   }
 
-  updateTask(taskId, 80, "Java " + major + " не найдена. Загружаем подходящую Java");
-  const javaManifest = await fetchJavaRuntimeManifest({ target: runtimeTarget });
-  const runtime = createInstallRuntime(signal);
-  const workflow = createJavaRuntimeManifestInstallWorkflow(javaManifest, destination);
-  await executeInstallWorkflow(workflow, runtime, { signal });
+  updateTask(taskId, 78, "Java " + major + " не найдена. Загружаем подходящую Java");
+  const runtimeManifest = await fetchJavaRuntimeManifest({
+    target: runtimeTarget,
+    signal,
+  });
+  await installJavaRuntime({
+    manifest: runtimeManifest,
+    destination,
+    signal,
+    tracker: makeInstallTracker(taskId, "Загружаем Java " + major, 80, 14),
+  });
 
-  let relativeExecutable = Object.entries(javaManifest.files || {}).find(([file, info]) =>
-    info?.type === "file" && /(^|\/)bin\/java\.exe$/i.test(file)
+  const relativeExecutable = Object.entries(runtimeManifest.files || {}).find(([file, info]) =>
+    info?.type === "file" && /(^|\/)bin\/javaw?\.exe$/i.test(file)
   )?.[0];
-  if (!relativeExecutable) relativeExecutable = "bin/java.exe";
+  if (!relativeExecutable) {
+    throw new Error("В манифесте Java не найден исполняемый файл.");
+  }
   const executable = path.join(destination, relativeExecutable.split("/").join(path.sep));
   if (!existsSync(executable)) {
     throw new Error("Java установилась, но исполняемый файл не найден.");
   }
   await saveSettings({ javaPath: executable });
   return executable;
-}
-
-async function launchInstance(instanceId, signal, taskId) {
-  const instances = await readInstances();
-  const instance = instances.find((item) => item.id === instanceId);
-  if (!instance) throw new Error("Сборка не найдена.");
-
-  const settings = await getSettings();
-  const nickname = settings.nickname || "Player";
-  const installedVersion = instance.installedVersion || instance.mcVersion;
-  if (!installedVersion) throw new Error("Сначала установи версию Minecraft.");
-
-  updateTask(taskId, 4, "Проверяем установленные файлы");
-  const resolved = await Version.parse(instance.path, installedVersion);
-  const javaPath = await ensureJava(resolved, signal, taskId);
-  signal.throwIfAborted();
-
-  updateTask(taskId, 93, "Запускаем Minecraft");
-  const child = await launchMinecraft({
-    gamePath: instance.path,
-    javaPath,
-    version: resolved,
-    gameProfile: {
-      name: nickname,
-      id: offlineUuid(nickname),
-    },
-    accessToken: "0",
-    userType: "legacy",
-    minMemory: Math.min(1024, settings.ramMb),
-    maxMemory: settings.ramMb,
-    launcherName: "BOUNTY LAUNCHER",
-    launcherBrand: "BOUNTY",
-    extraExecOption: {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: false,
-    },
-  });
-  child.unref();
-  return { pid: child.pid || null, version: installedVersion };
 }
 
 function safeProjectFolder(projectType) {

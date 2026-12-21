@@ -86,6 +86,7 @@ def main() -> int:
     for target in icon_targets:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source_icon, target)
+    print(f"Applied user-supplied Bounty Launcher icon from {source_icon.name}.")
 
     resources = app / "src" / "main" / "res"
     values_files = list(resources.glob("values*/strings.xml"))

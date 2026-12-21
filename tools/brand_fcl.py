@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -68,6 +69,23 @@ def main() -> int:
     settings = repo / "settings.gradle.kts"
     replace_once(settings, r'rootProject\.name\s*=\s*"Fold Craft Launcher"',
                  'rootProject.name = "BL-Client"', "Gradle project name")
+
+    # Use the exact Bounty Launcher icon already supplied by the user.
+    source_icon = Path(__file__).resolve().parents[1] / "branding" / "bounty_launcher_user.webp"
+    if not source_icon.is_file():
+        raise FileNotFoundError(f"BL-Client source icon is missing: {source_icon}")
+    icon_resources = app / "src" / "main" / "res"
+    icon_targets = [
+        icon_resources / "mipmap" / "ic_launcher.webp",
+        icon_resources / "mipmap-mdpi" / "ic_launcher_foreground.webp",
+        icon_resources / "mipmap-hdpi" / "ic_launcher_foreground.webp",
+        icon_resources / "mipmap-xhdpi" / "ic_launcher_foreground.webp",
+        icon_resources / "mipmap-xxhdpi" / "ic_launcher_foreground.webp",
+        icon_resources / "mipmap-xxxhdpi" / "ic_launcher_foreground.webp",
+    ]
+    for target in icon_targets:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source_icon, target)
 
     resources = app / "src" / "main" / "res"
     values_files = list(resources.glob("values*/strings.xml"))

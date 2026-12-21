@@ -213,7 +213,6 @@ async function installInstance(instanceId, minecraftVersion, loader, loaderVersi
   updateTask(taskId, 54, "Устанавливаем библиотеки и игровые ресурсы");
   await completeInstallation(resolved, {
     signal,
-    abortSignal: signal,
     tracker: makeInstallTracker(taskId, "Проверяем и загружаем игровые файлы", 56, 38),
   });
 

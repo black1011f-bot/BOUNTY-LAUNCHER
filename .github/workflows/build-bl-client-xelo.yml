@@ -7,6 +7,7 @@ on:
     paths:
       - ".gitmodules"
       - "scripts/apply_bl_branding.py"
+      - "third_party/Xelo-Client"
       - ".github/workflows/build-bl-client-xelo.yml"
 
 permissions:

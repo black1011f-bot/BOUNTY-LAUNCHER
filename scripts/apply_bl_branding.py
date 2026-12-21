@@ -70,3 +70,531 @@ edit("app/src/main/java/com/origin/launcher/fragments/SettingsFragment.java", [
     ("    discordUserText = fragmentView.findViewById(R.id.discord_user_text);",
      "    discordUserText = fragmentView.findViewById(R.id.discord_user_text);\n    if (discordLoginButton != null) discordLoginButton.setVisibility(View.GONE);\n    if (discordStatusText != null) discordStatusText.setVisibility(View.GONE);\n    if (discordUserText != null) discordUserText.setVisibility(View.GONE);"),
 ])
+
+
+# --- Full BL Client interface overhaul (landscape / Russian / winter) ---
+import shutil
+
+def write(rel, content):
+    p = ROOT / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content, encoding="utf-8")
+    print(f"Created/replaced {rel}")
+
+# Use the user's supplied BL launcher artwork already stored in the parent repository.
+project_root = ROOT.parent.parent
+user_logo = project_root / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp"
+if user_logo.exists():
+    target_logo = ROOT / "app/src/main/res/drawable-nodpi/bounty_launcher_user.webp"
+    target_logo.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(user_logo, target_logo)
+
+# The launcher UI is landscape-first. Minecraft itself remains landscape as well.
+manifest = ROOT / "app/src/main/AndroidManifest.xml"
+m = manifest.read_text(encoding="utf-8")
+m = m.replace(
+    'android:name=".activity.MainActivity"\n            android:exported="true"',
+    'android:name=".activity.MainActivity"\n            android:screenOrientation="sensorLandscape"\n            android:configChanges="orientation|screenSize|keyboardHidden"\n            android:exported="true"')
+m = m.replace('android:name=".activity.InbuiltModsActivity"\n            android:theme=', 'android:name=".activity.InbuiltModsActivity"\n            android:screenOrientation="sensorLandscape"\n            android:theme=')
+manifest.write_text(m, encoding="utf-8")
+
+# Rebuild the home page as a two-column landscape dashboard while preserving
+# the view IDs consumed by HomeFragment.java.
+write("app/src/main/res/layout/fragment_home.xml", """<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true"
+    android:overScrollMode="never">
+    <LinearLayout
+        android:id="@+id/linearlayout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="22dp"
+        android:paddingEnd="22dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="16dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:layout_marginBottom="14dp">
+            <ImageView
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:src="@drawable/ic_bl_brand"
+                android:contentDescription="BL Client" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingStart="12dp">
+                <TextView
+                    android:id="@+id/textview"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="BL CLIENT"
+                    android:textColor="@color/onBackground"
+                    android:textSize="23sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Зимняя сборка • Minecraft Bedrock"
+                    android:textColor="@color/onSurfaceVariant"
+                    android:textSize="12sp" />
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/versions_button"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="46dp"
+                android:text="ВЕРСИИ"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/swap_horizontal"
+                app:iconTint="@color/onBackground" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="top"
+            android:baselineAligned="false">
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.25"
+                android:layout_marginEnd="9dp"
+                app:cardBackgroundColor="@color/surface"
+                app:cardCornerRadius="22dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/outline"
+                app:strokeWidth="1dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical"
+                    android:padding="22dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ТВОЯ ИГРА"
+                        android:textColor="@color/onSurfaceVariant"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.16" />
+                    <TextView
+                        android:id="@+id/textview1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="9dp"
+                        android:layout_marginBottom="20dp"
+                        android:text="@string/buildinfo"
+                        android:textColor="@color/onSurface"
+                        android:textSize="21sp"
+                        android:textStyle="bold" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/mbl2_load"
+                        android:layout_width="match_parent"
+                        android:layout_height="58dp"
+                        android:text="ЗАПУСТИТЬ MINECRAFT"
+                        android:textAllCaps="false"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="17dp"
+                        app:icon="@drawable/ic_play"
+                        app:iconGravity="textStart"
+                        app:iconPadding="10dp"
+                        style="@style/Widget.Material3.Button" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Выбери версию и нажми запуск"
+                        android:textColor="@color/onSurfaceVariant"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginStart="9dp"
+                app:cardBackgroundColor="@color/surface"
+                app:cardCornerRadius="22dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/outline"
+                app:strokeWidth="1dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="12dp">
+                        <TextView
+                            android:id="@+id/textview4"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="ЖУРНАЛ ЗАПУСКА"
+                            android:textColor="@color/onSurface"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.08" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/share_logs_button"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:text="Поделиться"
+                            android:textAllCaps="false"
+                            android:textSize="11sp"
+                            app:icon="@drawable/ic_share"
+                            app:iconSize="15dp"
+                            app:cornerRadius="12dp" />
+                    </LinearLayout>
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/logCard"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        app:cardBackgroundColor="@color/surfaceVariant"
+                        app:cardCornerRadius="15dp"
+                        app:cardElevation="0dp"
+                        app:strokeColor="@color/outline"
+                        app:strokeWidth="1dp">
+                        <ScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:padding="14dp"
+                            android:scrollbars="vertical">
+                            <TextView
+                                android:id="@+id/listener"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="BL Client готов к работе."
+                                android:textColor="@color/onSurfaceVariant"
+                                android:textSize="12sp"
+                                android:fontFamily="monospace"
+                                android:lineSpacingExtra="5dp" />
+                        </ScrollView>
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
+""")
+
+# Custom monochrome BL mark used by the home screen and loading screen.
+write("app/src/main/res/drawable/ic_bl_brand.xml", """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12,5h24c11,0 17,5 17,14 0,6 -3,10 -8,12 7,2 11,7 11,14 0,10 -8,15 -20,15H12z"/>
+    <path android:fillColor="#FF101216" android:pathData="M23,15h12c5,0 8,2 8,6 0,4 -3,6 -8,6H23zM23,36h13c6,0 9,2 9,6 0,4 -3,6 -9,6H23z"/>
+</vector>
+""")
+
+# Snow particle layer. It is transparent, non-interactive and self-animating.
+write("app/src/main/java/com/origin/launcher/ui/SnowfallView.java", """package com.origin.launcher.ui;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.util.AttributeSet;
+import android.view.View;
+import android.view.animation.LinearInterpolator;
+import java.util.Random;
+
+public class SnowfallView extends View {
+    private static final int COUNT = 42;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float[] x = new float[COUNT], y = new float[COUNT], radius = new float[COUNT], speed = new float[COUNT], drift = new float[COUNT];
+    private final Random random = new Random(7319);
+    private ValueAnimator animator;
+
+    public SnowfallView(Context context) { super(context); init(); }
+    public SnowfallView(Context context, AttributeSet attrs) { super(context, attrs); init(); }
+    public SnowfallView(Context context, AttributeSet attrs, int style) { super(context, attrs, style); init(); }
+
+    private void init() {
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        paint.setColor(0x99FFFFFF);
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < COUNT; i++) reset(i, true);
+    }
+
+    private void reset(int i, boolean initial) {
+        x[i] = random.nextFloat() * Math.max(1, getWidth());
+        y[i] = initial ? random.nextFloat() * Math.max(1, getHeight()) : -4;
+        radius[i] = 0.8f + random.nextFloat() * 2.0f;
+        speed[i] = 0.55f + random.nextFloat() * 1.65f;
+        drift[i] = -0.35f + random.nextFloat() * 0.7f;
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setDuration(16000);
+            animator.setRepeatCount(ValueAnimator.INFINITE);
+            animator.setInterpolator(new LinearInterpolator());
+            animator.addUpdateListener(a -> {
+                for (int i = 0; i < COUNT; i++) {
+                    y[i] += speed[i];
+                    x[i] += drift[i];
+                    if (y[i] > getHeight() + 5) reset(i, false);
+                    if (x[i] < -5) x[i] = getWidth() + 5;
+                    if (x[i] > getWidth() + 5) x[i] = -5;
+                }
+                invalidate();
+            });
+            animator.start();
+        }
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (animator != null) { animator.cancel(); animator = null; }
+        super.onDetachedFromWindow();
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        for (int i = 0; i < COUNT; i++) canvas.drawCircle(x[i], y[i], radius[i], paint);
+    }
+}
+""")
+
+# Add animated snow and a branded startup cover above the normal app content.
+main_layout = ROOT / "app/src/main/res/layout/activity_main.xml"
+layout = main_layout.read_text(encoding="utf-8")
+insert = """
+    <com.origin.launcher.ui.SnowfallView
+        android:id="@+id/bl_snowfall"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clickable="false"
+        android:importantForAccessibility="no"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <FrameLayout
+        android:id="@+id/bl_splash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF090B0F"
+        android:elevation="30dp">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView
+                android:layout_width="92dp"
+                android:layout_height="92dp"
+                android:src="@drawable/ic_bl_brand"
+                android:contentDescription="BL Client" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="BL CLIENT"
+                android:textColor="#FFFFFFFF"
+                android:textSize="27sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:text="ЗИМНЯЯ СБОРКА"
+                android:textColor="#FFBFC5CE"
+                android:textSize="10sp"
+                android:letterSpacing="0.24" />
+            <ProgressBar
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="156dp"
+                android:layout_height="3dp"
+                android:layout_marginTop="24dp"
+                android:indeterminate="true"
+                android:indeterminateTint="#FFFFFFFF" />
+        </LinearLayout>
+    </FrameLayout>
+"""
+layout = layout.replace("</androidx.constraintlayout.widget.ConstraintLayout>", insert + "\n</androidx.constraintlayout.widget.ConstraintLayout>")
+main_layout.write_text(layout, encoding="utf-8")
+
+# Fade the splash away after the first frame and add subtle native click sounds.
+activity = ROOT / "app/src/main/java/com/origin/launcher/activity/MainActivity.java"
+java = activity.read_text(encoding="utf-8")
+if "android.media.AudioManager;" not in java:
+    java = java.replace("import android.graphics.Color;", "import android.graphics.Color;\nimport android.media.AudioManager;\nimport android.view.MotionEvent;")
+java = java.replace(
+    "        setContentView(R.layout.activity_main);",
+    "        setContentView(R.layout.activity_main);\n"
+    "        View blSplash = findViewById(R.id.bl_splash);\n"
+    "        if (blSplash != null) new Handler().postDelayed(() -> blSplash.animate().alpha(0f).setDuration(520).withEndAction(() -> blSplash.setVisibility(View.GONE)).start(), 1350);")
+if "dispatchTouchEvent(MotionEvent event)" not in java:
+    anchor = "    private int getCurrentFragmentIndex() {"
+    method = """    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event != null && event.getAction() == MotionEvent.ACTION_UP) {
+            try {
+                AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (audio != null) audio.playSoundEffect(AudioManager.FX_KEY_CLICK);
+            } catch (Exception ignored) { }
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+"""
+    java = java.replace(anchor, method + anchor)
+activity.write_text(java, encoding="utf-8")
+
+# Russian navigation labels and primary app metadata.
+edit("app/src/main/res/menu/bottom_nav_menu.xml", [
+    ('android:title="Home"', 'android:title="Главная"'),
+    ('android:title="Dashboard"', 'android:title="Обзор"'),
+    ('android:title="Settings"', 'android:title="Настройки"'),
+])
+edit("app/src/main/res/values/strings.xml", [
+    ('<string name="app_name">BL Client</string>', '<string name="app_name">BL Client</string>'),
+    ('<string name="buildinfo">Release Build</string>', '<string name="buildinfo">Выбери установленную версию Minecraft</string>'),
+    ('<string name="xeloversion">BL Client v1.0</string>', '<string name="xeloversion">BL Client v1.0</string>'),
+    ('<string name="welcome">BL Client - Minecraft Bedrock</string>', '<string name="welcome">BL Client — клиент Minecraft Bedrock</string>'),
+    ('<string name="mc_pkgname">minecraft package id:</string>', '<string name="mc_pkgname">Пакет Minecraft:</string>'),
+    ('<string name="version_isolation">Version isolation</string>', '<string name="version_isolation">Изоляция версий</string>'),
+    ('<string name="inbuilt_mods">Inbuilt Mods</string>', '<string name="inbuilt_mods">Встроенные моды</string>'),
+    ('<string name="inbuilt_mods_title">Inbuilt Mods</string>', '<string name="inbuilt_mods_title">Встроенные моды</string>'),
+    ('<string name="inbuilt_mods_subtitle">Internal mods that run without native libraries</string>', '<string name="inbuilt_mods_subtitle">Моды, работающие без дополнительных библиотек</string>'),
+    ('<string name="no_inbuilt_mods_available">All inbuilt mods have been added</string>', '<string name="no_inbuilt_mods_available">Все встроенные моды уже добавлены</string>'),
+    ('<string name="add">Add</string>', '<string name="add">Добавить</string>'),
+    ('<string name="remove">Remove</string>', '<string name="remove">Удалить</string>'),
+    ('<string name="configure">Configure</string>', '<string name="configure">Настроить</string>'),
+    ('<string name="back">Back</string>', '<string name="back">Назад</string>'),
+    ('<string name="game_version_select_title">Select Version</string>', '<string name="game_version_select_title">Выбор версии</string>'),
+    ('<string name="launch_now">Launch Now</string>', '<string name="launch_now">Запустить</string>'),
+    ('<string name="launch_later">Launch Later</string>', '<string name="launch_later">Позже</string>'),
+    ('<string name="mod_menu_title">Mod Menu</string>', '<string name="mod_menu_title">Меню модов</string>'),
+    ('<string name="mod_menu_enable_all">Enable All</string>', '<string name="mod_menu_enable_all">Включить всё</string>'),
+    ('<string name="mod_menu_disable_all">Disable All</string>', '<string name="mod_menu_disable_all">Выключить всё</string>'),
+    ('<string name="dialog_title_no_version">No Version</string>', '<string name="dialog_title_no_version">Нет версии</string>'),
+    ('<string name="dialog_message_no_version">Please select a version</string>', '<string name="dialog_message_no_version">Сначала выбери версию Minecraft</string>'),
+    ('<string name="dialog_positive_ok">OK</string>', '<string name="dialog_positive_ok">Понятно</string>'),
+    ('<string name="dialog_negative_cancel">Cancel</string>', '<string name="dialog_negative_cancel">Отмена</string>'),
+    ('<string name="dialog_title_launch_failed">Launch Failed</string>', '<string name="dialog_title_launch_failed">Не удалось запустить игру</string>'),
+    ('<string name="dialog_title_exit_app">Exit App</string>', '<string name="dialog_title_exit_app">Выход</string>'),
+    ('<string name="dialog_message_exit_app">Are you sure you want to exit?</string>', '<string name="dialog_message_exit_app">Точно хочешь выйти из BL Client?</string>'),
+    ('<string name="dialog_positive_exit">Exit</string>', '<string name="dialog_positive_exit">Выйти</string>'),
+    ('<string name="show_logcat_overlay">Logcat overlay</string>', '<string name="show_logcat_overlay">Окно системного журнала</string>'),
+    ('<string name="logcat_filter_hint">Keyword filter</string>', '<string name="logcat_filter_hint">Фильтр по словам</string>'),
+    ('<string name="logcat_blacklist_hint">Blacklist (comma-separated)</string>', '<string name="logcat_blacklist_hint">Исключить слова через запятую</string>'),
+    ('<string name="logcat_filter_clear">Clear filters</string>', '<string name="logcat_filter_clear">Сбросить фильтры</string>'),
+    ('<string name="logcat_filter">Filter</string>', '<string name="logcat_filter">Фильтр</string>'),
+    ('<string name="logcat_autoscroll">Auto-scroll</string>', '<string name="logcat_autoscroll">Автопрокрутка</string>'),
+    ('<string name="logcat_pause">Pause</string>', '<string name="logcat_pause">Пауза</string>'),
+    ('<string name="logcat_clear">Clear</string>', '<string name="logcat_clear">Очистить</string>'),
+    ('<string name="logcat_close">Close</string>', '<string name="logcat_close">Закрыть</string>'),
+    ('<string name="crash_title">Application crashed</string>', '<string name="crash_title">Произошёл сбой приложения</string>'),
+    ('<string name="crash_back_to_main">Back to Home</string>', '<string name="crash_back_to_main">На главную</string>'),
+    ('<string name="crash_log_file_label">Log file:</string>', '<string name="crash_log_file_label">Файл журнала:</string>'),
+    ('<string name="crash_no_details">No crash details available.</string>', '<string name="crash_no_details">Подробности сбоя отсутствуют.</string>'),
+])
+
+# Translate visible English labels in the remaining static layouts and Java dialogs.
+translations = {
+    "Dashboard":"Обзор", "Quick Stats":"Краткая информация", "Status:":"Статус:",
+    "Ready":"Готово", "Installed":"Установлена", "Minecraft:":"Minecraft:",
+    "Launcher:":"Лаунчер:", "Version manager":"Менеджер версий",
+    "Install or change between minecraft versions":"Установка и переключение версий Minecraft",
+    "Modules":"Моды", "Configure your game modifications":"Настрой модификации игры",
+    "Settings":"Настройки", "Home":"Главная", "Latest Logs":"Последние события",
+    "Share":"Поделиться", "Launch Minecraft":"Запустить Minecraft",
+    "Ready to launch Minecraft":"BL Client готов к запуску Minecraft",
+    "Application crashed":"Произошёл сбой приложения", "Back to Home":"На главную",
+    "Storage Permission Required":"Требуется доступ к файлам",
+    "Exit":"Выйти", "Grant Permission":"Разрешить доступ",
+    "Please grant storage permission to continue.":"Разреши доступ к файлам, чтобы продолжить.",
+    "Launch Failed":"Не удалось запустить игру", "Select Version":"Выбор версии",
+    "Version Manager":"Менеджер версий", "Add":"Добавить", "Remove":"Удалить",
+    "Enable All":"Включить всё", "Disable All":"Выключить всё",
+    "Mod Menu":"Меню модов", "Back":"Назад", "Cancel":"Отмена",
+    "OK":"Понятно", "Close":"Закрыть", "Save":"Сохранить",
+    "Apply":"Применить", "General":"Основные", "Appearance":"Внешний вид",
+    "About":"О приложении", "Support":"Поддержка", "Themes":"Темы",
+    "Resource Packs":"Наборы ресурсов", "Maps":"Карты", "Logs":"Журнал",
+}
+for base in ["app/src/main/res/layout", "app/src/main/res/menu"]:
+    for p in (ROOT / base).glob("*.xml"):
+        s = p.read_text(encoding="utf-8")
+        old_s = s
+        for en, ru in translations.items():
+            s = s.replace(f'android:text="{en}"', f'android:text="{ru}"')
+            s = s.replace(f'android:title="{en}"', f'android:title="{ru}"')
+            s = s.replace(f'android:hint="{en}"', f'android:hint="{ru}"')
+            s = s.replace(f'android:contentDescription="{en}"', f'android:contentDescription="{ru}"')
+        if s != old_s:
+            p.write_text(s, encoding="utf-8")
+
+# Translate the most visible runtime dialogs and messages in Java sources.
+java_translations = {
+    '"Welcome to Xelo Client"':'"Добро пожаловать в BL Client"',
+    '"Launch Minecraft once before doing anything, to make the config load properly"':'"Для корректной настройки сначала один раз запусти Minecraft."',
+    '"Storage Permission Required"':'"Требуется доступ к файлам"',
+    '"Xelo Client requires storage access to launch Minecraft and manage game files properly. Without this permission, the game cannot be launched.\\\\n\\\\nPlease grant storage permission to continue."':'"BL Client нужен доступ к файлам для запуска Minecraft и управления игровыми данными.\\\\n\\\\nРазреши доступ, чтобы продолжить."',
+    '"Grant Permission"':'"Разрешить доступ"',
+    '"Exit"':'"Выйти"',
+    '"Launch Failed"':'"Не удалось запустить игру"',
+    '"No Version"':'"Нет выбранной версии"',
+    '"Please select a version"':'"Сначала выбери версию Minecraft"',
+    '"Using the best MCPE Client"':'"Работа в BL Client"',
+    '"In Home"':'"Главная"',
+    '"In Dashboard"':'"Обзор"',
+    '"In Settings"':'"Настройки"',
+    '"Dashboard"':'"Обзор"',
+    '"Quick Stats"':'"Краткая информация"',
+    '"Ready"':'"Готово"',
+}
+for p in (ROOT / "app/src/main/java").rglob("*.java"):
+    s = p.read_text(encoding="utf-8")
+    old_s = s
+    for en, ru in java_translations.items():
+        s = s.replace(en, ru)
+    if s != old_s:
+        p.write_text(s, encoding="utf-8")
+
+# Force a neutral monochrome winter palette (no green/cyan accent colors).
+edit("app/src/main/res/values/colors.xml", [
+    ("#4AE0A0", "#D8DDE5"), ("#00FFFF", "#AEB8C6"),
+    ("#FF00E676", "#FFD8DDE5"), ("#FF64B5F6", "#FFB8C2D0"),
+    ("#FFFFC107", "#FFE2E6EC"), ("#FF00E676", "#FFD8DDE5"),
+    ("#FF64B5F6", "#FFB8C2D0"), ("#FFFFC107", "#FFE2E6EC"),
+])
+
+# Remove remaining upstream brand strings from visible resource text.
+for rel in ["app/src/main/res/layout/fragment_home.xml", "app/src/main/res/values/strings.xml"]:
+    p = ROOT / rel
+    s = p.read_text(encoding="utf-8").replace("Xelo Client", "BL Client").replace("xelo_client", "bl_client")
+    p.write_text(s, encoding="utf-8")
+
+print("BL Client full landscape/winter UI patch completed.")

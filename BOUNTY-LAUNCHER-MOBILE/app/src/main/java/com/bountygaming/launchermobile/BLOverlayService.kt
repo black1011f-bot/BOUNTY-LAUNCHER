@@ -47,13 +47,28 @@ class BLOverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        val prefs = getSharedPreferences("bl_launcher", MODE_PRIVATE)
+        if (!prefs.getBoolean("overlay_enabled", false)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!SettingsCompat.canDraw(this)) {
+            prefs.edit().putBoolean("overlay_enabled", false).apply()
             stopSelf()
             return START_NOT_STICKY
         }
         startAsForeground()
-        if (root == null) showBubble()
-        return START_STICKY
+        if (root == null) {
+            try {
+                showBubble()
+            } catch (_: Exception) {
+                prefs.edit().putBoolean("overlay_enabled", false).apply()
+                stopForeground(true)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
+        return START_NOT_STICKY
     }
 
     private fun createNotificationChannel() {

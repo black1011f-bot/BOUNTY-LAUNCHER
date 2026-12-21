@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bl-client-dev-validation
+  group: bl-client-dev-validation-v2
   cancel-in-progress: true
 
 jobs:

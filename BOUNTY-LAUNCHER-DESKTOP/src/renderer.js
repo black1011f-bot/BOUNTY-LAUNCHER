@@ -371,12 +371,12 @@ async function searchCatalog() {
 
 async function installProject(projectId, projectType) {
   const instance = selectedInstance();
-  if (!instance) {
+  if (!instance && projectType !== "modpack") {
     showToast("Сначала создай или выбери сборку.", "error");
     navigate("instances");
     return;
   }
-  if (!isInstalled(instance) && projectType !== "modpack") {
+  if (instance && !isInstalled(instance) && projectType !== "modpack") {
     showToast("Сначала установи Minecraft в выбранную сборку.", "error");
     return;
   }
@@ -384,7 +384,7 @@ async function installProject(projectId, projectType) {
     const result = await api.installProject({
       projectId,
       projectType,
-      instanceId: instance.id,
+      instanceId: instance?.id || "",
     });
     navigate("downloads");
     showToast(projectType === "modpack" ? "Загрузка архива сборки начата." : "Загрузка дополнения начата.");
@@ -723,7 +723,13 @@ function initApp() {
   startSnow();
   initSkinViewers();
   initSplash();
-  refreshBootstrap(false);
+  refreshBootstrap(false).then(() => {
+    if (state.skin) {
+      loadSkinIntoViewers(state.skin);
+      $("#skin-empty").hidden = true;
+      $("#skin-empty-large").hidden = true;
+    }
+  });
   if ("ResizeObserver" in window) {
     const observer = new ResizeObserver(() => resizeSkinViewers());
     observer.observe(document.querySelector(".main-content"));

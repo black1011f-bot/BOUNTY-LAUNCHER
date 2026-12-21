@@ -1196,31 +1196,50 @@ async function exportSkinPreview(dataUrl) {
 
 
 async function getHardwareProfile() {
-  const cpuList = os.cpus() || [];
-  const totalMb = Math.floor(os.totalmem() / 1048576);
+  let cpuList = [];
+  let totalMb = 0;
+  try {
+    const detectedCpus = os.cpus();
+    if (Array.isArray(detectedCpus)) cpuList = detectedCpus.filter((cpu) => cpu && typeof cpu === "object");
+  } catch {
+    // CPU details are optional; automatic recommendations use the remaining data.
+  }
+  try {
+    const detectedMemory = Number(os.totalmem());
+    if (Number.isFinite(detectedMemory) && detectedMemory > 0) totalMb = Math.floor(detectedMemory / 1048576);
+  } catch {
+    // Keep an unknown memory value at zero instead of breaking bootstrap.
+  }
+
   let gpuName = "Не удалось определить";
   try {
     const info = await app.getGPUInfo("complete");
     const devices = Array.isArray(info?.gpuDevice) ? info.gpuDevice : [];
-    gpuName = devices.map((device) => device.deviceString || device.deviceName || device.vendorString).filter(Boolean).join(" / ") || gpuName;
+    const names = devices
+      .filter((device) => device && typeof device === "object")
+      .map((device) => device.deviceString || device.deviceName || device.vendorString || "")
+      .filter((name) => typeof name === "string" && name.trim());
+    if (names.length) gpuName = [...new Set(names)].join(" / ");
   } catch {
     // GPU information is optional; the recommendation still uses CPU and RAM.
   }
+
+  const logicalCores = cpuList.length;
   const softwareGpu = /basic render|microsoft basic|swiftshader|llvmpipe|software raster/i.test(gpuName);
-  const low = totalMb < 6144 || cpuList.length <= 4 || softwareGpu;
-  const medium = !low && (totalMb < 10240 || cpuList.length <= 6);
+  const low = (totalMb > 0 && totalMb < 6144) || (logicalCores > 0 && logicalCores <= 4) || softwareGpu;
+  const medium = !low && ((totalMb > 0 && totalMb < 10240) || (logicalCores > 0 && logicalCores <= 6) || gpuName === "Не удалось определить");
   return {
     cpu: cpuList[0]?.model || "Не удалось определить",
-    logicalCores: cpuList.length,
+    logicalCores,
     ramMb: totalMb,
     gpu: gpuName,
     tier: low ? "low" : medium ? "medium" : "high",
     recommendedMaxVersion: low ? "1.16.5" : medium ? "1.20.4" : "latest",
     recommendationNote: low
-      ? "Слабый ПК: показываем стабильные релизы до 1.16.5 и низкие настройки."
+      ? "Слабый ПК: рекомендуются низкие настройки и короткая дальность прорисовки."
       : medium
-        ? "Средний ПК: рекомендуются стабильные релизы до 1.20.4."
-        : "По CPU и ОЗУ доступны все стабильные релизы. Видеокарта может ограничивать производительность.",
+        ? "Средний ПК или неполные данные GPU: рекомендуются сбалансированные настройки."
+        : "По CPU и ОЗУ доступны высокие настройки; результат зависит от видеокарты.",
   };
 }
 

@@ -58,6 +58,10 @@ jobs:
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: npm test
 
+      - name: Test real Minecraft installation
+        working-directory: BOUNTY-LAUNCHER-DESKTOP
+        run: node scripts/minecraft-install-smoke.mjs
+
       - name: Build Windows installer
         working-directory: BOUNTY-LAUNCHER-DESKTOP
         run: npm run dist:win

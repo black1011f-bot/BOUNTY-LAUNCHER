@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
+      - 'tools/patch_bl_client_bmenu.py'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'
@@ -53,6 +54,9 @@ jobs:
 
       - name: Apply BL-Client branding and development patches
         run: python3 tools/brand_bl_java.py
+
+      - name: Apply BL-Client B-Menu
+        run: python3 tools/patch_bl_client_bmenu.py
 
       - name: Verify development version
         shell: bash

@@ -1,0 +1,696 @@
+import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
+import path from "node:path";
+import fs from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { randomUUID, createHash } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import {
+  MinecraftFolder,
+  Version,
+  launch as launchMinecraft,
+} from "@xmcl/core";
+import {
+  getVersionList,
+  resolveMinecraftJarInstallFile,
+  resolveLibraryInstallFiles,
+  resolveAssetMetadataInstallFiles,
+  resolveAssetObjectInstallFiles,
+  createDefaultNodeInstallRuntime,
+  executeInstallManifest,
+  createFabricInstallWorkflow,
+  executeInstallWorkflow,
+  fetchJavaRuntimeManifest,
+  createJavaRuntimeManifestInstallWorkflow,
+} from "@xmcl/installer";
+import { ModrinthV2Client } from "@xmcl/modrinth";
+
+const APP_NAME = "BOUNTY LAUNCHER";
+const USER_DATA = app.getPath("userData");
+const SETTINGS_PATH = path.join(USER_DATA, "settings.json");
+const INSTANCES_PATH = path.join(USER_DATA, "instances.json");
+const INSTANCES_ROOT = path.join(USER_DATA, "instances");
+const RUNTIMES_ROOT = path.join(USER_DATA, "runtimes");
+const SKIN_PATH = path.join(USER_DATA, "selected-skin.png");
+const modrinth = new ModrinthV2Client();
+const activeTasks = new Map();
+let mainWindow;
+let cachedVersions = null;
+
+const defaultSettings = {
+  nickname: "Player",
+  ramMb: 4096,
+  javaPath: "",
+  instancesRoot: INSTANCES_ROOT,
+  selectedInstanceId: "",
+  motionEnabled: true,
+  soundsEnabled: true,
+  snowEnabled: true,
+};
+
+async function ensureUserFolders() {
+  await fs.mkdir(USER_DATA, { recursive: true });
+  await fs.mkdir(INSTANCES_ROOT, { recursive: true });
+  await fs.mkdir(RUNTIMES_ROOT, { recursive: true });
+}
+
+async function readJson(file, fallback) {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+async function getSettings() {
+  const saved = await readJson(SETTINGS_PATH, {});
+  return { ...defaultSettings, ...saved, instancesRoot: saved.instancesRoot || INSTANCES_ROOT };
+}
+
+async function saveSettings(next) {
+  const current = await getSettings();
+  const updated = {
+    ...current,
+    ...next,
+    nickname: String(next.nickname ?? current.nickname).trim().replace(/[^A-Za-z0-9_]/g, "").slice(0, 16) || "Player",
+    ramMb: Math.min(32768, Math.max(1024, Number(next.ramMb ?? current.ramMb) || 4096)),
+  };
+  await fs.mkdir(updated.instancesRoot, { recursive: true });
+  await fs.writeFile(SETTINGS_PATH, JSON.stringify(updated, null, 2));
+  return updated;
+}
+
+async function readInstances() {
+  const data = await readJson(INSTANCES_PATH, []);
+  return Array.isArray(data) ? data : [];
+}
+
+async function writeInstances(instances) {
+  await fs.writeFile(INSTANCES_PATH, JSON.stringify(instances, null, 2));
+}
+
+function slugify(value) {
+  return String(value || "instance")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9а-яё_-]+/gi, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32) || "instance";
+}
+
+function publishTask(taskId, patch) {
+  const active = activeTasks.get(taskId);
+  if (!active) return;
+  active.state = { ...active.state, ...patch, id: taskId };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("task:update", active.state);
+  }
+}
+
+function createBackgroundTask(title, operation) {
+  const id = randomUUID();
+  const controller = new AbortController();
+  const state = {
+    id,
+    title,
+    detail: "Подготовка…",
+    status: "running",
+    progress: 0,
+    createdAt: Date.now(),
+  };
+  activeTasks.set(id, { controller, state });
+  publishTask(id, {});
+  Promise.resolve()
+    .then(() => operation(controller.signal, id))
+    .then((result) => {
+      publishTask(id, {
+        status: "completed",
+        progress: 100,
+        detail: "Готово",
+        result: result ?? null,
+      });
+    })
+    .catch((error) => {
+      const cancelled = controller.signal.aborted || error?.name === "AbortError";
+      publishTask(id, {
+        status: cancelled ? "cancelled" : "failed",
+        detail: cancelled ? "Загрузка отменена" : (error?.message || "Неизвестная ошибка"),
+      });
+    })
+    .finally(() => {
+      setTimeout(() => activeTasks.delete(id), 12000);
+    });
+  return id;
+}
+
+function updateTask(taskId, progress, detail) {
+  publishTask(taskId, {
+    progress: Math.max(0, Math.min(99, Number(progress) || 0)),
+    detail: String(detail || ""),
+  });
+}
+
+function createInstallRuntime(signal) {
+  return createDefaultNodeInstallRuntime({
+    signal,
+    maxConcurrency: 8,
+  });
+}
+
+async function executeFilePlan(files, runtime, signal, taskId, title, baseProgress, span) {
+  const validFiles = files.filter(Boolean);
+  if (!validFiles.length) return;
+  await executeInstallManifest(
+    {
+      schemaVersion: 1,
+      tasks: [{ id: "bounty-files-" + randomUUID(), type: "files", files: validFiles }],
+    },
+    runtime,
+    {
+      signal,
+      onEvent(event) {
+        if (event.type === "task-start") {
+          updateTask(taskId, baseProgress, title);
+        }
+        if (event.type === "task-end" && !event.error) {
+          updateTask(taskId, baseProgress + span, title);
+        }
+      },
+    },
+  );
+}
+
+async function installVanilla(instance, minecraftVersion, signal, taskId) {
+  signal.throwIfAborted();
+  const manifest = cachedVersions || await getVersionList();
+  cachedVersions = manifest;
+  const entry = manifest.versions.find((item) => item.id === minecraftVersion);
+  if (!entry) throw new Error("Версия Minecraft не найдена в официальном каталоге.");
+
+  updateTask(taskId, 3, "Получаем файлы версии " + minecraftVersion);
+  const response = await fetch(entry.url, { signal });
+  if (!response.ok) throw new Error("Не удалось получить описание версии Minecraft.");
+  const versionJson = await response.json();
+
+  const folder = MinecraftFolder.from(instance.path);
+  await fs.mkdir(folder.getVersionRoot(minecraftVersion), { recursive: true });
+  await fs.writeFile(
+    folder.getVersionJson(minecraftVersion),
+    JSON.stringify(versionJson, null, 2),
+  );
+
+  const resolved = await Version.parse(instance.path, minecraftVersion);
+  const runtime = createInstallRuntime(signal);
+  const files = [
+    resolveMinecraftJarInstallFile(resolved),
+    ...resolveLibraryInstallFiles(resolved.libraries, folder),
+    ...resolveAssetMetadataInstallFiles(resolved, folder),
+  ];
+
+  updateTask(taskId, 8, "Загружаем Minecraft, библиотеки и служебные файлы");
+  await executeFilePlan(files, runtime, signal, taskId, "Загрузка игровых файлов", 8, 34);
+
+  updateTask(taskId, 46, "Проверяем список игровых ресурсов");
+  const assetFiles = await resolveAssetObjectInstallFiles(resolved, folder);
+  await executeFilePlan(assetFiles, runtime, signal, taskId, "Загружаем ресурсы Minecraft", 46, 42);
+
+  return { version: minecraftVersion, resolved };
+}
+
+async function installFabric(instance, minecraftVersion, fabricVersion, signal, taskId) {
+  signal.throwIfAborted();
+  updateTask(taskId, 50, "Устанавливаем Fabric " + fabricVersion);
+  const runtime = createInstallRuntime(signal);
+  const workflow = createFabricInstallWorkflow({
+    minecraftVersion,
+    version: fabricVersion,
+    minecraft: instance.path,
+    side: "client",
+  });
+  const installedVersion = await executeInstallWorkflow(workflow, runtime, {
+    signal,
+    onEvent(event) {
+      if (event.type === "task-start") {
+        updateTask(taskId, 52, "Подготавливаем профиль Fabric");
+      }
+      if (event.type === "task-end" && !event.error) {
+        updateTask(taskId, 63, "Файлы Fabric загружены");
+      }
+    },
+  });
+
+  const folder = MinecraftFolder.from(instance.path);
+  const resolved = await Version.parse(instance.path, installedVersion);
+  const libraries = resolveLibraryInstallFiles(resolved.libraries, folder);
+  const metadata = resolveAssetMetadataInstallFiles(resolved, folder);
+  await executeFilePlan(
+    [...libraries, ...metadata],
+    runtime,
+    signal,
+    taskId,
+    "Загружаем библиотеки Fabric",
+    64,
+    12,
+  );
+  const assets = await resolveAssetObjectInstallFiles(resolved, folder);
+  await executeFilePlan(
+    assets,
+    runtime,
+    signal,
+    taskId,
+    "Проверяем ресурсы игры",
+    77,
+    17,
+  );
+  return { version: installedVersion, resolved };
+}
+
+async function installInstance(instanceId, minecraftVersion, loader, loaderVersion, signal, taskId) {
+  const instances = await readInstances();
+  const instance = instances.find((item) => item.id === instanceId);
+  if (!instance) throw new Error("Сборка не найдена.");
+
+  await fs.mkdir(instance.path, { recursive: true });
+  await installVanilla(instance, minecraftVersion, signal, taskId);
+
+  let installedVersion = minecraftVersion;
+  if (loader === "fabric") {
+    const fabric = loaderVersion || "latest";
+    let resolvedFabricVersion = fabric;
+    if (fabric === "latest") {
+      const loaders = await (await import("@xmcl/installer")).getFabricLoaders();
+      resolvedFabricVersion = loaders[0]?.version;
+      if (!resolvedFabricVersion) throw new Error("Не удалось получить список версий Fabric.");
+    }
+    const result = await installFabric(instance, minecraftVersion, resolvedFabricVersion, signal, taskId);
+    installedVersion = result.version;
+  } else if (loader !== "vanilla") {
+    throw new Error("Этот загрузчик пока не включён в первую сборку. Выбери Vanilla или Fabric.");
+  }
+
+  const latestInstances = await readInstances();
+  const index = latestInstances.findIndex((item) => item.id === instanceId);
+  if (index >= 0) {
+    latestInstances[index] = {
+      ...latestInstances[index],
+      mcVersion: minecraftVersion,
+      loader: loader || "vanilla",
+      loaderVersion: loader === "fabric" ? (loaderVersion || "latest") : "",
+      installedVersion,
+      installedAt: new Date().toISOString(),
+    };
+    await writeInstances(latestInstances);
+  }
+  updateTask(taskId, 98, "Завершаем установку");
+  return { instanceId, installedVersion };
+}
+
+function offlineUuid(username) {
+  const bytes = createHash("md5").update("OfflinePlayer:" + username, "utf8").digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x30;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20, 32),
+  ].join("-");
+}
+
+function findSystemJava() {
+  const settings = null;
+  const command = process.platform === "win32" ? "where.exe" : "which";
+  const result = spawnSync(command, ["java"], { encoding: "utf8", windowsHide: true });
+  if (result.status === 0) {
+    const candidates = String(result.stdout || "").split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return "";
+}
+
+async function ensureJava(resolved, signal, taskId) {
+  const settings = await getSettings();
+  if (settings.javaPath && existsSync(settings.javaPath)) return settings.javaPath;
+  const systemJava = findSystemJava();
+  if (systemJava) {
+    await saveSettings({ javaPath: systemJava });
+    return systemJava;
+  }
+
+  const major = Number(resolved.javaVersion?.majorVersion || 21);
+  const runtimeTarget = major <= 8
+    ? "jre-legacy"
+    : major <= 16
+      ? "java-runtime-alpha"
+      : major <= 17
+        ? "java-runtime-gamma"
+        : major <= 21
+          ? "java-runtime-delta"
+          : "java-runtime-epsilon";
+  const destination = path.join(RUNTIMES_ROOT, "java-" + major);
+  const expectedExe = path.join(destination, "bin", "java.exe");
+  if (existsSync(expectedExe)) {
+    await saveSettings({ javaPath: expectedExe });
+    return expectedExe;
+  }
+
+  updateTask(taskId, 80, "Java " + major + " не найдена. Загружаем подходящую Java");
+  const javaManifest = await fetchJavaRuntimeManifest({ target: runtimeTarget });
+  const runtime = createInstallRuntime(signal);
+  const workflow = createJavaRuntimeManifestInstallWorkflow(javaManifest, destination);
+  await executeInstallWorkflow(workflow, runtime, { signal });
+
+  let relativeExecutable = Object.entries(javaManifest.files || {}).find(([file, info]) =>
+    info?.type === "file" && /(^|\/)bin\/java\.exe$/i.test(file)
+  )?.[0];
+  if (!relativeExecutable) relativeExecutable = "bin/java.exe";
+  const executable = path.join(destination, relativeExecutable.split("/").join(path.sep));
+  if (!existsSync(executable)) {
+    throw new Error("Java установилась, но исполняемый файл не найден.");
+  }
+  await saveSettings({ javaPath: executable });
+  return executable;
+}
+
+async function launchInstance(instanceId, signal, taskId) {
+  const instances = await readInstances();
+  const instance = instances.find((item) => item.id === instanceId);
+  if (!instance) throw new Error("Сборка не найдена.");
+
+  const settings = await getSettings();
+  const nickname = settings.nickname || "Player";
+  const installedVersion = instance.installedVersion || instance.mcVersion;
+  if (!installedVersion) throw new Error("Сначала установи версию Minecraft.");
+
+  updateTask(taskId, 4, "Проверяем установленные файлы");
+  const resolved = await Version.parse(instance.path, installedVersion);
+  const javaPath = await ensureJava(resolved, signal, taskId);
+  signal.throwIfAborted();
+
+  updateTask(taskId, 93, "Запускаем Minecraft");
+  const child = await launchMinecraft({
+    gamePath: instance.path,
+    javaPath,
+    version: resolved,
+    gameProfile: {
+      name: nickname,
+      id: offlineUuid(nickname),
+    },
+    accessToken: "0",
+    userType: "legacy",
+    minMemory: Math.min(1024, settings.ramMb),
+    maxMemory: settings.ramMb,
+    launcherName: "BOUNTY LAUNCHER",
+    launcherBrand: "BOUNTY",
+    extraExecOption: {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: false,
+    },
+  });
+  child.unref();
+  return { pid: child.pid || null, version: installedVersion };
+}
+
+function safeProjectFolder(projectType) {
+  if (projectType === "resourcepack") return "resourcepacks";
+  if (projectType === "shader") return "shaderpacks";
+  return "mods";
+}
+
+async function searchProjects({ query = "", projectType = "mod", instanceId = "" }) {
+  const facets = [["project_type:" + projectType]];
+  if (instanceId) {
+    const instances = await readInstances();
+    const instance = instances.find((item) => item.id === instanceId);
+    if (instance?.mcVersion) facets.push(["versions:" + instance.mcVersion]);
+    if (instance?.loader && instance.loader !== "vanilla") facets.push(["categories:" + instance.loader]);
+  }
+  const result = await modrinth.searchProjects({
+    query: String(query).slice(0, 100),
+    facets: JSON.stringify(facets),
+    index: query ? "relevance" : "downloads",
+    limit: 30,
+  });
+  return (result.hits || []).map((item) => ({
+    id: item.project_id,
+    slug: item.slug,
+    title: item.title,
+    description: item.description,
+    icon: item.icon_url,
+    author: item.author,
+    downloads: item.downloads,
+    categories: item.categories || [],
+    projectType: item.project_type,
+    pageUrl: item.page_url,
+  }));
+}
+
+async function downloadWithProgress(url, destination, signal, taskId, label) {
+  const response = await fetch(url, { signal });
+  if (!response.ok || !response.body) throw new Error("Не удалось скачать файл (" + response.status + ").");
+  const total = Number(response.headers.get("content-length") || 0);
+  let current = 0;
+  await fs.mkdir(path.dirname(destination), { recursive: true });
+  const progress = new Transform({
+    transform(chunk, encoding, callback) {
+      current += chunk.length;
+      const percent = total > 0 ? Math.floor((current / total) * 100) : 0;
+      updateTask(taskId, Math.min(95, percent), label + (total ? " · " + Math.round(current / 1048576) + " / " + Math.max(1, Math.round(total / 1048576)) + " МБ" : ""));
+      callback(null, chunk);
+    },
+  });
+  await pipeline(Readable.fromWeb(response.body), progress, createWriteStream(destination), { signal });
+}
+
+async function installModrinthProject(projectId, projectType, instanceId, signal, taskId) {
+  const instances = await readInstances();
+  const instance = instances.find((item) => item.id === instanceId);
+  if (!instance) throw new Error("Сначала выбери сборку для установки файла.");
+
+  const modrinthLoaders = instance.loader && instance.loader !== "vanilla" ? [instance.loader] : undefined;
+  updateTask(taskId, 5, "Подбираем совместимую версию проекта");
+  const versions = await modrinth.getProjectVersions(projectId, {
+    loaders: modrinthLoaders,
+    gameVersions: instance.mcVersion ? [instance.mcVersion] : undefined,
+  });
+  if (!versions.length) {
+    throw new Error("Для выбранной версии Minecraft и загрузчика совместимый файл не найден.");
+  }
+  const latest = versions[0];
+  const file = (latest.files || []).find((item) => item.primary) || (latest.files || [])[0];
+  if (!file?.url || !file?.filename) throw new Error("В этой версии нет доступного файла.");
+
+  const targetFolder = projectType === "modpack"
+    ? path.join(await getSettings().then((s) => s.instancesRoot), "..", "downloads", "packs")
+    : path.join(instance.path, safeProjectFolder(projectType));
+  const destination = path.join(targetFolder, path.basename(file.filename));
+  await downloadWithProgress(file.url, destination, signal, taskId, "Скачиваем " + file.filename);
+
+  if (projectType === "modpack") {
+    throw new Error("Архив сборки скачан в папку загрузок, но импорт .mrpack пока не включён.");
+  }
+  return { filename: file.filename, destination, version: latest.version_number };
+}
+
+async function chooseSkin() {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Выбрать скин Minecraft",
+    filters: [{ name: "Изображения PNG", extensions: ["png"] }],
+    properties: ["openFile"],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  const source = result.filePaths[0];
+  const bytes = await fs.readFile(source);
+  if (bytes.length > 10 * 1024 * 1024) throw new Error("Файл скина слишком большой (максимум 10 МБ).");
+  await fs.writeFile(SKIN_PATH, bytes);
+  return "data:image/png;base64," + bytes.toString("base64");
+}
+
+async function getSkinData() {
+  try {
+    const bytes = await fs.readFile(SKIN_PATH);
+    return "data:image/png;base64," + bytes.toString("base64");
+  } catch {
+    return "";
+  }
+}
+
+async function getBootstrap() {
+  await ensureUserFolders();
+  const settings = await getSettings();
+  const instances = await readInstances();
+  let versions = [];
+  let latest = "";
+  try {
+    cachedVersions = await getVersionList();
+    versions = cachedVersions.versions.map((item) => ({
+      id: item.id,
+      type: item.type,
+      releaseTime: item.releaseTime,
+    }));
+    latest = cachedVersions.latest?.release || "";
+  } catch {
+    versions = [];
+  }
+  return {
+    settings,
+    instances,
+    versions,
+    latest,
+    skin: await getSkinData(),
+  };
+}
+
+function createWindow() {
+  const iconPath = app.isPackaged
+    ? path.join(process.resourcesPath, "BOUNTY-LAUNCHER.ico")
+    : path.join(app.getAppPath(), "..", "BountyLauncher", "Resources", "BOUNTY-LAUNCHER.ico");
+  mainWindow = new BrowserWindow({
+    width: 1480,
+    height: 940,
+    minWidth: 1120,
+    minHeight: 720,
+    backgroundColor: "#08090b",
+    frame: false,
+    show: false,
+    icon: existsSync(iconPath) ? iconPath : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  mainWindow.setMenuBarVisibility(false);
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  if (!app.isPackaged) {
+    mainWindow.loadURL("http://127.0.0.1:4173");
+    mainWindow.webContents.openDevTools({ mode: "detach" });
+  } else {
+    mainWindow.loadFile(path.join(__dirname, "index.html"));
+  }
+  mainWindow.on("closed", () => { mainWindow = null; });
+}
+
+ipcMain.handle("app:bootstrap", () => getBootstrap());
+ipcMain.handle("app:versions", async () => {
+  cachedVersions = await getVersionList();
+  return {
+    latest: cachedVersions.latest?.release || "",
+    versions: cachedVersions.versions.map((item) => ({
+      id: item.id, type: item.type, releaseTime: item.releaseTime,
+    })),
+  };
+});
+ipcMain.handle("settings:save", async (_event, value) => saveSettings(value || {}));
+ipcMain.handle("settings:open-folder", async () => {
+  const settings = await getSettings();
+  await fs.mkdir(settings.instancesRoot, { recursive: true });
+  return shell.openPath(settings.instancesRoot);
+});
+ipcMain.handle("instances:create", async (_event, options) => {
+  const settings = await getSettings();
+  const instances = await readInstances();
+  const name = String(options?.name || "Новая сборка").trim().slice(0, 40) || "Новая сборка";
+  const base = slugify(name);
+  let id = base;
+  let index = 2;
+  while (instances.some((item) => item.id === id)) id = base + "-" + index++;
+  const instance = {
+    id,
+    name,
+    path: path.join(settings.instancesRoot, id),
+    mcVersion: options?.mcVersion || cachedVersions?.latest?.release || "1.21.11",
+    loader: options?.loader === "fabric" ? "fabric" : "vanilla",
+    loaderVersion: options?.loaderVersion || "latest",
+    installedVersion: "",
+    createdAt: new Date().toISOString(),
+  };
+  await fs.mkdir(instance.path, { recursive: true });
+  instances.push(instance);
+  await writeInstances(instances);
+  await saveSettings({ selectedInstanceId: instance.id });
+  return instance;
+});
+ipcMain.handle("instances:rename", async (_event, { instanceId, name }) => {
+  const instances = await readInstances();
+  const index = instances.findIndex((item) => item.id === instanceId);
+  if (index < 0) throw new Error("Сборка не найдена.");
+  instances[index].name = String(name || "").trim().slice(0, 40) || instances[index].name;
+  await writeInstances(instances);
+  return instances[index];
+});
+ipcMain.handle("instances:delete", async (_event, instanceId) => {
+  const instances = await readInstances();
+  const target = instances.find((item) => item.id === instanceId);
+  if (!target) return false;
+  await fs.rm(target.path, { recursive: true, force: true });
+  await writeInstances(instances.filter((item) => item.id !== instanceId));
+  const settings = await getSettings();
+  if (settings.selectedInstanceId === instanceId) await saveSettings({ selectedInstanceId: "" });
+  return true;
+});
+ipcMain.handle("instances:select", async (_event, instanceId) => {
+  await saveSettings({ selectedInstanceId: instanceId });
+  return instanceId;
+});
+ipcMain.handle("task:install-instance", async (_event, args) => {
+  const taskId = createBackgroundTask("Установка Minecraft", async (signal, id) =>
+    installInstance(args.instanceId, args.minecraftVersion, args.loader || "vanilla", args.loaderVersion || "latest", signal, id)
+  );
+  return { taskId };
+});
+ipcMain.handle("task:launch-instance", async (_event, instanceId) => {
+  const taskId = createBackgroundTask("Запуск Minecraft", async (signal, id) =>
+    launchInstance(instanceId, signal, id)
+  );
+  return { taskId };
+});
+ipcMain.handle("task:install-project", async (_event, args) => {
+  const taskId = createBackgroundTask("Установка файла", async (signal, id) =>
+    installModrinthProject(args.projectId, args.projectType || "mod", args.instanceId, signal, id)
+  );
+  return { taskId };
+});
+ipcMain.handle("task:cancel", async (_event, taskId) => {
+  const task = activeTasks.get(taskId);
+  if (!task) return false;
+  task.controller.abort();
+  publishTask(taskId, { status: "cancelling", detail: "Отменяем…" });
+  return true;
+});
+ipcMain.handle("mods:search", async (_event, args) => searchProjects(args || {}));
+ipcMain.handle("skin:choose", async () => chooseSkin());
+ipcMain.handle("skin:get", async () => getSkinData());
+ipcMain.handle("license:show", async () => {
+  const noticePath = path.join(__dirname, "licenses", "THIRD-PARTY-NOTICES.md");
+  if (existsSync(noticePath)) return fs.readFile(noticePath, "utf8");
+  return "Сторонние компоненты и условия их лицензий перечислены в файле THIRD-PARTY-NOTICES.md в исходном коде приложения.";
+});
+ipcMain.handle("window:minimize", () => mainWindow?.minimize());
+ipcMain.handle("window:toggle-maximize", () => {
+  if (!mainWindow) return false;
+  if (mainWindow.isMaximized()) mainWindow.unmaximize();
+  else mainWindow.maximize();
+  return mainWindow.isMaximized();
+});
+ipcMain.handle("window:close", () => mainWindow?.close());
+
+app.whenReady().then(async () => {
+  await ensureUserFolders();
+  app.setName(APP_NAME);
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});

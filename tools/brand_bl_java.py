@@ -347,8 +347,8 @@ font_target = bl_resources / "font/bl_manrope.ttf"
 font_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(bl_assets / "bl_manrope.ttf", font_target)
 art_target = bl_resources / "drawable-nodpi/bl_minecraft_world.webp"
-art_target.parent.mkdir(parents=True, exist_ok=True)
-shutil.copy2(bl_assets / "bl_minecraft_world.webp", art_target)
+if art_target.exists():
+    art_target.unlink()
 
 for source_name in ("BLDesignSystem.kt", "BLInstalledVersions.kt", "BLLaunchExperience.kt"):
     shutil.copy2(bl_custom / source_name, bl_ui / source_name)
@@ -668,6 +668,15 @@ if not ru_source.is_file():
 ru_target = APP / "src/main/assets/lang/ru/bl-client.tsv"
 ru_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(ru_source, ru_target)
+rotation_help_keys = {"TURN THE MODEL", "ROTATE 360°", "SWIPE TO ROTATE"}
+ru_lines = ru_target.read_text(encoding="utf-8").splitlines()
+ru_target.write_text(
+    "\n".join(
+        line for line in ru_lines
+        if line.split("\t", 1)[0].strip().upper() not in rotation_help_keys
+    ) + "\n",
+    encoding="utf-8"
+)
 
 # Offer Russian first in the language picker, while retaining other language choices.
 settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
@@ -2477,3 +2486,72 @@ amber_theme_text = amber_theme_text.replace(
 amber_theme.write_text(amber_theme_text, encoding="utf-8")
 
 print("BL-Client 0.8.2 original Minecraft game UI restored; graphite app palette finalized.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.3 — final startup motion, accessible selected controls and
+# no unused raster wallpaper or rotating-profile copy.
+# ---------------------------------------------------------------------------
+
+amber_theme = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberTheme.kt"
+amber_theme_text = amber_theme.read_text(encoding="utf-8")
+amber_theme_text = amber_theme_text.replace(
+    "val Ink = Color(0xFF111111)",
+    "val Ink = Color(0xFFF4F6F8)"
+)
+amber_theme_text = amber_theme_text.replace(
+    "val YellowTint = Color(0x26353D47)",
+    "val YellowTint = Color(0x26353D47)"
+)
+amber_theme_text = amber_theme_text.replace(
+    "val DangerSoft = Color(0xFFFFA399)",
+    "val DangerSoft = Color(0xFFB8BDC5)"
+)
+amber_theme_text = amber_theme_text.replace(
+    "val DangerTint = Color(0x1FFF5A4D)",
+    "val DangerTint = Color(0x26353D47)"
+)
+amber_theme_text = amber_theme_text.replace(
+    "val Good = Color(0xFF34D399)",
+    "val Good = Color(0xFFADB6C1)"
+)
+amber_theme.write_text(amber_theme_text, encoding="utf-8")
+
+nux_tokens = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/NuxDesignTokens.kt"
+nux_tokens_text = nux_tokens.read_text(encoding="utf-8")
+nux_tokens_text = nux_tokens_text.replace(
+    "val Ink = Color(0xFF111111)",
+    "val Ink = Color(0xFFF4F6F8)"
+)
+nux_tokens_text = nux_tokens_text.replace(
+    "val ForestDark = Ink",
+    "val ForestDark = Color(0xFF242A32)"
+)
+nux_tokens.write_text(nux_tokens_text, encoding="utf-8")
+
+# Ensure the selected-state text for all the custom chips is white on graphite.
+amber_parts = APP / "src/main/java/com/israadev/nuxlauncher/ui/components/AmberParts.kt"
+amber_parts_text = amber_parts.read_text(encoding="utf-8")
+amber_parts_text = amber_parts_text.replace(
+    "color = if (checked) Amber.Ink else Amber.TextDim",
+    "color = if (checked) Color.White else Amber.TextDim"
+)
+amber_parts_text = amber_parts_text.replace(
+    "color = if (on) Amber.Ink else Amber.TextDim",
+    "color = if (on) Color.White else Amber.TextDim"
+)
+amber_parts.write_text(amber_parts_text, encoding="utf-8")
+
+# The old 3D first-world gesture explanation is no longer part of the launcher.
+launch_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLLaunchExperience.kt"
+launch_text = launch_screen.read_text(encoding="utf-8")
+launch_text = launch_text.replace(
+    "В настройках подбери память и рендерер. В редакторе управления перемещай кнопки, меняй их размер и назначай клавиши. В игре боковая панель открывается жестом от левого края.",
+    "В настройках подбери объём памяти и графический рендерер. В редакторе управления перемещай кнопки, меняй их размер и назначай клавиши Minecraft."
+)
+hint_start = launch_text.find("@Composable\\nfun BLFirstWorldHintDialog(")
+if hint_start >= 0:
+    launch_text = launch_text[:hint_start].rstrip() + "\\n"
+launch_screen.write_text(launch_text, encoding="utf-8")
+
+print("BL-Client 0.8.3 final polish applied.")

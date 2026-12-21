@@ -8,10 +8,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,23 +27,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.israadev.nuxlauncher.R
 import com.israadev.nuxlauncher.ui.components.BLSoundEffects
 import kotlinx.coroutines.delay
 
 private val BLIntroBlack = Color(0xFF07090C)
-private val BLIntroPanel = Color(0xFF10141A)
 private val BLIntroWhite = Color(0xFFF4F6F8)
 private val BLIntroMuted = Color(0xFFB2B8C2)
 
@@ -86,6 +79,15 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
 @Composable
 private fun BLIntroSplash() {
     var titleVisible by remember { mutableStateOf(false) }
+    val lineProgress by animateFloatAsState(
+        targetValue = if (titleVisible) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 900,
+            delayMillis = 160,
+            easing = FastOutSlowInEasing
+        ),
+        label = "bl-intro-progress"
+    )
     LaunchedEffect(Unit) {
         delay(180)
         titleVisible = true
@@ -119,8 +121,16 @@ private fun BLIntroSplash() {
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Box(Modifier.width(124.dp).height(3.dp).clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.24f)))
+            Box(
+                Modifier.width(124.dp).height(3.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.20f))
+            ) {
+                Box(
+                    Modifier.fillMaxHeight()
+                        .fillMaxWidth(lineProgress.coerceIn(0f, 1f))
+                        .background(BLIntroWhite, CircleShape)
+                )
+            }
         }
         Text("BOUNTY GAMING",
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
@@ -144,7 +154,7 @@ fun BLGuideDialog(onDismiss: () -> Unit) {
             GuidePage("МОДЫ И СБОРКИ",
                 "В разделе «Моды» устанавливай моды, ресурс-паки, шейдеры и сборки. Во вкладке установленных можно проверять содержимое выбранной сборки.", "04 / 05"),
             GuidePage("УПРАВЛЕНИЕ И ГРАФИКА",
-                "В настройках подбери память и рендерер. В редакторе управления перемещай кнопки, меняй их размер и назначай клавиши. В игре боковая панель открывается жестом от левого края.", "05 / 05")
+                "В настройках подбери объём памяти и графический рендерер. В редакторе управления перемещай кнопки, меняй их размер и назначай клавиши Minecraft.", "05 / 05")
         )
     }
     var pageIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -219,84 +229,6 @@ fun BLGuideDialog(onDismiss: () -> Unit) {
                                 fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun BLFirstWorldHintDialog(onDismiss: () -> Unit) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF151A20), Color(0xFF090C10), BLIntroBlack))
-        )) {
-            Canvas(Modifier.fillMaxSize()) {
-                // Spotlight highlights the real gesture zone: the strip on the left screen edge.
-                val edge = 30.dp.toPx()
-                val hole = Rect(0f, size.height * 0.12f, edge, size.height * 0.88f)
-                val full = Path().apply { addRect(Rect(0f, 0f, size.width, size.height)) }
-                val cutout = Path().apply { addRoundRect(RoundRect(hole, CornerRadius(14.dp.toPx()))) }
-                drawPath(Path.combine(PathOperation.Difference, full, cutout), Color(0xE807090D))
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.20f),
-                    topLeft = androidx.compose.ui.geometry.Offset(hole.left, hole.top),
-                    size = androidx.compose.ui.geometry.Size(hole.width, hole.height),
-                    cornerRadius = CornerRadius(14.dp.toPx()),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx())
-                )
-                drawRoundRect(
-                    color = Color.White,
-                    topLeft = androidx.compose.ui.geometry.Offset(hole.left, hole.top),
-                    size = androidx.compose.ui.geometry.Size(hole.width, hole.height),
-                    cornerRadius = CornerRadius(14.dp.toPx()),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
-                )
-            }
-
-            Column(
-                modifier = Modifier.align(Alignment.Center)
-                    .padding(start = 38.dp, end = 20.dp)
-                    .fillMaxWidth()
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(22.dp))
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(BLIntroPanel)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(11.dp)
-            ) {
-                Text(
-                    "ПАНЕЛЬ BL В ИГРЕ",
-                    color = BLIntroWhite,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Text(
-                    "Подсвеченная полоса слева — зона жеста. Проведи от самого края экрана вправо, чтобы открыть игровую панель. Проведи обратно, чтобы закрыть её.",
-                    color = BLIntroMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
-                )
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = BLIntroBlack
-                    )
-                ) {
-                    Text("ПОНЯТНО", fontSize = 10.sp, fontWeight = FontWeight.Black)
-                }
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                ) {
-                    Text("ПРОПУСТИТЬ", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

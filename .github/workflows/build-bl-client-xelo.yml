@@ -11,7 +11,7 @@ on:
       - ".github/workflows/build-bl-client-xelo.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -41,12 +41,33 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
-      - name: Upload BL Client APK
+      - name: Prepare direct APK download
+        working-directory: third_party/Xelo-Client
+        run: |
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/BL-Client-v1.0-android.apk"
+          SIZE="$(stat -c%s "$GITHUB_WORKSPACE/BL-Client-v1.0-android.apk")"
+          echo "BL Client APK size: $SIZE bytes"
+          if [ "$SIZE" -lt 52428800 ]; then
+            echo "::warning::The APK is smaller than the requested 50 MB; no fake padding files were added."
+          fi
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BL-Client-debug
-          path: third_party/Xelo-Client/app/build/outputs/apk/debug/*.apk
+          name: BL-Client-APK
+          path: BL-Client-v1.0-android.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bl-client-build-${{ github.run_number }}
+          name: BL Client v1.0 — сборка ${{ github.run_number }}
+          prerelease: true
+          files: BL-Client-v1.0-android.apk
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 # UI rebuild trigger: BL Client landscape winter overhaul and complete Russian strings.

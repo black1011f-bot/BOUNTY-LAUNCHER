@@ -1300,7 +1300,7 @@ async function importCurseForgeArchive(archivePath, projectTitle, apiKey, signal
   let copied = 0;
   for (const [archiveName, bytes] of overrideEntries) {
     signal.throwIfAborted();
-    const relativePath = safeArchivePath(archiveName.replace(/^overrides\\//, ""));
+    const relativePath = safeArchivePath(archiveName.replace(/^overrides\//, ""));
     const destination = safeTargetPath(instance.path, relativePath);
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.writeFile(destination, bytes);
@@ -1326,7 +1326,7 @@ async function installCurseForgeProject(projectId, projectType, instanceId, sign
     updateTask(taskId, 4, "Получаем список версий сборки CurseForge");
     const result = await curseForgeApiRequest(buildCurseForgeFileListUrl(modId, { pageSize: 20 }), apiKey, signal);
     const files = Array.isArray(result?.data) ? result.data : [];
-    const file = files.find(item => item?.isAvailable !== false && /\\.zip$/i.test(item?.fileName || "")) ||
+    const file = files.find(item => item?.isAvailable !== false && /\.zip$/i.test(item?.fileName || "")) ||
       files.find(item => item?.isAvailable !== false);
     if (!file?.id || !file?.fileName) throw new Error("У этой CurseForge-сборки нет доступного ZIP-файла.");
     const project = await curseForgeApiRequest("/v1/mods/" + modId, apiKey, signal);

@@ -920,8 +920,7 @@ if old_home_nav in home_text:
                 }""",
         1
     )
-elif "BL-CLIENT  /  MINECRAFT JAVA" not in home_text:
-    raise SystemExit("BL-Client home navigation/footer source is missing")
+# BL-Client's portrait home screen owns its footer and does not use the removed legacy nav row.
 home_scene.write_text(home_text, encoding="utf-8")
 
 # Make game screenshots and their dark treatment the default visual language on content pages.

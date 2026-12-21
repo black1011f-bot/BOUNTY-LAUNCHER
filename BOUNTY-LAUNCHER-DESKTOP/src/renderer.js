@@ -13,7 +13,7 @@ const state = {
   selectedInstanceId: "",
   tasks: [],
   projectType: "mod",
-  versionFilter: "recommended",
+  versionFilter: "all",
   hardware: {},
   versionLoader: "vanilla",
   projects: [],
@@ -317,7 +317,7 @@ function renderVersions() {
         ? compatible
         : version.type === state.versionFilter;
     return matchesQuery && matchesFilter;
-  }).slice(0, 100);
+  });
   const container = $("#version-list");
   if (!visible.length) {
     container.innerHTML = '<div class="empty-inline">Нет версий, подходящих под этот поиск.</div>';
@@ -533,11 +533,9 @@ async function playOrInstall() {
 }
 
 function fillVersionSelect(select, selectedValue = state.latest) {
-  const maxRecommended = state.hardware?.recommendedMaxVersion || "1.16.5";
-  const compatible = state.versions.filter((version) => version.type === "release" &&
-    (maxRecommended === "latest" || compareMinecraftVersions(version.id, maxRecommended) <= 0)).slice(0, 100);
-  const chosen = compatible.some((version) => version.id === selectedValue) ? selectedValue : (compatible[0]?.id || "");
-  select.innerHTML = compatible
+  const available = state.versions.filter((version) => version.type === "release");
+  const chosen = available.some((version) => version.id === selectedValue) ? selectedValue : (available[0]?.id || "");
+  select.innerHTML = available
     .map((version) => '<option value="' + escapeHtml(version.id) + '" ' + (version.id === chosen ? "selected" : "") + '>' + escapeHtml(version.id) + '</option>')
     .join("");
 }
@@ -660,6 +658,7 @@ function updateSettingsFields() {
   $("#voice-hints-toggle").checked = settings.voiceHintsEnabled !== false;
   $("#game-resolution").value = settings.gameResolution || "auto";
   $("#graphics-preset").value = settings.graphicsPreset || "low";
+  $("#overlay-hotkey-select").value = settings.overlayHotkey || "F8";
   updateRamLabel();
   document.body.classList.toggle("no-motion", settings.motionEnabled === false);
   toggleSnow(settings.snowEnabled !== false);
@@ -689,6 +688,7 @@ async function saveSettings() {
     voiceHintsEnabled: $("#voice-hints-toggle").checked,
     gameResolution: $("#game-resolution").value,
     graphicsPreset: $("#graphics-preset").value,
+    overlayHotkey: $("#overlay-hotkey-select").value,
   };
   try {
     state.settings = await api.saveSettings(next);
@@ -741,20 +741,50 @@ async function loadSkinIntoEditor(dataUrl) {
   state.skinEditorReady = true;
 }
 
-async function insertPhotoIntoSkin(file) {
-  if (!file || !state.skinEditorReady) {
-    showToast("Сначала загрузи PNG-скин.", "error");
-    return;
+function createStarterSkinTexture() {
+  const canvas = $("#skin-editor-buffer");
+  const preview = $("#skin-editor-preview");
+  if (!canvas || !preview) throw new Error("Редактор текстуры недоступен.");
+  const context = canvas.getContext("2d");
+  context.clearRect(0, 0, 64, 64);
+  context.imageSmoothingEnabled = false;
+  context.fillStyle = "#252a30";
+  context.fillRect(0, 0, 64, 64);
+  const regions = [
+    [8, 0, 8, 8, "#34383c"], [0, 8, 8, 8, "#c18a65"], [8, 8, 8, 8, "#d5a27e"],
+    [16, 8, 8, 8, "#c18a65"], [24, 8, 8, 8, "#34383c"],
+    [20, 20, 8, 12, "#353b43"], [44, 20, 4, 12, "#353b43"],
+    [4, 20, 4, 12, "#30363d"], [20, 52, 4, 12, "#30363d"],
+  ];
+  for (const [x, y, width, height, color] of regions) {
+    context.fillStyle = color;
+    context.fillRect(x, y, width, height);
   }
-  if (!file.type.startsWith("image/") || file.size > 12 * 1024 * 1024) {
-    showToast("Выбери изображение до 12 МБ.", "error");
+  const previewContext = preview.getContext("2d");
+  previewContext.clearRect(0, 0, 64, 64);
+  previewContext.imageSmoothingEnabled = false;
+  previewContext.drawImage(canvas, 0, 0);
+  state.skinEditorReady = true;
+  state.skin = canvas.toDataURL("image/png");
+  $("#skin-empty-large").hidden = true;
+  $("#skin-empty").hidden = true;
+  $("#skin-file-label").textContent = "Новая базовая текстура";
+}
+
+async function insertPhotoIntoSkin(file) {
+  if (!file) return;
+  if (!state.skinEditorReady) createStarterSkinTexture();
+  const allowedImage = (file.type || "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(file.name || "");
+  if (!allowedImage || file.size > 12 * 1024 * 1024) {
+    showToast("Выбери PNG, JPG или WebP размером до 12 МБ.", "error");
     return;
   }
   const image = new Image();
   const photoUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Не удалось прочитать фотографию."));
+    reader.onerror = () => reject(new Error("Не удалось прочитать фотографию. Проверь файл и попробуй ещё раз."));
+    reader.onabort = () => reject(new Error("Чтение фотографии было прервано."));
     reader.readAsDataURL(file);
   });
   await new Promise((resolve, reject) => {
@@ -767,7 +797,7 @@ async function insertPhotoIntoSkin(file) {
     head: [8, 8, 8, 8],
     body: [20, 20, 8, 12],
     arm: [44, 20, 4, 12],
-    leg: [4, 20, 4, 12],
+    leg: [20, 52, 4, 12],
   };
   const [x, y, width, height] = areas[$("#skin-photo-target").value] || areas.head;
   const canvas = $("#skin-editor-buffer");
@@ -786,7 +816,7 @@ async function insertPhotoIntoSkin(file) {
   previewContext.drawImage(canvas, 0, 0);
   state.skin = canvas.toDataURL("image/png");
   loadSkinIntoViewers(state.skin);
-  $("#skin-file-label").textContent = "Изменения не сохранены";
+  $("#skin-file-label").textContent = "Фото добавлено · не сохранено";
   $("#skin-empty-large").hidden = true;
   $("#skin-empty").hidden = true;
 }
@@ -1008,6 +1038,7 @@ async function refreshBootstrap(showMessage = true) {
 }
 
 function attachEvents() {
+  attachSkinDropTargets();
   document.addEventListener("click", (event) => {
     const nav = event.target.closest("[data-page]");
     if (nav) navigate(nav.dataset.page);
@@ -1300,4 +1331,148 @@ function initApp() {
   }
 }
 
-document.addEventListener("DOMContentLoaded", initApp);
+function attachSkinDropTargets() {
+  const targets = [$(".skin-large-view"), $(".skin-help-card")].filter(Boolean);
+  for (const target of targets) {
+    target.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      target.classList.add("drag-over");
+    });
+    target.addEventListener("dragleave", (event) => {
+      if (!target.contains(event.relatedTarget)) target.classList.remove("drag-over");
+    });
+    target.addEventListener("drop", async (event) => {
+      event.preventDefault();
+      target.classList.remove("drag-over");
+      const file = [...(event.dataTransfer?.files || [])].find((item) =>
+        (item.type || "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(item.name || "")
+      );
+      if (!file) {
+        showToast("Перетащи изображение PNG, JPG или WebP.", "error");
+        return;
+      }
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error("Не удалось прочитать изображение."));
+          reader.readAsDataURL(file);
+        });
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error("Файл изображения повреждён или не поддерживается."));
+          image.src = dataUrl;
+        });
+        if (image.width === 64 && (image.height === 64 || image.height === 32)) {
+          await loadSkinIntoEditor(dataUrl);
+          state.skin = dataUrl;
+          loadSkinIntoViewers(dataUrl);
+          $("#skin-file-label").textContent = "Скин загружен";
+          $("#skin-empty-large").hidden = true;
+          $("#skin-empty").hidden = true;
+          showToast("Скин загружен.");
+        } else {
+          await insertPhotoIntoSkin(file);
+          showToast("Фотография добавлена в текстуру. Нажми «Сохранить скин».");
+        }
+      } catch (error) {
+        showToast(error.message || "Не удалось загрузить изображение.", "error");
+      }
+    });
+  }
+}
+
+function initOverlay() {
+  document.body.innerHTML = `
+    <main class="bounty-overlay-window">
+      <section class="bounty-overlay-panel">
+        <header class="bounty-overlay-header">
+          <div class="bounty-overlay-brand"><img src="/bounty.ico" alt="BOUNTY"><span><strong>BOUNTY</strong><small>GAME MENU</small></span></div>
+          <div class="bounty-overlay-right"><span class="overlay-live-dot"></span><small>IN GAME</small><button class="overlay-close" data-overlay-close title="Скрыть меню">×</button></div>
+        </header>
+        <div class="overlay-intro" id="overlay-intro" hidden>
+          <div class="overlay-intro-brand"><img src="/bounty.ico" alt="BOUNTY"></div>
+          <small>ПЕРВЫЙ ЗАПУСК</small>
+          <h1>Добро пожаловать.</h1>
+          <p>Меню BOUNTY уже встроено в лаунчер. Нажми <kbd id="overlay-intro-key">F8</kbd>, чтобы скрыть или снова открыть его во время игры.</p>
+          <p class="overlay-muted">Клавишу можно изменить в настройках BOUNTY LAUNCHER.</p>
+          <button class="overlay-primary" id="overlay-intro-done">Понятно</button>
+        </div>
+        <div class="overlay-main" id="overlay-main">
+          <nav class="overlay-nav" aria-label="Разделы меню">
+            <button class="selected" data-overlay-tab="home">Главная</button>
+            <button data-overlay-tab="player">Игрок</button>
+            <button data-overlay-tab="visual">Интерфейс</button>
+            <button data-overlay-tab="performance">Оптимизация</button>
+          </nav>
+          <section class="overlay-content" id="overlay-content">
+            <div class="overlay-kicker">BOUNTY CLIENT OVERLAY</div>
+            <h2>Игровое меню</h2>
+            <div class="overlay-status-card"><span>Состояние</span><strong>Оверлей активен</strong></div>
+            <div class="overlay-info-grid">
+              <div><small>Профиль</small><strong id="overlay-player-name">Player</strong></div>
+              <div><small>Открытие меню</small><strong id="overlay-hotkey-value">F8</strong></div>
+            </div>
+            <p class="overlay-note">Окно работает независимо от Minecraft и не меняет игровые файлы.</p>
+          </section>
+        </div>
+        <footer class="bounty-overlay-footer"><span>BOUNTY GAMING</span><span>JAVA EDITION</span></footer>
+      </section>
+    </main>`;
+  const tabs = [...document.querySelectorAll("[data-overlay-tab]")];
+  const content = $("#overlay-content");
+  let profile = { nickname: "Player", hotkey: "F8", intro: false, skin: "" };
+  const views = {
+    home: () => `
+      <div class="overlay-kicker">BOUNTY CLIENT OVERLAY</div>
+      <h2>Игровое меню</h2>
+      <div class="overlay-status-card"><span>Состояние</span><strong>Оверлей активен</strong></div>
+      <div class="overlay-info-grid"><div><small>Профиль</small><strong>${escapeHtml(profile.nickname)}</strong></div><div><small>Открытие меню</small><strong>${escapeHtml(profile.hotkey)}</strong></div></div>
+      <p class="overlay-note">Меню можно скрыть и открыть повторно горячей клавишей. Настройки сохраняются в лаунчере.</p>`,
+    player: () => `
+      <div class="overlay-kicker">ПРОФИЛЬ ИГРОКА</div><h2>${escapeHtml(profile.nickname)}</h2>
+      <div class="overlay-player-card"><img src="/bounty.ico" alt="BOUNTY"><div><strong>${escapeHtml(profile.nickname)}</strong><small>Локальный профиль Minecraft</small></div></div>
+      ${profile.skin ? '<div class="overlay-skin-card"><span>Текущая текстура</span><img src="' + profile.skin + '" alt="Текстура скина"></div>' : '<p class="overlay-note">Скин ещё не загружен. Его можно добавить в разделе «Скины» лаунчера.</p>'}`,
+    visual: () => `
+      <div class="overlay-kicker">ВНЕШНИЙ ВИД</div><h2>Интерфейс</h2>
+      <div class="overlay-setting-row"><span><strong>Стиль</strong><small>Монохромный BOUNTY</small></span><b>BLACK / WHITE</b></div>
+      <div class="overlay-setting-row"><span><strong>Горячая клавиша</strong><small>Скрыть или открыть меню</small></span><b>${escapeHtml(profile.hotkey)}</b></div>
+      <p class="overlay-note">Положение и размер меню оптимизированы для минимальной нагрузки. Оверлей скрыт, пока ты играешь.</p>`,
+    performance: () => `
+      <div class="overlay-kicker">ПРОИЗВОДИТЕЛЬНОСТЬ</div><h2>Оптимизация</h2>
+      <div class="overlay-status-card"><span>Режим</span><strong>Низкая нагрузка</strong></div>
+      <p class="overlay-note">Оверлей не запускает постоянный игровой цикл и скрывается при закрытии Minecraft. Память, графика и разрешение настраиваются в лаунчере до запуска игры.</p>
+      <p class="overlay-warning">Без модификации клиента меню не может читать координаты, управлять игровыми объектами или менять механику мира.</p>`,
+  };
+  function selectTab(name) {
+    const view = views[name] || views.home;
+    tabs.forEach((tab) => tab.classList.toggle("selected", tab.dataset.overlayTab === name));
+    content.innerHTML = view();
+  }
+  tabs.forEach((tab) => tab.addEventListener("click", () => selectTab(tab.dataset.overlayTab)));
+  $("[data-overlay-close]")?.addEventListener("click", () => api.hideOverlay());
+  $("#overlay-intro-done")?.addEventListener("click", () => api.completeOverlayIntro());
+  api.overlayBootstrap().then((data) => {
+    profile = { ...profile, ...(data || {}) };
+    $("#overlay-player-name").textContent = profile.nickname || "Player";
+    $("#overlay-hotkey-value").textContent = profile.hotkey || "F8";
+    $("#overlay-intro-key").textContent = profile.hotkey || "F8";
+    $("#overlay-intro").hidden = !profile.intro;
+    if (profile.intro) $("#overlay-main").hidden = true;
+    selectTab("home");
+  }).catch((error) => {
+    console.error("Overlay bootstrap failed:", error);
+    $("#overlay-player-name").textContent = "Player";
+    $("#overlay-hotkey-value").textContent = "F8";
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") api.hideOverlay();
+  });
+}
+
+const overlayMode = new URLSearchParams(window.location.search).get("bountyOverlay") === "1";
+document.addEventListener("DOMContentLoaded", () => {
+  if (overlayMode) initOverlay();
+  else initApp();
+});

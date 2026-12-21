@@ -44,3 +44,14 @@ The application uses these separately published libraries for Minecraft version 
 BOUNTY LAUNCHER uses its own BOUNTY icon and interface. No third-party launcher logo or interface branding is used in the normal application screens. Trademark and product names that appear in these notices are used only to identify software components and APIs.
 
 Minecraft is a trademark of Microsoft/Mojang Studios. This project is unofficial and is not affiliated with or endorsed by Microsoft or Mojang Studios.
+
+
+## BOUNTY Client (bundled in supported profiles)
+
+- **Wurst Client 7.58**, modified for BOUNTY Client and Minecraft 26.4.1.
+- Upstream source: https://github.com/Wurst-Imperium/Wurst7/tree/3fc9e15dd83ac1cd32e7511dc831d9578f1ce249
+- License: GNU General Public License v3.0. The complete upstream GPL text is included in the installer at `BOUNTY-CLIENT/WURST-LICENSE.txt`.
+- BOUNTY changes: `BOUNTY-CLIENT/SOURCE-PATCH.patch`; source/build notes: `BOUNTY-CLIENT/README.txt`.
+- **Fabric API** is installed automatically as a runtime dependency from https://modrinth.com/mod/fabric-api. Its separate upstream license and notices remain with that dependency.
+
+The BOUNTY patch changes the default interface palette to black and white, translates the category names, brands the GUI settings window, assigns Right Shift to ClickGUI, and limits gameplay feature activation to an integrated single-player world. Gameplay features are disabled when leaving single-player. The BOUNTY Client is intended for local offline play only and does not add multiplayer anti-cheat bypass code.

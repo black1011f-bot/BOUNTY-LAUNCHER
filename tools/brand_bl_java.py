@@ -1322,7 +1322,7 @@ settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/Setti
 settings_text = settings_screen.read_text(encoding="utf-8")
 if "val chipNav = embedded && compactNav" not in settings_text:
     raise SystemExit("BL-Client mobile settings navigation anchor not found")
-settings_text = settings_text.replace("val chipNav = embedded && compactNav", "val chipNav = true", 1)
+settings_text = settings_text.replace("val chipNav = embedded && compactNav", "val chipNav = false", 1)
 settings_text = settings_text.replace('Triple(0, "Game", Icons.Outlined.ViewInAr)', 'Triple(0, "Игра", Icons.Outlined.ViewInAr)')
 settings_text = settings_text.replace('Triple(1, "Kontrol", Icons.Outlined.SportsEsports)', 'Triple(1, "Управление", Icons.Outlined.SportsEsports)')
 settings_text = settings_text.replace('Triple(2, "Tampilan", Icons.Outlined.Image)', 'Triple(2, "Графика и интерфейс", Icons.Outlined.Image)')

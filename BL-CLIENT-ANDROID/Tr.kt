@@ -44,6 +44,9 @@ object Tr {
     @Volatile
     private var englishSourceTranslator: Translator? = null
 
+    @Volatile
+    private var englishUiTranslator: Translator? = null
+
     /** Pilihan pengguna saat ini: [SYSTEM], [ID], [EN], [ES], [VI], [PT], [TH], [ZH], atau [FIL]. */
     @Volatile
     var choice: String = DEFAULT_CHOICE
@@ -94,8 +97,9 @@ object Tr {
             val russian = translator?.translate(english) ?: english
             return if (russian != english) russian else translateEnglishFallback(english)
         }
-        val tr = translator ?: return text
-        return tr.translate(text)
+        val translated = translator?.translate(text) ?: text
+        if (effective == EN && translated == text) return englishUiTranslator?.translate(text) ?: text
+        return translated
     }
 
     private fun normalize(value: String?): String = when {
@@ -122,9 +126,21 @@ object Tr {
         if (lang == RU) {
             englishSourceTranslator = load(context, EN)
             translator = load(context, RU)
+            englishUiTranslator = null
         } else {
             englishSourceTranslator = null
             translator = if (lang == ID) null else load(context, lang)
+            englishUiTranslator = if (lang == EN) loadFlat(context, "bl_en_ui.tsv") else null
+        }
+    }
+
+    private fun loadFlat(context: Context, fileName: String): Translator? {
+        return try {
+            context.applicationContext.assets.open(fileName).bufferedReader(Charsets.UTF_8).use {
+                Translator.parse(it.readLines())
+            }
+        } catch (_: Throwable) {
+            null
         }
     }
 

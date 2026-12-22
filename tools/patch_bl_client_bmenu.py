@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Inject the BL-Client B-Menu overlay into the pinned Android launcher source."""
 from pathlib import Path
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -11,6 +12,7 @@ menu_source = r'''package com.israadev.nuxlauncher
 
 import android.content.Context
 import android.view.KeyEvent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -169,6 +173,12 @@ fun BLClientBMenu(
                 }
                 Text("B-MENU", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             }
+            Image(
+                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_bmenu_logo),
+                contentDescription = "BOUNTY CLIENT",
+                modifier = Modifier.fillMaxWidth().height(104.dp),
+                contentScale = ContentScale.Fit
+            )
             Spacer(Modifier.height(9.dp))
 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -410,6 +420,13 @@ menu_replacement = """        // Separate BL-Client overlay; Minecraft vanilla H
 if text.count(menu_anchor) != 1:
     raise SystemExit("B-Menu UI insertion anchor mismatch")
 text = text.replace(menu_anchor, menu_replacement, 1)
+
+logo_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_bmenu_logo.webp"
+logo_target = APP / "src/main/res/drawable-nodpi/bl_bmenu_logo.webp"
+if not logo_source.is_file():
+    raise SystemExit("BL-Client B-Menu logo image is missing.")
+logo_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(logo_source, logo_target)
 
 MENU.parent.mkdir(parents=True, exist_ok=True)
 MENU.write_text(menu_source, encoding="utf-8")

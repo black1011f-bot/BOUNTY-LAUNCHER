@@ -57,6 +57,9 @@ jobs:
       - name: Apply BL-Client B-Menu
         run: python3 tools/patch_bl_client_bmenu.py
 
+      - name: Apply BL-Client 0.8.7 fixes
+        run: python3 tools/patch_bl_client_087.py
+
       - name: Verify development version
         shell: bash
         run: |

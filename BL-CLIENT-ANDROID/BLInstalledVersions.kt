@@ -48,7 +48,7 @@ fun BLVersionsPage(
     onCreate: () -> Unit,
     onEdit: (Instance) -> Unit,
     modifier: Modifier = Modifier
- ) {
+) {
     var searchQuery by remember { mutableStateOf("") }
     val filteredInstances = remember(instances, searchQuery) {
         if (searchQuery.isBlank()) instances
@@ -113,6 +113,17 @@ fun BLVersionsPage(
                         color = BLVersionMuted, fontSize = 12.sp)
                     Spacer(Modifier.height(16.dp))
                     OutlinedButton(onClick = onCreate) { Text("Создать сборку") }
+                }
+            }
+        } else if (filteredInstances.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                color = BLVersionCard,
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, BLVersionLine)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Ничего не найдено", color = BLVersionMuted, fontSize = 13.sp)
                 }
             }
         } else {

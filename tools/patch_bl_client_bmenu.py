@@ -391,8 +391,12 @@ menu_replacement = """        // Separate BL-Client overlay; Minecraft vanilla H
             },
             onRequestKeyboard = { isKeyboardRequested = true },
             onToggleControls = { isControlVisible = !isControlVisible },
-            onOpenCustomGui = { isCustomGuiEditorActive = true },
+            onOpenCustomGui = {
+                showBLClientBMenu = false
+                isCustomGuiEditorActive = true
+            },
             onOpenConsoleLog = {
+                showBLClientBMenu = false
                 fpsMode = FpsMode.SHOW_LOG
                 isConsoleVisible = true
             },

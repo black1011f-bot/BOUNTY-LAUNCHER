@@ -3,7 +3,7 @@ package com.israadev.nuxlauncher.ui.components
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.verticalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap

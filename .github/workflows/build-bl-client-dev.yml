@@ -9,6 +9,7 @@ on:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
       - 'tools/patch_bl_client_bmenu.py'
+      - 'tools/patch_bl_client_087.py'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'

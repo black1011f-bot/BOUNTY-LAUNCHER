@@ -192,35 +192,15 @@ replace(
 )
 
 
-# In-game edge drawer: a narrow transparent strip on the left opens/closes the BL game menu
-# only after a deliberate horizontal swipe. It does not cover the gameplay surface.
+# Open the BL in-game menu automatically as soon as Minecraft finishes rendering.
+# No edge swipe or hidden activation strip is required. The existing menu control can reopen it later.
 game_activity = APP / "src/main/java/com/israadev/nuxlauncher/GameActivity.kt"
 replace(
     game_activity,
-    "import androidx.compose.foundation.gestures.detectDragGestures",
-    "import androidx.compose.foundation.gestures.detectDragGestures\nimport androidx.compose.foundation.gestures.detectHorizontalDragGestures",
-    "BL edge gesture import"
+    "    var showInGameSettingsDialog by remember { mutableStateOf(false) }\\n",
+    "    var showInGameSettingsDialog by remember { mutableStateOf(false) }\\n    var blMenuAutoOpened by remember { mutableStateOf(false) }\\n    LaunchedEffect(isGameRendering) {\\n        if (isGameRendering && !blMenuAutoOpened) {\\n            showInGameSettingsDialog = true\\n            blMenuAutoOpened = true\\n        }\\n    }\\n",
+    "BL automatic in-game menu"
 )
-replace(
-    game_activity,
-    "import com.israadev.nuxlauncher.ui.screens.CustomGuiEditorScreen",
-    "import com.israadev.nuxlauncher.ui.screens.CustomGuiEditorScreen\nimport com.israadev.nuxlauncher.ui.screens.BLFirstWorldHintDialog",
-    "BL first-world hint import"
-)
-replace(
-    game_activity,
-    "    val gameCursorMode by ZLBridgeStates.cursorMode.collectAsState()\n",
-    "    val gameCursorMode by ZLBridgeStates.cursorMode.collectAsState()\n    val blUiPrefs = remember(context) { context.getSharedPreferences(\"bl_client_ui\", Context.MODE_PRIVATE) }\n    var showBlGameHint by remember { mutableStateOf(false) }\n    var hasSeenMinecraftMenuCursor by remember { mutableStateOf(false) }\n    LaunchedEffect(isGameRendering, gameCursorMode) {\n        if (isGameRendering) {\n            if (gameCursorMode == CURSOR_ENABLED) hasSeenMinecraftMenuCursor = true\n            if (hasSeenMinecraftMenuCursor && gameCursorMode == CURSOR_DISABLED &&\n                !blUiPrefs.getBoolean(\"first_game_hint_done\", false)) {\n                showBlGameHint = true\n            }\n        }\n    }\n",
-    "BL first-world hint state"
-)
-replace(
-    game_activity,
-    "            leftPanel = if (launcherSettings.streamerMode) streamerSidePanel else null\n        )\n        }\n    }\n}",
-    "            leftPanel = if (launcherSettings.streamerMode) streamerSidePanel else null\n        )\n\n        if (controlsAllowed && !showLoadingOverlay && !isCustomGuiEditorActive && !showExitConfirmDialog && !isKeyboardRequested) {\n            Box(\n                modifier = Modifier\n                    .align(Alignment.CenterStart)\n                    .width(20.dp)\n                    .fillMaxHeight()\n                    .pointerInput(showInGameSettingsDialog) {\n                        var totalDrag = 0f\n                        detectHorizontalDragGestures(\n                            onDragStart = { totalDrag = 0f },\n                            onHorizontalDrag = { change, dragAmount ->\n                                totalDrag += dragAmount\n                                val threshold = 64.dp.toPx()\n                                if (totalDrag > threshold && !showInGameSettingsDialog) {\n                                    showInGameSettingsDialog = true\n                                    totalDrag = 0f\n                                } else if (totalDrag < -threshold && showInGameSettingsDialog) {\n                                    showInGameSettingsDialog = false\n                                    totalDrag = 0f\n                                }\n                                change.consume()\n                            }\n                        )\n                    }\n            )\n        }\n\n        if (showBlGameHint) {\n            BLFirstWorldHintDialog(onDismiss = {\n                blUiPrefs.edit().putBoolean(\"first_game_hint_done\", true).apply()\n                showBlGameHint = false\n            })\n        }\n        }\n    }\n}",
-    "BL in-game edge drawer and first-world hint"
-)
-
-
 
 # The Android product is Minecraft Java Edition only. Hide the unrelated experimental engine
 # from the version/instance picker while leaving the underlying source available for legal history.
@@ -3744,7 +3724,7 @@ editor_box_anchor = """                    }
             )
         }
 
-        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
+        // Панель, верхняя строка и фильтр отображения: скрываются кнопкой UI."""
 editor_box_replacement = """                    }
             ) {
                 if (btn.isMenuPill()) {
@@ -4166,6 +4146,179 @@ if "BL_OVERLAY_RESIZE_GRIP" not in gui_text:
         // Panel Kembali"""
     gui_text = gui_text.replace(close_anchor, close_replacement, 1)
     gui_editor.write_text(gui_text, encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.9.0: replace the legacy touch-control appearance with new BL keycaps.
+# Input mappings, control positions, sizes, macros, joystick movement and saving
+# remain unchanged; only the drawing primitives are replaced.
+# ---------------------------------------------------------------------------
+control_skin = APP / "src/main/java/com/israadev/nuxlauncher/ui/control/ControlSkin.kt"
+control_text = control_skin.read_text(encoding="utf-8")
+
+def replace_kotlin_region(source, start_marker, end_marker, replacement, label):
+    start = source.find(start_marker)
+    end = source.find(end_marker, start + len(start_marker)) if start >= 0 else -1
+    if start < 0 or end < 0 or end <= start:
+        raise SystemExit(f"{label}: Kotlin source markers not found")
+    return source[:start] + replacement.rstrip() + "\n\n" + source[end:]
+
+new_button_base = r'''private fun DrawScope.drawButtonBase(spec: SkinSpec, pressed: Boolean, selected: Boolean) {
+    val w = size.width
+    val h = size.height
+    val opacity = spec.opacity.coerceIn(0.1f, 1f)
+    val fade = if (spec.system) 1f else spec.fade.coerceIn(0f, 1f)
+    val radius = min(spec.cornerDp.dp.toPx(), min(w, h) / 2f)
+
+    if (fade <= 0f && !selected) {
+        if (spec.guide) drawGuideOutline(radius, 0.55f)
+        return
+    }
+
+    val background = when {
+        pressed -> Color(0xFFE9EDF1).copy(alpha = 0.94f * fade)
+        selected -> Color(0xFFE9EDF1).copy(alpha = 0.15f)
+        spec.system -> Color(0xE610141A).copy(alpha = 0.90f)
+        else -> Color(0xD90D131B).copy(alpha = (0.62f + 0.28f * opacity) * fade)
+    }
+    val edge = when {
+        selected -> Color.White.copy(alpha = 0.96f)
+        pressed -> Color.White.copy(alpha = 0.98f)
+        spec.system -> Color.White.copy(alpha = 0.48f)
+        else -> Color(0xFFE9EDF1).copy(alpha = (0.22f + 0.18f * opacity) * fade)
+    }
+    val strokeWidth = (if (selected) 2.0f else if (spec.primary) 1.45f else 1.15f).dp.toPx()
+
+    if (spec.cornerMask == ControlCorners.ALL) {
+        drawRoundRect(color = background, cornerRadius = CornerRadius(radius))
+        drawRoundRect(
+            color = edge,
+            topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
+            size = Size(w - strokeWidth, h - strokeWidth),
+            cornerRadius = CornerRadius(max(radius - strokeWidth / 2f, 0f)),
+            style = Stroke(width = strokeWidth)
+        )
+        if (!pressed && !spec.system && w > 12.dp.toPx() && h > 12.dp.toPx()) {
+            val inset = 2.5f.dp.toPx()
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.055f * fade),
+                topLeft = Offset(inset, inset),
+                size = Size((w - inset * 2f).coerceAtLeast(0f), (h - inset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius(max(radius - inset, 0f)),
+                style = Stroke(width = 0.7f.dp.toPx())
+            )
+        }
+    } else {
+        drawMaskedRect(background, radius, spec.cornerMask, 0f, Fill)
+        drawMaskedRect(edge, radius, spec.cornerMask, strokeWidth / 2f, Stroke(width = strokeWidth))
+    }
+
+    if (selected) {
+        val outer = 3.dp.toPx()
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.18f),
+            topLeft = Offset(outer, outer),
+            size = Size((w - outer * 2f).coerceAtLeast(0f), (h - outer * 2f).coerceAtLeast(0f)),
+            cornerRadius = CornerRadius(max(radius - outer, 0f)),
+            style = Stroke(width = 0.8f.dp.toPx())
+        )
+    }
+}'''
+
+new_joystick = r'''fun DrawScope.drawControlJoystick(
+    opacity: Float,
+    knob: Offset,
+    touching: Boolean,
+    sprint: Boolean,
+    selected: Boolean = false,
+    tint: Int = 0,
+    guide: Boolean = false
+) {
+    val fade = ControlLook.fade(opacity)
+    val center = Offset(size.width / 2f, size.height / 2f)
+    val radius = min(size.width, size.height) / 2f
+    if (fade <= 0f && !selected) {
+        if (guide) drawJoystickGuide(center, radius, 0.55f)
+        return
+    }
+
+    val level = opacity.coerceIn(0.1f, 1f)
+    val outlineWidth = (if (selected || sprint) 2.0f else 1.25f).dp.toPx()
+    val baseColor = Color(0xD90D131B).copy(alpha = (0.64f + 0.25f * level) * fade)
+    val outlineColor = when {
+        selected || sprint -> Color.White.copy(alpha = 0.96f)
+        touching -> Color.White.copy(alpha = 0.88f)
+        else -> Color(0xFFE9EDF1).copy(alpha = (0.26f + 0.16f * level) * fade)
+    }
+
+    drawCircle(color = baseColor, radius = radius, center = center)
+    drawCircle(
+        color = outlineColor,
+        radius = radius - outlineWidth / 2f,
+        center = center,
+        style = Stroke(width = outlineWidth)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.075f * fade),
+        radius = radius * 0.70f,
+        center = center,
+        style = Stroke(width = 0.8f.dp.toPx())
+    )
+
+    // Four small direction markers replace the old heavy arrows around the joystick.
+    val markerRadius = max(radius * 0.035f, 1.2f.dp.toPx())
+    val markerDistance = radius * 0.79f
+    val markerColor = Color.White.copy(alpha = (if (touching) 0.72f else 0.34f) * fade)
+    drawCircle(markerColor, markerRadius, Offset(center.x, center.y - markerDistance))
+    drawCircle(markerColor, markerRadius, Offset(center.x + markerDistance, center.y))
+    drawCircle(markerColor, markerRadius, Offset(center.x, center.y + markerDistance))
+    drawCircle(markerColor, markerRadius, Offset(center.x - markerDistance, center.y))
+
+    val knobCenter = center + knob
+    val knobRadius = radius * 0.35f
+    val knobFill = if (touching || sprint) {
+        Color(0xFFE9EDF1).copy(alpha = 0.94f * fade)
+    } else {
+        Color(0xFF202833).copy(alpha = 0.96f * fade)
+    }
+    val knobEdge = if (touching || sprint) {
+        Color.White.copy(alpha = 0.98f)
+    } else {
+        Color.White.copy(alpha = 0.58f * fade)
+    }
+    drawCircle(color = Color.Black.copy(alpha = 0.20f * fade), radius = knobRadius * 1.12f, center = knobCenter)
+    drawCircle(color = knobFill, radius = knobRadius, center = knobCenter)
+    drawCircle(
+        color = knobEdge,
+        radius = knobRadius - 0.7f.dp.toPx(),
+        center = knobCenter,
+        style = Stroke(width = 1.35f.dp.toPx())
+    )
+
+    if (sprint) {
+        val glyphSize = knobRadius * 1.05f
+        drawControlIcon("chev_up", knobCenter.x, knobCenter.y - glyphSize * 0.16f, glyphSize, ControlSkin.Ink)
+        drawControlIcon("chev_up", knobCenter.x, knobCenter.y + glyphSize * 0.16f, glyphSize, ControlSkin.Ink)
+    }
+    if (guide && !selected && fade < 1f) drawJoystickGuide(center, radius, 0.55f * (1f - fade))
+}'''
+
+control_text = replace_kotlin_region(
+    control_text,
+    "private fun DrawScope.drawButtonBase(spec: SkinSpec, pressed: Boolean, selected: Boolean) {",
+    "/** Lingkaran putus-putus tipis di tepi joystick (hanya di editor). */",
+    new_button_base,
+    "BL 0.9.0 keycap design"
+)
+control_text = replace_kotlin_region(
+    control_text,
+    "fun DrawScope.drawControlJoystick(",
+    "/** Lingkaran putus-putus tipis di tepi joystick (hanya di editor). */",
+    new_joystick,
+    "BL 0.9.0 joystick design"
+)
+control_skin.write_text(control_text, encoding="utf-8")
+print("BL-Client 0.9.0 new monochrome touch controls applied.")
 
 print("BL-Client 0.8.9: horizontal button editor and live overlay resize grip applied.")
 

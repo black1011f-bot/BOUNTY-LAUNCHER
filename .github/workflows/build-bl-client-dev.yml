@@ -115,17 +115,17 @@ jobs:
           test -x "$AAPT"
           test -x "$APKSIGNER"
           RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
-          printf '%s\\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
-          printf '%s\\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
-          printf '%s\\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
-          printf '%s\\n' "$BADGING" | grep -F "application-label:'BL-Client'"
-          printf '%s\\n' "$BADGING" | grep -Eq '^application-icon(-[0-9]+)?:'
-          printf '%s\\n' "$BADGING" | grep -F "versionName='$VERSION'"
-          printf '%s\\n' "$BADGING" | grep -F "sdkVersion:'26'"
-          printf '%s\\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
-          printf '%s\\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
+          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-Client'"
+          printf '%s\n' "$BADGING" | grep -Eq '^application-icon(-[0-9]+)?:'
+          printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
+          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
+          printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
+          printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
           if "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
             echo "ERROR: APK is marked testOnly."
             exit 1

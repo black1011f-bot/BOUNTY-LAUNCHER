@@ -4875,3 +4875,593 @@ game_menu.write_text(menu_text, encoding="utf-8")
 
 print("BL-Client 1.1 splash, controls and animated modular menu applied.");
 
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.6: responsive multi-panel in-game menu and real 4:3 stretch mode.
+# ---------------------------------------------------------------------------
+def bl_1_2_once(source, old, new, label):
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected one anchor, found {count}")
+    return source.replace(old, new, 1)
+
+# Add a persisted display-mode toggle. Older settings JSON will use the default false value.
+settings_model = APP / "src/main/java/com/israadev/nuxlauncher/core/models/LauncherSettings.kt"
+settings_text = settings_model.read_text(encoding="utf-8")
+settings_text = bl_1_2_once(
+    settings_text,
+    "    val customResHeight: Int = 0, // 240 - 4096\\n",
+    "    val customResHeight: Int = 0, // 240 - 4096\\n    val stretchMinecraft: Boolean = false, // 4:3 buffer stretched to fill the device screen\\n",
+    "stretch setting persistence"
+)
+settings_model.write_text(settings_text, encoding="utf-8")
+
+# Use a true 4:3 source buffer. Android scales it to the full landscape SurfaceView/TextureView.
+activity = APP / "src/main/java/com/israadev/nuxlauncher/GameActivity.kt"
+activity_text = activity.read_text(encoding="utf-8")
+activity_text = bl_1_2_once(
+    activity_text,
+    """        if (settings.customResolution) return CustomResolution.gameSize(settings, screenW, screenH)
+        val width = (screenW * ratio).roundToInt()
+        val height = (screenH * ratio).roundToInt()
+        return Pair(width, height)""",
+    """        if (settings.customResolution) return CustomResolution.gameSize(settings, screenW, screenH)
+        if (settings.stretchMinecraft) {
+            val height = (screenH * ratio).roundToInt().coerceAtLeast(1)
+            val width = (height * 4f / 3f).roundToInt().coerceAtLeast(1)
+            return Pair(width, height)
+        }
+        val width = (screenW * ratio).roundToInt()
+        val height = (screenH * ratio).roundToInt()
+        return Pair(width, height)""",
+    "4:3 stretch buffer calculation"
+)
+activity_text = bl_1_2_once(
+    activity_text,
+    """    private fun applyDynamicResolution(newRatio: Int) {
+        val current = SettingsManager.settings.value
+        val updated = current.copy(resolutionRatio = newRatio, customResolution = false)
+        SettingsManager.updateSettings(this, updated)
+        pushResolutionToSurface("$newRatio%")
+    }""",
+    """    private fun applyDynamicResolution(newRatio: Int) {
+        val current = SettingsManager.settings.value
+        val updated = current.copy(resolutionRatio = newRatio, customResolution = false)
+        SettingsManager.updateSettings(this, updated)
+        pushResolutionToSurface("$newRatio%")
+    }
+
+    /** Toggles a 4:3 game buffer stretched across the full landscape screen. */
+    private fun applyMinecraftStretch(enabled: Boolean) {
+        val current = SettingsManager.settings.value
+        SettingsManager.updateSettings(this, current.copy(stretchMinecraft = enabled))
+        pushResolutionToSurface(if (enabled) "Растяжение 4:3" else "Обычный формат")
+    }""",
+    "stretch toggle surface update"
+)
+activity_text = bl_1_2_once(
+    activity_text,
+    "                    onResolutionChange = { newRatio ->\\n                        applyDynamicResolution(newRatio)\\n                    },",
+    "                    onResolutionChange = { newRatio ->\\n                        applyDynamicResolution(newRatio)\\n                    },\\n                    onStretchMinecraftChange = { enabled -> applyMinecraftStretch(enabled) },",
+    "GameActivity stretch callback"
+)
+activity_text = bl_1_2_once(
+    activity_text,
+    "    onResolutionChange: (Int) -> Unit = {},\\n    onIgnoreNotchChange: () -> Unit = {},",
+    "    onResolutionChange: (Int) -> Unit = {},\\n    onStretchMinecraftChange: (Boolean) -> Unit = {},\\n    onIgnoreNotchChange: () -> Unit = {},",
+    "GameScreen stretch callback parameter"
+)
+activity_text = bl_1_2_once(
+    activity_text,
+    "            customResolutionSize = if (launcherSettings.customResolution) {",
+    "            stretchMinecraft = launcherSettings.stretchMinecraft,\\n            onStretchMinecraftChange = onStretchMinecraftChange,\\n            customResolutionSize = if (launcherSettings.customResolution) {",
+    "GameMenuSheet stretch value wiring"
+)
+activity.write_text(activity_text, encoding="utf-8")
+
+# Add the callback and value to the menu's public composable signature.
+game_menu = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuSheet.kt"
+menu_text = game_menu.read_text(encoding="utf-8")
+menu_text = bl_1_2_once(
+    menu_text,
+    "    customResolutionSize: Pair<Int, Int>? = null,\\n    leftPanel: (@Composable BoxScope.() -> Unit)? = null",
+    "    customResolutionSize: Pair<Int, Int>? = null,\\n    stretchMinecraft: Boolean = false,\\n    onStretchMinecraftChange: (Boolean) -> Unit = {},\\n    leftPanel: (@Composable BoxScope.() -> Unit)? = null",
+    "GameMenuSheet stretch parameters"
+)
+if "import androidx.compose.foundation.layout.FlowRow" not in menu_text:
+    menu_text = bl_1_2_once(
+        menu_text,
+        "import androidx.compose.foundation.layout.Arrangement\\n",
+        "import androidx.compose.foundation.layout.Arrangement\\nimport androidx.compose.foundation.layout.BoxWithConstraints\\nimport androidx.compose.foundation.layout.ColumnScope\\nimport androidx.compose.foundation.layout.FlowRow\\n",
+        "responsive menu imports"
+    )
+
+# Change the old narrow drawer to a near-full-screen responsive surface.
+menu_text = menu_text.replace(".fractionWidthCapped(0.88f, 760.dp)", ".fractionWidthCapped(0.98f, 1600.dp)", 1)
+menu_text = menu_text.replace(".fillMaxHeight(0.90f)", ".fillMaxHeight(0.94f)", 1)
+
+# Replace the left rail with horizontal section tabs, leaving space for independent module panels.
+old_nav = """                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MenuSideRail(
+                        pages = pages,
+                        selected = current,
+                        onSelect = { page = it },
+                        modifier = Modifier.width(128.dp).fillMaxHeight()
+                    )
+                    AnimatedContent("""
+new_nav = """                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    MenuTabBar(pages = pages, selected = current, onSelect = { page = it })
+                    AnimatedContent("""
+menu_text = bl_1_2_once(menu_text, old_nav, new_nav, "responsive horizontal navigation")
+menu_text = bl_1_2_once(
+    menu_text,
+    "modifier = Modifier.weight(1f).fillMaxHeight(),\\n                        transitionSpec = {",
+    "modifier = Modifier.weight(1f).fillMaxWidth(),\\n                        transitionSpec = {",
+    "responsive menu content width"
+)
+
+module_page = """                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val columns = when {
+                                maxWidth < 520.dp -> 1
+                                maxWidth < 780.dp -> 2
+                                maxWidth < 1120.dp -> 3
+                                else -> 5
+                            }
+                            val gap = 10.dp
+                            val moduleWidth = if (columns == 1) {
+                                maxWidth
+                            } else {
+                                (maxWidth - gap * (columns - 1)) / columns
+                            }
+                            val moduleHeight = when {
+                                maxWidth < 520.dp -> 218.dp
+                                maxWidth < 780.dp -> 250.dp
+                                maxWidth < 1120.dp -> 286.dp
+                                else -> 320.dp
+                            }
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(gap),
+                                verticalArrangement = Arrangement.spacedBy(gap)
+                            ) {
+                                when (animatedPage) {
+                                    MenuPage.HOME -> {
+                                        MenuModulePanel("КЛИЕНТ", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                ActionTile(
+                                                    modifier = Modifier.weight(1f),
+                                                    icon = "keyboard",
+                                                    label = "Клавиатура",
+                                                    onClick = {
+                                                        onDismissRequest()
+                                                        onRequestKeyboard()
+                                                    }
+                                                )
+                                                ActionTile(
+                                                    modifier = Modifier.weight(1f),
+                                                    icon = "eye",
+                                                    label = "Кнопки",
+                                                    active = isControlVisible,
+                                                    slash = !isControlVisible,
+                                                    onClick = onToggleControlVisibility
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                ActionTile(
+                                                    modifier = Modifier.weight(1f),
+                                                    icon = "sliders",
+                                                    label = "Настроить",
+                                                    onClick = {
+                                                        onDismissRequest()
+                                                        onOpenCustomGui()
+                                                    }
+                                                )
+                                                ActionTile(
+                                                    modifier = Modifier.weight(1f),
+                                                    icon = "terminal",
+                                                    label = "Логи",
+                                                    onClick = {
+                                                        onDismissRequest()
+                                                        onOpenConsoleLog()
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        MenuModulePanel("ЗАПИСЬ", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            RecordBar(onClick = {
+                                                onDismissRequest()
+                                                onToggleRecord()
+                                            })
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            MenuGroup {
+                                                RecordModeRow(
+                                                    withControls = recordWithControls,
+                                                    onWithControlsChange = onRecordWithControlsChange
+                                                )
+                                            }
+                                        }
+                                        MenuModulePanel("БЫСТРЫЕ КЛАВИШИ", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            KeyGrid(onSend = onSendKeycode)
+                                        }
+                                    }
+
+                                    MenuPage.DISPLAY -> {
+                                        MenuModulePanel("РАЗРЕШЕНИЕ", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            MenuSliderRow(
+                                                label = "Разрешение рендера",
+                                                value = currentResolutionRatio,
+                                                min = 40,
+                                                max = 125,
+                                                step = 5,
+                                                onCommit = onResolutionChange
+                                            )
+                                            MenuSegmented(
+                                                options = listOf("50%", "75%", "100%"),
+                                                selected = if (customResolutionSize != null) -1 else when (currentResolutionRatio) {
+                                                    50 -> 0
+                                                    75 -> 1
+                                                    100 -> 2
+                                                    else -> -1
+                                                },
+                                                onSelect = { index -> onResolutionChange(intArrayOf(50, 75, 100)[index]) }
+                                            )
+                                            MenuHint(
+                                                text = if (customResolutionSize != null) {
+                                                    "Сейчас используется пользовательский размер."
+                                                } else {
+                                                    "Снизь разрешение, если FPS низкий или телефон нагревается."
+                                                },
+                                                modifier = Modifier.padding(top = 6.dp)
+                                            )
+                                        }
+                                        MenuModulePanel("ЭКРАН", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            MenuToggleRow(
+                                                title = "FPS и RAM",
+                                                subtitle = "Показывать показатели поверх игры.",
+                                                checked = showFpsHud,
+                                                onChange = onShowFpsHudChange
+                                            )
+                                            MenuDivider()
+                                            MenuToggleRow(
+                                                title = "Закрепить FPS",
+                                                subtitle = "Показывать счётчик, даже если кнопки скрыты.",
+                                                checked = fpsMode == FpsMode.PINNED,
+                                                onChange = { on -> onFpsModeChange(if (on) FpsMode.PINNED else FpsMode.NORMAL) }
+                                            )
+                                            MenuDivider()
+                                            MenuToggleRow(
+                                                title = "Игнорировать вырез",
+                                                subtitle = "Расширить игровую область под вырез экрана.",
+                                                checked = ignoreNotch,
+                                                onChange = onIgnoreNotchChange
+                                            )
+                                        }
+                                        MenuModulePanel("РАСТЯЖЕНИЕ", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            if (customResolutionSize != null) {
+                                                MenuHint(
+                                                    text = "Сейчас включено пользовательское разрешение. Растяжение настраивается его шириной и высотой.",
+                                                    modifier = Modifier.padding(vertical = 8.dp)
+                                                )
+                                            } else {
+                                                MenuToggleRow(
+                                                    title = "Растянуть Minecraft",
+                                                    subtitle = "Рендер 4:3 растягивается на весь экран. Выключи, чтобы вернуть обычные пропорции.",
+                                                    checked = stretchMinecraft,
+                                                    onChange = onStretchMinecraftChange
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    MenuPage.CONTROLS -> {
+                                        MenuModulePanel("КАМЕРА И КУРСОР", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            MenuSliderRow(
+                                                label = "Чувствительность камеры",
+                                                value = captureSensitivity,
+                                                min = 25,
+                                                max = 250,
+                                                step = 5,
+                                                onCommit = onCaptureSensitivityChange
+                                            )
+                                            MenuDivider()
+                                            MenuSliderRow(
+                                                label = "Скорость курсора",
+                                                value = cursorSensitivity,
+                                                min = 25,
+                                                max = 250,
+                                                step = 5,
+                                                onCommit = onCursorSensitivityChange
+                                            )
+                                            settings?.let { s ->
+                                                MenuDivider()
+                                                MenuSliderRow(
+                                                    label = "Размер курсора",
+                                                    value = s.mouseSizeDp.coerceIn(16, 48),
+                                                    min = 16,
+                                                    max = 48,
+                                                    step = 2,
+                                                    suffix = "dp",
+                                                    onCommit = { v -> onUpdateSettings { it.copy(mouseSizeDp = v) } }
+                                                )
+                                            }
+                                            MenuDivider()
+                                            MenuChoiceRow(
+                                                title = "Режим касания",
+                                                options = listOf("Свайп", "Нажатие"),
+                                                selected = if (mouseControlMode == MouseControlMode.SLIDE) 0 else 1,
+                                                onSelect = { index ->
+                                                    onMouseControlModeChange(
+                                                        if (index == 0) MouseControlMode.SLIDE else MouseControlMode.CLICK
+                                                    )
+                                                }
+                                            )
+                                        }
+                                        MenuModulePanel("ЖЕСТЫ КНОПОК", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            MenuToggleRow(
+                                                title = "Поворот камеры кнопками",
+                                                subtitle = "Удерживай кнопку атаки или прыжка и веди палец.",
+                                                checked = buttonLookDrag,
+                                                onChange = onButtonLookDragChange
+                                            )
+                                            MenuDivider()
+                                            MenuToggleRow(
+                                                title = "Переход между кнопками",
+                                                subtitle = "Проводить пальцем между кнопками без отрыва.",
+                                                checked = buttonSlide,
+                                                onChange = onButtonSlideChange
+                                            )
+                                        }
+                                        if (showScreenControls) {
+                                            MenuModulePanel("ЭКРАННЫЕ КНОПКИ", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                                MenuSliderRow(
+                                                    label = "Прозрачность",
+                                                    value = controlOpacityPercent.coerceIn(30, 100),
+                                                    min = 30,
+                                                    max = 100,
+                                                    step = 5,
+                                                    onCommit = onControlOpacityChange
+                                                )
+                                                MenuDivider()
+                                                MenuToggleRow(
+                                                    title = "Атака касанием",
+                                                    subtitle = "Нажатие по свободной области запускает атаку.",
+                                                    checked = touchAttack,
+                                                    onChange = onTouchAttackChange
+                                                )
+                                                MenuDivider()
+                                                MenuToggleRow(
+                                                    title = "Слоты касанием",
+                                                    subtitle = "Выбор слота на панели быстрого доступа.",
+                                                    checked = hotbarTouch,
+                                                    onChange = onHotbarTouchChange
+                                                )
+                                                settings?.let { s ->
+                                                    MenuDivider()
+                                                    MenuToggleRow(
+                                                        title = "Предпросмотр ввода",
+                                                        subtitle = "Показывать набираемый текст над клавиатурой.",
+                                                        checked = s.typingPreview,
+                                                        onChange = { on -> onUpdateSettings { it.copy(typingPreview = on) } }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        settings?.let { s ->
+                                            MenuModulePanel("ФИЗИЧЕСКАЯ МЫШЬ", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                                MenuSliderRow(
+                                                    label = "Скорость курсора мыши",
+                                                    value = s.physicalMouseCursorSpeed.coerceIn(20, 300),
+                                                    min = 20,
+                                                    max = 300,
+                                                    step = 10,
+                                                    onCommit = { v -> onUpdateSettings { it.copy(physicalMouseCursorSpeed = v) } }
+                                                )
+                                                MenuDivider()
+                                                MenuSliderRow(
+                                                    label = "Скорость камеры мышью",
+                                                    value = s.physicalMouseCameraSpeed.coerceIn(20, 300),
+                                                    min = 20,
+                                                    max = 300,
+                                                    step = 10,
+                                                    onCommit = { v -> onUpdateSettings { it.copy(physicalMouseCameraSpeed = v) } }
+                                                )
+                                                MenuHint(
+                                                    text = "Действует для подключённой мыши.",
+                                                    modifier = Modifier.padding(top = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    MenuPage.GYRO -> {
+                                        MenuModulePanel("ГИРОСКОП", Modifier.width(maxWidth).height(moduleHeight)) {
+                                            if (!gyroSupported) {
+                                                MenuHint(
+                                                    text = "На устройстве нет гироскопа, поэтому функция недоступна.",
+                                                    modifier = Modifier.padding(vertical = 12.dp)
+                                                )
+                                            } else {
+                                                MenuToggleRow(
+                                                    title = "Камера с гироскопом",
+                                                    subtitle = "Поворачивать камеру движением телефона.",
+                                                    checked = gyroEnabled,
+                                                    onChange = onGyroEnabledChange
+                                                )
+                                                if (gyroEnabled) {
+                                                    MenuDivider()
+                                                    MenuSliderRow(
+                                                        label = "Чувствительность",
+                                                        value = gyroSensitivity.coerceIn(25, 400),
+                                                        min = 25,
+                                                        max = 400,
+                                                        step = 5,
+                                                        onCommit = onGyroSensitivityChange
+                                                    )
+                                                    MenuDivider()
+                                                    MenuSliderRow(
+                                                        label = "Сглаживание",
+                                                        value = gyroSmoothing.coerceIn(0, 100),
+                                                        min = 0,
+                                                        max = 100,
+                                                        step = 5,
+                                                        onCommit = onGyroSmoothingChange
+                                                    )
+                                                    if (gyroSoftware) {
+                                                        MenuHint(
+                                                            text = "Программный гироскоп может немного запаздывать. Сглаживание уменьшает дрожание.",
+                                                            modifier = Modifier.padding(vertical = 6.dp)
+                                                        )
+                                                    }
+                                                    MenuDivider()
+                                                    MenuToggleRow(
+                                                        title = "Инвертировать вертикаль",
+                                                        subtitle = "Изменить направление вертикального наклона.",
+                                                        checked = gyroInvertY,
+                                                        onChange = onGyroInvertYChange
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    MenuPage.RECORD -> {
+                                        MenuModulePanel("ЗАПИСЬ ЭКРАНА", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                            RecordBar(onClick = {
+                                                onDismissRequest()
+                                                onToggleRecord()
+                                            })
+                                            MenuDivider()
+                                            RecordModeRow(
+                                                withControls = recordWithControls,
+                                                onWithControlsChange = onRecordWithControlsChange
+                                            )
+                                        }
+                                        settings?.let { s ->
+                                            MenuModulePanel("КАЧЕСТВО ЗАПИСИ", Modifier.width(moduleWidth).height(moduleHeight)) {
+                                                MenuChoiceRow(
+                                                    title = "Качество видео",
+                                                    options = listOf("Эконом", "Среднее", "Высокое"),
+                                                    selected = when (s.recordQuality) {
+                                                        "eco" -> 0
+                                                        "high" -> 2
+                                                        else -> 1
+                                                    },
+                                                    onSelect = { index ->
+                                                        val quality = arrayOf("eco", "light", "high")[index]
+                                                        onUpdateSettings { it.copy(recordQuality = quality) }
+                                                    },
+                                                    hint = "540p / 720p / 1080p"
+                                                )
+                                                MenuDivider()
+                                                MenuChoiceRow(
+                                                    title = "FPS записи",
+                                                    options = listOf("30 FPS", "60 FPS"),
+                                                    selected = if (s.recordFps >= 60) 1 else 0,
+                                                    onSelect = { index ->
+                                                        val rate = if (index == 1) 60 else 30
+                                                        onUpdateSettings { it.copy(recordFps = rate) }
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }"""
+menu_text = replace_kotlin_region(
+    menu_text,
+    "                        when (animatedPage) {",
+    "                        Spacer(modifier = Modifier.height(8.dp))",
+    module_page,
+    "responsive menu page modules"
+)
+
+# Let the module cards, not one opaque parent sheet, define the visual structure.
+menu_text = menu_text.replace(
+    """.clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xD9080A0D))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp)""",
+    """.padding(horizontal = 2.dp, vertical = 4.dp)""",
+    1
+)
+
+module_anchor = """@Composable
+private fun RightPanelHandle(onShow: () -> Unit) {"""
+module_helper = """@Composable
+private fun MenuModulePanel(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xE90A0C10))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+            .padding(horizontal = 10.dp, vertical = 9.dp)
+    ) {
+        Text(
+            text = title,
+            color = Color.White,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.0.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(7.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.18f))
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            content = content
+        )
+    }
+}
+
+"""
+menu_text = bl_1_2_once(menu_text, module_anchor, module_helper + module_anchor, "menu module card helper")
+game_menu.write_text(menu_text, encoding="utf-8")
+
+# Keep the module surface itself black; MenuGroup is an unboxed content container inside a module.
+menu_parts = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuParts.kt"
+parts_text = menu_parts.read_text(encoding="utf-8")
+parts_text = replace_kotlin_region(
+    parts_text,
+    "internal fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {",
+    "/** Garis halus",
+    """internal fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+        content = content
+    )
+}""",
+    "flat menu group inside modules"
+)
+menu_parts.write_text(parts_text, encoding="utf-8")
+
+print("BL-Client 0.8.6 responsive multi-panel menu and 4:3 stretch mode applied.")
+
+

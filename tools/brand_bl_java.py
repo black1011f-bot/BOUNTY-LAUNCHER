@@ -4611,6 +4611,12 @@ print("BL-Client 1.0 redesigned the in-game menu and expanded touch targets.");
 # editable control shapes/colors, and animated modular game menu.
 # This final pass runs after all inherited patches and is reproducible in CI.
 # ---------------------------------------------------------------------------
+def bl_1_1_bl_1_1_replace_once(source, old, new, label):
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one source anchor, found {count}")
+    return source.replace(old, new, 1)
+
 
 # Bundle the user's Minecraft background for the custom startup splash.
 loading_background_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_loading_background.jpg"
@@ -4670,7 +4676,7 @@ new_shape_block = """        if (!button.isJoystick) {
         } else {
             Note("Джойстик всегда круглый. Его цвет можно менять ниже.")
         }"""
-dialog_text = replace_once(dialog_text, old_shape_block, new_shape_block, "touch-button shape presets")
+dialog_text = bl_1_1_replace_once(dialog_text, old_shape_block, new_shape_block, "touch-button shape presets")
 for (old, next) in [
     ("Kejelasan tombol:", "Прозрачность кнопки:"),
     ("Samar", "Слабо"),
@@ -4779,14 +4785,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 """
 if "import androidx.compose.animation.AnimatedContent" not in menu_text:
-    menu_text = replace_once(
+    menu_text = bl_1_1_replace_once(
         menu_text,
         "import androidx.compose.foundation.background\n",
         animation_imports + "import androidx.compose.foundation.background\n",
         "game menu animation imports"
     )
 page_state = """    var page by remember { mutableStateOf(MenuPage.HOME) }"""
-menu_text = replace_once(
+menu_text = bl_1_1_replace_once(
     menu_text,
     page_state,
     page_state + """
@@ -4806,7 +4812,7 @@ menu_text = replace_once(
     }""",
     "game menu motion state"
 )
-menu_text = replace_once(
+menu_text = bl_1_1_replace_once(
     menu_text,
     "    if (!visible) return\n\n    Dialog(",
     "    if (!dialogMounted) return\n\n    Dialog(",
@@ -4839,7 +4845,7 @@ animated_body = """                    AnimatedContent(
                         label = "bl-game-menu-page"
                     ) { animatedPage ->
                         Column("""
-menu_text = replace_once(menu_text, nav_body, animated_body, "game menu animated page container")
+menu_text = bl_1_1_replace_once(menu_text, nav_body, animated_body, "game menu animated page container")
 menu_text = menu_text.replace(
     """                        when (current) {""",
     """                        when (animatedPage) {""",
@@ -4854,7 +4860,7 @@ page_column_new = """                        Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(18.dp))"""
-menu_text = replace_once(menu_text, page_column_old, page_column_new, "animated menu page size")
+menu_text = bl_1_1_replace_once(menu_text, page_column_old, page_column_new, "animated menu page size")
 
 # Increase contrast of the side rail without changing its touch callback.
 menu_text = menu_text.replace(

@@ -93,25 +93,41 @@ tx = theme_xml.read_text(encoding="utf-8")
 tx = tx.replace("#FFF6E5", "#08090B")
 theme_xml.write_text(tx, encoding="utf-8")
 
-# Use the exact Bounty Gaming icon already supplied in the repository.
-source_icon = ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp"
+# Use the exact user-provided BOUNTY LAUNCHER icon as the BL-Client app icon.
+# It is the 512x512 source asset used by the mobile brand project. Keep the WebP source
+# and also create legacy PNG mipmaps so Android/Samsung launchers can resolve icons
+# without depending on adaptive-icon rendering alone.
+from PIL import Image
+preferred_icon = ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp"
+fallback_icon = ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp"
+source_icon = preferred_icon if preferred_icon.is_file() else fallback_icon
 if not source_icon.is_file():
-    raise SystemExit("The supplied BL-Client app icon is missing.")
+    raise SystemExit("The supplied Bounty launcher icon is missing.")
+
+try:
+    with Image.open(source_icon) as opened_icon:
+        if opened_icon.format != "WEBP":
+            raise SystemExit(f"Expected WEBP app icon, got {opened_icon.format!r}.")
+        if opened_icon.size != (512, 512):
+            raise SystemExit(f"Expected a 512x512 app icon, got {opened_icon.size}.")
+        icon_image = opened_icon.convert("RGBA")
+except Exception as exc:
+    raise SystemExit(f"Unable to decode the supplied app icon: {exc}")
+
+if min(icon_image.convert("RGB").getextrema()[i][1] - icon_image.convert("RGB").getextrema()[i][0] for i in range(3)) < 2:
+    raise SystemExit("The supplied app icon looks blank or has no visible image data.")
+
 drawable = APP / "src/main/res/drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 shutil.copy2(source_icon, drawable / "bl_client_icon.webp")
 
-# Register a dedicated BL-Client icon resource. Do not rely on upstream ic_launcher assets.
-# Android 8+ receives an adaptive icon; density-qualified XML fallbacks keep the resource
-# resolvable on launchers that ask for a density-specific mipmap.
+# Dedicated adaptive icon for Android 8+.
 res = APP / "src/main/res"
 (res / "values").mkdir(parents=True, exist_ok=True)
-color_xml = res / "values/bl_client_colors.xml"
-color_xml.write_text(
+(res / "values/bl_client_colors.xml").write_text(
     '<resources><color name="bl_client_icon_background">#08090B</color></resources>\n',
     encoding="utf-8"
 )
-
 foreground = res / "drawable/bl_client_icon_foreground.xml"
 foreground.parent.mkdir(parents=True, exist_ok=True)
 foreground.write_text('''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
@@ -133,17 +149,20 @@ adaptive = '''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/a
 '''
 (adaptive_dir / "bl_client_launcher_icon.xml").write_text(adaptive, encoding="utf-8")
 
-legacy = '''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/bl_client_icon"
-    android:gravity="center"
-    android:antialias="true" />
-'''
-for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+# Legacy launchers and OEM icon pickers receive real density-specific PNG files.
+# These are not XML aliases: Samsung One UI can decode them directly.
+for density, pixels in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
     density_dir = res / f"mipmap-{density}"
     density_dir.mkdir(parents=True, exist_ok=True)
-    (density_dir / "bl_client_launcher_icon.xml").write_text(legacy, encoding="utf-8")
+    stale_xml = density_dir / "bl_client_launcher_icon.xml"
+    if stale_xml.exists():
+        stale_xml.unlink()
+    png_target = density_dir / "bl_client_launcher_icon.png"
+    icon_image.resize((pixels, pixels), Image.Resampling.LANCZOS).save(
+        png_target, format="PNG", optimize=True
+    )
 
-# Point the app and every file-import alias at the same explicit BL-Client icon.
+# Wire the main application and all four "Open with" aliases to the same Bounty icon.
 manifest = APP / "src/main/AndroidManifest.xml"
 manifest_text = manifest.read_text(encoding="utf-8")
 manifest_text, icon_count = re.subn(
@@ -156,25 +175,43 @@ manifest_text, round_count = re.subn(
     'android:roundIcon="@mipmap/bl_client_launcher_icon"',
     manifest_text
 )
-if icon_count < 1:
-    raise SystemExit("Main application launcher icon reference is missing.")
-if round_count < 1:
-    raise SystemExit("Main application roundIcon reference is missing.")
+if icon_count != 5:
+    raise SystemExit(f"Expected main app + four import-alias icons to be replaced, got {icon_count}.")
+if round_count != 1:
+    raise SystemExit(f"Expected one roundIcon reference to be replaced, got {round_count}.")
 manifest.write_text(manifest_text, encoding="utf-8")
 
-# Fail before Gradle if any required icon source/resource/reference is absent.
+# Parse the manifest, not just a substring, and fail if any app/alias has another icon.
+import xml.etree.ElementTree as ET
+android_ns = "{http://schemas.android.com/apk/res/android}"
+manifest_root = ET.fromstring(manifest_text)
+application_node = manifest_root.find("application")
+if application_node is None:
+    raise SystemExit("AndroidManifest.xml has no application element.")
+expected_icon_ref = "@mipmap/bl_client_launcher_icon"
+if application_node.get(android_ns + "icon") != expected_icon_ref:
+    raise SystemExit("Main application does not use the Bounty launcher icon.")
+if application_node.get(android_ns + "roundIcon") != expected_icon_ref:
+    raise SystemExit("Main application roundIcon does not use the Bounty launcher icon.")
+aliases = application_node.findall("activity-alias")
+if len(aliases) != 4:
+    raise SystemExit(f"Expected four import aliases, got {len(aliases)}.")
+for alias in aliases:
+    if alias.get(android_ns + "icon") != expected_icon_ref:
+        raise SystemExit(f"Import alias {alias.get(android_ns + 'name')} does not use the Bounty icon.")
+
 required_icons = [
-    res / "drawable-nodpi/bl_client_icon.webp",
+    drawable / "bl_client_icon.webp",
     foreground,
     adaptive_dir / "bl_client_launcher_icon.xml",
-    *[res / f"mipmap-{density}/bl_client_launcher_icon.xml"
+    *[res / f"mipmap-{density}/bl_client_launcher_icon.png"
       for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")],
 ]
-missing_icons = [str(path) for path in required_icons if not path.is_file()]
+missing_icons = [str(path) for path in required_icons if not path.is_file() or path.stat().st_size == 0]
 if missing_icons:
-    raise SystemExit("BL-Client launcher icon resources missing: " + ", ".join(missing_icons))
-if "@mipmap/bl_client_launcher_icon" not in manifest_text:
-    raise SystemExit("BL-Client launcher icon was not wired into AndroidManifest.xml.")
+    raise SystemExit("Bounty icon resources missing or empty: " + ", ".join(missing_icons))
+
+print("Bounty launcher icon wired to app + 4 aliases; 512px source and 5 real PNG mipmaps created.")
 
 # Keep the original open-source license and third-party notices intact.
 

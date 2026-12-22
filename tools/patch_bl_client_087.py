@@ -724,3 +724,9 @@ private fun CurseForgeWebsiteDialog(onDismiss: () -> Unit) {
 }
 
 '''
+
+if "private fun CurseForgeWebsiteDialog" in mods_screen.read_text(encoding="utf-8"):
+    raise SystemExit("CurseForge website composable already exists; refusing duplicate injection.")
+with mods_screen.open("a", encoding="utf-8") as mods_file:
+    mods_file.write("\n\n" + website_composable + "\n")
+print("BL-Client 0.8.9 CurseForge website injected.")

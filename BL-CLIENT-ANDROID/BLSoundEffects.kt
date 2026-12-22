@@ -13,9 +13,12 @@ object BLSoundEffects {
     private var pool: SoundPool? = null
     private var clickId = 0
     private var loaded = false
+    @Volatile private var enabled = true
 
     @Synchronized
     fun initialize(context: Context) {
+        enabled = context.getSharedPreferences("bl_client_ui", Context.MODE_PRIVATE)
+            .getBoolean("ui_sound_enabled", true)
         if (pool != null) return
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -50,13 +53,23 @@ object BLSoundEffects {
         }
     }
 
+    fun isEnabled(): Boolean = enabled
+
+    fun setEnabled(context: Context, value: Boolean) {
+        enabled = value
+        context.getSharedPreferences("bl_client_ui", Context.MODE_PRIVATE)
+            .edit().putBoolean("ui_sound_enabled", value).apply()
+    }
+
     fun playClick() {
+        if (!enabled) return
         val sound = pool ?: return
         if (!loaded || clickId == 0) return
         sound.play(clickId, 0.22f, 0.22f, 1, 0, 1.04f)
     }
 
     fun playStartup() {
+        if (!enabled) return
         val sound = pool ?: return
         if (!loaded || clickId == 0) return
         sound.play(clickId, 0.30f, 0.30f, 1, 0, 0.78f)

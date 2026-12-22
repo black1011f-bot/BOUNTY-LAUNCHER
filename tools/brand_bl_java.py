@@ -4029,4 +4029,144 @@ toolbar_text = toolbar_text.replace("Tr.t(\"Reset\")", "Tr.t(\"Сбросить\
 toolbar_text = toolbar_text.replace("Tr.t(\"Simpan\")", "Tr.t(\"Сохранить\")")
 toolbar.write_text(toolbar_text, encoding="utf-8")
 
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.9: horizontal editor navigation and direct overlay resize grip.
+# ---------------------------------------------------------------------------
+# Force the button-properties navigation to be a horizontal scrolling strip.
+# This is deliberately applied after the older redesign block so a source
+# layout change cannot silently restore the left vertical rail.
+button_dialog = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ControlButtonDialog.kt"
+dialog_text = button_dialog.read_text(encoding="utf-8")
+if "Horizontal tabs: information, size, appearance" not in dialog_text:
+    start = dialog_text.find("            Column(modifier = Modifier.fillMaxSize()) {")
+    end = dialog_text.find("\n                Divider()", start)
+    if start < 0 or end < 0:
+        raise SystemExit("BL Controls 0.8.9: button properties layout anchor missing")
+    segment = dialog_text[start:end]
+    rail_start = segment.find("                Row(")
+    if rail_start < 0:
+        raise SystemExit("BL Controls 0.8.9: vertical button tab rail missing")
+    # Replace the first weighted row (left rail + page) with a top horizontal
+    # tab strip and a vertically scrollable page below it.
+    row_end = segment.find("\n                }\n", segment.find("                    key(active)", rail_start))
+    if row_end < 0:
+        raise SystemExit("BL Controls 0.8.9: button page end anchor missing")
+    row_end += len("\n                }")
+    replacement = """                // Горизонтальная навигация редактора кнопки.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { item ->
+                        RailTab(
+                            tab = item,
+                            selected = item == active,
+                            marked = item == ControlButtonTab.MACRO && button.isMacro,
+                            onClick = { onTabChange(item) }
+                        )
+                    }
+                }
+                Divider()
+                key(active) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TabIntro(introFor(active))
+                        when (active) {
+                            ControlButtonTab.INFO -> InfoTab(button, onUpdate, onShowModeChange)
+                            ControlButtonTab.SIZE -> SizeTab(button, xRange, yRange, onUpdate)
+                            ControlButtonTab.STYLE -> StyleTab(button, onUpdate)
+                            ControlButtonTab.ACTION -> ActionTab(button, onUpdate, onPickKey)
+                            ControlButtonTab.MACRO -> MacroTab(button, onUpdate, onPickKey, onOpenMacroBuilder)
+                        }
+                    }
+                }"""
+    segment = segment[:rail_start] + replacement + segment[row_end:]
+    dialog_text = dialog_text[:start] + segment + dialog_text[end:]
+    button_dialog.write_text(dialog_text, encoding="utf-8")
+
+# Add a draggable bottom-right resize grip to each selected on-screen control.
+# The gesture updates the same widthDp/heightDp values used by the game overlay,
+# so the control is stretched live and its dimensions are saved by the existing
+# layout-save action.
+gui_editor = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
+gui_text = gui_editor.read_text(encoding="utf-8")
+if "BL_OVERLAY_RESIZE_GRIP" not in gui_text:
+    anchor = """                    .pointerInput(btn.id, screenWidthPx, screenHeightPx) {
+                        // Pusat tombol menurut jari, sebelum ditempelkan ke grid."""
+    if gui_text.count(anchor) != 1:
+        raise SystemExit("BL Controls 0.8.9: button drag gesture anchor missing")
+    # Add a second gesture modifier to the selected button's corner. It is
+    # implemented as a child grip below, outside the existing move gesture.
+    close_anchor = """                        )
+                    }
+            )
+        }
+
+        // Panel Kembali"""
+    if gui_text.count(close_anchor) != 1:
+        raise SystemExit("BL Controls 0.8.9: selected button Box close anchor missing")
+    close_replacement = """                        )
+                    }
+            ) {
+                // BL_OVERLAY_RESIZE_GRIP: drag the corner to stretch the selected control.
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(25.dp)
+                            .background(Color(0xFFE9EDF1), RoundedCornerShape(topStart = 9.dp))
+                            .border(1.dp, Color(0xFF101317), RoundedCornerShape(topStart = 9.dp))
+                            .pointerInput(btn.id, density) {
+                                detectDragGestures(
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        val dx = with(density) { dragAmount.x.toDp().value }
+                                        val dy = with(density) { dragAmount.y.toDp().value }
+                                        buttonsList = buttonsList.map { current ->
+                                            if (current.id != btn.id) current else {
+                                                val minSize = if (current.isJoystick) 64 else 24
+                                                val maxWidth = 720
+                                                val maxHeight = 520
+                                                current.copy(
+                                                    widthDp = (current.widthDp + dx.roundToInt()).coerceIn(minSize, maxWidth),
+                                                    heightDp = (current.heightDp + dy.roundToInt()).coerceIn(minSize, maxHeight),
+                                                    cornerRadiusDp = if (current.isJoystick) {
+                                                        ((current.widthDp + dx.roundToInt()).coerceIn(minSize, maxWidth) / 2)
+                                                    } else current.cornerRadiusDp
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "↘",
+                            color = Color(0xFF101317),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+            }
+        }
+
+        // Panel Kembali"""
+    gui_text = gui_text.replace(close_anchor, close_replacement, 1)
+    gui_editor.write_text(gui_text, encoding="utf-8")
+
+print("BL-Client 0.8.9: horizontal button editor and live overlay resize grip applied.")
+
 print("BL-Client 0.8.8 vertical controls, separate mod-key page, branded overlay and redesigned key editor applied.")

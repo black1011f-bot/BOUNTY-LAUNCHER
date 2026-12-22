@@ -4338,15 +4338,16 @@ def bl_menu_replace(source, old, new, label):
     return source.replace(old, new, 1)
 
 # Wide centered card: room for a proper navigation rail and larger touch targets.
-# Match the panel modifier by its layout operators instead of depending on comment/indentation text.
-menu_text, panel_size_changes = re.subn(
-    r"(?m)^([ \t]*)\.fillMaxHeight(?:\([^)]*\))?[ \t]*\n(?:[ \t]*//[^\n]*\n)?([ \t]*)\.fractionWidthCapped\([^)]*\)",
-    r"\1.fillMaxHeight(0.90f)\n\2.fractionWidthCapped(0.88f, 760.dp)",
+# The first fractionWidthCapped modifier belongs to the in-game panel.
+menu_text, panel_width_changes = re.subn(
+    r"\\.fractionWidthCapped\\([^)]*\\)",
+    ".fractionWidthCapped(0.88f, 760.dp)",
     menu_text,
     count=1
 )
-if panel_size_changes != 1:
-    raise SystemExit("BL-Client game menu redesign: panel size modifier not found")
+if panel_width_changes != 1:
+    raise SystemExit("BL-Client game menu redesign: panel width modifier not found")
+menu_text = menu_text.replace(".fillMaxHeight(0.92f)", ".fillMaxHeight(0.90f)", 1)
 menu_text = menu_text.replace(
     ".padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)",
     ".padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)",

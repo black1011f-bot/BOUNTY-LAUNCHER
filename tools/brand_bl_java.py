@@ -3207,10 +3207,6 @@ graphics_replacements = (
      '"Размер изображения Minecraft в пикселях. Соотношение сторон, отличающееся от экрана, может растянуть картинку. " +'),
     ('"Sisi terpanjang selalu dipakai sebagai lebar."',
      '"Длинная сторона всегда считается шириной."'),
-    ('Text(text = "Lebar",', 'Text(text = "Ширина",'),
-    ('title = "Lebar",', 'title = "Ширина",'),
-    ('Text(text = "Tinggi",', 'Text(text = "Высота",'),
-    ('title = "Tinggi",', 'title = "Высота",'),
     ('title = "Skala resolusi layar"', 'title = "Масштаб рендеринга"'),
     ('desc = "Lebih kecil = FPS lebih tinggi, gambar lebih buram."',
      'desc = "Меньше масштаб — выше производительность, но изображение становится менее чётким."'),
@@ -3361,6 +3357,16 @@ private fun BLGraphicsGroup(label: String, content: @Composable ColumnScope.() -
 # original editable behavior; only typography, contrast and the slider palette change.
 setting_parts = APP / "src/main/java/com/israadev/nuxlauncher/ui/components/NuxSettingParts.kt"
 parts_text = setting_parts.read_text(encoding="utf-8")
+
+for old, new in (
+    ('Text(text = "Lebar",', 'Text(text = "Ширина",'),
+    ('title = "Lebar",', 'title = "Ширина",'),
+    ('Text(text = "Tinggi",', 'Text(text = "Высота",'),
+    ('title = "Tinggi",', 'title = "Высота",'),
+):
+    if old not in parts_text:
+        raise SystemExit(f"BL Graphics dimension label anchor missing: {old}")
+    parts_text = parts_text.replace(old, new, 1)
 
 old_title = """            color = AmberUi.Text,
             fontSize = 15.sp,

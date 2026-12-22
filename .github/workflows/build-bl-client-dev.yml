@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: bl-client-dev-validation-v2
@@ -127,3 +127,24 @@ jobs:
           path: third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish permanent BL-Client 0.8.4 APK release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          APK_SOURCE="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
+          mkdir -p dist
+          APK="dist/BL-Client-Android-$VERSION-arm64.apk"
+          cp "$APK_SOURCE" "$APK"
+          TAG="v$VERSION"
+          NOTES="BL-Client $VERSION for Android — Minecraft Java Edition. Direct-installable ARM64 APK. Verified package identity, version, minimum/target SDK, APK integrity and signature by GitHub Actions."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "BL-Client $VERSION" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BL-Client $VERSION" --notes "$NOTES"
+          fi
+          echo "Published: $APK"

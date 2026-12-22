@@ -101,27 +101,80 @@ drawable = APP / "src/main/res/drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 shutil.copy2(source_icon, drawable / "bl_client_icon.webp")
 
-# Adaptive launcher icon uses the supplied artwork, with a neutral dark background.
+# Register a dedicated BL-Client icon resource. Do not rely on upstream ic_launcher assets.
+# Android 8+ receives an adaptive icon; density-qualified XML fallbacks keep the resource
+# resolvable on launchers that ask for a density-specific mipmap.
 res = APP / "src/main/res"
 (res / "values").mkdir(parents=True, exist_ok=True)
 color_xml = res / "values/bl_client_colors.xml"
-color_xml.write_text('<resources><color name="bl_client_icon_background">#08090B</color></resources>\n', encoding="utf-8")
+color_xml.write_text(
+    '<resources><color name="bl_client_icon_background">#08090B</color></resources>\n',
+    encoding="utf-8"
+)
+
+foreground = res / "drawable/bl_client_icon_foreground.xml"
+foreground.parent.mkdir(parents=True, exist_ok=True)
+foreground.write_text('''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:drawable="@drawable/bl_client_icon"
+        android:gravity="center"
+        android:width="72dp"
+        android:height="72dp" />
+</layer-list>
+''', encoding="utf-8")
+
 adaptive_dir = res / "mipmap-anydpi-v26"
 adaptive_dir.mkdir(parents=True, exist_ok=True)
 adaptive = '''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/bl_client_icon_background" />
     <foreground android:drawable="@drawable/bl_client_icon_foreground" />
+    <monochrome android:drawable="@drawable/bl_client_icon_foreground" />
 </adaptive-icon>
 '''
-for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
-    (adaptive_dir / name).write_text(adaptive, encoding="utf-8")
-foreground = res / "drawable/bl_client_icon_foreground.xml"
-foreground.parent.mkdir(parents=True, exist_ok=True)
-foreground.write_text('''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+(adaptive_dir / "bl_client_launcher_icon.xml").write_text(adaptive, encoding="utf-8")
+
+legacy = '''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
     android:src="@drawable/bl_client_icon"
     android:gravity="center"
     android:antialias="true" />
-''', encoding="utf-8")
+'''
+for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+    density_dir = res / f"mipmap-{density}"
+    density_dir.mkdir(parents=True, exist_ok=True)
+    (density_dir / "bl_client_launcher_icon.xml").write_text(legacy, encoding="utf-8")
+
+# Point the app and every file-import alias at the same explicit BL-Client icon.
+manifest = APP / "src/main/AndroidManifest.xml"
+manifest_text = manifest.read_text(encoding="utf-8")
+manifest_text, icon_count = re.subn(
+    r'android:icon="@mipmap/ic_launcher"',
+    'android:icon="@mipmap/bl_client_launcher_icon"',
+    manifest_text
+)
+manifest_text, round_count = re.subn(
+    r'android:roundIcon="@mipmap/ic_launcher_round"',
+    'android:roundIcon="@mipmap/bl_client_launcher_icon"',
+    manifest_text
+)
+if icon_count < 1:
+    raise SystemExit("Main application launcher icon reference is missing.")
+if round_count < 1:
+    raise SystemExit("Main application roundIcon reference is missing.")
+manifest.write_text(manifest_text, encoding="utf-8")
+
+# Fail before Gradle if any required icon source/resource/reference is absent.
+required_icons = [
+    res / "drawable-nodpi/bl_client_icon.webp",
+    foreground,
+    adaptive_dir / "bl_client_launcher_icon.xml",
+    *[res / f"mipmap-{density}/bl_client_launcher_icon.xml"
+      for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")],
+]
+missing_icons = [str(path) for path in required_icons if not path.is_file()]
+if missing_icons:
+    raise SystemExit("BL-Client launcher icon resources missing: " + ", ".join(missing_icons))
+if "@mipmap/bl_client_launcher_icon" not in manifest_text:
+    raise SystemExit("BL-Client launcher icon was not wired into AndroidManifest.xml.")
 
 # Keep the original open-source license and third-party notices intact.
 

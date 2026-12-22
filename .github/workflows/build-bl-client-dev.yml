@@ -52,8 +52,13 @@ jobs:
           yes | "$SDKM" --licenses >/dev/null || true
           "$SDKM" "platforms;android-37" || echo "Android 37 will be resolved by Gradle if unavailable in the runner cache."
 
+      - name: Set up Python for icon processing
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
       - name: Install icon image conversion dependency
-        run: python3 -m pip install --disable-pip-version-check Pillow
+        run: python -m pip install --disable-pip-version-check Pillow
 
       - name: Apply BL-Client branding and development patches
         run: python3 tools/brand_bl_java.py

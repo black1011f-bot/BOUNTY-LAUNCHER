@@ -4081,6 +4081,8 @@ if "Horizontal tabs: information, size, appearance" not in dialog_text:
 # layout-save action.
 gui_editor = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
 gui_text = gui_editor.read_text(encoding="utf-8")
+if "import kotlin.math.roundToInt" not in gui_text:
+    gui_text = gui_text.replace("import java.util.UUID\\n", "import java.util.UUID\\nimport kotlin.math.roundToInt\\n", 1)
 if "BL_OVERLAY_RESIZE_GRIP" not in gui_text:
     anchor = """                    .pointerInput(btn.id, screenWidthPx, screenHeightPx) {
                         // Pusat tombol menurut jari, sebelum ditempelkan ke grid."""

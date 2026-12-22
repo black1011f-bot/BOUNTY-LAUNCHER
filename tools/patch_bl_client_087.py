@@ -120,16 +120,14 @@ once(session,
 # Pause at the actual blocking HTTP read in MinecraftDownloader; keep the partial temp file.
 downloader = APP / "src/main/java/com/israadev/nuxlauncher/core/download/MinecraftDownloader.kt"
 once(downloader,
-    """                            var read: Int
-                            while (input.read(buffer).also { read = it } != -1) {
-                                output.write(buffer, 0, read)""",
-    """                            var read: Int
-                            while (true) {
-                                InstallSession.checkpointBlocking()
-                                read = input.read(buffer)
-                                InstallSession.checkpointBlocking()
-                                if (read == -1) break
-                                output.write(buffer, 0, read)""",
+    """                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)""",
+    """                                    InstallSession.checkpointBlocking()
+                                    val read = input.read(buffer)
+                                    InstallSession.checkpointBlocking()
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)""",
     "HTTP chunk pause checkpoint")
 dtext = downloader.read_text(encoding="utf-8")
 dtext, n = re.subn(

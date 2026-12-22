@@ -56,6 +56,8 @@ fun BLVersionsPage(
     onSelect: (Instance) -> Unit,
     onCreate: () -> Unit,
     onEdit: (Instance) -> Unit,
+    onPlay: (Instance) -> Unit,
+    onDelete: (Instance) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -210,7 +212,9 @@ fun BLVersionsPage(
                         instance = instance,
                         selected = instance.id == selectedId,
                         onSelect = { onSelect(instance) },
-                        onEdit = { onEdit(instance) }
+                        onEdit = { onEdit(instance) },
+                        onPlay = { onPlay(instance) },
+                        onDelete = { onDelete(instance) }
                     )
                 }
             }
@@ -326,6 +330,8 @@ private fun BLVersionCard(
     selected: Boolean,
     onSelect: () -> Unit,
     onEdit: (() -> Unit)?,
+    onPlay: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     compact: Boolean = false
 ) {
     val loaderLabel = when {
@@ -442,20 +448,34 @@ private fun BLVersionCard(
                         Spacer(Modifier.width(7.dp))
                     }
                     Button(
-                        onClick = onSelect,
-                        enabled = !selected,
+                        onClick = { (onPlay ?: onSelect).invoke() },
                         modifier = Modifier.height(37.dp),
                         shape = RoundedCornerShape(9.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = BLVersionButton,
-                            contentColor = Color(0xFF101317),
-                            disabledContainerColor = Color(0xFF343B44),
-                            disabledContentColor = BLVersionSoft
+                            contentColor = Color(0xFF101317)
                         ),
                         contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp)
                     ) {
-                        Text(if (selected) "ВЫБРАНА" else "ВЫБРАТЬ", fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (instance.isDownloaded) "ЗАПУСТИТЬ" else "УСТАНОВИТЬ",
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
+                }
+                if (onDelete != null) {
+                    Text(
+                        "УДАЛИТЬ СБОРКУ",
+                        color = Color(0xFFB7AEB0),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.45.sp,
+                        modifier = Modifier.align(Alignment.End)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onDelete)
+                            .padding(horizontal = 5.dp, vertical = 4.dp)
+                    )
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {

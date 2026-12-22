@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
-          [[ "$VERSION" == "0.8.4" ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "Building BL-Client development version $VERSION"
 
       - name: Restore development test signing key
@@ -109,7 +109,7 @@ jobs:
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
           printf '%s\n' "$BADGING" | grep -F "application-label:'BL-Client'"
-          printf '%s\n' "$BADGING" | grep -F "versionName='0.8.4'"
+          printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
           printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
           printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
@@ -120,15 +120,15 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
 
-      - name: Upload BL-Client Android 0.8.4 APK
+      - name: Upload BL-Client Android DEV APK
         uses: actions/upload-artifact@v4
         with:
-          name: BL-Client-Android-0.8.4-arm64
+          name: BL-Client-Android-DEV-arm64
           path: third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish permanent BL-Client 0.8.4 APK release
+      - name: Publish permanent BL-Client DEV APK release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

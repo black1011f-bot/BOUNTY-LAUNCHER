@@ -4845,6 +4845,17 @@ menu_text = menu_text.replace(
     """                        when (animatedPage) {""",
     1
 )
+page_column_old = """                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(18.dp))"""
+page_column_new = """                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(18.dp))"""
+menu_text = replace_once(menu_text, page_column_old, page_column_new, "animated menu page size")
+
 # Increase contrast of the side rail without changing its touch callback.
 menu_text = menu_text.replace(
     """.background(c.container)

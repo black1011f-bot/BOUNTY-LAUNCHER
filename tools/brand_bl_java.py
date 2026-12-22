@@ -3535,14 +3535,15 @@ settings_text = settings_screen.read_text(encoding="utf-8")
 settings_text = settings_text.replace("val chipNav = embedded && compactNav", "val chipNav = false", 1)
 
 # Add a distinct page for keys used by already-installed mods and commands.
-control_tab_anchor = '            Icons.Outlined.Gamepad to "Controller"\n'
+control_tab_anchor = '            Icons.Outlined.Gamepad to "Геймпад"\n'
 if settings_text.count(control_tab_anchor) != 1:
-    raise SystemExit("BL Controls redesign: gamepad tab anchor missing")
-settings_text = settings_text.replace(
-    control_tab_anchor,
-    '            Icons.Outlined.Gamepad to "Геймпад",\n            Icons.Outlined.Bolt to "Читы"\n',
-    1
-)
+    raise SystemExit("BL Controls redesign: translated gamepad tab anchor missing")
+if 'Icons.Outlined.Bolt to "Читы"' not in settings_text:
+    settings_text = settings_text.replace(
+        control_tab_anchor,
+        control_tab_anchor.rstrip("\\n") + ',\\n            Icons.Outlined.Bolt to "Читы"\\n',
+        1
+    )
 
 # Match the restyled monochrome setting cards inside the existing controls pages.
 control_start = settings_text.find('SettingsPage("Kontrol › Sentuh"')

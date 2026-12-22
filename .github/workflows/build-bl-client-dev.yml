@@ -105,7 +105,7 @@ jobs:
           set -euo pipefail
           cd third_party/AmberLauncher
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease
+          ./gradlew --no-daemon --stacktrace :app:check :app:assembleRelease
 
       - name: Verify APK package, icon, resources, size, ABI and signature
         shell: bash

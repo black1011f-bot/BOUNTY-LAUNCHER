@@ -4706,7 +4706,7 @@ neutral_palette = """    val PALETTE: List<Int> = listOf(
         0xFF42A5F5, 0xFF7E57C2, 0xFFEC407A, 0xFF795548, 0xFF9E9E9E
     ).map { it.toInt() }"""
 palette_start = control_look_text.find("    val PALETTE: List<Int> = listOf(")
-palette_end = control_look_text.find("\n\n    /** Semua nama ikon", palette_start)
+palette_end = control_look_text.find("\n    /**", palette_start)
 if palette_start < 0 or palette_end < 0:
     raise SystemExit("BL-Client 1.1 control palette source anchors missing")
 control_look_text = control_look_text[:palette_start] + neutral_palette + control_look_text[palette_end:]

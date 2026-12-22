@@ -3418,3 +3418,104 @@ parts_text = parts_text.replace(
 setting_parts.write_text(parts_text, encoding="utf-8")
 
 print("BL-Client 0.8.6 Java graphics settings redesign applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.7: dedicated vertical sound settings section.
+# The Java game's individual audio sliders remain inside Minecraft; the
+# launcher exposes only the background-video audio settings it actually owns.
+# ---------------------------------------------------------------------------
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+
+sound_category_anchor = '        Triple(1, "Управление", Icons.Outlined.SportsEsports),\n'
+if settings_text.count(sound_category_anchor) != 1:
+    raise SystemExit("BL Sound redesign: vertical category insertion anchor missing")
+settings_text = settings_text.replace(
+    sound_category_anchor,
+    sound_category_anchor + '        Triple(5, "Звук", Icons.Outlined.VolumeUp),\n',
+    1
+)
+
+old_background_audio = """                            SettingDivider()
+                            SettingSwitchRow(
+                                title = "Suara video",
+                                desc = "Bawaan mati. Otomatis bisu bila aplikasi lain sedang memutar musik.",
+                                checked = bgSound,
+                                onCheckedChange = {
+                                    bgSound = it
+                                    commitSettings()
+                                }
+                            )
+                            if (bgSound) {
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Volume video",
+                                    valueText = "$bgVolume%",
+                                    value = bgVolume.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = {
+                                        bgVolume = it.roundToInt().coerceIn(0, 100)
+                                        commitSettings()
+                                    }
+                                )
+                            }
+"""
+if settings_text.count(old_background_audio) != 1:
+    raise SystemExit("BL Sound redesign: existing background-video audio controls not found exactly once")
+settings_text = settings_text.replace(old_background_audio, "", 1)
+
+about_page_anchor = '                        SettingsPage("Tentang", searching || section == 3) {'
+if settings_text.count(about_page_anchor) != 1:
+    raise SystemExit("BL Sound redesign: About page insertion anchor missing")
+
+sound_page = """                        SettingsPage("Звук", searching || section == 5) {
+                            BLSettingsGroup("Звук Minecraft") {
+                                SettingFrame(
+                                    title = "Громкость игрового мира",
+                                    desc = "Музыка, блоки, окружение, существа и игроки регулируются в самой игре."
+                                ) {
+                                    SettingRowText(
+                                        title = "Где изменить громкость",
+                                        desc = "Открой Minecraft → Настройки → Музыка и звуки."
+                                    )
+                                }
+                            }
+
+                            BLSettingsGroup("Звук лаунчера") {
+                                SettingSwitchRow(
+                                    title = "Звук фонового видео",
+                                    desc = "Воспроизводить аудио выбранного видео на главном экране. Если другое приложение включает музыку, звук видео автоматически отключается.",
+                                    checked = bgSound,
+                                    onCheckedChange = {
+                                        bgSound = it
+                                        commitSettings()
+                                    }
+                                )
+                                if (bgSound) {
+                                    SettingDivider()
+                                    SettingSliderRow(
+                                        title = "Громкость фонового видео",
+                                        desc = "Уровень звука видео на главном экране.",
+                                        valueText = "$bgVolume%",
+                                        value = bgVolume.toFloat(),
+                                        valueRange = 0f..100f,
+                                        steps = 19,
+                                        onValueChange = {
+                                            bgVolume = it.roundToInt().coerceIn(0, 100)
+                                            commitSettings()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+"""
+settings_text = settings_text.replace(about_page_anchor, sound_page + about_page_anchor, 1)
+
+# The rounded monochrome group container is shared by graphics and sound settings.
+settings_text = settings_text.replace("BLGraphicsGroup(", "BLSettingsGroup(")
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+print("BL-Client 0.8.7 dedicated sound settings section applied.")

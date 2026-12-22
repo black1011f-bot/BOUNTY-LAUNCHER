@@ -190,14 +190,14 @@ jobs:
                   print(f"Verified {density}: {pixels}x{pixels} PNG")
               adaptive = [
                   name for name in names
-                  if name.endswith("mipmap-anydpi-v26/bl_client_launcher_icon.xml")
+                  if name.startswith("res/mipmap-anydpi-v26") and name.endswith("/bl_client_launcher_icon.xml")
               ]
               if not adaptive:
                   raise SystemExit("Missing Android adaptive icon XML.")
               adaptive_xml = apk.read(adaptive[0]).decode("utf-8", errors="replace")
               if "adaptive-icon" not in adaptive_xml or "bl_client_icon_foreground" not in adaptive_xml:
                   raise SystemExit("Adaptive icon XML does not reference the Bounty foreground.")
-              if not any(name.endswith("drawable-nodpi/bl_client_icon.png") for name in names):
+              if not any(name.startswith("res/drawable-nodpi") and name.endswith("/bl_client_icon.png") for name in names):
                   raise SystemExit("The decoded 512px Bounty icon PNG was not packaged.")
           PY
 

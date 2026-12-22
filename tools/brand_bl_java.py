@@ -3145,3 +3145,270 @@ elif "val Amber = Color(0xFFD5D8DE)" in tokens_text:
 tokens.write_text(tokens_text, encoding="utf-8")
 
 print("BL-Client 0.8.5 settings and control editor redesign applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.6: complete Java graphics settings redesign.
+# Resolution controls are grouped with graphics; all existing setting callbacks
+# and persisted LauncherSettings fields are retained.
+# ---------------------------------------------------------------------------
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+
+performance_marker = 'SettingsPage("Game › Performa"'
+graphics_marker = 'SettingsPage("Game › Grafis"'
+resolution_marker = '                            SettingsGroup("Resolusi dan FPS") {'
+graphics_next_marker = '\n                        }\n\n                        SettingsPage("Game › Grafis"'
+
+performance_start = settings_text.find(performance_marker)
+graphics_start = settings_text.find(graphics_marker)
+resolution_start = settings_text.find(resolution_marker, performance_start)
+resolution_end = settings_text.find(graphics_next_marker, resolution_start)
+if min(performance_start, graphics_start, resolution_start, resolution_end) < 0:
+    raise SystemExit("BL Graphics redesign: Java performance/graphics page anchors missing")
+
+resolution_group = settings_text[resolution_start:resolution_end]
+settings_text = settings_text[:resolution_start] + settings_text[resolution_end:]
+graphics_start = settings_text.find(graphics_marker)
+graphics_open = settings_text.find("{", graphics_start)
+graphics_insert = settings_text.find("\n", graphics_open) + 1
+if graphics_start < 0 or graphics_open < 0 or graphics_insert <= 0:
+    raise SystemExit("BL Graphics redesign: graphics page insertion point missing")
+settings_text = settings_text[:graphics_insert] + resolution_group + "\n\n" + settings_text[graphics_insert:]
+
+settings_text = settings_text.replace(
+    'SettingsPage("Game › Performa"',
+    'SettingsPage("Игра › Производительность"', 1
+)
+settings_text = settings_text.replace(
+    'SettingsPage("Game › Grafis"',
+    'SettingsPage("Игра › Графика"', 1
+)
+
+graphics_start = settings_text.find('SettingsPage("Игра › Графика"')
+graphics_end = settings_text.find('SettingsPage("Game › Rekam & Streamer"', graphics_start)
+if graphics_start < 0 or graphics_end < 0:
+    raise SystemExit("BL Graphics redesign: translated graphics page bounds missing")
+graphics_block = settings_text[graphics_start:graphics_end]
+
+graphics_replacements = (
+    ('SettingsGroup("Resolusi dan FPS")', 'BLGraphicsGroup("Разрешение и экран")'),
+    ('SettingsGroup("Renderer")', 'BLGraphicsGroup("Графический движок")'),
+    ('SettingsGroup("Vulkan dan Zink")', 'BLGraphicsGroup("Драйверы и графический API")'),
+    ('title = "Aturan resolusi"', 'title = "Режим разрешения"'),
+    ('desc = "Skala layar mengikuti ukuran layar HP. Kustom memakai ukuran piksel tetap yang kamu ketik."',
+     'desc = "Автоматический режим подстраивается под экран телефона. Вручную можно задать точную ширину и высоту."'),
+    ('options = listOf(false to "Skala layar", true to "Kustom"),',
+     'options = listOf(false to "Автоматически", true to "Вручную"),'),
+    ('title = "Ukuran resolusi"', 'title = "Размер изображения"'),
+    ('"Mode Hemat sedang menyala, jadi ukuran dikecilkan agar tidak melewati batas Mode Hemat."',
+     '"Включён режим энергосбережения: размер изображения ограничен, чтобы не превышать доступный предел."'),
+    ('"Ukuran gambar game dalam piksel. Rasio yang beda dari layar membuat gambar melar. " +',
+     '"Размер изображения Minecraft в пикселях. Соотношение сторон, отличающееся от экрана, может растянуть картинку. " +'),
+    ('"Sisi terpanjang selalu dipakai sebagai lebar."',
+     '"Длинная сторона всегда считается шириной."'),
+    ('Text(text = "Lebar",', 'Text(text = "Ширина",'),
+    ('title = "Lebar",', 'title = "Ширина",'),
+    ('Text(text = "Tinggi",', 'Text(text = "Высота",'),
+    ('title = "Tinggi",', 'title = "Высота",'),
+    ('title = "Skala resolusi layar"', 'title = "Масштаб рендеринга"'),
+    ('desc = "Lebih kecil = FPS lebih tinggi, gambar lebih buram."',
+     'desc = "Меньше масштаб — выше производительность, но изображение становится менее чётким."'),
+    ('title = "Kunci layar 60 Hz"', 'title = "Ограничить частоту экрана до 60 Гц"'),
+    ('desc = "Layar 90/120 Hz dikunci 60 Hz saat main supaya gerak lebih rata dan sedikit lebih hemat panas. Cocok bila game jarang mencapai 90 FPS. HUD FPS menampilkan Hz yang aktif."',
+     'desc = "На экранах 90/120 Гц включает режим 60 Гц во время игры. Может снизить нагрев, если Minecraft не достигает высокой частоты кадров."'),
+    ('title = "Optimasi otomatis options.txt"', 'title = "Автооптимизация графики"'),
+    ('desc = "Mematikan awan dan bayangan secara otomatis supaya FPS lebih tinggi."',
+     'desc = "Автоматически отключает облака и тени в настройках Minecraft, чтобы повысить FPS."'),
+    ('title = "Tampilkan FPS dan RAM"', 'title = "Показывать FPS и ОЗУ"'),
+    ('desc = "Angka FPS dan pemakaian RAM di sudut layar game. Ketuk angkanya di dalam game untuk membuka menu dan mematikannya."',
+     'desc = "Показывает частоту кадров и использование оперативной памяти поверх игры. Нажми на индикатор в игре, чтобы открыть его меню."'),
+    ('title = "Abaikan notch"', 'title = "Игнорировать вырез экрана"'),
+    ('desc = "Layar game diperluas sampai ke bawah notch (poni kamera) supaya lebih penuh dan imersif. Matikan kalau sebagian layar game tertutup notch. Perubahan dari sini berlaku saat game dimulai; di menu dalam game perubahannya langsung."',
+     'desc = "Расширяет игровую область в зону выреза камеры. Отключи параметр, если часть интерфейса Minecraft перекрывается. Изменение применяется при следующем запуске игры."'),
+    ('title = "Renderer"', 'title = "Графический движок"'),
+    ('desc = activeRendererInfo.summary,',
+     'desc = "Выбирает способ вывода изображения Minecraft. При графических ошибках можно попробовать другой совместимый движок.",'),
+    ('title = "Konfigurasi renderer"', 'title = "Настройки графического движка"'),
+    ('desc = "Pengaturan khusus untuk renderer yang sedang dipakai."',
+     'desc = "Дополнительные параметры выбранного графического движка."'),
+    ('actionLabel = "Atur"', 'actionLabel = "Настроить"'),
+    ('title = "Permukaan game TextureView"', 'title = "Поверхность игрового изображения (TextureView)"'),
+    ('desc = "Nyalakan bila tampilan game terputar 90 derajat atau terlihat miring padahal launcher landscape (kasus yang dilaporkan di Minecraft 26.x dengan renderer Zink). Sedikit lebih berat dari bawaan. Berlaku saat game dibuka lagi."',
+     'desc = "Включи, если изображение Minecraft повёрнуто на 90° или отображается неправильно в альбомной ориентации. Может немного увеличить нагрузку и применяется после перезапуска игры."'),
+    ('title = "Driver Vulkan"', 'title = "Драйвер Vulkan"'),
+    ('desc = "Pilih implementasi driver Vulkan yang dipakai sistem/game."',
+     'desc = "Выбери вариант драйвера Vulkan, который будет использоваться системой и Minecraft."'),
+    ('options = listOf("auto" to "Auto", "system" to "Sistem", "turnip" to "Turnip"),',
+     'options = listOf("auto" to "Авто", "system" to "Системный", "turnip" to "Turnip"),'),
+    ('title = "API grafis"', 'title = "Графический API"'),
+    ('desc = "Atur API grafis yang dipakai Minecraft modern 26.2+."',
+     'desc = "Выбери графический интерфейс, используемый современными версиями Minecraft."'),
+    ('options = listOf("DEFAULT" to "Default", "OPENGL" to "OpenGL", "VULKAN" to "Vulkan"),',
+     'options = listOf("DEFAULT" to "Авто", "OPENGL" to "OpenGL", "VULKAN" to "Vulkan"),'),
+    ('title = "Gunakan driver Vulkan sistem"', 'title = "Использовать системный драйвер Vulkan"'),
+    ('desc = "Paksa pakai driver Vulkan bawaan HP (bukan Turnip). Memengaruhi renderer Zink."',
+     'desc = "Принудительно использует встроенный драйвер телефона вместо Turnip. Влияет на графический движок Zink."'),
+    ('title = "V-Sync Zink"', 'title = "Вертикальная синхронизация Zink"'),
+    ('desc = "Sinkronisasi vertikal untuk renderer Kopper Zink lewat antarmuka sistem."',
+     'desc = "Синхронизирует вывод кадров с частотой экрана при использовании Zink/Kopper."'),
+)
+for old, new in graphics_replacements:
+    if old not in graphics_block:
+        raise SystemExit(f"BL Graphics redesign text/style anchor missing: {old[:100]}")
+    graphics_block = graphics_block.replace(old, new, 1)
+settings_text = settings_text[:graphics_start] + graphics_block + settings_text[graphics_end:]
+
+# The renderer selector and the Adreno safety dialog are part of the graphics flow too.
+for old, new in (
+    ('text = "PILIH RENDERER GRAFIK",', 'text = "ВЫБОР ГРАФИЧЕСКОГО ДВИЖКА",'),
+    ('text = "Sesuaikan backend grafis dengan Minecraft & GPU perangkat",',
+     'text = "Подбери движок под версию Minecraft и графический процессор телефона",'),
+    ('contentDescription = "Tutup"', 'contentDescription = "Закрыть"'),
+    ('"Renderer diubah ke: ${rendererItem.displayName}"', '"Графический движок изменён: ${rendererItem.displayName}"'),
+    ('text = "Kesesuaian: ${rendererItem.compatibility}"', 'text = "Совместимость: ${rendererItem.compatibility}"'),
+    ('Text("TUTUP", fontWeight = FontWeight.Bold, fontSize = 10.sp)',
+     'Text("ЗАКРЫТЬ", fontWeight = FontWeight.Bold, fontSize = 12.sp)'),
+    ('text = "PERINGATAN DRIVER ADRENO"', 'text = "ПРЕДУПРЕЖДЕНИЕ О ДРАЙВЕРЕ ADRENO"'),
+    ('text = "Launcher mendeteksi perangkatmu menggunakan GPU Adreno. Mengaktifkan opsi ini dapat menyebabkan perender Zink tidak berfungsi atau crash. Apakah Anda yakin ingin mengaktifkannya?"',
+     'text = "На устройстве обнаружен графический процессор Adreno. Включение этого параметра может привести к сбоям или запуску Zink. Продолжить?"'),
+    ('"BATAL",', '"ОТМЕНА",'),
+    ('"AKTIFKAN",', '"ВКЛЮЧИТЬ",'),
+):
+    if old not in settings_text:
+        raise SystemExit(f"BL Graphics dialog translation anchor missing: {old[:100]}")
+    settings_text = settings_text.replace(old, new)
+
+# Replace the original compact/green renderer picker with BL's monochrome rounded cards.
+for old, new in (
+    ('RoundedCornerShape(6.dp)', 'RoundedCornerShape(14.dp)'),
+    ('if (isSelected) NuxColors.YellowPale else NuxColors.SurfaceInput',
+     'if (isSelected) Color(0xFF262D36) else Color(0xFF151A20)'),
+    ('if (isSelected) NuxColors.MintGreen else NuxColors.CardBorder',
+     'if (isSelected) Color.White else Color(0xFF343C46)'),
+    ('selectedColor = NuxColors.ForestGreen,', 'selectedColor = Color.White,'),
+    ('unselectedColor = NuxColors.GrayNeutral', 'unselectedColor = Color(0xFF8F98A4)'),
+    ('color = if (isSelected) NuxColors.SageGreen else NuxColors.DarkGray',
+     'color = if (isSelected) Color.White else Color(0xFFE1E5EA)'),
+    ('tint = NuxColors.SageGreen,', 'tint = Color.White,'),
+    ('if (isSelected) NuxColors.ForestGreen else NuxColors.SurfaceElevated',
+     'if (isSelected) Color(0xFF353D47) else Color(0xFF20262E)'),
+    ('.border(1.dp, NuxColors.CardBorder, RoundedCornerShape(4.dp))',
+     '.border(1.dp, Color(0xFF3B444F), RoundedCornerShape(8.dp))'),
+    ('RoundedCornerShape(4.dp)', 'RoundedCornerShape(8.dp)'),
+    ('color = NuxColors.SageGreen,', 'color = Color(0xFFE9EDF1),'),
+):
+    settings_text = settings_text.replace(old, new)
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+# A dedicated BL graphics group gives this tab its own card hierarchy without changing
+# the layout or behavior of the other settings categories or search results.
+settings_text = settings_screen.read_text(encoding="utf-8")
+if "private fun BLGraphicsGroup(" not in settings_text:
+    settings_text += """
+
+@Composable
+private fun BLGraphicsGroup(label: String, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalSettingsFilter.current != null) {
+        Column(content = content)
+    } else {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 2.dp, bottom = 8.dp, top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFFE9EDF1))
+                )
+                Spacer(modifier = Modifier.width(9.dp))
+                androidx.compose.material3.Text(
+                    text = label,
+                    color = Color(0xFFE9EDF1),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.25.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                    maxLines = 1
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(Color(0xFF12171E), shape)
+                    .border(1.dp, Color(0xFF303944), shape)
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                content = content
+            )
+        }
+    }
+}
+"""
+    settings_screen.write_text(settings_text, encoding="utf-8")
+
+# Give settings copy and controls a sharper BL type system. Numeric controls retain their
+# original editable behavior; only typography, contrast and the slider palette change.
+setting_parts = APP / "src/main/java/com/israadev/nuxlauncher/ui/components/NuxSettingParts.kt"
+parts_text = setting_parts.read_text(encoding="utf-8")
+
+old_title = """            color = AmberUi.Text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold
+"""
+new_title = """            color = Color(0xFFF2F4F7),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+            letterSpacing = 0.1.sp
+"""
+if old_title not in parts_text:
+    raise SystemExit("BL Graphics typography title anchor missing")
+parts_text = parts_text.replace(old_title, new_title, 1)
+
+old_desc = """                color = AmberUi.TextDim,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+"""
+new_desc = """                color = Color(0xFFABB4BF),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+"""
+if old_desc not in parts_text:
+    raise SystemExit("BL Graphics typography description anchor missing")
+parts_text = parts_text.replace(old_desc, new_desc, 1)
+
+parts_text = parts_text.replace(
+    'fontSize = 12.sp,\n            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,',
+    'fontSize = 13.sp,\n            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,\n            letterSpacing = 0.1.sp,\n            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,',
+    1
+)
+parts_text = parts_text.replace(
+    'fontSize = 12.sp,\n            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,',
+    'fontSize = 13.sp,\n            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,\n            letterSpacing = 0.1.sp,\n            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,',
+    1
+)
+parts_text = parts_text.replace(
+    'activeTrackColor = AmberUi.AccentSoft,\n                    inactiveTrackColor = AmberUi.BorderStrong,',
+    'activeTrackColor = Color(0xFFE9EDF1),\n                    inactiveTrackColor = Color(0xFF3A424D),',
+    1
+)
+parts_text = parts_text.replace(
+    'text = value,\n                color = AmberUi.Text,\n                fontSize = 15.sp,\n                fontWeight = FontWeight.SemiBold,',
+    'text = value,\n                color = Color(0xFFF2F4F7),\n                fontSize = 14.sp,\n                fontWeight = FontWeight.Bold,\n                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,',
+    1
+)
+setting_parts.write_text(parts_text, encoding="utf-8")
+
+print("BL-Client 0.8.6 Java graphics settings redesign applied.")

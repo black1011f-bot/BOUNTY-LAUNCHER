@@ -4312,7 +4312,7 @@ control_text = replace_kotlin_region(
 control_text = replace_kotlin_region(
     control_text,
     "fun DrawScope.drawControlJoystick(",
-    "/** Lingkaran putus-putus tipis di tepi joystick yang pudar (hanya di editor). */",
+    "\nprivate fun DrawScope.drawJoystickGuide(",
     new_joystick,
     "BL 0.9.0 joystick design"
 )

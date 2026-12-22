@@ -2886,38 +2886,16 @@ print("BL-Client background updater notification patch applied.")
 # ---------------------------------------------------------------------------
 settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
 
-# Russian section and tab names are explicit so navigation never falls back to
-# upstream Indonesian labels.
-for old, new in (
-    ('Triple(0, "Game", Icons.Outlined.ViewInAr)', 'Triple(0, "Игра", Icons.Outlined.ViewInAr)'),
-    ('Triple(4, "Rust", Icons.Outlined.Memory)', 'Triple(4, "Дополнительно", Icons.Outlined.Memory)'),
-    ('Triple(1, "Kontrol", Icons.Outlined.SportsEsports)', 'Triple(1, "Управление", Icons.Outlined.SportsEsports)'),
-    ('Triple(2, "Tampilan", Icons.Outlined.Image)', 'Triple(2, "Интерфейс", Icons.Outlined.Image)'),
-    ('Triple(3, "Tentang", Icons.Outlined.Info)', 'Triple(3, "О приложении", Icons.Outlined.Info)'),
-    ('Icons.Outlined.Speed to "Performa"', 'Icons.Outlined.Speed to "Производительность"'),
-    ('Icons.Outlined.Layers to "Grafis"', 'Icons.Outlined.Layers to "Графика"'),
-    ('Icons.Outlined.Videocam to "Rekam & Streamer"', 'Icons.Outlined.Videocam to "Запись и стрим"'),
-    ('Icons.Outlined.Tune to "Lanjutan"', 'Icons.Outlined.Tune to "Дополнительно"'),
-    ('Icons.Outlined.TouchApp to "Sentuh"', 'Icons.Outlined.TouchApp to "Сенсорное управление"'),
-    ('Icons.Outlined.Keyboard to "Keyboard & mouse"', 'Icons.Outlined.Keyboard to "Клавиатура и мышь"'),
-    ('Icons.Outlined.Gamepad to "Controller"', 'Icons.Outlined.Gamepad to "Геймпад"'),
-    ('Icons.Outlined.Settings to "Umum"', 'Icons.Outlined.Settings to "Основные"'),
-    ('Icons.Outlined.Palette to "Warna & gaya"', 'Icons.Outlined.Palette to "Оформление"'),
-    ('Icons.Outlined.Image to "Latar & efek"', 'Icons.Outlined.Image to "Фон и эффекты"'),
-    ('Icons.Outlined.Memory to "Umum"', 'Icons.Outlined.Memory to "Основные"'),
-    ('Icons.Outlined.Layers to "Grafis & performa"', 'Icons.Outlined.Layers to "Графика и производительность"'),
-    ('Icons.Outlined.Tune to "Kontrol & lainnya"', 'Icons.Outlined.Tune to "Управление и другое"'),
-):
-    if old not in settings_screen.read_text(encoding="utf-8"):
-        raise SystemExit(f"BL settings navigation label missing: {old}")
-    replace(settings_screen, old, new, f"BL settings label {old}")
-
-replace(
-    settings_screen,
-    "    val chipNav = embedded && compactNav",
-    "    val chipNav = true",
-    "use compact horizontal navigation on Android settings"
-)
+# Existing BL-Client Android patch already supplies Russian category labels and hides
+# the legacy runtime category. Clarify the touch-control tab label without assuming
+# upstream Indonesian labels are still present.
+if 'Icons.Outlined.TouchApp to "Сенсор"' in settings_screen.read_text(encoding="utf-8"):
+    replace(
+        settings_screen,
+        'Icons.Outlined.TouchApp to "Сенсор"',
+        'Icons.Outlined.TouchApp to "Сенсорное управление"',
+        "clarify touch settings tab label"
+    )
 
 # Replace the desktop-width navigation pill and narrow search box with a full-width
 # search field. The global BL-Client navigation rail remains responsible for app navigation.
@@ -3105,8 +3083,7 @@ parts_text = parts_text.replace(
 )
 parts_text = parts_text.replace(
     "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
-    "color = if (selected) Color(0xFF101317) else NuxColors.DarkGray,",
-    1
+    "color = if (selected) Color(0xFF101317) else NuxColors.DarkGray,"
 )
 parts_text = parts_text.replace(
     "tint = NuxColors.Yellow,\n                modifier = Modifier.size(18.dp)",
@@ -3160,11 +3137,11 @@ gui_editor.write_text(gui_text, encoding="utf-8")
 
 # Orange warning accents in legacy dialogs become neutral BL highlights as well.
 tokens = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/NuxDesignTokens.kt"
-replace(
-    tokens,
-    "val Amber = Color(0xFFFF8A00)",
-    "val Amber = Color(0xFFD8DDE3)",
-    "replace legacy amber control accent with BL neutral"
-)
+tokens_text = tokens.read_text(encoding="utf-8")
+if "val Amber = Color(0xFFFF8A00)" in tokens_text:
+    tokens_text = tokens_text.replace("val Amber = Color(0xFFFF8A00)", "val Amber = Color(0xFFD8DDE3)", 1)
+elif "val Amber = Color(0xFFD5D8DE)" in tokens_text:
+    tokens_text = tokens_text.replace("val Amber = Color(0xFFD5D8DE)", "val Amber = Color(0xFFD8DDE3)", 1)
+tokens.write_text(tokens_text, encoding="utf-8")
 
 print("BL-Client 0.8.5 settings and control editor redesign applied.")

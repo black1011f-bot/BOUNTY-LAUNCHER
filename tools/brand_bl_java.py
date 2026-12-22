@@ -3724,7 +3724,7 @@ editor_box_anchor = """                    }
             )
         }
 
-        // Панель, верхняя строка и фильтр отображения: скрываются кнопкой UI."""
+        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
 editor_box_replacement = """                    }
             ) {
                 if (btn.isMenuPill()) {
@@ -4093,7 +4093,7 @@ if "BL_OVERLAY_RESIZE_GRIP" not in gui_text:
             )
         }
 
-        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
+        // Панель, верхняя строка и фильтр отображения: скрываются кнопкой UI."""
     if gui_text.count(close_anchor) != 1:
         raise SystemExit("BL Controls 0.8.9: selected button Box close anchor missing")
     close_replacement = """                        )

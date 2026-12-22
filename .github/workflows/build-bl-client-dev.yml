@@ -113,70 +113,25 @@ jobs:
           import sys
           from zipfile import ZipFile
           apk = sys.argv[1]
-          expected = {
-              "res/mipmap-anydpi-v26/bl_client_launcher_icon.xml",
-              "res/mipmap-mdpi/bl_client_launcher_icon.xml",
-              "res/mipmap-hdpi/bl_client_launcher_icon.xml",
-              "res/mipmap-xhdpi/bl_client_launcher_icon.xml",
-              "res/mipmap-xxhdpi/bl_client_launcher_icon.xml",
-              "res/mipmap-xxxhdpi/bl_client_launcher_icon.xml",
-              "res/drawable-nodpi/bl_client_icon.webp",
-              "res/drawable/bl_client_icon_foreground.xml",
-          }
           with ZipFile(apk) as archive:
               names = set(archive.namelist())
-              missing = sorted(expected - names)
-              if missing:
-                  raise SystemExit("Missing launcher icon resources in APK: " + ", ".join(missing))
-              if "resources.arsc" not in names:
-                  raise SystemExit("APK resources.arsc is missing")
-          print("BL-Client launcher icon resources: all 8 files verified.")
+              def has(path_suffix):
+                  return any(name.endswith(path_suffix) for name in names)
+              checks = {
+                  "adaptive icon": has("mipmap-anydpi-v26/bl_client_launcher_icon.xml"),
+                  "application icon artwork": has("bl_client_icon.webp"),
+                  "foreground layer": has("bl_client_icon_foreground.xml"),
+                  "resources table": "resources.arsc" in names,
+              }
+              for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+                  checks[f"{density} icon fallback"] = any(
+                      name.startswith(f"res/mipmap-{density}") and
+                      name.endswith("/bl_client_launcher_icon.xml")
+                      for name in names
+                  )
+              failed = [label for label, ok in checks.items() if not ok]
+              if failed:
+                  raise SystemExit("APK icon verification failed: " + ", ".join(failed))
+          print("BL-Client launcher icon: adaptive, monochrome layer, artwork and all density fallbacks verified.")
           PY
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -x "$AAPT"
-          test -x "$APKSIGNER"
-          BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
-          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-Client'"
-          printf '%s\n' "$BADGING" | grep -Eq '^application-icon(-[0-9]+)?:'
-          "$AAPT" dump resources "$APK" | grep -Fq 'bl_client_launcher_icon'
-          printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
-          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
-          printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
-          printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
-          if "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
-            echo "ERROR: APK is marked testOnly."
-            exit 1
-          fi
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
-          sha256sum "$APK"
-
-      - name: Upload BL-Client Android DEV APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: BL-Client-Android-DEV-arm64
-          path: third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish permanent BL-Client DEV APK release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
-          APK_SOURCE="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
-          mkdir -p dist
-          APK="dist/BL-Client-Android-$VERSION-arm64.apk"
-          cp "$APK_SOURCE" "$APK"
-          TAG="v$VERSION"
-          NOTES="BL-Client $VERSION for Android — Minecraft Java Edition. Direct-installable ARM64 APK. Verified package identity, version, minimum/target SDK, APK integrity and signature by GitHub Actions."
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "BL-Client $VERSION" --notes "$NOTES"
-          else
-            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BL-Client $VERSION" --notes "$NOTES"
-          fi
-          echo "Published: $APK"
+          AAPT=

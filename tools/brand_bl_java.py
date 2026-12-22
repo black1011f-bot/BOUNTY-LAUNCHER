@@ -114,7 +114,7 @@ try:
 except Exception as exc:
     raise SystemExit(f"Unable to decode the supplied app icon: {exc}")
 
-if min(icon_image.convert("RGB").getextrema()[i][1] - icon_image.convert("RGB").getextrema()[i][0] for i in range(3)) < 2:
+if max(icon_image.convert("RGB").getextrema()[i][1] - icon_image.convert("RGB").getextrema()[i][0] for i in range(3)) < 2:
     raise SystemExit("The supplied app icon looks blank or has no visible image data.")
 
 drawable = APP / "src/main/res/drawable-nodpi"

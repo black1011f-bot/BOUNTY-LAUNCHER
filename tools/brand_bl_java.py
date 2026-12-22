@@ -94,9 +94,9 @@ tx = tx.replace("#FFF6E5", "#08090B")
 theme_xml.write_text(tx, encoding="utf-8")
 
 # Use the exact Bounty Gaming icon already supplied in the repository.
-source_icon = ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp"
+source_icon = ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp"
 if not source_icon.is_file():
-    raise SystemExit("The supplied Bounty Launcher icon is missing.")
+    raise SystemExit("The supplied BL-Client app icon is missing.")
 drawable = APP / "src/main/res/drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 shutil.copy2(source_icon, drawable / "bl_client_icon.webp")

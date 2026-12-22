@@ -586,7 +586,7 @@ private fun CurseForgeWebsiteDialog(onDismiss: () -> Unit) {
             setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                 val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
                 if (downloadManager == null) {
-                    Toast.makeText(context, "Не удалось запустить загрузчик Android.", Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(context, "Не удалось запустить загрузчик Android.", Toast.LENGTH_LONG).show()
                 } else {
                     val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
                     val safeName = guessedName
@@ -609,9 +609,9 @@ private fun CurseForgeWebsiteDialog(onDismiss: () -> Unit) {
                         }
                         downloadManager.enqueue(request)
                     }.onSuccess {
-                        Toast.makeText(context, "Загрузка добавлена: " + safeName, Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(context, "Загрузка добавлена: " + safeName, Toast.LENGTH_LONG).show()
                     }.onFailure {
-                        Toast.makeText(context, "Не удалось начать загрузку.", Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(context, "Не удалось начать загрузку.", Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -673,7 +673,7 @@ private fun CurseForgeWebsiteDialog(onDismiss: () -> Unit) {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(browser.url)))
                         }.onFailure {
-                            Toast.makeText(context, "Не удалось открыть браузер.", Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, "Не удалось открыть браузер.", Toast.LENGTH_SHORT).show()
                         }
                     }) {
                         Text("Браузер", color = Color.White, fontWeight = FontWeight.SemiBold)

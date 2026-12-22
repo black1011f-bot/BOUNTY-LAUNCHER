@@ -1087,6 +1087,11 @@ versions_route = """                            "versions" -> BLVersionsPage(
                                     InstanceManager.selectInstance(inst)
                                     showEditInstanceDialog = true
                                 },
+                                onPlay = { inst ->
+                                    InstanceManager.selectInstance(inst)
+                                    startInstance(inst)
+                                },
+                                onDelete = { inst -> instanceToDelete = inst },
                                 modifier = Modifier.fillMaxSize()
                             )
                             "create_instance" -> CreateInstanceScreen("""

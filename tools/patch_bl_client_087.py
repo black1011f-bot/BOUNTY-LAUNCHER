@@ -235,22 +235,36 @@ manifest.write_text(m, encoding="utf-8")
 
 main = APP / "src/main/java/com/israadev/nuxlauncher/MainActivity.kt"
 mt = main.read_text(encoding="utf-8")
+
+# Use BL's translated Text component inside the permission explanation.
 if "import com.israadev.nuxlauncher.ui.i18n.Text" not in mt:
     mt = mt.replace(
         "import com.israadev.nuxlauncher.ui.i18n.AmberLanguageHost",
         "import com.israadev.nuxlauncher.ui.i18n.AmberLanguageHost\nimport com.israadev.nuxlauncher.ui.i18n.Text",
         1
     )
-mt = mt.replace(
-    'const val KEY_STORAGE_INTRO_DONE = "storage_intro_done"',
-    'const val KEY_STORAGE_INTRO_DONE = "storage_intro_done"\n        const val KEY_BL_PERMISSION_INTRO_DONE = "bl_runtime_permissions_intro_done"',
-    1
-)
-mt = mt.replace(
-    """        super.onCreate(savedInstanceState)
 
-        applySystemBars()""",
-    """        super.onCreate(savedInstanceState)
+# Persist the one-time permission flag in MainActivity's companion object.
+key_anchor = '        const val KEY_STORAGE_INTRO_DONE = "storage_intro_done"'
+if "KEY_BL_PERMISSION_INTRO_DONE" not in mt:
+    if key_anchor not in mt:
+        raise SystemExit("MainActivity permission preference anchor is missing.")
+    mt = mt.replace(
+        key_anchor,
+        key_anchor + '\n        const val KEY_BL_PERMISSION_INTRO_DONE = "bl_runtime_permissions_intro_done"',
+        1
+    )
+
+# Let phones stay portrait and tablets use landscape-responsive layout.
+orientation_anchor = """        super.onCreate(savedInstanceState)
+
+        applySystemBars()"""
+if "SCREEN_ORIENTATION_SENSOR_PORTRAIT" not in mt:
+    if orientation_anchor not in mt:
+        raise SystemExit("MainActivity onCreate orientation anchor is missing.")
+    mt = mt.replace(
+        orientation_anchor,
+        """        super.onCreate(savedInstanceState)
 
         requestedOrientation = if (resources.configuration.smallestScreenWidthDp >= 600) {
             android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -258,8 +272,11 @@ mt = mt.replace(
             android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         }
         applySystemBars()""",
-    1
-)
+        1
+    )
+
+# Permission helper methods must be members of MainActivity, not Composable-local functions.
+helpers_anchor = "    private fun storageAccessGranted(): Boolean ="
 helpers = """
     private fun markBlPermissionsIntroDone() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
@@ -270,7 +287,8 @@ helpers = """
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)))
-            } catch (_: Throwable) {}
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -286,9 +304,27 @@ helpers = """
 
 """
 if "private fun requestBlRuntimeCapabilities()" not in mt:
-    mt = mt.replace("    private fun storageAccessGranted(): Boolean =", helpers + "    private fun storageAccessGranted(): Boolean =", 1)
+    if helpers_anchor not in mt:
+        raise SystemExit("MainActivity storage helper insertion anchor is missing.")
+    mt = mt.replace(helpers_anchor, helpers + helpers_anchor, 1)
 
-# brand_bl_java.py removes the seasonal welcome dialog, so use the persistent What's New prompt as the anchor.
+# AndroidX Activity uses Array<String> for this override (not Array<out String>).
+if "override fun onRequestPermissionsResult(" not in mt:
+    callback_anchor = "    override fun onNewIntent(intent: Intent) {"
+    callback = """    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4187) openOverlayPermissionSettings()
+    }
+
+"""
+    if callback_anchor not in mt:
+        raise SystemExit("MainActivity permission callback insertion anchor is missing.")
+    mt = mt.replace(callback_anchor, callback + callback_anchor, 1)
+
+# IMPORTANT: write class members/imports before inserting the Compose permission prompt.
+main.write_text(mt, encoding="utf-8")
+
 permission_anchor = "                            AmberWhatsNewPrompt(enabled = introDone && migrationIdle && !updateOpen && welcomeDone)"
 permission_ui = """                            AmberWhatsNewPrompt(enabled = introDone && migrationIdle && !updateOpen && welcomeDone)
                             var showBlPermissionIntro by remember {
@@ -319,20 +355,6 @@ permission_ui = """                            AmberWhatsNewPrompt(enabled = int
                                 )
                             }"""
 once(main, permission_anchor, permission_ui, "first run permission prompt")
-if "override fun onRequestPermissionsResult(" not in main.read_text(encoding="utf-8"):
-    mt = main.read_text(encoding="utf-8")
-    mt = mt.replace(
-        "    override fun onNewIntent(intent: Intent) {",
-        """    @Deprecated("Deprecated in Java")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 4187) openOverlayPermissionSettings()
-    }
-
-    override fun onNewIntent(intent: Intent) {""",
-        1
-    )
-    main.write_text(mt, encoding="utf-8")
 
 # Only RU / EN remain in the language picker.
 settings = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"

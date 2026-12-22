@@ -5287,7 +5287,7 @@ module_page = """                        BoxWithConstraints(modifier = Modifier.
                                     }
 
                                     MenuPage.GYRO -> {
-                                        MenuModulePanel("ГИРОСКОП", Modifier.width(maxWidth).height(moduleHeight)) {
+                                        MenuModulePanel("ГИРОСКОП", Modifier.width(moduleWidth).height(moduleHeight)) {
                                             if (!gyroSupported) {
                                                 MenuHint(
                                                     text = "На устройстве нет гироскопа, поэтому функция недоступна.",
@@ -5384,7 +5384,9 @@ module_page = """                        BoxWithConstraints(modifier = Modifier.
 menu_text = replace_kotlin_region(
     menu_text,
     "                        when (animatedPage) {",
-    "                        Spacer(modifier = Modifier.height(8.dp))",
+    """                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }""",
     module_page,
     "responsive menu page modules"
 )

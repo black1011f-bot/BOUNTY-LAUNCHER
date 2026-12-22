@@ -149,8 +149,8 @@ fun BLClientBMenu(
                 .fillMaxWidth(0.985f)
                 .fillMaxHeight(0.94f)
                 .clip(outerShape)
-                .background(Color(0xF0080A0D))
-                .border(1.dp, Color.White.copy(alpha = 0.28f), outerShape)
+                .background(Color.Transparent)
+                .border(1.dp, Color.Transparent, outerShape)
                 .padding(12.dp)
         ) {
             Row(

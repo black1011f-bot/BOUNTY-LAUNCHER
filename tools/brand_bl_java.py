@@ -5444,6 +5444,17 @@ private fun MenuModulePanel(
 
 """
 menu_text = bl_1_2_once(menu_text, module_anchor, module_helper + module_anchor, "menu module card helper")
+# Keep the full overlay transparent so Minecraft remains visible between the separate cards.
+menu_text = menu_text.replace(
+    ".background(Color(0xE807090C))",
+    ".background(Color(0x33070A0E))",
+    1
+)
+menu_text = menu_text.replace(
+    ".border(1.dp, Color.White.copy(alpha = 0.20f), panelShape)",
+    ".border(1.dp, Color.Transparent, panelShape)",
+    1
+)
 game_menu.write_text(menu_text, encoding="utf-8")
 
 # Keep the module surface itself black; MenuGroup is an unboxed content container inside a module.

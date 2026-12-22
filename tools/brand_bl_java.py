@@ -3541,7 +3541,7 @@ if settings_text.count(control_tab_anchor) != 1:
 if 'Icons.Outlined.Bolt to "Читы"' not in settings_text:
     settings_text = settings_text.replace(
         control_tab_anchor,
-        control_tab_anchor.rstrip("\\n") + ',\\n            Icons.Outlined.Bolt to "Читы"\\n',
+        control_tab_anchor.rstrip("\n") + ',\n            Icons.Outlined.Bolt to "Читы"\n',
         1
     )
 

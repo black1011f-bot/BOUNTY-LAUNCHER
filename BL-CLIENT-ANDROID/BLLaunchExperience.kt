@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,7 +59,7 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
 
     LaunchedEffect(Unit) {
         BLSoundEffects.playStartup()
-        delay(1550)
+        delay(2480)
         splashVisible = false
         if (!prefs.getBoolean("first_spotlight_guide_059_done", false)) {
             guideController.start()
@@ -82,8 +86,8 @@ private fun BLIntroSplash() {
     val lineProgress by animateFloatAsState(
         targetValue = if (titleVisible) 1f else 0f,
         animationSpec = tween(
-            durationMillis = 900,
-            delayMillis = 160,
+            durationMillis = 2150,
+            delayMillis = 120,
             easing = FastOutSlowInEasing
         ),
         label = "bl-intro-progress"
@@ -93,37 +97,81 @@ private fun BLIntroSplash() {
         titleVisible = true
     }
 
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF171D25), Color(0xFF0B0E12), BLIntroBlack))
+    Box(Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = com.israadev.nuxlauncher.R.drawable.bl_loading_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
         )
-    ) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color(0x70000000), Color(0xA8000000), Color(0xEB000000))
+                )
+            )
+        )
+
         Column(
-            modifier = Modifier.align(Alignment.Center).padding(24.dp),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth(0.84f)
+                .widthIn(max = 440.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AnimatedVisibility(
                 visible = titleVisible,
-                enter = fadeIn(tween(420)) + slideInHorizontally(tween(420)) { it / 12 }
+                enter = fadeIn(tween(520)) + slideInHorizontally(tween(520)) { it / 14 }
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("BL", color = BLIntroWhite, fontSize = 68.sp, lineHeight = 72.sp,
-                        fontWeight = FontWeight.Black, letterSpacing = (-4).sp)
+                    Text(
+                        "BL",
+                        color = BLIntroWhite,
+                        fontSize = 88.sp,
+                        lineHeight = 88.sp,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = FontStyle.Italic,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                        letterSpacing = (-7).sp
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Box(
+                        Modifier.width(112.dp).height(3.dp).clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.92f))
+                    )
+                    Spacer(Modifier.height(13.dp))
+                    Text(
+                        "BL-Client",
+                        color = BLIntroWhite,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = FontStyle.Italic,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                        letterSpacing = 1.2.sp
+                    )
                     Spacer(Modifier.height(5.dp))
-                    Box(Modifier.width(72.dp).height(3.dp).clip(CircleShape)
-                        .background(Color(0xFF8993A0)))
-                    Spacer(Modifier.height(16.dp))
-                    Text("BL-CLIENT", color = BLIntroWhite, fontSize = 24.sp,
-                        fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text("MINECRAFT JAVA EDITION", color = BLIntroMuted, fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.45.sp)
+                    Text(
+                        "MINECRAFT JAVA EDITION",
+                        color = BLIntroMuted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.0.sp
+                    )
                 }
             }
-            Spacer(Modifier.height(24.dp))
+
+            Spacer(Modifier.height(38.dp))
+            Text(
+                "ЗАГРУЗКА BL-CLIENT",
+                color = Color.White.copy(alpha = 0.94f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.7.sp
+            )
+            Spacer(Modifier.height(10.dp))
             Box(
-                Modifier.width(124.dp).height(3.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.20f))
+                Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f))
             ) {
                 Box(
                     Modifier.fillMaxHeight()
@@ -131,11 +179,24 @@ private fun BLIntroSplash() {
                         .background(BLIntroWhite, CircleShape)
                 )
             }
+            Spacer(Modifier.height(9.dp))
+            Text(
+                "${(lineProgress * 100f).toInt().coerceIn(0, 100)}%",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
+            )
         }
-        Text("BOUNTY GAMING",
+
+        Text(
+            "BOUNTY GAMING",
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
-            color = BLIntroMuted.copy(alpha = 0.78f), fontSize = 9.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            color = BLIntroMuted.copy(alpha = 0.82f),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.0.sp
+        )
     }
 }
 

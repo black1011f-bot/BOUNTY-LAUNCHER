@@ -4605,3 +4605,256 @@ parts_text = parts_text.replace(".height(30.dp)\n            .clip(CircleShape)"
 menu_parts.write_text(parts_text, encoding="utf-8")
 
 print("BL-Client 1.0 redesigned the in-game menu and expanded touch targets.");
+
+# ---------------------------------------------------------------------------
+# BL-Client 1.1: personalized Minecraft loading scene, clearer touch controls,
+# editable control shapes/colors, and animated modular game menu.
+# This final pass runs after all inherited patches and is reproducible in CI.
+# ---------------------------------------------------------------------------
+
+# Bundle the user's Minecraft background for the custom startup splash.
+loading_background_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_loading_background.jpg"
+loading_background_target = APP / "src/main/res/drawable-nodpi/bl_loading_background.jpg"
+if not loading_background_source.is_file():
+    raise SystemExit("BL-Client loading background image is missing.")
+loading_background_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(loading_background_source, loading_background_target)
+
+# Expose shape presets next to the detailed corner-radius slider and translate this editor page.
+button_dialog = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ControlButtonDialog.kt"
+dialog_text = button_dialog.read_text(encoding="utf-8")
+old_shape_block = """        // Joystick selalu bulat.
+        if (!button.isJoystick) {
+            StepSlider(
+                label = "Bentuk sudut:",
+                valueText = "${button.cornerRadiusDp} dp",
+                value = button.cornerRadiusDp.toFloat(),
+                range = 0f..ControlLimits.MAX_CORNER_DP.toFloat(),
+                step = 1f,
+                startLabel = "Kotak",
+                endLabel = "Bulat",
+                hint = "Geser ke kiri untuk sudut tajam, ke kanan untuk sudut membulat."
+            ) { v -> onUpdate { it.copy(cornerRadiusDp = v.roundToInt()) } }
+        } else {
+            Note("Joystick selalu berbentuk bulat.")
+        }"""
+new_shape_block = """        if (!button.isJoystick) {
+            SectionTitle("Форма кнопки:")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StyleChoiceChip("Квадрат", button.cornerRadiusDp == 0) {
+                    onUpdate { it.copy(cornerRadiusDp = 0) }
+                }
+                StyleChoiceChip("Скруглённая", button.cornerRadiusDp in 1..16) {
+                    onUpdate { it.copy(cornerRadiusDp = 12) }
+                }
+                StyleChoiceChip(
+                    "Круг",
+                    button.widthDp == button.heightDp && button.cornerRadiusDp >= button.widthDp / 2
+                ) {
+                    onUpdate {
+                        val side = maxOf(it.widthDp, it.heightDp)
+                        it.copy(widthDp = side, heightDp = side, cornerRadiusDp = side / 2)
+                    }
+                }
+            }
+            StepSlider(
+                label = "Радиус скругления:",
+                valueText = "${button.cornerRadiusDp} dp",
+                value = button.cornerRadiusDp.toFloat(),
+                range = 0f..ControlLimits.MAX_CORNER_DP.toFloat(),
+                step = 1f,
+                startLabel = "Острые углы",
+                endLabel = "Круглые",
+                hint = "Выбери готовую форму выше или настрой скругление вручную."
+            ) { v -> onUpdate { it.copy(cornerRadiusDp = v.roundToInt()) } }
+        } else {
+            Note("Джойстик всегда круглый. Его цвет можно менять ниже.")
+        }"""
+dialog_text = replace_once(dialog_text, old_shape_block, new_shape_block, "touch-button shape presets")
+for (old, next) in [
+    ("Kejelasan tombol:", "Прозрачность кнопки:"),
+    ("Samar", "Слабо"),
+    ("Hilang", "Скрыта"),
+    ("Jelas", "Ярко"),
+    ("Warna tombol:", "Цвет кнопки:"),
+    ("Bawaan", "Стандартный"),
+    ("Nuansa:", "Оттенок:"),
+    ("Terang:", "Яркость:"),
+    ("Ikon tombol:", "Иконка кнопки:"),
+    ("Joystick selalu berbentuk bulat.", "Джойстик всегда круглый."),
+    ("Pilih gambar untuk tombol ini", "Выбери понятную иконку для кнопки")
+]:
+    dialog_text = dialog_text.replace(old, next)
+button_dialog.write_text(dialog_text, encoding="utf-8")
+
+# Include monochrome presets (black/graphite/steel/silver/white) before color accents.
+control_look = APP / "src/main/java/com/israadev/nuxlauncher/core/controls/ControlLook.kt"
+control_look_text = control_look.read_text(encoding="utf-8")
+neutral_palette = """    val PALETTE: List<Int> = listOf(
+        0xFF080A0D, // чёрный
+        0xFF252B33, // графитовый
+        0xFF697380, // стальной
+        0xFFB8C0CA, // серебристый
+        0xFFFFFFFF, // белый
+        0xFFEF5350, 0xFFFF9800, 0xFFFFD60A, 0xFF66BB6A, 0xFF26C6DA,
+        0xFF42A5F5, 0xFF7E57C2, 0xFFEC407A, 0xFF795548, 0xFF9E9E9E
+    ).map { it.toInt() }"""
+palette_start = control_look_text.find("    val PALETTE: List<Int> = listOf(")
+palette_end = control_look_text.find("\n\n    /** Все имена иконок", palette_start)
+if palette_start < 0 or palette_end < 0:
+    raise SystemExit("BL-Client 1.1 control palette source anchors missing")
+control_look_text = control_look_text[:palette_start] + neutral_palette + control_look_text[palette_end:]
+control_look.write_text(control_look_text, encoding="utf-8")
+
+# Make the joystick's selected color affect its body, edge, and thumb, not just the editor preview.
+control_skin = APP / "src/main/java/com/israadev/nuxlauncher/ui/control/ControlSkin.kt"
+control_text = control_skin.read_text(encoding="utf-8")
+control_text = control_text.replace(
+    "val baseColor = Color(0xD90D131B).copy(alpha = (0.64f + 0.25f * level) * fade)",
+    "val baseTone = if (tint != 0) Color(ControlLook.normalizeColor(tint)) else Color(0xFF07090D)\\n    val baseColor = baseTone.copy(alpha = (0.72f + 0.20f * level) * fade)",
+    1
+)
+control_text = control_text.replace(
+    "else -> Color(0xFFE9EDF1).copy(alpha = (0.26f + 0.16f * level) * fade)",
+    "else -> if (tint != 0) Color(ControlLook.lighten(tint, 0.28f)).copy(alpha = (0.50f + 0.18f * level) * fade) else Color.White.copy(alpha = (0.30f + 0.12f * level) * fade)",
+    1
+)
+control_text = control_text.replace(
+    "Color(0xFF202833).copy(alpha = 0.96f * fade)",
+    "if (tint != 0) Color(ControlLook.lighten(tint, 0.18f)).copy(alpha = 0.96f * fade) else Color(0xFF151A22).copy(alpha = 0.98f * fade)",
+    1
+)
+control_text = control_text.replace(
+    "val s = min(w, h) * (if (spec.primary) 0.52f else if (spec.system) 0.56f else 0.58f)",
+    "val s = min(w, h) * (if (spec.primary) 0.60f else if (spec.system) 0.62f else 0.66f)",
+    1
+)
+control_text = control_text.replace("val sw = s * 0.078f", "val sw = s * 0.092f", 1)
+control_skin.write_text(control_text, encoding="utf-8")
+
+# Give every touch-control icon a clearer silhouette at phone scale.
+# The editor still uses the existing live drag, resize, key-binding and save logic.
+
+# Restyle module cards and subheadings to match the black/white multi-panel reference.
+menu_parts = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuParts.kt"
+parts_text = menu_parts.read_text(encoding="utf-8")
+parts_text = replace_kotlin_region(
+    parts_text,
+    "internal fun MenuSubheader(text: String) {",
+    "/** Keterangan kecil",
+    """internal fun MenuSubheader(text: String) {
+    Text(
+        text = text.uppercase(),
+        color = Color.White,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.9.sp,
+        modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 7.dp)
+    )
+}""",
+    "BL 1.1 module subheadings"
+)
+old_group = """            .clip(GroupShape)
+            .background(c.container)
+            .padding(horizontal = 12.dp),"""
+new_group = """            .clip(GroupShape)
+            .background(Color(0xE806080B))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), GroupShape)
+            .padding(horizontal = 12.dp),"""
+if old_group not in parts_text:
+    raise SystemExit("BL-Client 1.1 module card anchor missing")
+parts_text = parts_text.replace(old_group, new_group, 1)
+menu_parts.write_text(parts_text, encoding="utf-8")
+
+# Add fade/scale open-close animation and animated page transitions to the actual in-game menu.
+game_menu = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuSheet.kt"
+menu_text = game_menu.read_text(encoding="utf-8")
+animation_imports = """import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+"""
+if "import androidx.compose.animation.AnimatedContent" not in menu_text:
+    menu_text = replace_once(
+        menu_text,
+        "import androidx.compose.foundation.background\n",
+        animation_imports + "import androidx.compose.foundation.background\n",
+        "game menu animation imports"
+    )
+page_state = """    var page by remember { mutableStateOf(MenuPage.HOME) }"""
+menu_text = replace_once(
+    menu_text,
+    page_state,
+    page_state + """
+    var dialogMounted by remember { mutableStateOf(visible) }
+    val menuMotion by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 230),
+        label = "bl-menu-appearance"
+    )
+    LaunchedEffect(visible) {
+        if (visible) {
+            dialogMounted = true
+        } else {
+            delay(250L)
+            dialogMounted = false
+        }
+    }""",
+    "game menu motion state"
+)
+menu_text = replace_once(
+    menu_text,
+    "    if (!visible) return\n\n    Dialog(",
+    "    if (!dialogMounted) return\n\n    Dialog(",
+    "game menu delayed dismissal"
+)
+panel_anchor = """                    .border(1.dp, AmberUi.Outline, panelShape)
+                    // Menelan ketukan"""
+panel_motion = """                    .border(1.dp, Color.White.copy(alpha = 0.20f), panelShape)
+                    .graphicsLayer {
+                        alpha = menuMotion
+                        val scale = 0.965f + 0.035f * menuMotion
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    // Menelan ketukan"""
+menu_text = replaceOnce(menu_text, panel_anchor, panel_motion, "game menu fade and scale")
+menu_text = menu_text.replace("val panelShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)", "val panelShape = RoundedCornerShape(16.dp)", 1)
+menu_text = menu_text.replace(".background(c.surface)", ".background(Color(0xE807090C))", 1)
+# The outer Dialog does not consume any callbacks; page bodies remain fully functional.
+nav_body = """                    // key: changing pages resets the scroll position of the page body.
+                    key(current) {
+                        Column("""
+animated_body = """                    AnimatedContent(
+                        targetState = current,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        transitionSpec = {
+                            (fadeIn(tween(210)) + slideInHorizontally(tween(240)) { it / 14 }) togetherWith
+                                (fadeOut(tween(150)) + slideOutHorizontally(tween(190)) { -it / 18 })
+                        },
+                        label = "bl-game-menu-page"
+                    ) { animatedPage ->
+                        Column("""
+menu_text = replace_once(menu_text, nav_body, animated_body, "game menu animated page container")
+menu_text = menu_text.replace(
+    """                        when (current) {""",
+    """                        when (animatedPage) {""",
+    1
+)
+# Increase contrast of the side rail without changing its touch callback.
+menu_text = menu_text.replace(
+    """.background(c.container)
+            .padding(8.dp)""",
+    """.background(Color(0xE806080B))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+            .padding(8.dp)""",
+    1
+)
+game_menu.write_text(menu_text, encoding="utf-8")
+
+print("BL-Client 1.1 splash, controls and animated modular menu applied.");
+

@@ -1,5 +1,11 @@
 package com.israadev.nuxlauncher.ui.screens
 
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.israadev.nuxlauncher.ui.components.BLSoundEffects
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,6 +77,7 @@ fun BLHomeScene(
     @Suppress("UNUSED_VARIABLE")
     val compatibility = Triple(showSkin, skinScale, startInset + endInset)
     val context = LocalContext.current
+    var soundEnabled by remember(context) { mutableStateOf(BLSoundEffects.isEnabled()) }
     val appVersion = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull()?.let { "v$it" } ?: "BL-CLIENT"
@@ -124,6 +131,10 @@ fun BLHomeScene(
                         fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
                     Text("MINECRAFT JAVA ДЛЯ ANDROID", color = BLMuted,
                         fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                }
+                HomeSoundAction(soundEnabled) {
+                    soundEnabled = !soundEnabled
+                    BLSoundEffects.setEnabled(context, soundEnabled)
                 }
                 HomeHeaderAction("Справка") {
                     if (guideController != null) guideController.start() else onOpenHelp()
@@ -296,6 +307,25 @@ fun BLHomeScene(
             }
         }
         guideController?.let { BLSpotlightGuideOverlay(it) }
+    }
+}
+
+@Composable
+private fun HomeSoundAction(enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.size(39.dp).clickable(onClick = onClick),
+        color = BLSurface2,
+        shape = RoundedCornerShape(11.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, BLLine)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (enabled) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+                contentDescription = if (enabled) "Выключить звуки интерфейса" else "Включить звуки интерфейса",
+                tint = if (enabled) BLWhite else BLMuted,
+                modifier = Modifier.size(19.dp)
+            )
+        }
     }
 }
 

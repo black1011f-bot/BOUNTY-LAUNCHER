@@ -52,13 +52,16 @@ jobs:
           yes | "$SDKM" --licenses >/dev/null || true
           "$SDKM" "platforms;android-37" || echo "Android 37 will be resolved by Gradle if unavailable in the runner cache."
 
+      - name: Install icon image conversion dependency
+        run: python3 -m pip install --disable-pip-version-check Pillow
+
       - name: Apply BL-Client branding and development patches
         run: python3 tools/brand_bl_java.py
 
       - name: Apply BL-Client B-Menu
         run: python3 tools/patch_bl_client_bmenu.py
 
-      - name: Apply BL-Client 0.8.8 fixes
+      - name: Apply BL-Client 0.8.9 fixes
         run: python3 tools/patch_bl_client_087.py
 
       - name: Verify development version
@@ -91,15 +94,15 @@ jobs:
           fi
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
 
-      - name: Build development APK
+      - name: Run Android unit tests and build development APK
         shell: bash
         run: |
           set -euo pipefail
           cd third_party/AmberLauncher
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleRelease
+          ./gradlew --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease
 
-      - name: Verify APK package, version, SDK, ABI and signature
+      - name: Verify APK package, icon, resources, size, ABI and signature
         shell: bash
         run: |
           set -euo pipefail
@@ -107,26 +110,93 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           APK="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          APK_SIZE="$(stat -c%s "$APK")"
+          echo "APK size: $APK_SIZE bytes"
+          # The Android runtime/resources must be present. This is a minimum sanity bound,
+          # not artificial padding; the last verified full build was about 218 MB.
+          if [ "$APK_SIZE" -lt 200000000 ]; then
+            echo "ERROR: APK is unexpectedly small; bundled runtime/assets may be missing."
+            exit 1
+          fi
           unzip -tq "$APK"
-          # Verify the app icon through Android's compiled resource table. AAPT2 can
-          # rename ZIP entries and add density qualifiers, so raw ZIP filenames are not stable.
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$AAPT"
           test -x "$APKSIGNER"
+
           RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
+
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
           printf '%s\n' "$BADGING" | grep -F "application-label:'BL-Client'"
-          printf '%s\n' "$BADGING" | grep -Eq '^application-icon(-[0-9]+)?:'
+          ICON_BADGING="$(printf '%s\n' "$BADGING" | grep -E '^application-icon(-[0-9]+)?:' || true)"
+          if [ -z "$ICON_BADGING" ]; then
+            echo "ERROR: Android cannot resolve an application launcher icon from the APK."
+            exit 1
+          fi
+          printf '%s\n' "$ICON_BADGING"
           printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
           printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
           printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
-          if "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
+
+          # Confirm that Android's compiled application AND four import aliases refer
+          # to this exact app icon resource (main icon + round icon + four aliases).
+          ICON_ID="$(printf '%s\n' "$RESOURCE_DUMP" | sed -nE 's/.*resource (0x[0-9a-f]+).*mipmap\/bl_client_launcher_icon.*/\1/p' | head -n 1)"
+          if [ -z "$ICON_ID" ]; then
+            echo "ERROR: compiled Bounty icon resource ID was not found."
+            exit 1
+          fi
+          MANIFEST_DUMP="$("$AAPT" dump xmltree "$APK" AndroidManifest.xml)"
+          ICON_REF_COUNT="$(printf '%s\n' "$MANIFEST_DUMP" | grep -E "android:(icon|roundIcon).*@$ICON_ID" | wc -l | tr -d ' ')"
+          if [ "$ICON_REF_COUNT" -lt 6 ]; then
+            echo "ERROR: expected 6 compiled references to the Bounty app icon, found $ICON_REF_COUNT."
+            printf '%s\n' "$MANIFEST_DUMP" | grep -E 'android:(icon|roundIcon)' || true
+            exit 1
+          fi
+          echo "Verified $ICON_REF_COUNT Android manifest references to $ICON_ID."
+
+          # Verify the actual packaged PNG mipmaps are real, non-empty, correctly sized
+          # images, and that the adaptive icon XML was packaged too.
+          python3 - "$APK" <<'PY'
+          import io, re, sys, zipfile
+          from PIL import Image
+
+          apk_path = sys.argv[1]
+          expected = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          with zipfile.ZipFile(apk_path) as apk:
+              names = apk.namelist()
+              for density, pixels in expected.items():
+                  matches = [
+                      name for name in names
+                      if name.startswith(f"res/mipmap-{density}")
+                      and name.endswith("/bl_client_launcher_icon.png")
+                  ]
+                  if not matches:
+                      raise SystemExit(f"Missing packaged {density} Bounty icon PNG.")
+                  with Image.open(io.BytesIO(apk.read(matches[0]))) as icon:
+                      if icon.size != (pixels, pixels):
+                          raise SystemExit(f"{density} icon has wrong size: {icon.size}.")
+                      if icon.convert("RGBA").getbbox() is None:
+                          raise SystemExit(f"{density} icon is fully transparent.")
+                  print(f"Verified {density}: {pixels}x{pixels} PNG")
+              adaptive = [
+                  name for name in names
+                  if name.endswith("mipmap-anydpi-v26/bl_client_launcher_icon.xml")
+              ]
+              if not adaptive:
+                  raise SystemExit("Missing Android adaptive icon XML.")
+              adaptive_xml = apk.read(adaptive[0]).decode("utf-8", errors="replace")
+              if "adaptive-icon" not in adaptive_xml or "bl_client_icon_foreground" not in adaptive_xml:
+                  raise SystemExit("Adaptive icon XML does not reference the Bounty foreground.")
+              if not any(name.endswith("drawable-nodpi/bl_client_icon.webp") for name in names):
+                  raise SystemExit("The original Bounty icon WebP was not packaged.")
+          PY
+
+          if printf '%s\n' "$MANIFEST_DUMP" | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
             echo "ERROR: APK is marked testOnly."
             exit 1
           fi

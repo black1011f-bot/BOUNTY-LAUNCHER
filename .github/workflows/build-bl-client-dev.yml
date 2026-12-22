@@ -1,6 +1,5 @@
 name: Build BL-Client Android DEV
-# Development validation only. This workflow builds and verifies the APK locally in CI.
-# It deliberately does not upload APK artifacts or create/publish GitHub releases.
+# Build, verify, and publish the BL-Client Android DEV APK as a downloadable Actions artifact.
 
 on:
   push:
@@ -120,3 +119,11 @@ jobs:
           fi
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
+
+      - name: Upload BL-Client Android 0.8.4 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BL-Client-Android-0.8.4-arm64
+          path: third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

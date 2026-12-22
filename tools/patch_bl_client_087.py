@@ -430,3 +430,297 @@ logo_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(logo_source, logo_target)
 
 print("BL-Client 0.8.7 patches applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.9: integrated online CurseForge website in the Mods section.
+# ---------------------------------------------------------------------------
+mods_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt"
+mods = mods_screen.read_text(encoding="utf-8")
+
+required_imports = [
+    "import android.app.DownloadManager",
+    "import android.content.Context",
+    "import android.content.Intent",
+    "import android.os.Environment",
+    "import android.webkit.CookieManager",
+    "import android.webkit.WebChromeClient",
+    "import android.webkit.WebResourceRequest",
+    "import android.webkit.WebSettings",
+    "import android.webkit.WebView",
+    "import android.webkit.WebViewClient",
+    "import android.webkit.URLUtil",
+    "import androidx.compose.ui.viewinterop.AndroidView",
+    "import androidx.compose.ui.window.Dialog",
+    "import androidx.compose.ui.window.DialogProperties",
+]
+for import_line in required_imports:
+    if import_line not in mods:
+        anchor = "import androidx.compose.material3.*"
+        if anchor not in mods:
+            raise SystemExit("ModsScreen import anchor missing while adding online CurseForge.")
+        mods = mods.replace(anchor, anchor + "\n" + import_line, 1)
+mods_screen.write_text(mods, encoding="utf-8")
+
+once(mods_screen,
+    "    var showKeyDialog by remember { mutableStateOf(false) }\n    var keyProblem by remember { mutableStateOf(false) }",
+    "    var showKeyDialog by remember { mutableStateOf(false) }\n    var showCurseForgeSite by remember { mutableStateOf(false) }\n    var keyProblem by remember { mutableStateOf(false) }",
+    "CurseForge website state")
+
+once(mods_screen,
+    """            if (mainMode == "browse") {
+                performSearch(1)
+            }""",
+    """            if (mainMode == "browse" && !(activeType == "mods" && !rustInstance && browseSource == NuxModManager.SOURCE_CURSEFORGE)) {
+                performSearch(1)
+            }""",
+    "skip API search when CurseForge website is selected")
+
+old_source_click = """                        if (src != browseSource) {
+                            if (src == NuxModManager.SOURCE_CURSEFORGE && !CurseForgeApi.isConfigured()) {
+                                // Belum ada kunci API: minta pengguna mengisinya dulu
+                                showKeyDialog = true
+                            } else {
+                                browseSource = src
+                                selectedCategory = "Semua"
+                                selectedSort = "relevance"
+                                currentPage = 1
+                            }
+                        }"""
+new_source_click = """                        if (src != browseSource) {
+                            if (src == NuxModManager.SOURCE_CURSEFORGE && activeType != "mods" && !CurseForgeApi.isConfigured()) {
+                                // Other addon types still use the API flow. The Mods tab opens the public website.
+                                showKeyDialog = true
+                            } else {
+                                browseSource = src
+                                selectedCategory = "Semua"
+                                selectedSort = "relevance"
+                                currentPage = 1
+                                keyProblem = false
+                                showCurseForgeSite = src == NuxModManager.SOURCE_CURSEFORGE && activeType == "mods"
+                            }
+                        }"""
+once(mods_screen, old_source_click, new_source_click, "open official CurseForge website")
+
+mods = mods_screen.read_text(encoding="utf-8")
+site_dialog_anchor = "    // --- KUNCI API CURSEFORGE ---"
+site_dialog = """    // Public CurseForge website is embedded in the Mods tab; no API key is needed.
+    if (showCurseForgeSite && mainMode == "browse" && activeType == "mods" && !rustInstance) {
+        CurseForgeWebsiteDialog(
+            onDismiss = {
+                showCurseForgeSite = false
+                browseSource = NuxModManager.SOURCE_MODRINTH
+                keyProblem = false
+            }
+        )
+    }
+
+"""
+if mods.count(site_dialog_anchor) != 1:
+    raise SystemExit("CurseForge key dialog insertion anchor mismatch.")
+mods_screen.write_text(mods.replace(site_dialog_anchor, site_dialog + site_dialog_anchor, 1), encoding="utf-8")
+
+website_composable = r'''
+
+@Composable
+private fun CurseForgeWebsiteDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var pageProgress by remember { mutableIntStateOf(0) }
+    var pageFailed by remember { mutableStateOf(false) }
+    val startUrl = "https://www.curseforge.com/minecraft/search?class=mc-mods&page=1&pageSize=50"
+
+    val browser = remember(context) {
+        WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.rgb(8, 9, 11))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.setSupportZoom(true)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.setSupportMultipleWindows(false)
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    pageProgress = newProgress.coerceIn(0, 100)
+                    if (newProgress >= 100) pageFailed = false
+                }
+            }
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean {
+                    val scheme = request.url.scheme?.lowercase()
+                    if (scheme == "http" || scheme == "https") return false
+                    if (scheme == "intent") {
+                        runCatching {
+                            val intent = Intent.parseUri(request.url.toString(), Intent.URI_INTENT_SCHEME)
+                            if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
+                        }
+                    }
+                    return true
+                }
+
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    pageFailed = false
+                    pageProgress = 0
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: android.webkit.WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) pageFailed = true
+                }
+            }
+
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                if (downloadManager == null) {
+                    Toast.makeText(context, "Не удалось запустить загрузчик Android.", Toast.LENGTH_LONG).show()
+                } else {
+                    val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+                    val safeName = guessedName
+                        .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                        .take(140)
+                        .ifBlank { "curseforge-download.jar" }
+                    runCatching {
+                        val request = DownloadManager.Request(Uri.parse(url)).apply {
+                            setMimeType(mimeType.ifBlank { "application/octet-stream" })
+                            addRequestHeader("User-Agent", userAgent)
+                            CookieManager.getInstance().getCookie(url)
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { addRequestHeader("Cookie", it) }
+                            setTitle(safeName)
+                            setDescription("Загрузка из CurseForge")
+                            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            setAllowedOverMetered(true)
+                            setAllowedOverRoaming(false)
+                            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
+                        }
+                        downloadManager.enqueue(request)
+                    }.onSuccess {
+                        Toast.makeText(context, "Загрузка добавлена: " + safeName, Toast.LENGTH_LONG).show()
+                    }.onFailure {
+                        Toast.makeText(context, "Не удалось начать загрузку.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+
+    DisposableEffect(browser) {
+        onDispose {
+            runCatching { browser.stopLoading() }
+            runCatching { browser.webChromeClient = null }
+            runCatching { browser.webViewClient = WebViewClient() }
+            runCatching { browser.destroy() }
+        }
+    }
+
+    LaunchedEffect(browser) {
+        browser.loadUrl(startUrl)
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false,
+            dismissOnBackPress = true
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF08090B),
+            shape = RoundedCornerShape(0.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF111318))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Назад", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("CURSEFORGE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                        Text(
+                            "Официальный онлайн-каталог Minecraft",
+                            color = Color(0xFF9BA2AD),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    TextButton(onClick = { pageFailed = false; browser.reload() }) {
+                        Text("Обновить", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(browser.url)))
+                        }.onFailure {
+                            Toast.makeText(context, "Не удалось открыть браузер.", Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Text("Браузер", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                if (pageProgress in 0..99) {
+                    LinearProgressIndicator(
+                        progress = pageProgress / 100f,
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = Color.White,
+                        trackColor = Color(0xFF282C33)
+                    )
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    AndroidView(
+                        factory = { browser },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    if (pageFailed) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(24.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xF014171D))
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("Не удалось загрузить CurseForge", color = Color.White, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(7.dp))
+                            Text(
+                                "Проверь подключение к интернету и попробуй ещё раз.",
+                                color = Color(0xFFB7BEC8),
+                                fontSize = 12.sp
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            TextButton(onClick = { pageFailed = false; browser.reload() }) {
+                                Text("Повторить", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+'''

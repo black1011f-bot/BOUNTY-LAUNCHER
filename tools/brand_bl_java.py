@@ -4828,7 +4828,7 @@ panel_motion = """                    .border(1.dp, Color.White.copy(alpha = 0.2
                         scaleY = scale
                     }
                     // Menelan ketukan"""
-menu_text = replaceOnce(menu_text, panel_anchor, panel_motion, "game menu fade and scale")
+menu_text = bl_1_1_replace_once(menu_text, panel_anchor, panel_motion, "game menu fade and scale")
 menu_text = menu_text.replace("val panelShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)", "val panelShape = RoundedCornerShape(16.dp)", 1)
 menu_text = menu_text.replace(".background(c.surface)", ".background(Color(0xE807090C))", 1)
 # The outer Dialog does not consume any callbacks; page bodies remain fully functional.

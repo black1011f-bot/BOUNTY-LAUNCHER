@@ -2877,3 +2877,294 @@ replace(
 )
 
 print("BL-Client background updater notification patch applied.")
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.5: complete mobile settings and control-editor redesign.
+# The settings screen is reorganized for phone width; all original handlers,
+# persistence, key mapping and control-layout editing remain connected.
+# ---------------------------------------------------------------------------
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+
+# Russian section and tab names are explicit so navigation never falls back to
+# upstream Indonesian labels.
+for old, new in (
+    ('Triple(0, "Game", Icons.Outlined.ViewInAr)', 'Triple(0, "Игра", Icons.Outlined.ViewInAr)'),
+    ('Triple(4, "Rust", Icons.Outlined.Memory)', 'Triple(4, "Дополнительно", Icons.Outlined.Memory)'),
+    ('Triple(1, "Kontrol", Icons.Outlined.SportsEsports)', 'Triple(1, "Управление", Icons.Outlined.SportsEsports)'),
+    ('Triple(2, "Tampilan", Icons.Outlined.Image)', 'Triple(2, "Интерфейс", Icons.Outlined.Image)'),
+    ('Triple(3, "Tentang", Icons.Outlined.Info)', 'Triple(3, "О приложении", Icons.Outlined.Info)'),
+    ('Icons.Outlined.Speed to "Performa"', 'Icons.Outlined.Speed to "Производительность"'),
+    ('Icons.Outlined.Layers to "Grafis"', 'Icons.Outlined.Layers to "Графика"'),
+    ('Icons.Outlined.Videocam to "Rekam & Streamer"', 'Icons.Outlined.Videocam to "Запись и стрим"'),
+    ('Icons.Outlined.Tune to "Lanjutan"', 'Icons.Outlined.Tune to "Дополнительно"'),
+    ('Icons.Outlined.TouchApp to "Sentuh"', 'Icons.Outlined.TouchApp to "Сенсорное управление"'),
+    ('Icons.Outlined.Keyboard to "Keyboard & mouse"', 'Icons.Outlined.Keyboard to "Клавиатура и мышь"'),
+    ('Icons.Outlined.Gamepad to "Controller"', 'Icons.Outlined.Gamepad to "Геймпад"'),
+    ('Icons.Outlined.Settings to "Umum"', 'Icons.Outlined.Settings to "Основные"'),
+    ('Icons.Outlined.Palette to "Warna & gaya"', 'Icons.Outlined.Palette to "Оформление"'),
+    ('Icons.Outlined.Image to "Latar & efek"', 'Icons.Outlined.Image to "Фон и эффекты"'),
+    ('Icons.Outlined.Memory to "Umum"', 'Icons.Outlined.Memory to "Основные"'),
+    ('Icons.Outlined.Layers to "Grafis & performa"', 'Icons.Outlined.Layers to "Графика и производительность"'),
+    ('Icons.Outlined.Tune to "Kontrol & lainnya"', 'Icons.Outlined.Tune to "Управление и другое"'),
+):
+    if old not in settings_screen.read_text(encoding="utf-8"):
+        raise SystemExit(f"BL settings navigation label missing: {old}")
+    replace(settings_screen, old, new, f"BL settings label {old}")
+
+replace(
+    settings_screen,
+    "    val chipNav = embedded && compactNav",
+    "    val chipNav = true",
+    "use compact horizontal navigation on Android settings"
+)
+
+# Replace the desktop-width navigation pill and narrow search box with a full-width
+# search field. The global BL-Client navigation rail remains responsible for app navigation.
+settings_text = settings_screen.read_text(encoding="utf-8")
+nav_start = settings_text.find("        // Baris atas: навигация и поиск настроек.")
+if nav_start < 0:
+    nav_start = settings_text.find("        // Baris atas: navigasi di kiri, kolom cari di kanan")
+if nav_start < 0:
+    raise SystemExit("BL settings top search row anchor missing")
+nav_end = settings_text.find("        if (chipNav) {", nav_start)
+if nav_end < 0:
+    raise SystemExit("BL settings category navigation anchor missing")
+settings_text = settings_text[:nav_start] + """        // Единая строка поиска на всю ширину телефона.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AmberSearchPill(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Поиск по настройкам...",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+            )
+        }
+
+""" + settings_text[nav_end:]
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+replace(
+    settings_screen,
+    "                        showIcons = !embedded && activeTabs.size <= 3,\n                        scrollable = embedded,",
+    "                        showIcons = false,\n                        scrollable = true,",
+    "make settings subcategories horizontally scrollable on phones"
+)
+
+# Restyle shared settings controls: visible selected states, strong contrast,
+# comfortable tap targets and the BL monochrome palette.
+setting_parts = APP / "src/main/java/com/israadev/nuxlauncher/ui/components/NuxSettingParts.kt"
+parts_text = setting_parts.read_text(encoding="utf-8")
+
+old_chip = """    val shape = RoundedCornerShape(17.dp)
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .clip(shape)
+            .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
+            .border(
+                1.dp,
+                if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong,
+                shape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = AmberUi.Text,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
+        )
+    }"""
+new_chip = """    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFFE9EDF1) else Color(0xFF171C22), shape)
+            .border(
+                1.dp,
+                if (selected) Color.White else Color(0xFF343C46),
+                shape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color(0xFF101317) else Color(0xFFF0F2F5),
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
+        )
+    }"""
+if old_chip not in parts_text:
+    raise SystemExit("BL settings chip component source block missing")
+parts_text = parts_text.replace(old_chip, new_chip, 1)
+
+old_tab = """    val shape = RoundedCornerShape(21.dp)
+    Row(
+        modifier = modifier
+            .height(42.dp)
+            .clip(shape)
+            .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
+            .border(
+                1.dp,
+                if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong,
+                shape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showIcon) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color.White else AmberUi.AccentSoft,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(
+            text = label,
+            color = AmberUi.Text,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }"""
+new_tab = """    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .height(44.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFFE9EDF1) else Color(0xFF171C22), shape)
+            .border(
+                1.dp,
+                if (selected) Color.White else Color(0xFF343C46),
+                shape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 13.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showIcon) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color(0xFF101317) else Color(0xFFB8C0CA),
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(modifier = Modifier.width(7.dp))
+        }
+        Text(
+            text = label,
+            color = if (selected) Color(0xFF101317) else Color(0xFFF0F2F5),
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }"""
+if old_tab not in parts_text:
+    raise SystemExit("BL settings tab component source block missing")
+parts_text = parts_text.replace(old_tab, new_tab, 1)
+
+parts_text = parts_text.replace(
+    "checkedThumbColor = Color.White,\n                    checkedTrackColor = AmberUi.Accent,\n                    checkedBorderColor = AmberUi.AccentEdge,",
+    "checkedThumbColor = Color(0xFF101317),\n                    checkedTrackColor = Color(0xFFE9EDF1),\n                    checkedBorderColor = Color.White,",
+    1
+)
+if "checkedThumbColor = Color(0xFF101317)" not in parts_text:
+    raise SystemExit("BL settings switch palette patch failed")
+
+# The keyboard/controller and version pickers use the same selected-state contract.
+parts_text = parts_text.replace(
+    ".background(if (selected) NuxColors.YellowPale else NuxColors.SurfaceWhite, shape)",
+    ".background(if (selected) Color(0xFFE9EDF1) else NuxColors.SurfaceWhite, shape)",
+    1
+)
+parts_text = parts_text.replace(
+    "if (selected) NuxColors.Yellow.copy(alpha = 0.55f) else NuxColors.CardBorder,",
+    "if (selected) Color.White else NuxColors.CardBorder,",
+    1
+)
+parts_text = parts_text.replace(
+    "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
+    "color = if (selected) Color(0xFF101317) else NuxColors.DarkGray,",
+    1
+)
+parts_text = parts_text.replace(
+    "tint = NuxColors.Yellow,\n                modifier = Modifier.size(18.dp)",
+    "tint = Color(0xFF101317),\n                modifier = Modifier.size(18.dp)",
+    1
+)
+setting_parts.write_text(parts_text, encoding="utf-8")
+
+# Rebuild the floating control editor in a neutral dark/white palette. Its editing
+# operations (dragging, key assignment, size, opacity, actions, macros and presets)
+# are untouched.
+toolbar = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ControlEditorToolbar.kt"
+for old, new in (
+    ("private val Gold = Color(0xFFFFD60A)", "private val Gold = Color(0xFFE9EDF1)"),
+    ("private val Ink = Color(0xFF111111)", "private val Ink = Color(0xFF101317)"),
+    ("private val BarDark = Color(0xE6171717)", "private val BarDark = Color(0xE6101317)"),
+    ("private val BarLine = Color(0xFF2E2E2E)", "private val BarLine = Color(0xFF343C46)"),
+    ("private val ButtonDark = Color(0xFF2E2E2E)", "private val ButtonDark = Color(0xFF20262E)"),
+    ("Color(0xFF381C1C), Color(0xFFFF8A80)", "Color(0xFF30363E), Color(0xFFE1E5EA)"),
+    ("Color(0xFFB8B3A0)", "Color(0xFFB8C0CA)"),
+):
+    if old not in toolbar.read_text(encoding="utf-8"):
+        raise SystemExit(f"BL control toolbar style anchor missing: {old}")
+    replace(toolbar, old, new, f"BL control toolbar {old}")
+
+button_dialog = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ControlButtonDialog.kt"
+for old, new in (
+    ("private val Gold = Color(0xFFFFD60A)", "private val Gold = Color(0xFFE9EDF1)"),
+    ("private val GoldSoft = Color(0xFFFFE566)", "private val GoldSoft = Color(0xFFD8DDE3)"),
+    ("private val Cream = Color(0xFFE9E4CC)", "private val Cream = Color(0xFFF1F3F6)"),
+    ("private val Ink = Color(0xFF111111)", "private val Ink = Color(0xFF101317)"),
+    ("private val RailDark = Color(0xFF121212)", "private val RailDark = Color(0xFF0B0D10)"),
+    ("private val CardDark = Color(0xFF1B1B1B)", "private val CardDark = Color(0xFF171C22)"),
+    ("private val FieldDark = Color(0xFF242424)", "private val FieldDark = Color(0xFF20262E)"),
+    ("private val LineDark = Color(0xFF313131)", "private val LineDark = Color(0xFF343C46)"),
+    ("private val DangerDark = Color(0xFF3E181B)", "private val DangerDark = Color(0xFF30363E)"),
+    ("private val DangerText = Color(0xFFFF8A80)", "private val DangerText = Color(0xFFE1E5EA)"),
+    ("private val CardShape = RoundedCornerShape(10.dp)", "private val CardShape = RoundedCornerShape(14.dp)"),
+    ("private val FieldShape = RoundedCornerShape(8.dp)", "private val FieldShape = RoundedCornerShape(10.dp)"),
+):
+    if old not in button_dialog.read_text(encoding="utf-8"):
+        raise SystemExit(f"BL button dialog style anchor missing: {old}")
+    replace(button_dialog, old, new, f"BL button dialog {old}")
+
+gui_editor = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
+gui_text = gui_editor.read_text(encoding="utf-8")
+gui_text = gui_text.replace("Color(0xFFFFD60A)", "Color(0xFFE9EDF1)")
+gui_text = gui_text.replace("Color(0xFF0E0E0E)", "Color(0xFF080A0D)")
+gui_text = gui_text.replace("Color(0xFF242424)", "Color(0xFF303741)")
+gui_editor.write_text(gui_text, encoding="utf-8")
+
+# Orange warning accents in legacy dialogs become neutral BL highlights as well.
+tokens = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/NuxDesignTokens.kt"
+replace(
+    tokens,
+    "val Amber = Color(0xFFFF8A00)",
+    "val Amber = Color(0xFFD8DDE3)",
+    "replace legacy amber control accent with BL neutral"
+)
+
+print("BL-Client 0.8.5 settings and control editor redesign applied.")

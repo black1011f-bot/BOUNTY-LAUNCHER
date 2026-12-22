@@ -4706,7 +4706,7 @@ neutral_palette = """    val PALETTE: List<Int> = listOf(
         0xFF42A5F5, 0xFF7E57C2, 0xFFEC407A, 0xFF795548, 0xFF9E9E9E
     ).map { it.toInt() }"""
 palette_start = control_look_text.find("    val PALETTE: List<Int> = listOf(")
-palette_end = control_look_text.find("\n\n    /** Все имена иконок", palette_start)
+palette_end = control_look_text.find("\n\n    /** Semua nama ikon", palette_start)
 if palette_start < 0 or palette_end < 0:
     raise SystemExit("BL-Client 1.1 control palette source anchors missing")
 control_look_text = control_look_text[:palette_start] + neutral_palette + control_look_text[palette_end:]
@@ -4717,7 +4717,7 @@ control_skin = APP / "src/main/java/com/israadev/nuxlauncher/ui/control/ControlS
 control_text = control_skin.read_text(encoding="utf-8")
 control_text = control_text.replace(
     "val baseColor = Color(0xD90D131B).copy(alpha = (0.64f + 0.25f * level) * fade)",
-    "val baseTone = if (tint != 0) Color(ControlLook.normalizeColor(tint)) else Color(0xFF07090D)\\n    val baseColor = baseTone.copy(alpha = (0.72f + 0.20f * level) * fade)",
+    "val baseTone = if (tint != 0) Color(ControlLook.normalizeColor(tint)) else Color(0xFF07090D)\n    val baseColor = baseTone.copy(alpha = (0.72f + 0.20f * level) * fade)",
     1
 )
 control_text = control_text.replace(

@@ -682,7 +682,7 @@ private fun CurseForgeWebsiteDialog(onDismiss: () -> Unit) {
 
                 if (pageProgress in 0..99) {
                     LinearProgressIndicator(
-                        progress = pageProgress / 100f,
+                        progress = { pageProgress / 100f },
                         modifier = Modifier.fillMaxWidth().height(2.dp),
                         color = Color.White,
                         trackColor = Color(0xFF282C33)

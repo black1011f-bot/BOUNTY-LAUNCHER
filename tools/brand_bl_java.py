@@ -99,6 +99,7 @@ theme_xml.write_text(tx, encoding="utf-8")
 from PIL import Image, UnidentifiedImageError
 
 icon_candidates = [
+    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp",
     ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp",
     ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp",
     ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/mipmap-nodpi/ic_launcher.png",

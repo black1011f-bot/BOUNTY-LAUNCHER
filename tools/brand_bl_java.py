@@ -4113,7 +4113,7 @@ if "BL_OVERLAY_RESIZE_GRIP" not in gui_text:
             )
         }
 
-        // Panel Kembali"""
+        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
     if gui_text.count(close_anchor) != 1:
         raise SystemExit("BL Controls 0.8.9: selected button Box close anchor missing")
     close_replacement = """                        )

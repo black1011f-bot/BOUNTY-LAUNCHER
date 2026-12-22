@@ -4508,7 +4508,8 @@ private fun MenuSideRail(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(c.container)
-            .padding(8.dp),
+            .padding(8.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Text(
@@ -4523,7 +4524,7 @@ private fun MenuSideRail(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (active) c.containerHigh else Color.Transparent)
                     .amberTap { onSelect(item) }
@@ -4556,7 +4557,7 @@ private fun MenuSideRail(
                 )
             }
         }
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "КАСАНИЕ  •  МЫШЬ",
             color = c.onSurfaceVariant,

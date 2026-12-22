@@ -15,9 +15,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +48,16 @@ fun BLVersionsPage(
     onCreate: () -> Unit,
     onEdit: (Instance) -> Unit,
     modifier: Modifier = Modifier
-) {
+ ) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredInstances = remember(instances, searchQuery) {
+        if (searchQuery.isBlank()) instances
+        else instances.filter { instance ->
+            instance.name.contains(searchQuery, ignoreCase = true) ||
+                instance.mcVersion.contains(searchQuery, ignoreCase = true) ||
+                instance.loader.contains(searchQuery, ignoreCase = true)
+        }
+    }
     Column(
         modifier.fillMaxSize().background(BLVersionBg)
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
@@ -70,6 +84,15 @@ fun BLVersionsPage(
                 Text("СОЗДАТЬ СБОРКУ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("Поиск по названию, версии или загрузчику", color = BLVersionMuted) },
+            shape = RoundedCornerShape(12.dp)
+        )
 
         if (instances.isEmpty()) {
             Surface(
@@ -98,7 +121,7 @@ fun BLVersionsPage(
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                items(instances, key = { it.id }) { instance ->
+                items(filteredInstances, key = { it.id }) { instance ->
                     val active = instance.id == selectedId
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))

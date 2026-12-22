@@ -108,30 +108,27 @@ jobs:
           APK="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           unzip -tq "$APK"
-          # The published package must contain a real app icon resource, not just an app label.
-          python3 - "$APK" <<'PY'
-          import sys
-          from zipfile import ZipFile
-          apk = sys.argv[1]
-          with ZipFile(apk) as archive:
-              names = set(archive.namelist())
-              def has(path_suffix):
-                  return any(name.endswith(path_suffix) for name in names)
-              checks = {
-                  "adaptive icon": has("mipmap-anydpi-v26/bl_client_launcher_icon.xml"),
-                  "application icon artwork": has("bl_client_icon.webp"),
-                  "foreground layer": has("bl_client_icon_foreground.xml"),
-                  "resources table": "resources.arsc" in names,
-              }
-              for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
-                  checks[f"{density} icon fallback"] = any(
-                      name.startswith(f"res/mipmap-{density}") and
-                      name.endswith("/bl_client_launcher_icon.xml")
-                      for name in names
-                  )
-              failed = [label for label, ok in checks.items() if not ok]
-              if failed:
-                  raise SystemExit("APK icon verification failed: " + ", ".join(failed))
-          print("BL-Client launcher icon: adaptive, monochrome layer, artwork and all density fallbacks verified.")
-          PY
-          AAPT=
+          # Verify the app icon through Android's compiled resource table. AAPT2 can
+          # rename ZIP entries and add density qualifiers, so raw ZIP filenames are not stable.
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
+          RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
+          printf '%s\\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
+          printf '%s\\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
+          printf '%s\\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
+          printf '%s\\n' "$BADGING" | grep -F "application-label:'BL-Client'"
+          printf '%s\\n' "$BADGING" | grep -Eq '^application-icon(-[0-9]+)?:'
+          printf '%s\\n' "$BADGING" | grep -F "versionName='$VERSION'"
+          printf '%s\\n' "$BADGING" | grep -F "sdkVersion:'26'"
+          printf '%s\\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
+          printf '%s\\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
+          if "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
+            echo "ERROR: APK is marked testOnly."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          sha256sum "$APK"

@@ -4611,7 +4611,7 @@ print("BL-Client 1.0 redesigned the in-game menu and expanded touch targets.");
 # editable control shapes/colors, and animated modular game menu.
 # This final pass runs after all inherited patches and is reproducible in CI.
 # ---------------------------------------------------------------------------
-def bl_1_1_bl_1_1_replace_once(source, old, new, label):
+def bl_1_1_replace_once(source, old, new, label):
     count = source.count(old)
     if count != 1:
         raise SystemExit(f"{label}: expected exactly one source anchor, found {count}")

@@ -197,8 +197,8 @@ replace(
 game_activity = APP / "src/main/java/com/israadev/nuxlauncher/GameActivity.kt"
 replace(
     game_activity,
-    "    var showInGameSettingsDialog by remember { mutableStateOf(false) }\\n",
-    "    var showInGameSettingsDialog by remember { mutableStateOf(false) }\\n    var blMenuAutoOpened by remember { mutableStateOf(false) }\\n    LaunchedEffect(isGameRendering) {\\n        if (isGameRendering && !blMenuAutoOpened) {\\n            showInGameSettingsDialog = true\\n            blMenuAutoOpened = true\\n        }\\n    }\\n",
+    "    var showInGameSettingsDialog by remember { mutableStateOf(false) }\n",
+    "    var showInGameSettingsDialog by remember { mutableStateOf(false) }\n    var blMenuAutoOpened by remember { mutableStateOf(false) }\n    LaunchedEffect(isGameRendering) {\n        if (isGameRendering && !blMenuAutoOpened) {\n            showInGameSettingsDialog = true\n            blMenuAutoOpened = true\n        }\n    }\n",
     "BL automatic in-game menu"
 )
 
@@ -4306,7 +4306,7 @@ new_joystick = r'''fun DrawScope.drawControlJoystick(
 control_text = replace_kotlin_region(
     control_text,
     "private fun DrawScope.drawButtonBase(spec: SkinSpec, pressed: Boolean, selected: Boolean) {",
-    "/** Lingkaran putus-putus tipis di tepi joystick (hanya di editor). */",
+    "/** Persegi dengan hanya sudut yang ada di [mask] yang dibulatkan, dimasukkan [inset] dari tepi (untuk garis tepi). */",
     new_button_base,
     "BL 0.9.0 keycap design"
 )

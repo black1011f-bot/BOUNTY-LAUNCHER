@@ -68,7 +68,7 @@ fun NuxDownloadProgressDialog(
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 19.dp),
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 19.dp),
                 shape = RoundedCornerShape(23.dp),
                 color = BLDownloadCard,
                 border = androidx.compose.foundation.BorderStroke(1.dp, BLDownloadLine),

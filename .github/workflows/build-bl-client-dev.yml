@@ -197,8 +197,8 @@ jobs:
               adaptive_xml = apk.read(adaptive[0]).decode("utf-8", errors="replace")
               if "adaptive-icon" not in adaptive_xml or "bl_client_icon_foreground" not in adaptive_xml:
                   raise SystemExit("Adaptive icon XML does not reference the Bounty foreground.")
-              if not any(name.endswith("drawable-nodpi/bl_client_icon.webp") for name in names):
-                  raise SystemExit("The original Bounty icon WebP was not packaged.")
+              if not any(name.endswith("drawable-nodpi/bl_client_icon.png") for name in names):
+                  raise SystemExit("The decoded 512px Bounty icon PNG was not packaged.")
           PY
 
           if printf '%s\n' "$MANIFEST_DUMP" | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then

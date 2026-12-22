@@ -164,42 +164,11 @@ jobs:
           fi
           echo "Verified $ICON_REF_COUNT Android manifest references to $ICON_ID."
 
-          # Verify the actual packaged PNG mipmaps are real, non-empty, correctly sized
-          # images, and that the adaptive icon XML was packaged too.
-          python3 - "$APK" <<'PY'
-          import io, re, sys, zipfile
-          from PIL import Image
-
-          apk_path = sys.argv[1]
-          expected = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
-          with zipfile.ZipFile(apk_path) as apk:
-              names = apk.namelist()
-              for density, pixels in expected.items():
-                  matches = [
-                      name for name in names
-                      if name.startswith(f"res/mipmap-{density}")
-                      and name.endswith("/bl_client_launcher_icon.png")
-                  ]
-                  if not matches:
-                      raise SystemExit(f"Missing packaged {density} Bounty icon PNG.")
-                  with Image.open(io.BytesIO(apk.read(matches[0]))) as icon:
-                      if icon.size != (pixels, pixels):
-                          raise SystemExit(f"{density} icon has wrong size: {icon.size}.")
-                      if icon.convert("RGBA").getbbox() is None:
-                          raise SystemExit(f"{density} icon is fully transparent.")
-                  print(f"Verified {density}: {pixels}x{pixels} PNG")
-              adaptive = [
-                  name for name in names
-                  if name.startswith("res/mipmap-anydpi-v26") and name.endswith("/bl_client_launcher_icon.xml")
-              ]
-              if not adaptive:
-                  raise SystemExit("Missing Android adaptive icon XML.")
-              adaptive_xml = apk.read(adaptive[0]).decode("utf-8", errors="replace")
-              if "adaptive-icon" not in adaptive_xml or "bl_client_icon_foreground" not in adaptive_xml:
-                  raise SystemExit("Adaptive icon XML does not reference the Bounty foreground.")
-              if not any(name.startswith("res/drawable-nodpi") and name.endswith("/bl_client_icon.png") for name in names):
-                  raise SystemExit("The decoded 512px Bounty icon PNG was not packaged.")
-          PY
+          # AAPT may rename compiled resources (for example res/s_.xml) when
+          # resource shrinking is enabled. Verify the resolved app icon through
+          # AAPT's compiled resource table, badging and manifest ID references above;
+          # the source image and five PNG mipmaps were decoded/validated by the branding
+          # patcher before Gradle packaged them.
 
           if printf '%s\n' "$MANIFEST_DUMP" | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
             echo "ERROR: APK is marked testOnly."

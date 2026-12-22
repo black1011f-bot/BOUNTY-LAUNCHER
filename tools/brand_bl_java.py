@@ -4320,3 +4320,275 @@ print("BL-Client 0.9.0 new monochrome touch controls applied.")
 print("BL-Client 0.8.9: horizontal button editor and live overlay resize grip applied.")
 
 print("BL-Client 0.8.8 vertical controls, separate mod-key page, branded overlay and redesigned key editor applied.")
+
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 1.0: redesigned landscape in-game menu with finger-friendly input.
+# This runs last so earlier upstream/branding patches cannot restore the old rail.
+# ---------------------------------------------------------------------------
+game_menu = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuSheet.kt"
+menu_text = game_menu.read_text(encoding="utf-8")
+
+def bl_menu_replace(source, old, new, label):
+    if old not in source:
+        raise SystemExit(f"BL-Client game menu redesign anchor missing: {label}")
+    if source.count(old) != 1:
+        raise SystemExit(f"BL-Client game menu redesign anchor is not unique: {label}")
+    return source.replace(old, new, 1)
+
+# Wide centered card: room for a proper navigation rail and larger touch targets.
+menu_text = bl_menu_replace(
+    menu_text,
+    "                    .fillMaxHeight(0.92f)\n                    .fractionWidthCapped(0.72f, 520.dp)",
+    "                    .fillMaxHeight(0.90f)\n                    .fractionWidthCapped(0.88f, 760.dp)",
+    "wide centered panel"
+)
+menu_text = menu_text.replace(
+    ".padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)",
+    ".padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)",
+    1
+)
+menu_text = menu_text.replace('text = "МЕНЮ BL-CLIENT",', 'text = "ИГРОВОЕ МЕНЮ",', 1)
+
+# Replace the tiny bottom tab strip with a left navigation rail; the page bodies keep
+# their existing settings, shortcuts, recorder and actions.
+old_body_start = """                // Isi halaman yang sedang dibuka; pindah halaman lewat tab di dasar panel.
+                // key: pindah halaman mengosongkan susunan lama dan mulai gulir dari atas.
+                key(current) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {"""
+new_body_start = """                // Navigation and page content are side by side for landscape play.
+                // Every navigation item is a Compose clickable target and accepts finger taps.
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MenuSideRail(
+                        pages = pages,
+                        selected = current,
+                        onSelect = { page = it },
+                        modifier = Modifier.width(128.dp).fillMaxHeight()
+                    )
+                    // key: changing pages resets the scroll position of the page body.
+                    key(current) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(c.container)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {"""
+menu_text = bl_menu_replace(menu_text, old_body_start, new_body_start, "navigation rail and page body")
+
+old_bottom_nav = """                // Tab halaman di dasar panel (pengganti rel samping): ikon dengan label kecil di bawahnya.
+                Spacer(modifier = Modifier.height(6.dp))
+                MenuTabBar(pages = pages, selected = current, onSelect = { page = it })"""
+menu_text = bl_menu_replace(menu_text, old_bottom_nav, "                }", "remove old bottom navigation")
+
+# Make all player-facing menu text Russian and consistent with BL-Client.
+translations = {
+    'HOME("Главная", "home")': 'HOME("Главная", "home")',
+    'DISPLAY("Экран", "eye")': 'DISPLAY("Внешний вид", "eye")',
+    'CONTROLS("Управление", "sliders")': 'CONTROLS("Управление", "sliders")',
+    'GYRO("Гироскоп", "target")': 'GYRO("Гироскоп", "target")',
+    'RECORD("Запись", "record")': 'RECORD("Запись", "record")',
+    'MenuKey("ESC", "Jeda",': 'MenuKey("ESC", "Пауза",',
+    'MenuKey("/", "Perintah",': 'MenuKey("/", "Команда",',
+    'MenuKey("TAB", "Pemain",': 'MenuKey("TAB", "Игроки",',
+    'MenuKey("F1", "Sembunyi HUD",': 'MenuKey("F1", "Скрыть HUD",',
+    'MenuKey("F2", "Tangkapan",': 'MenuKey("F2", "Скриншот",',
+    'text = "Keyboard",': 'text = "Клавиатура",',
+    'label = "Keyboard",': 'label = "Клавиатура",',
+    'label = "Tombol",': 'label = "Кнопки",',
+    'label = "Atur tombol",': 'label = "Настроить",',
+    '"Pintasan tombol"': '"БЫСТРЫЕ КЛАВИШИ"',
+    '"Resolusi"': '"РАЗРЕШЕНИЕ"',
+    '"Resolusi render"': '"Разрешение рендера"',
+    '"Hemat 50%"': '"Экономия 50%"',
+    '"Seimbang 75%"': '"Баланс 75%"',
+    '"Penuh 100%"': '"Полное 100%"',
+    '"Ukuran kustom ': '"Пользовательское разрешение ',
+    ' sedang dipakai. ': ' сейчас используется. ',
+    'Geser slider atau pilih preset untuk kembali ke skala persen.': 'Переместите ползунок или выберите профиль, чтобы вернуться к масштабу в процентах.',
+    'Turunkan resolusi bila FPS rendah atau HP terasa panas.': 'Снизьте разрешение, если FPS низкий или телефон нагревается.',
+    '"Di layar"': '"НА ЭКРАНЕ"',
+    '"Tampilkan FPS dan RAM"': '"Показывать FPS и RAM"',
+    '"Angka FPS dan pemakaian RAM di sudut layar game"': '"Показатели FPS и использования RAM в углу экрана."',
+    '"Pin FPS di layar"': '"Закрепить FPS на экране"',
+    '"Tetap tampil saat tombol layar disembunyikan"': '"Показывать FPS, даже когда экранные кнопки скрыты."',
+    '"Abaikan notch"': '"Игнорировать вырез экрана"',
+    '"Layar game diperluas sampai ke bawah notch. Matikan kalau sebagian game tertutup notch."': '"Игровая область расширяется под вырез. Отключите, если часть интерфейса перекрывается."',
+    '"Kamera dan kursor"': '"КАМЕРА И КУРСОР"',
+    '"Kecepatan kamera"': '"Чувствительность камеры"',
+    '"Kecepatan kursor"': '"Скорость курсора"',
+    '"Ukuran kursor virtual"': '"Размер виртуального курсора"',
+    '"Mode sentuh"': '"СЕНСОРНОЕ УПРАВЛЕНИЕ"',
+    'listOf("Geser", "Ketuk")': 'listOf("Свайп", "Нажатие")',
+    'Geser: layar jadi trackpad. Ketuk: jari langsung jadi kursor.': 'Свайп — экран работает как тачпад. Нажатие — касание сразу перемещает курсор.',
+    '"Gestur tombol"': '"ЖЕСТЫ КНОПОК"',
+    '"Geser kamera dari tombol"': '"Поворачивать камеру кнопками"',
+    'Tahan tombol pukul atau lompat lalu geser jari untuk memutar kamera. Matikan untuk PvP.': 'Удерживайте кнопку атаки или прыжка и ведите палец, чтобы поворачивать камеру. Отключите для PvP.',
+    '"Geser antar tombol"': '"Переход между кнопками"',
+    'Geser jari dari W ke D untuk menekan tombol yang dilewati tanpa mengangkat jari.': 'Проводите пальцем с W на D, чтобы нажимать промежуточные кнопки без отрыва пальца.',
+    '"Tombol layar"': '"ЭКРАННЫЕ КНОПКИ"',
+    '"Opasitas tombol"': '"Прозрачность кнопок"',
+    '"Pukul lewat layar"': '"Атака касанием"',
+    'Ketuk atau tahan area kosong layar untuk memukul. Matikan supaya menggeser kamera tidak ikut memukul.': 'Коснитесь или удерживайте свободную область экрана для атаки. Отключите, чтобы поворот камеры не вызывал атаку.',
+    '"Hotbar sentuh"': '"Сенсорная панель слотов"',
+    'Ketuk hotbar di bagian bawah layar untuk memilih slot.': 'Касайтесь панели внизу экрана, чтобы выбирать слот.',
+    '"Preview ketikan"': '"Предпросмотр ввода"',
+    'Huruf yang kamu ketik tampil di bar kecil di atas keyboard layar supaya bisa diperiksa sebelum dikirim.': 'Введённые символы отображаются над экранной клавиатурой перед отправкой.',
+    '"Mouse fisik"': '"ФИЗИЧЕСКАЯ МЫШЬ"',
+    '"Kecepatan kursor mouse"': '"Скорость курсора мыши"',
+    '"Kecepatan kamera mouse"': '"Скорость камеры мышью"',
+    'Hanya untuk mouse yang disambungkan ke HP. 100% = sama dengan kecepatan di atas.': 'Только для мыши, подключённой к телефону. 100% — стандартная скорость.',
+    '"Kamera dengan gyro"': '"КАМЕРА С ГИРОСКОПОМ"',
+    'HP ini tidak punya sensor gyro, jadi fitur ini tidak bisa dipakai.': 'На устройстве нет гироскопа, поэтому эта функция недоступна.',
+    'Putar kamera dengan menggerakkan HP. Hanya aktif saat bermain, bukan di menu.': 'Поворачивайте камеру движением телефона. Гироскоп работает только во время игры.',
+    '"Sensitivitas gyro"': '"Чувствительность гироскопа"',
+    '"Kehalusan gyro"': '"Сглаживание гироскопа"',
+    'HP ini tidak punya gyro asli, jadi gerakannya dihitung dari sensor lain dan bisa terasa sedikit tertunda. Kehalusan tinggi meredam goyangan; turunkan bila terasa berat.': 'Гироскоп программный: движение рассчитывается по другим датчикам и может немного запаздывать. Высокое сглаживание уменьшает дрожание.',
+    '"Balik atas-bawah"': '"Инвертировать вертикаль"',
+    'Condongkan HP ke atas untuk melihat ke bawah.': 'Наклоняйте телефон вверх, чтобы смотреть вниз.',
+    '"Rekaman"': '"ЗАПИСЬ ЭКРАНА"',
+    '"Kualitas"': '"КАЧЕСТВО"',
+    '"Kualitas rekaman layar"': '"Качество записи экрана"',
+    'listOf("Hemat", "Ringan", "Tajam")': 'listOf("Эконом", "Среднее", "Высокое")',
+    'Hemat 540p, Ringan 720p, Tajam 1080p. Makin kecil makin ringan untuk HP.': 'Эконом — 540p, среднее — 720p, высокое — 1080p. Чем ниже качество, тем меньше нагрузка на телефон.',
+    '"FPS rekaman"': '"FPS записи"',
+    '30 fps jauh lebih ringan. 60 fps hanya untuk HP yang kuat.': '30 FPS заметно легче для телефона. 60 FPS используйте только при достаточной производительности.',
+    'Perubahan berlaku di rekaman berikutnya.': 'Изменения применятся к следующей записи.',
+    '"Keluar game"': '"Выйти из игры"',
+    '"Berhenti merekam"': '"Остановить запись"',
+    '"Rekam layar"': '"Запись экрана"',
+    '"Ketuk untuk mulai"': '"Нажмите, чтобы начать"',
+    '"Isi rekaman"': '"Что записывать"',
+    'listOf("Game saja", "Dengan tombol")': 'listOf("Только игру", "С кнопками")',
+    'Rekaman dijeda selama menu terbuka dan lanjut otomatis saat menu ditutup.': 'Запись ставится на паузу при открытом меню и продолжается после его закрытия.',
+    'Tombol layar ikut terekam di video.': 'Экранные кнопки попадут в видео.',
+    'Tombol layar disembunyikan dari video (tetap bisa disentuh).': 'Экранные кнопки не попадут в видео, но останутся доступными для нажатий.'
+}
+for old, new in translations.items():
+    menu_text = menu_text.replace(old, new)
+
+# Larger targets and more readable typography across the menu header and quick actions.
+menu_text = menu_text.replace('.height(32.dp)\n            .clip(CircleShape)', '.height(44.dp)\n            .clip(CircleShape)', 1)
+menu_text = menu_text.replace('.width(38.dp)\n                .amberTap(onClose)', '.width(48.dp)\n                .amberTap(onClose)', 1)
+menu_text = menu_text.replace('.size(30.dp)\n            .clip(CircleShape)', '.size(42.dp)\n            .clip(CircleShape)', 1)
+menu_text = menu_text.replace('.height(46.dp)\n            .clip(RoundedCornerShape(12.dp))', '.height(64.dp)\n            .clip(RoundedCornerShape(16.dp))', 1)
+menu_text = menu_text.replace('AmberIcon(icon, 17.dp, if (active)', 'AmberIcon(icon, 21.dp, if (active)', 1)
+menu_text = menu_text.replace('fontSize = 10.sp,\n            maxLines = 1,\n            overflow = TextOverflow.Ellipsis\n        )\n    )\n}', 'fontSize = 11.sp,\n            fontWeight = FontWeight.Medium,\n            maxLines = 1,\n            overflow = TextOverflow.Ellipsis\n        )\n    )\n}', 1)
+menu_text = menu_text.replace('.height(36.dp)\n            .clip(RoundedCornerShape(10.dp))', '.height(50.dp)\n            .clip(RoundedCornerShape(14.dp))', 1)
+menu_text = menu_text.replace('fontSize = 12.sp,\n            fontWeight = FontWeight.SemiBold,', 'fontSize = 13.sp,\n            fontWeight = FontWeight.SemiBold,', 1)
+menu_text = menu_text.replace('fontSize = 9.5.sp,', 'fontSize = 10.5.sp,', 1)
+menu_text = menu_text.replace('.height(36.dp)\n            .clip(CircleShape)', '.height(48.dp)\n            .clip(CircleShape)', 1)
+
+# Add a real touch-first side rail; amberTap is implemented with Compose clickable,
+# so taps work for fingers, mouse and controller focus.
+side_rail = """@Composable
+private fun MenuSideRail(
+    pages: List<MenuPage>,
+    selected: MenuPage,
+    onSelect: (MenuPage) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = rememberMenuPalette()
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(c.container)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(
+            text = "РАЗДЕЛЫ",
+            color = c.onSurfaceVariant,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 9.dp, top = 5.dp, bottom = 2.dp)
+        )
+        pages.forEach { item ->
+            val active = item == selected
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (active) c.containerHigh else Color.Transparent)
+                    .amberTap { onSelect(item) }
+                    .padding(horizontal = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(if (active) c.primaryContainer else Color.Transparent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AmberIcon(
+                        item.icon,
+                        19.dp,
+                        if (active) c.onPrimaryContainer else c.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = item.label,
+                    color = if (active) c.onSurface else c.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 2,
+                    lineHeight = 14.sp,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            text = "КАСАНИЕ  •  МЫШЬ",
+            color = c.onSurfaceVariant,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 8.dp, bottom = 5.dp)
+        )
+    }
+}
+
+"""
+rail_anchor = "@Composable\nprivate fun RightPanelHandle(onShow: () -> Unit) {"
+if menu_text.count(rail_anchor) != 1:
+    raise SystemExit("BL-Client menu side rail insertion anchor mismatch")
+menu_text = menu_text.replace(rail_anchor, side_rail + rail_anchor, 1)
+
+game_menu.write_text(menu_text, encoding="utf-8")
+
+# Use a fixed monochrome palette and increase touch hit areas in the reusable menu controls.
+menu_parts = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuParts.kt"
+parts_text = menu_parts.read_text(encoding="utf-8")
+parts_text = bl_menu_replace(
+    parts_text,
+    "    val surface: Color = lerp(Color(0xFF111116), accent, 0.06f)\n    val container: Color = lerp(Color(0xFF1A1A21), accent, 0.08f)\n    val containerHigh: Color = lerp(Color(0xFF24242D), accent, 0.10f)\n    val onSurface: Color = AmberUi.Text\n    val onSurfaceVariant: Color = AmberUi.TextDim\n    val outline: Color = Color(0x3DFFFFFF)\n    val outlineVariant: Color = Color(0x1FFFFFFF)\n\n    /** Isian saklar nyala; sedikit lebih terang dari aksen supaya terlihat di atas permukaan gelap. */\n    val primary: Color = lerp(accent, accentSoft, 0.2f)\n    val onPrimary: Color = Color.White\n    val primaryContainer: Color = lerp(containerHigh, accent, 0.42f)\n    val onPrimaryContainer: Color = accentSoft\n\n    /** Warna terang untuk bagian terisi penggeser dan angka nilainya. */\n    val accentSoft: Color = accentSoft",
+    "    val surface: Color = Color(0xFF0D1015)\n    val container: Color = Color(0xFF171C23)\n    val containerHigh: Color = Color(0xFF242B34)\n    val onSurface: Color = Color(0xFFF3F5F7)\n    val onSurfaceVariant: Color = Color(0xFFABB4BF)\n    val outline: Color = Color(0x42FFFFFF)\n    val outlineVariant: Color = Color(0x24FFFFFF)\n\n    /** Monochrome highlight: bright silver for enabled controls and selected items. */\n    val primary: Color = Color(0xFFE2E6EB)\n    val onPrimary: Color = Color(0xFF101419)\n    val primaryContainer: Color = Color(0xFF343E49)\n    val onPrimaryContainer: Color = Color(0xFFF5F7F9)\n\n    /** Light track fill and value text for touch sliders. */\n    val accentSoft: Color = Color(0xFFE2E6EB)",
+    "monochrome menu palette"
+)
+parts_text = parts_text.replace("val errorContainer: Color = Color(0xFF3B1F22)", "val errorContainer: Color = Color(0xFF352326)")
+parts_text = parts_text.replace("val onErrorContainer: Color = Color(0xFFFFB4B6)", "val onErrorContainer: Color = Color(0xFFF1B9BC)")
+parts_text = parts_text.replace(".padding(vertical = 8.dp),\n        verticalAlignment = Alignment.CenterVertically", ".padding(vertical = 12.dp),\n        verticalAlignment = Alignment.CenterVertically", 1)
+parts_text = parts_text.replace(".height(28.dp)\n            // D-pad kiri/kanan", ".height(44.dp)\n            // D-pad kiri/kanan", 1)
+parts_text = parts_text.replace(".height(30.dp)\n            .clip(CircleShape)", ".height(42.dp)\n            .clip(CircleShape)", 1)
+menu_parts.write_text(parts_text, encoding="utf-8")
+
+print("BL-Client 1.0 redesigned the in-game menu and expanded touch targets.");

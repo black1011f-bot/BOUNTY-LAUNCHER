@@ -4321,6 +4321,14 @@ print("BL-Client 0.8.9: horizontal button editor and live overlay resize grip ap
 
 print("BL-Client 0.8.8 vertical controls, separate mod-key page, branded overlay and redesigned key editor applied.")
 
+# Final UI replacements for the version-specific launch background and centered load message.
+loading_overlay_source = ROOT / "BL-CLIENT-ANDROID/BLGameLoadingOverlay.kt"
+loading_overlay_target = APP / "src/main/java/com/israadev/nuxlauncher/ui/components/GameLoadingOverlay.kt"
+if not loading_overlay_source.is_file():
+    raise SystemExit(f"BL-Client version loading screen source missing: {loading_overlay_source}")
+shutil.copy2(loading_overlay_source, loading_overlay_target)
+
+
 
 
 # ---------------------------------------------------------------------------

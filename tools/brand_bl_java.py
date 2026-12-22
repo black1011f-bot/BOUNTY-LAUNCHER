@@ -93,33 +93,54 @@ tx = theme_xml.read_text(encoding="utf-8")
 tx = tx.replace("#FFF6E5", "#08090B")
 theme_xml.write_text(tx, encoding="utf-8")
 
-# Use the exact user-provided BOUNTY LAUNCHER icon as the BL-Client app icon.
-# It is the 512x512 source asset used by the mobile brand project. Keep the WebP source
-# and also create legacy PNG mipmaps so Android/Samsung launchers can resolve icons
-# without depending on adaptive-icon rendering alone.
-from PIL import Image
-preferred_icon = ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp"
-fallback_icon = ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp"
-source_icon = preferred_icon if preferred_icon.is_file() else fallback_icon
-if not source_icon.is_file():
-    raise SystemExit("The supplied Bounty launcher icon is missing.")
+# Use the user-provided Bounty icon. Try the original 512px WebP assets first.
+# Some exported WebP files in the repository contain a broken frame table; verify the
+# full decode and fall back to the bundled launcher PNG instead of shipping a blank icon.
+from PIL import Image, UnidentifiedImageError
 
-try:
-    with Image.open(source_icon) as opened_icon:
-        if opened_icon.format != "WEBP":
-            raise SystemExit(f"Expected WEBP app icon, got {opened_icon.format!r}.")
-        if opened_icon.size != (512, 512):
-            raise SystemExit(f"Expected a 512x512 app icon, got {opened_icon.size}.")
-        icon_image = opened_icon.convert("RGBA")
-except Exception as exc:
-    raise SystemExit(f"Unable to decode the supplied app icon: {exc}")
+icon_candidates = [
+    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp",
+    ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp",
+    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/mipmap-nodpi/ic_launcher.png",
+]
+source_icon = None
+icon_image = None
+icon_errors = []
+for candidate in icon_candidates:
+    if not candidate.is_file():
+        icon_errors.append(f"{candidate}: missing")
+        continue
+    try:
+        with Image.open(candidate) as opened_icon:
+            opened_icon.load()
+            if opened_icon.format not in ("WEBP", "PNG"):
+                raise ValueError(f"unsupported image format {opened_icon.format!r}")
+            if opened_icon.width < 48 or opened_icon.height < 48:
+                raise ValueError(f"image is too small: {opened_icon.size}")
+            if opened_icon.width != opened_icon.height:
+                raise ValueError(f"app icon must be square: {opened_icon.size}")
+            icon_image = opened_icon.convert("RGBA")
+            source_icon = candidate
+            break
+    except Exception as exc:
+        icon_errors.append(f"{candidate.name}: {exc}")
 
-if max(icon_image.convert("RGB").getextrema()[i][1] - icon_image.convert("RGB").getextrema()[i][0] for i in range(3)) < 2:
-    raise SystemExit("The supplied app icon looks blank or has no visible image data.")
+if icon_image is None or source_icon is None:
+    raise SystemExit("No usable Bounty app icon could be decoded: " + "; ".join(icon_errors))
+
+# Normalize the master to a true 512px transparent PNG. The 64px legacy PNG fallback
+# is enlarged only when the two original 512px WebP assets cannot be decoded.
+icon_image = icon_image.resize((512, 512), Image.Resampling.LANCZOS)
+rgb_ranges = icon_image.convert("RGB").getextrema()
+if max(channel[1] - channel[0] for channel in rgb_ranges) < 2:
+    raise SystemExit("The supplied Bounty app icon looks blank.")
+if icon_image.getbbox() is None:
+    raise SystemExit("The supplied Bounty app icon is fully transparent.")
 
 drawable = APP / "src/main/res/drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
-shutil.copy2(source_icon, drawable / "bl_client_icon.webp")
+icon_master = drawable / "bl_client_icon.png"
+icon_image.save(icon_master, format="PNG", optimize=True)
 
 # Dedicated adaptive icon for Android 8+.
 res = APP / "src/main/res"
@@ -149,17 +170,15 @@ adaptive = '''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/a
 '''
 (adaptive_dir / "bl_client_launcher_icon.xml").write_text(adaptive, encoding="utf-8")
 
-# Legacy launchers and OEM icon pickers receive real density-specific PNG files.
-# These are not XML aliases: Samsung One UI can decode them directly.
+# Legacy launchers and OEM icon pickers receive actual density-specific PNG files.
 for density, pixels in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
     density_dir = res / f"mipmap-{density}"
     density_dir.mkdir(parents=True, exist_ok=True)
     stale_xml = density_dir / "bl_client_launcher_icon.xml"
     if stale_xml.exists():
         stale_xml.unlink()
-    png_target = density_dir / "bl_client_launcher_icon.png"
     icon_image.resize((pixels, pixels), Image.Resampling.LANCZOS).save(
-        png_target, format="PNG", optimize=True
+        density_dir / "bl_client_launcher_icon.png", format="PNG", optimize=True
     )
 
 # Wire the main application and all four "Open with" aliases to the same Bounty icon.
@@ -181,7 +200,6 @@ if round_count != 1:
     raise SystemExit(f"Expected one roundIcon reference to be replaced, got {round_count}.")
 manifest.write_text(manifest_text, encoding="utf-8")
 
-# Parse the manifest, not just a substring, and fail if any app/alias has another icon.
 import xml.etree.ElementTree as ET
 android_ns = "{http://schemas.android.com/apk/res/android}"
 manifest_root = ET.fromstring(manifest_text)
@@ -201,7 +219,7 @@ for alias in aliases:
         raise SystemExit(f"Import alias {alias.get(android_ns + 'name')} does not use the Bounty icon.")
 
 required_icons = [
-    drawable / "bl_client_icon.webp",
+    icon_master,
     foreground,
     adaptive_dir / "bl_client_launcher_icon.xml",
     *[res / f"mipmap-{density}/bl_client_launcher_icon.png"
@@ -211,7 +229,7 @@ missing_icons = [str(path) for path in required_icons if not path.is_file() or p
 if missing_icons:
     raise SystemExit("Bounty icon resources missing or empty: " + ", ".join(missing_icons))
 
-print("Bounty launcher icon wired to app + 4 aliases; 512px source and 5 real PNG mipmaps created.")
+print(f"Bounty app icon loaded from {source_icon.name}; 512px master, 5 PNG mipmaps and 5 manifest icon references verified.")
 
 # Keep the original open-source license and third-party notices intact.
 

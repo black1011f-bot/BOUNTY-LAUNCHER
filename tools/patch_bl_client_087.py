@@ -161,7 +161,7 @@ once(dashboard,
     val dl = InstallSession.progress""",
     "download dialog state")
 once(dashboard,
-    """            if (christmasDecor) {
+    """            if (false && christmasDecor) {
                 ChristmasGarlandLayer(compact = currentTab != "home" || launcherSettings.desktopMode)
             }
         }""",

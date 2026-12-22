@@ -4889,8 +4889,9 @@ settings_model = APP / "src/main/java/com/israadev/nuxlauncher/core/models/Launc
 settings_text = settings_model.read_text(encoding="utf-8")
 settings_text = bl_1_2_once(
     settings_text,
-    "    val customResHeight: Int = 0, // 240 - 4096\\n",
-    "    val customResHeight: Int = 0, // 240 - 4096\\n    val stretchMinecraft: Boolean = false, // 4:3 buffer stretched to fill the device screen\\n",
+    "    val customResHeight: Int = 0, // 240 - 4096",
+    """    val customResHeight: Int = 0, // 240 - 4096
+    val stretchMinecraft: Boolean = false, // 4:3 buffer stretched to fill the device screen""",
     "stretch setting persistence"
 )
 settings_model.write_text(settings_text, encoding="utf-8")
@@ -4940,20 +4941,20 @@ activity_text = bl_1_2_once(
 )
 activity_text = bl_1_2_once(
     activity_text,
-    "                    onResolutionChange = { newRatio ->\\n                        applyDynamicResolution(newRatio)\\n                    },",
-    "                    onResolutionChange = { newRatio ->\\n                        applyDynamicResolution(newRatio)\\n                    },\\n                    onStretchMinecraftChange = { enabled -> applyMinecraftStretch(enabled) },",
+    "                    onResolutionChange = { newRatio ->\n                        applyDynamicResolution(newRatio)\n                    },",
+    "                    onResolutionChange = { newRatio ->\n                        applyDynamicResolution(newRatio)\n                    },\n                    onStretchMinecraftChange = { enabled -> applyMinecraftStretch(enabled) },",
     "GameActivity stretch callback"
 )
 activity_text = bl_1_2_once(
     activity_text,
-    "    onResolutionChange: (Int) -> Unit = {},\\n    onIgnoreNotchChange: () -> Unit = {},",
-    "    onResolutionChange: (Int) -> Unit = {},\\n    onStretchMinecraftChange: (Boolean) -> Unit = {},\\n    onIgnoreNotchChange: () -> Unit = {},",
+    "    onResolutionChange: (Int) -> Unit = {},\n    onIgnoreNotchChange: () -> Unit = {},",
+    "    onResolutionChange: (Int) -> Unit = {},\n    onStretchMinecraftChange: (Boolean) -> Unit = {},\n    onIgnoreNotchChange: () -> Unit = {},",
     "GameScreen stretch callback parameter"
 )
 activity_text = bl_1_2_once(
     activity_text,
     "            customResolutionSize = if (launcherSettings.customResolution) {",
-    "            stretchMinecraft = launcherSettings.stretchMinecraft,\\n            onStretchMinecraftChange = onStretchMinecraftChange,\\n            customResolutionSize = if (launcherSettings.customResolution) {",
+    "            stretchMinecraft = launcherSettings.stretchMinecraft,\n            onStretchMinecraftChange = onStretchMinecraftChange,\n            customResolutionSize = if (launcherSettings.customResolution) {",
     "GameMenuSheet stretch value wiring"
 )
 activity.write_text(activity_text, encoding="utf-8")
@@ -4963,15 +4964,15 @@ game_menu = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuShe
 menu_text = game_menu.read_text(encoding="utf-8")
 menu_text = bl_1_2_once(
     menu_text,
-    "    customResolutionSize: Pair<Int, Int>? = null,\\n    leftPanel: (@Composable BoxScope.() -> Unit)? = null",
-    "    customResolutionSize: Pair<Int, Int>? = null,\\n    stretchMinecraft: Boolean = false,\\n    onStretchMinecraftChange: (Boolean) -> Unit = {},\\n    leftPanel: (@Composable BoxScope.() -> Unit)? = null",
+    "    customResolutionSize: Pair<Int, Int>? = null,\n    leftPanel: (@Composable BoxScope.() -> Unit)? = null",
+    "    customResolutionSize: Pair<Int, Int>? = null,\n    stretchMinecraft: Boolean = false,\n    onStretchMinecraftChange: (Boolean) -> Unit = {},\n    leftPanel: (@Composable BoxScope.() -> Unit)? = null",
     "GameMenuSheet stretch parameters"
 )
 if "import androidx.compose.foundation.layout.FlowRow" not in menu_text:
     menu_text = bl_1_2_once(
         menu_text,
-        "import androidx.compose.foundation.layout.Arrangement\\n",
-        "import androidx.compose.foundation.layout.Arrangement\\nimport androidx.compose.foundation.layout.BoxWithConstraints\\nimport androidx.compose.foundation.layout.ColumnScope\\nimport androidx.compose.foundation.layout.FlowRow\\n",
+        "import androidx.compose.foundation.layout.Arrangement\n",
+        "import androidx.compose.foundation.layout.Arrangement\nimport androidx.compose.foundation.layout.BoxWithConstraints\nimport androidx.compose.foundation.layout.ColumnScope\nimport androidx.compose.foundation.layout.FlowRow\n",
         "responsive menu imports"
     )
 
@@ -5006,8 +5007,8 @@ new_nav = """                Column(
 menu_text = bl_1_2_once(menu_text, old_nav, new_nav, "responsive horizontal navigation")
 menu_text = bl_1_2_once(
     menu_text,
-    "modifier = Modifier.weight(1f).fillMaxHeight(),\\n                        transitionSpec = {",
-    "modifier = Modifier.weight(1f).fillMaxWidth(),\\n                        transitionSpec = {",
+    "modifier = Modifier.weight(1f).fillMaxHeight(),\n                        transitionSpec = {",
+    "modifier = Modifier.weight(1f).fillMaxWidth(),\n                        transitionSpec = {",
     "responsive menu content width"
 )
 
@@ -5389,13 +5390,13 @@ menu_text = replace_kotlin_region(
 )
 
 # Let the module cards, not one opaque parent sheet, define the visual structure.
-menu_text = menu_text.replace(
+menu_text = bl_1_2_once(
+    menu_text,
     """.clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xD9080A0D))
-                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                                .background(c.container)
                                 .padding(horizontal = 14.dp, vertical = 12.dp)""",
     """.padding(horizontal = 2.dp, vertical = 4.dp)""",
-    1
+    "remove opaque page sheet behind modules"
 )
 
 module_anchor = """@Composable

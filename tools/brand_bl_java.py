@@ -3519,3 +3519,513 @@ settings_text = settings_text.replace("BLGraphicsGroup(", "BLSettingsGroup(")
 settings_screen.write_text(settings_text, encoding="utf-8")
 
 print("BL-Client 0.8.7 dedicated sound settings section applied.")
+
+
+
+# ---------------------------------------------------------------------------
+# BL-Client 0.8.8: vertical controls category, separate mod-key page, branded
+# in-game overlay, redesigned touch controls and horizontal key-assignment UI.
+# All original key events, saved button layouts, macros and gyro callbacks stay
+# connected; only the presentation and navigation are changed.
+# ---------------------------------------------------------------------------
+
+# Main settings categories remain a vertical rail on every screen size.
+settings_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+settings_text = settings_screen.read_text(encoding="utf-8")
+settings_text = settings_text.replace("val chipNav = embedded && compactNav", "val chipNav = false", 1)
+
+# Add a distinct page for keys used by already-installed mods and commands.
+control_tab_anchor = '            Icons.Outlined.Gamepad to "Controller"\n'
+if settings_text.count(control_tab_anchor) != 1:
+    raise SystemExit("BL Controls redesign: gamepad tab anchor missing")
+settings_text = settings_text.replace(
+    control_tab_anchor,
+    '            Icons.Outlined.Gamepad to "Геймпад",\n            Icons.Outlined.Bolt to "Читы"\n',
+    1
+)
+
+# Match the restyled monochrome setting cards inside the existing controls pages.
+control_start = settings_text.find('SettingsPage("Kontrol › Sentuh"')
+display_start = settings_text.find('// ===================== TAMPILAN =====================', control_start)
+if control_start < 0 or display_start < 0:
+    raise SystemExit("BL Controls redesign: controls page range missing")
+control_segment = settings_text[control_start:display_start]
+control_segment = control_segment.replace("SettingsGroup(", "BLSettingsGroup(")
+settings_text = settings_text[:control_start] + control_segment + settings_text[display_start:]
+
+display_start = settings_text.find('// ===================== TAMPILAN =====================')
+cheat_page_anchor = '                        SettingsPage("Tampilan › Umum", searching || (section == 2 && displayTab == 0)) {'
+if settings_text.count(cheat_page_anchor) != 1:
+    raise SystemExit("BL Controls redesign: display page insertion anchor missing")
+cheat_page = """                        SettingsPage("Управление › Читы", searching || (section == 1 && controlTab == 3)) {
+                            BLSettingsGroup("Отдельные клавиши для модификаций") {
+                                SettingRowText(
+                                    title = "Свои кнопки для модов и команд",
+                                    desc = "Создавай отдельные экранные кнопки, назначай им клавиши клавиатуры или мыши и добавляй команды. Основные кнопки управления останутся отдельно."
+                                )
+                                SettingDivider()
+                                SettingActionRow(
+                                    title = "Настроить кнопки читов и команд",
+                                    desc = "Открой редактор, добавь отдельную кнопку и назначь ей клавишу или команду.",
+                                    actionLabel = "Открыть редактор",
+                                    onClick = onOpenGuiEditor
+                                )
+                            }
+
+                            BLSettingsGroup("Совместимость") {
+                                SettingRowText(
+                                    title = "Сторонние модификации",
+                                    desc = "BL-Client не устанавливает и не включает читы. Здесь настраиваются только клавиши и экранные кнопки для тех модификаций, которые уже установлены отдельно."
+                                )
+                            }
+                        }
+
+"""
+settings_text = settings_text.replace(cheat_page_anchor, cheat_page + cheat_page_anchor, 1)
+settings_screen.write_text(settings_text, encoding="utf-8")
+
+# Use a modern graphite keycap design for all on-screen buttons and the joystick.
+control_skin = APP / "src/main/java/com/israadev/nuxlauncher/ui/control/ControlSkin.kt"
+control_text = control_skin.read_text(encoding="utf-8")
+control_text = control_text.replace("val Ink = Color(0xFF08090B)", "val Ink = Color(0xFF101317)")
+control_text = control_text.replace("val Yellow = Color(0xFFF4F5F7)", "val Yellow = Color(0xFFE9EDF1)")
+control_text = control_text.replace("val YellowSoft = Color(0xFFB8BDC5)", "val YellowSoft = Color(0xFFB8C0CA)")
+control_text = control_text.replace(
+    'spec.system -> if (pressed) ControlSkin.Yellow else Color.White.copy(alpha = 0.58f + 0.32f * k)',
+    'spec.system -> if (pressed) ControlSkin.Ink else Color.White.copy(alpha = 0.82f + 0.16f * k)'
+)
+base_start = control_text.find("private fun DrawScope.drawButtonBase(")
+base_end = control_text.find("\n/** Persegi dengan hanya sudut", base_start)
+if base_start < 0 or base_end < 0:
+    raise SystemExit("BL Controls redesign: touch-button renderer anchor missing")
+new_button_base = """private fun DrawScope.drawButtonBase(spec: SkinSpec, pressed: Boolean, selected: Boolean) {
+    val w = size.width
+    val h = size.height
+    val k = spec.opacity
+    val radius = min(spec.cornerDp.dp.toPx(), min(w, h) / 2f)
+    val f = if (spec.system) 1f else spec.fade
+
+    // Controls use a matte graphite keycap, a precise cool-grey edge and a
+    // high-contrast light state while pressed. No legacy yellow/glass skin.
+    if (f <= 0f && !selected) {
+        if (spec.guide) drawGuideOutline(radius, 0.55f)
+        return
+    }
+
+    val fillColor = when {
+        pressed -> Color(0xFFE9EDF1)
+        selected -> Color(0xFF3A4552)
+        spec.system -> Color(0xE60B1016)
+        spec.primary -> Color(0xE6222B36)
+        else -> Color(0xD9171D25)
+    }
+    val edgeColor = when {
+        pressed -> Color.White
+        selected -> Color(0xFFF4F6F8)
+        spec.system -> Color(0xFF687483)
+        else -> Color(0xFF7D8998).copy(alpha = 0.48f + 0.16f * k)
+    }
+    val fill = fillColor.copy(alpha = fillColor.alpha * f)
+    val edge = edgeColor.copy(alpha = edgeColor.alpha * f)
+    val sw = (if (selected) 2.0f else if (spec.primary) 1.5f else 1.2f).dp.toPx()
+
+    if (spec.cornerMask == ControlCorners.ALL) {
+        drawRoundRect(color = fill, cornerRadius = CornerRadius(radius))
+        drawRoundRect(
+            color = edge,
+            topLeft = Offset(sw / 2f, sw / 2f),
+            size = Size(w - sw, h - sw),
+            cornerRadius = CornerRadius(max(radius - sw / 2f, 0f)),
+            style = Stroke(width = sw)
+        )
+    } else {
+        drawMaskedRect(fill, radius, spec.cornerMask, 0f, Fill)
+        drawMaskedRect(edge, radius, spec.cornerMask, sw / 2f, Stroke(width = sw))
+    }
+    if (spec.guide && !selected && f < 1f) drawGuideOutline(radius, 0.55f * (1f - f))
+}
+"""
+control_text = control_text[:base_start] + new_button_base + control_text[base_end:]
+
+# The left half of the floating menu is now the BL identity mark, drawn by Compose.
+# Leave that half empty in the canvas and retain the eye action on the right.
+control_text = control_text.replace(
+    'drawControlIcon("gear", w * 0.25f, h / 2f, s, if (pressedSide == 1) ControlSkin.Yellow else rest)\n',
+    ''
+)
+control_text = control_text.replace("val knobHot = if (tinted) ControlLook.lighten(tint, 0.20f) else 0xFFFFD60A.toInt()",
+                                    "val knobHot = if (tinted) ControlLook.lighten(tint, 0.20f) else 0xFFE9EDF1.toInt()")
+control_skin.write_text(control_text, encoding="utf-8")
+
+# Put the user's own launcher icon in the floating in-game menu button.
+control_overlay = APP / "src/main/java/com/israadev/nuxlauncher/ui/control/ControlOverlay.kt"
+overlay_text = control_overlay.read_text(encoding="utf-8")
+for anchor, addition in (
+    ("import androidx.compose.foundation.gestures.awaitEachGesture\n",
+     "import androidx.compose.foundation.Image\nimport androidx.compose.foundation.gestures.awaitEachGesture\n"),
+    ("import androidx.compose.foundation.layout.offset\n",
+     "import androidx.compose.foundation.layout.offset\nimport androidx.compose.foundation.layout.padding\n"),
+    ("import androidx.compose.runtime.Composable\n",
+     "import androidx.compose.foundation.shape.RoundedCornerShape\nimport androidx.compose.runtime.Composable\n"),
+    ("import androidx.compose.ui.draw.drawBehind\n",
+     "import androidx.compose.ui.draw.clip\nimport androidx.compose.ui.draw.drawBehind\n"),
+    ("import androidx.compose.ui.graphics.Color\n",
+     "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.layout.ContentScale\nimport androidx.compose.ui.res.painterResource\n"),
+    ("import com.israadev.nuxlauncher.FpsMode\n",
+     "import com.israadev.nuxlauncher.FpsMode\nimport com.israadev.nuxlauncher.R\n")
+):
+    if addition not in overlay_text:
+        if anchor not in overlay_text:
+            raise SystemExit("BL Controls redesign: overlay import anchor missing: " + anchor.strip())
+        overlay_text = overlay_text.replace(anchor, addition, 1)
+
+pill_anchor = """            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { at ->
+                        pressedSide = if (at.x < size.width / 2f) 1 else 2
+                        tryAwaitRelease()
+                        pressedSide = 0
+                    },
+                    onTap = { at -> if (at.x < size.width / 2f) openMenu() else toggleUi() }
+                )
+            }
+    )
+}"""
+pill_replacement = """            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { at ->
+                        pressedSide = if (at.x < size.width / 2f) 1 else 2
+                        tryAwaitRelease()
+                        pressedSide = 0
+                    },
+                    onTap = { at -> if (at.x < size.width / 2f) openMenu() else toggleUi() }
+                )
+            }
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.bl_client_icon),
+            contentDescription = "BL-Client",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = btn.heightDp.dp * 0.25f)
+                .size(btn.heightDp.dp * 0.50f)
+                .clip(RoundedCornerShape(8.dp))
+        )
+    }
+}"""
+if overlay_text.count(pill_anchor) != 1:
+    raise SystemExit("BL Controls redesign: branded floating-menu button anchor missing")
+overlay_text = overlay_text.replace(pill_anchor, pill_replacement, 1)
+overlay_text = overlay_text.replace("tint = ControlLook.normalizeColor(btn.color)", "tint = 0")
+control_overlay.write_text(overlay_text, encoding="utf-8")
+
+# Apply the same branded icon and monochrome joystick in the on-screen layout editor preview.
+gui_editor = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
+gui_text = gui_editor.read_text(encoding="utf-8")
+for anchor, addition in (
+    ("import androidx.compose.foundation.Canvas\n",
+     "import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.Image\n"),
+    ("import androidx.compose.ui.draw.alpha\n",
+     "import androidx.compose.ui.draw.alpha\nimport androidx.compose.ui.draw.clip\n"),
+    ("import androidx.compose.ui.graphics.Color\n",
+     "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.layout.ContentScale\nimport androidx.compose.ui.res.painterResource\n"),
+    ("import com.israadev.nuxlauncher.core.controls.ControlLayoutManager\n",
+     "import com.israadev.nuxlauncher.R\nimport com.israadev.nuxlauncher.core.controls.ControlLayoutManager\n")
+):
+    if addition not in gui_text:
+        if anchor not in gui_text:
+            raise SystemExit("BL Controls redesign: layout-editor import anchor missing: " + anchor.strip())
+        gui_text = gui_text.replace(anchor, addition, 1)
+
+gui_text = gui_text.replace("tint = ControlLook.normalizeColor(btn.color), guide = true", "tint = 0, guide = true")
+editor_box_anchor = """                    }
+            )
+        }
+
+        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
+editor_box_replacement = """                    }
+            ) {
+                if (btn.isMenuPill()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.bl_client_icon),
+                        contentDescription = "BL-Client",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = btn.heightDp.dp * 0.25f)
+                            .size(btn.heightDp.dp * 0.50f)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                }
+            }
+        }
+
+        // Панель, верхняя строка и фильтр отображения: скрываются кнопкой UI."""
+if gui_text.count(editor_box_anchor) != 1:
+    raise SystemExit("BL Controls redesign: editor preview overlay insertion anchor missing")
+gui_text = gui_text.replace(editor_box_anchor, editor_box_replacement, 1)
+
+# Replace remaining Indonesian editor labels with clear Russian controls labels.
+for old, new in (
+    ('"Semua tombol"', '"Все кнопки"'),
+    ('"Saat main"', '"Во время игры"'),
+    ('"Saat menu"', '"В меню"'),
+    ('"MODE IN-GAME · Geser tombol sesuai HUD game lalu klik SELESAI"', '"РЕЖИМ ИГРЫ · Размести кнопки по HUD и нажми «ГОТОВО»"'),
+    ('"Reset Layout GUI?"', '"Сбросить раскладку кнопок?"'),
+    ('"Semua posisi tombol dan kustomisasi akan dikembalikan ke tata letak awal standar AmberLauncher."', '"Позиции и настройки всех кнопок вернутся к исходной раскладке BL-Client."'),
+    ('"BATAL"', '"ОТМЕНА"'),
+    ('"RESET"', '"СБРОСИТЬ"'),
+):
+    gui_text = gui_text.replace(old, new)
+gui_editor.write_text(gui_text, encoding="utf-8")
+
+# Modern horizontal categories in the button editor; key assignment and macro handlers remain intact.
+button_dialog = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ControlButtonDialog.kt"
+dialog_text = button_dialog.read_text(encoding="utf-8")
+if "import androidx.compose.foundation.horizontalScroll" not in dialog_text:
+    anchor = "import androidx.compose.foundation.background\n"
+    if anchor not in dialog_text:
+        raise SystemExit("BL Controls redesign: button-editor scroll import anchor missing")
+    dialog_text = dialog_text.replace(anchor, anchor + "import androidx.compose.foundation.horizontalScroll\n", 1)
+
+dialog_text = dialog_text.replace(
+    'INFO("Umum", Icons.Outlined.Info),\n    SIZE("Ukuran", Icons.Outlined.OpenInFull),\n    STYLE("Gaya", Icons.Outlined.Palette),\n    ACTION("Aksi", Icons.Outlined.TouchApp),\n    MACRO("Makro", Icons.Outlined.Bolt)',
+    'INFO("Общее", Icons.Outlined.Info),\n    SIZE("Размер", Icons.Outlined.OpenInFull),\n    STYLE("Стиль", Icons.Outlined.Palette),\n    ACTION("Клавиши", Icons.Outlined.TouchApp),\n    MACRO("Команды", Icons.Outlined.Bolt)'
+)
+
+old_dialog_tabs = """                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    // Daftar tab
+                    Column(
+                        modifier = Modifier
+                            .width(80.dp)
+                            .fillMaxHeight()
+                            .background(RailDark)
+                            .verticalScroll(rememberScrollState())
+                            .padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        tabs.forEach { item ->
+                            RailTab(
+                                tab = item,
+                                selected = item == active,
+                                marked = item == ControlButtonTab.MACRO && button.isMacro,
+                                onClick = { onTabChange(item) }
+                            )
+                        }
+                    }
+
+                    // Isi tab; tiap tab mulai dari atas.
+                    key(active) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TabIntro(introFor(active))
+                            when (active) {
+                                ControlButtonTab.INFO -> InfoTab(button, onUpdate, onShowModeChange)
+                                ControlButtonTab.SIZE -> SizeTab(button, xRange, yRange, onUpdate)
+                                ControlButtonTab.STYLE -> StyleTab(button, onUpdate)
+                                ControlButtonTab.ACTION -> ActionTab(button, onUpdate, onPickKey)
+                                ControlButtonTab.MACRO -> MacroTab(button, onUpdate, onPickKey, onOpenMacroBuilder)
+                            }
+                        }
+                    }
+                }
+"""
+new_dialog_tabs = """                // Horizontal tabs: information, size, appearance, key assignment and commands.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { item ->
+                        RailTab(
+                            tab = item,
+                            selected = item == active,
+                            marked = item == ControlButtonTab.MACRO && button.isMacro,
+                            onClick = { onTabChange(item) }
+                        )
+                    }
+                }
+                Divider()
+
+                // The selected page owns the remaining space and scrolls independently.
+                key(active) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TabIntro(introFor(active))
+                        when (active) {
+                            ControlButtonTab.INFO -> InfoTab(button, onUpdate, onShowModeChange)
+                            ControlButtonTab.SIZE -> SizeTab(button, xRange, yRange, onUpdate)
+                            ControlButtonTab.STYLE -> StyleTab(button, onUpdate)
+                            ControlButtonTab.ACTION -> ActionTab(button, onUpdate, onPickKey)
+                            ControlButtonTab.MACRO -> MacroTab(button, onUpdate, onPickKey, onOpenMacroBuilder)
+                        }
+                    }
+                }
+"""
+if dialog_text.count(old_dialog_tabs) != 1:
+    raise SystemExit("BL Controls redesign: vertical button-editor tabs not found exactly once")
+dialog_text = dialog_text.replace(old_dialog_tabs, new_dialog_tabs, 1)
+
+rail_start = dialog_text.find("@Composable\nprivate fun RailTab(")
+rail_end = dialog_text.find("\n}\n", rail_start)
+if rail_start < 0 or rail_end < 0:
+    raise SystemExit("BL Controls redesign: tab component anchor missing")
+rail_end += 3
+new_rail = """@Composable
+private fun RailTab(
+    tab: ControlButtonTab,
+    selected: Boolean,
+    marked: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(11.dp)
+    val foreground = if (selected) Color(0xFF101317) else Color(0xFFE9EDF1)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) Color(0xFFE9EDF1) else Color(0xFF171C22), shape)
+            .border(1.dp, if (selected) Color.White else Color(0xFF343C46), shape)
+            .clickable { onClick() }
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = tab.icon,
+            contentDescription = null,
+            tint = foreground,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = tab.label,
+            color = foreground,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (marked) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .background(if (selected) Color(0xFF101317) else Color(0xFFE9EDF1), CircleShape)
+            )
+        }
+    }
+}
+"""
+dialog_text = dialog_text[:rail_start] + new_rail + dialog_text[rail_end:]
+button_dialog.write_text(dialog_text, encoding="utf-8")
+
+# Redesign the keyboard / mouse key picker as a dark, horizontal-tabbed keycap panel.
+key_picker = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxKeyPickerDialog.kt"
+picker_text = key_picker.read_text(encoding="utf-8")
+if "import androidx.compose.foundation.border" not in picker_text:
+    anchor = "import androidx.compose.foundation.background\n"
+    if anchor not in picker_text:
+        raise SystemExit("BL Controls redesign: key-picker border import anchor missing")
+    picker_text = picker_text.replace(anchor, anchor + "import androidx.compose.foundation.border\n", 1)
+
+picker_text = picker_text.replace('listOf("Utama", "Navigasi & Numpad")', 'listOf("Основная", "Навигация")')
+picker_text = picker_text.replace('listOf("Utama", "Navigasi & Numpad", "Mouse")', 'listOf("Основная", "Навигация", "Мышь")')
+picker_text = picker_text.replace('title ?: if (comboMode) "Tombol kedua" else "Pilih tombol"', 'title ?: if (comboMode) "Вторая клавиша" else "Выбрать клавишу"')
+picker_text = picker_text.replace('if (comboMode) "Ditekan bersamaan dengan tombol utama" else "Ketuk tombol yang diinginkan"',
+                                  'if (comboMode) "Нажимается вместе с основной клавишей" else "Нажми нужную клавишу на раскладке"')
+picker_text = picker_text.replace("private val KEY_SHAPE = RoundedCornerShape(10.dp)", "private val KEY_SHAPE = RoundedCornerShape(12.dp)")
+
+picker_tab_start = picker_text.find("@Composable\nprivate fun PickerTab(")
+picker_tab_end = picker_text.find("\n}\n", picker_tab_start)
+if picker_tab_start < 0 or picker_tab_end < 0:
+    raise SystemExit("BL Controls redesign: key-picker tab component missing")
+picker_tab_end += 3
+new_picker_tab = """@Composable
+private fun PickerTab(
+    number: String,
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(11.dp)
+    val foreground = if (selected) Color(0xFF101317) else Color(0xFFF0F2F5)
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFFE9EDF1) else Color(0xFF171C22), shape)
+            .border(1.dp, if (selected) Color.White else Color(0xFF343C46), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        androidx.compose.material3.Text(
+            text = number,
+            color = foreground.copy(alpha = 0.72f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = title,
+            color = foreground,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
+        )
+    }
+}
+"""
+picker_text = picker_text[:picker_tab_start] + new_picker_tab + picker_text[picker_tab_end:]
+picker_text = picker_text.replace(
+    ".background(if (current) NuxColors.Yellow else NuxColors.SurfaceElevated)",
+    ".background(if (current) Color(0xFFE9EDF1) else Color(0xFF20262E))\n                .border(1.dp, if (current) Color.White else Color(0xFF343C46), KEY_SHAPE)"
+)
+picker_text = picker_text.replace(
+    "color = if (current) NuxColors.Ink else NuxColors.DarkGray,",
+    "color = if (current) Color(0xFF101317) else Color(0xFFF0F2F5),"
+)
+picker_text = picker_text.replace(
+    ".background(if (current) NuxColors.Yellow else NuxColors.SurfaceElevated)\n            .clickable(onClick = onClick)",
+    ".background(if (current) Color(0xFFE9EDF1) else Color(0xFF20262E))\n            .border(1.dp, if (current) Color.White else Color(0xFF343C46), KEY_SHAPE)\n            .clickable(onClick = onClick)"
+)
+picker_text = picker_text.replace(
+    "color = if (current) NuxColors.Ink.copy(alpha = 0.7f) else NuxColors.GrayNeutral,",
+    "color = if (current) Color(0xFF303741) else Color(0xFFB8C0CA),"
+)
+key_picker.write_text(picker_text, encoding="utf-8")
+
+# Refine the floating editor toolbar and keep its controls on one horizontal row.
+toolbar = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ControlEditorToolbar.kt"
+toolbar_text = toolbar.read_text(encoding="utf-8")
+toolbar_text = toolbar_text.replace("private val ButtonShape = RoundedCornerShape(10.dp)", "private val ButtonShape = RoundedCornerShape(12.dp)")
+toolbar_text = toolbar_text.replace("private val BarShape = RoundedCornerShape(14.dp)", "private val BarShape = RoundedCornerShape(18.dp)")
+toolbar_text = toolbar_text.replace(".size(34.dp)", ".size(40.dp)")
+toolbar_text = toolbar_text.replace("Tr.t(\"Geser panel\")", "Tr.t(\"Переместить панель\")")
+toolbar_text = toolbar_text.replace("Tr.t(\"Tambah tombol baru\")", "Tr.t(\"Добавить кнопку\")")
+toolbar_text = toolbar_text.replace("Tr.t(\"Tambah joystick\")", "Tr.t(\"Добавить джойстик\")")
+toolbar_text = toolbar_text.replace("Tr.t(\"Reset\")", "Tr.t(\"Сбросить\")")
+toolbar_text = toolbar_text.replace("Tr.t(\"Simpan\")", "Tr.t(\"Сохранить\")")
+toolbar.write_text(toolbar_text, encoding="utf-8")
+
+print("BL-Client 0.8.8 vertical controls, separate mod-key page, branded overlay and redesigned key editor applied.")

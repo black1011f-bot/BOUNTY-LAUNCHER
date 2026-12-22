@@ -30,6 +30,19 @@ s = splash.read_text(encoding="utf-8")
 if any(x in s for x in ("painterResource", "bl_loading_background", "TY.jpg")):
     raise SystemExit("Unsafe splash image reference remains.")
 
+# The startup/splash composables must never depend on an external image resource.
+# Scan the assembled app sources too, so another intro implementation cannot reintroduce TY.jpg.
+unsafe_splash_refs = []
+for source in APP.rglob("*.kt"):
+    try:
+        source_text = source.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        continue
+    if "TY.jpg" in source_text or "bl_loading_background" in source_text:
+        unsafe_splash_refs.append(str(source.relative_to(APP)))
+if unsafe_splash_refs:
+    raise SystemExit("Unsafe startup image references found: " + ", ".join(unsafe_splash_refs))
+
 # Pause and resume the existing InstallSession. It remains alive if the dialog is hidden.
 session = APP / "src/main/java/com/israadev/nuxlauncher/core/download/InstallSession.kt"
 once(session,

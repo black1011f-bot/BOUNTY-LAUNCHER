@@ -4088,17 +4088,16 @@ if "BL_OVERLAY_RESIZE_GRIP" not in gui_text:
         raise SystemExit("BL Controls 0.8.9: button drag gesture anchor missing")
     # Add a second gesture modifier to the selected button's corner. It is
     # implemented as a child grip below, outside the existing move gesture.
-    close_anchor = """                        )
-                    }
-            )
+    # The earlier branding pass already turned this Box into a content container for the BL icon.
+    # Insert the resize grip alongside that icon, inside the existing Box content lambda.
+    close_anchor = """                }
+            }
         }
 
         // Панель, верхняя строка и фильтр отображения: скрываются кнопкой UI."""
     if gui_text.count(close_anchor) != 1:
-        raise SystemExit("BL Controls 0.8.9: selected button Box close anchor missing")
-    close_replacement = """                        )
-                    }
-            ) {
+        raise SystemExit("BL Controls 0.8.9: selected button Box content end anchor missing")
+    close_replacement = """                }
                 // BL_OVERLAY_RESIZE_GRIP: drag the corner to stretch the selected control.
                 if (isSelected) {
                     Box(
@@ -4111,19 +4110,17 @@ if "BL_OVERLAY_RESIZE_GRIP" not in gui_text:
                                 detectDragGestures(
                                     onDrag = { change, dragAmount ->
                                         change.consume()
-                                        val dx = with(density) { dragAmount.x.toDp().value }
-                                        val dy = with(density) { dragAmount.y.toDp().value }
+                                        val dx = with(density) { dragAmount.x.toDp().value }.roundToInt()
+                                        val dy = with(density) { dragAmount.y.toDp().value }.roundToInt()
                                         buttonsList = buttonsList.map { current ->
                                             if (current.id != btn.id) current else {
                                                 val minSize = if (current.isJoystick) 64 else 24
-                                                val maxWidth = 720
-                                                val maxHeight = 520
+                                                val nextWidth = (current.widthDp + dx).coerceIn(minSize, 720)
+                                                val nextHeight = (current.heightDp + dy).coerceIn(minSize, 520)
                                                 current.copy(
-                                                    widthDp = (current.widthDp + dx.roundToInt()).coerceIn(minSize, maxWidth),
-                                                    heightDp = (current.heightDp + dy.roundToInt()).coerceIn(minSize, maxHeight),
-                                                    cornerRadiusDp = if (current.isJoystick) {
-                                                        ((current.widthDp + dx.roundToInt()).coerceIn(minSize, maxWidth) / 2)
-                                                    } else current.cornerRadiusDp
+                                                    widthDp = nextWidth,
+                                                    heightDp = nextHeight,
+                                                    cornerRadiusDp = if (current.isJoystick) nextWidth / 2 else current.cornerRadiusDp
                                                 )
                                             }
                                         }
@@ -4143,7 +4140,7 @@ if "BL_OVERLAY_RESIZE_GRIP" not in gui_text:
             }
         }
 
-        // Panel Kembali"""
+        // Панель, верхняя строка и фильтр отображения: скрываются кнопкой UI."""
     gui_text = gui_text.replace(close_anchor, close_replacement, 1)
     gui_editor.write_text(gui_text, encoding="utf-8")
 

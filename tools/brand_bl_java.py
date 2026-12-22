@@ -4340,7 +4340,7 @@ def bl_menu_replace(source, old, new, label):
 # Wide centered card: room for a proper navigation rail and larger touch targets.
 # The first fractionWidthCapped modifier belongs to the in-game panel.
 menu_text, panel_width_changes = re.subn(
-    r"\\.fractionWidthCapped\\([^)]*\\)",
+    r"\.fractionWidthCapped\([^)]*\)",
     ".fractionWidthCapped(0.88f, 760.dp)",
     menu_text,
     count=1

@@ -129,6 +129,55 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
         }
 
         Column(Modifier.fillMaxWidth().blLiquidGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("ГРАФИЧЕСКИЙ ДВИЖОК", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("Выбор рендерера и графического API. Эти параметры больше не находятся в общих настройках.",
+                color = Color(0xFFADB6C1), fontSize = 10.sp, lineHeight = 14.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf(
+                    "auto" to "Авто",
+                    "krypton" to "Krypton",
+                    "mobileglues" to "MobileGlues",
+                    "ltw" to "LTW",
+                    "gl4es" to "GL4ES",
+                    "zink" to "Zink",
+                    "freedreno" to "Freedreno"
+                ).forEach { (id, label) ->
+                    BLFpsChip(label, settings.selectedRenderer == id) {
+                        updateSystem(settings.copy(selectedRenderer = id))
+                    }
+                }
+            }
+            BLThinDivider()
+            Text("ГРАФИЧЕСКИЙ API", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("DEFAULT" to "Авто", "OPENGL" to "OpenGL", "VULKAN" to "Vulkan").forEach { (id, label) ->
+                    BLFpsChip(label, settings.graphicsApi == id) {
+                        updateSystem(settings.copy(graphicsApi = id))
+                    }
+                }
+            }
+            BLThinDivider()
+            Text("ДРАЙВЕР VULKAN", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("auto" to "Авто", "system" to "Системный", "turnip" to "Turnip").forEach { (id, label) ->
+                    BLFpsChip(label, settings.vulkanDriver == id) {
+                        updateSystem(settings.copy(vulkanDriver = id))
+                    }
+                }
+            }
+            if (settings.selectedRenderer == "zink") {
+                BLThinDivider()
+                BLToggleRow("Системный драйвер для Zink", "Использовать встроенный Vulkan-драйвер телефона.", settings.zinkPreferSystemDriver) {
+                    updateSystem(settings.copy(zinkPreferSystemDriver = it))
+                }
+                BLThinDivider()
+                BLToggleRow("V-Sync для Zink", "Синхронизация кадров для рендерера Zink.", settings.vsyncInZink) {
+                    updateSystem(settings.copy(vsyncInZink = it))
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().blLiquidGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("ЭФФЕКТЫ И ДЕТАЛИ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             BLToggleRow("Мягкое освещение", "Сглаженное освещение блоков.", config.smoothLighting) { update(config.copy(smoothLighting = it)) }
             BLThinDivider()

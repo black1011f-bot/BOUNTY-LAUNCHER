@@ -85,7 +85,7 @@ dashboard = dashboard.replace(
 dashboard = once(
     dashboard,
     "                            else -> SettingsScreen(",
-    "                            else -> if (currentTab == \\"settings\\") SettingsScreen(",
+    "                            else -> if (currentTab == \"settings\") SettingsScreen(",
     "prevent unknown routes opening Settings"
 )
 required_routes = (

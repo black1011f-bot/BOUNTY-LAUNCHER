@@ -35,24 +35,22 @@ def replace_region(s, start, end, new, label):
 # --------------------------------------------------------------------------------------
 rel = "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberUi.kt"
 s = read(rel)
-s = once(
-    s,
-    '    AmberAccent("navy", "Navy", Color(0xFF1F3380), Color(0xFF8F99C0), Color(0xFFA9BDFF), Color(0xFF0F1A4D)),',
-    '    accentOf("bl-mono", "Серебро", Color(0xFFE7EBF0)),\n    AmberAccent("navy", "Navy", Color(0xFF1F3380), Color(0xFF8F99C0), Color(0xFFA9BDFF), Color(0xFF0F1A4D)),',
-    "monochrome glass accent"
-)
+if 'accentOf("white", "Белый", Color(0xFFE9EBEF))' not in s and 'accentOf("white", "Серебро"' not in s:
+    raise SystemExit("brand patch did not create its monochrome accent")
+
 s = once(s, "var style by mutableStateOf(AmberStyle.DEFAULT)", "var style by mutableStateOf(AmberStyle.LIQUID)", "default Liquid Glass style")
-s = once(
+s = re.sub(
+    r'fun setAccent\\(id: String\\?\\) \\{\\s*accentPreset = (?:amberAccentFromId\\(id\\)|AMBER_ACCENTS.first\\(\\))\\s*\\}',
+    '''fun setAccent(id: String?) {
+        // Always use the single white accent from the BL-Client monochrome palette.
+        accentPreset = AMBER_ACCENTS.first()
+    }''',
     s,
-    '''    fun setAccent(id: String?) {
-        accentPreset = amberAccentFromId(id)
-    }''',
-    '''    fun setAccent(id: String?) {
-        // BL-Client uses one neutral accent; old saved colour preferences are intentionally ignored.
-        accentPreset = amberAccentFromId("bl-mono")
-    }''',
-    "force white monochrome accent"
+    count=1
 )
+if 'accentPreset = AMBER_ACCENTS.first()' not in s:
+    raise SystemExit("monochrome accent setter missing")
+
 s = once(
     s,
     '''    fun setStyle(id: String?) {
@@ -69,12 +67,18 @@ s = once(
     '''        setAccent(s.accentColor)
         setStyle(s.uiStyle)
         setTint(s.uiTintOn, s.simpleHue, s.simpleTone)''',
-    '''        setAccent("bl-mono")
+    '''        setAccent("white")
         setStyle("liquid")
         setTint(false, 0, 0)''',
     "ignore legacy coloured preferences"
 )
-s = s.replace("val ModrinthGreen = Color(0xFF2FDC7A)", "val ModrinthGreen = Color(0xFFE7EBF0)")
+s = s.replace("val Accent: Color get() = Color(0xFF353D47)", "val Accent: Color get() = Color(0xFFE7EBF0)")
+s = s.replace("val AccentBrush: Brush get() = androidx.compose.ui.graphics.SolidColor(Color(0xFF353D47))",
+              "val AccentBrush: Brush get() = androidx.compose.ui.graphics.SolidColor(Color(0xFFE7EBF0))")
+s = s.replace("val AccentEdge: Color get() = Color(0xFF68727F)", "val AccentEdge: Color get() = Color(0xFFB7C0CC)")
+s = s.replace("val AccentSoft: Color get() = Color(0xFF353D47)", "val AccentSoft: Color get() = Color(0xFFE7EBF0)")
+s = s.replace("val ModrinthGreen = Color(0xFFADB6C1)", "val ModrinthGreen = Color(0xFFE7EBF0)")
+
 write(rel, s)
 
 # --------------------------------------------------------------------------------------
@@ -400,7 +404,7 @@ write(rel, s)
 rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
 s = read(rel)
 s = once(s, '    var accentId by remember(currentSettings.accentColor) { mutableStateOf(currentSettings.accentColor) }',
-    '    var accentId by remember { mutableStateOf("bl-mono") }', "fixed monochrome setting state")
+    '    var accentId by remember { mutableStateOf("white") }', "fixed monochrome setting state")
 s = once(s, '    var uiStyleId by remember(currentSettings.uiStyle) { mutableStateOf(currentSettings.uiStyle) }',
     '    var uiStyleId by remember { mutableStateOf("liquid") }', "fixed liquid style setting state")
 s = once(s, '    var uiTintOn by remember(currentSettings.uiTintOn) { mutableStateOf(currentSettings.uiTintOn) }',
@@ -446,7 +450,7 @@ s = once(s,
 # Every save persists the locked visual language, regardless of old saved values.
 s = once(s,
     '            accentColor = accentId,\n            uiStyle = uiStyleId,',
-    '            accentColor = "bl-mono",\n            uiStyle = "liquid",',
+    '            accentColor = "white",\n            uiStyle = "liquid",',
     "persist mono Liquid Glass"
 )
 s = once(s,

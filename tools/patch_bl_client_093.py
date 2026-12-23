@@ -74,7 +74,7 @@ for old, new, label in [
     ("import androidx.compose.runtime.Immutable\n",
      "import androidx.compose.runtime.Composable\nimport androidx.compose.runtime.Immutable\nimport androidx.compose.runtime.produceState\nimport androidx.compose.runtime.getValue\n", "image compose imports"),
     ("import androidx.compose.ui.geometry.Offset\n",
-     "import androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.geometry.Rect\nimport androidx.compose.ui.geometry.RoundRect\n", "image clipping geometry"),
+     "import androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.geometry.Rect\n", "image clipping geometry"),
     ("import androidx.compose.ui.graphics.Color\n",
      "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.ImageBitmap\nimport androidx.compose.ui.graphics.asImageBitmap\n", "image bitmap imports"),
     ("import androidx.compose.ui.graphics.drawscope.DrawScope\n",
@@ -522,11 +522,16 @@ picker_state = r'''    val context = LocalContext.current
         }
     }
 '''
+# The picker callback refers to buttonsList, so declare it after the editor's local button state.
+picker_state_body = picker_state.replace(
+    "    val context = LocalContext.current\n    val savedButtons by ControlLayoutManager.buttons.collectAsState()\n",
+    ""
+)
 s = once(
     s,
-    "    val context = LocalContext.current\n    val savedButtons by ControlLayoutManager.buttons.collectAsState()\n",
-    picker_state,
-    "gallery picker state"
+    "    var buttonsList by remember { mutableStateOf(savedButtons.ifEmpty { ControlLayoutManager.getDefaultButtons() }) }\n",
+    "    var buttonsList by remember { mutableStateOf(savedButtons.ifEmpty { ControlLayoutManager.getDefaultButtons() }) }\n" + picker_state_body,
+    "gallery picker state after button list"
 )
 s = once(
     s,

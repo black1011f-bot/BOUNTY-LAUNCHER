@@ -53,7 +53,7 @@ settings_rel = JAVA + "/ui/screens/SettingsScreen.kt"
 settings = read(settings_rel)
 category_anchor = '        Triple(1, "Управление", Icons.Outlined.SportsEsports),'
 category_new = category_anchor + '\n        Triple(6, "Прицел", Icons.Outlined.GpsFixed),'
-if 'Triple(5, "Прицел", Icons.Outlined.GpsFixed)' not in settings:
+if 'Triple(6, "Прицел", Icons.Outlined.GpsFixed)' not in settings:
     if category_anchor not in settings:
         raise SystemExit("Settings categories anchor missing.")
     settings = settings.replace(category_anchor, category_new, 1)

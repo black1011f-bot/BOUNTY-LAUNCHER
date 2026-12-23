@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 1.0.11 native B-Menu, BL icon and RU/EN localization.
+# Build, verify, and publish BL-Client 1.0.12 unified BL dashboard, fixed BL button and two-language UI.
 
 on:
   push:
@@ -32,6 +32,7 @@ on:
       - 'tools/patch_bl_client_110.py'
       - 'tools/patch_bl_client_111.py'
       - 'tools/patch_bl_client_112.py'
+      - 'tools/patch_bl_client_113.py'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt'
@@ -162,6 +163,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.11 native B-Menu and stable RU/EN localization
         run: python3 tools/patch_bl_client_112.py
+
+      - name: Apply BL-Client 1.0.12 unified BL dashboard and fixed BL button
+        run: python3 tools/patch_bl_client_113.py
 
       - name: Verify development version
         shell: bash

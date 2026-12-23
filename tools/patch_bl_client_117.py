@@ -122,11 +122,13 @@ write(dashboard_rel, dashboard)
 # E. Use Liquid Glass for all shared Amber glass surfaces when settings are applied.
 amber_ui_rel = JAVA + "/ui/theme/AmberUi.kt"
 amber_ui = read(amber_ui_rel)
+# Earlier branding patch pinned AmberStyle.fromId to DEFAULT to disable blur. Restore
+# the LIQUID setting globally so every existing amberGlass surface uses the same style.
 amber_ui = once(
     amber_ui,
-    "        setStyle(s.uiStyle)",
-    "        setStyle(AmberStyle.LIQUID.id)",
-    "use Liquid Glass throughout the BOUNTY CLIENT interface"
+    "fun fromId(id: String?): AmberStyle = DEFAULT",
+    "fun fromId(id: String?): AmberStyle = LIQUID",
+    "enable Liquid Glass throughout the BOUNTY CLIENT interface"
 )
 write(amber_ui_rel, amber_ui)
 

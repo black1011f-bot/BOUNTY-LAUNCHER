@@ -1,103 +1,196 @@
 package com.israadev.nuxlauncher.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.ViewList
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import com.israadev.nuxlauncher.ui.i18n.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
-private val BLNavBlack = Color(0xFF08090B)
-private val BLNavSurface = Color(0xFF111318)
-private val BLNavLine = Color(0xFF2C3037)
-private val BLNavWhite = Color(0xFFF4F5F7)
-private val BLNavMuted = Color(0xFF858B95)
+private val BLNavBlack = Color(0xF20A0C10)
+private val BLNavSurface = Color(0xFF171C23)
+private val BLNavLine = Color(0xFF3B424C)
+private val BLNavWhite = Color(0xFFF4F6F8)
+private val BLNavMuted = Color(0xFF9AA4B0)
 
-/** Mobile layout: content uses the full portrait width; navigation is anchored to the bottom. */
-fun blLauncherSidebarWidth(screenWidthDp: Int): Dp = 0.dp
+/**
+ * Legacy rail deliberately disabled: all launcher sections are opened from BLNavigationMenu.
+ * Keep the no-op API so older generated dashboard code remains source-compatible.
+ */
+fun blLauncherSidebarWidth(screenWidthDp: Int): androidx.compose.ui.unit.Dp = 0.dp
 
 @Composable
 fun BLLauncherSidebar(
     currentTab: String,
-    width: Dp,
+    width: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     onNavigate: (String) -> Unit
 ) {
-    val items = listOf(
-        MobileNavItem("Главная", "home", Icons.Outlined.Home),
-        MobileNavItem("Версии", "versions", Icons.Outlined.ViewList),
-        MobileNavItem("Профиль", "accounts", Icons.Outlined.Person),
-        MobileNavItem("Моды", "mods", Icons.Outlined.Extension),
-        MobileNavItem("Настройки", "settings", Icons.Outlined.Settings)
-    )
-    val selected = when (currentTab) {
+    // Intentionally empty. The old left-side navigation panel is removed.
+}
+
+private data class BLQuickNavItem(
+    val label: String,
+    val route: String,
+    val icon: ImageVector
+)
+
+private val BLQuickNavItems = listOf(
+    BLQuickNavItem("Главная", "home", Icons.Outlined.Home),
+    BLQuickNavItem("Версии", "versions", Icons.Outlined.ViewList),
+    BLQuickNavItem("Управление", "gui_editor", Icons.Outlined.SportsEsports),
+    BLQuickNavItem("Растяг", "stretch", Icons.Outlined.Tune),
+    BLQuickNavItem("FPS", "fps", Icons.Outlined.Speed),
+    BLQuickNavItem("Моды и текстурпаки", "mods", Icons.Outlined.Extension),
+    BLQuickNavItem("Аккаунты", "accounts", Icons.Outlined.Person),
+    BLQuickNavItem("Прицел", "crosshair", Icons.Outlined.Adjust),
+    BLQuickNavItem("Настройки", "settings", Icons.Outlined.Settings),
+    BLQuickNavItem("О клиенте", "about", Icons.Outlined.Info)
+)
+
+/** Compact animated hamburger menu shared by every launcher section. */
+@Composable
+fun BLNavigationMenu(
+    currentTab: String,
+    modifier: Modifier = Modifier,
+    onNavigate: (String) -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val selectedRoute = when (currentTab) {
         "create_instance" -> "versions"
-        "instance_content" -> "mods"
-        "gui_editor" -> "settings"
+        "instance_content", "mods" -> "mods"
+        "graphics" -> "fps"
         else -> currentTab
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth().height(82.dp),
-        color = BLNavBlack,
-        shadowElevation = 14.dp,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(BLNavLine))
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+    BoxWithConstraints(modifier = modifier) {
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .size(43.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { expanded = !expanded },
+                shape = RoundedCornerShape(13.dp),
+                color = BLNavBlack,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.56f)),
+                shadowElevation = 9.dp
             ) {
-                items.forEach { item ->
-                    val active = selected == item.route
-                    Column(
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(if (active) BLNavSurface else Color.Transparent)
-                            .clickable { onNavigate(item.route) }
-                            .padding(vertical = 5.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
+                Box(
+                    Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.055f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = expanded,
+                        transitionSpec = {
+                            fadeIn(tween(130)) togetherWith fadeOut(tween(90))
+                        },
+                        label = "bl-menu-icon"
+                    ) { open ->
                         Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = if (active) BLNavWhite else BLNavMuted,
-                            modifier = Modifier.size(20.dp)
+                            imageVector = if (open) Icons.Outlined.Close else Icons.Outlined.Menu,
+                            contentDescription = if (open) "Закрыть меню" else "Открыть меню",
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
                         )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            item.label,
-                            color = if (active) BLNavWhite else BLNavMuted,
-                            fontSize = 10.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn(tween(170)) +
+                    scaleIn(tween(210), initialScale = 0.94f) +
+                    slideInVertically(tween(210)) { -it / 16 },
+                exit = fadeOut(tween(120)) +
+                    scaleOut(tween(140), targetScale = 0.97f) +
+                    slideOutVertically(tween(140)) { -it / 20 }
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .width(238.dp)
+                        .heightIn(max = (maxHeight * 0.78f).coerceAtLeast(190.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    color = BLNavBlack,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.30f))
                         )
-                        Spacer(Modifier.height(2.dp))
-                        Box(
-                            Modifier.width(13.dp).height(2.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(if (active) BLNavWhite else Color.Transparent)
-                        )
+                    ),
+                    shadowElevation = 16.dp
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                "BOUNTY CLIENT",
+                                color = BLNavWhite,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.0.sp
+                            )
+                            Text(
+                                "РАЗДЕЛЫ КЛИЕНТА",
+                                color = BLNavMuted,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.0.sp
+                            )
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(BLNavLine))
+                        BLQuickNavItems.forEachIndexed { index, item ->
+                            BLQuickNavRow(
+                                item = item,
+                                selected = selectedRoute == item.route,
+                                delayMillis = index * 24,
+                                onClick = {
+                                    expanded = false
+                                    onNavigate(item.route)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -105,8 +198,65 @@ fun BLLauncherSidebar(
     }
 }
 
-private data class MobileNavItem(
-    val label: String,
-    val route: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
-)
+@Composable
+private fun BLQuickNavRow(
+    item: BLQuickNavItem,
+    selected: Boolean,
+    delayMillis: Int,
+    onClick: () -> Unit
+) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(item.route) {
+        delay(delayMillis.toLong())
+        visible = true
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) +
+            slideInHorizontally(tween(210)) { it / 7 } +
+            scaleIn(tween(190), initialScale = 0.97f),
+        exit = fadeOut(tween(90)) + slideOutHorizontally(tween(110)) { it / 10 }
+    ) {
+        val shape = RoundedCornerShape(11.dp)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .clickable(onClick = onClick),
+            shape = shape,
+            color = if (selected) BLNavSurface else Color.Transparent,
+            border = androidx.compose.foundation.BorderStroke(
+                if (selected) 1.dp else 0.dp,
+                if (selected) Color.White.copy(alpha = 0.34f) else Color.Transparent
+            )
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = if (selected) Color.White else BLNavMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    item.label,
+                    color = if (selected) Color.White else Color(0xFFE0E4E9),
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (selected) {
+                    Box(
+                        Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(Color.White)
+                    )
+                }
+            }
+        }
+    }
+}

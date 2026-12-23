@@ -24,7 +24,7 @@ def once(source: str, old: str, new: str, label: str) -> str:
         raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
     return source.replace(old, new, 1)
 
-SAFE_IMAGE = 'fileName.matches(Regex("""btn_[A-Za-z0-9_-]{1,48}\\.png"""))'
+SAFE_IMAGE = 'fileName.matches(Regex("btn_[A-Za-z0-9_-]{1,48}\\\\.png"))'
 
 # A. Use a unique filename for every upload. Replacing an image then changes the cache key,
 #    and a duplicated button can keep its own previous image without being overwritten.
@@ -61,7 +61,7 @@ editor = once(
                     }
                     if (previousFileName.isNotBlank() && previousFileName != fileName &&
                         buttonsList.none { it.id != targetId && it.customImageFile == previousFileName } &&
-                        previousFileName.matches(Regex("""btn_[A-Za-z0-9_-]{1,48}\\.png"""))
+                        previousFileName.matches(Regex("btn_[A-Za-z0-9_-]{1,48}\\\\.png"))
                     ) {
                         File(File(context.filesDir, "bl-control-images"), previousFileName).delete()
                     }
@@ -113,7 +113,7 @@ dialog = once(
 )
 old_remove = """                StyleChoiceChip("УДАЛИТЬ ИЗОБРАЖЕНИЕ", selected = false) {
                     val fileName = button.customImageFile
-                    if (fileName.matches(Regex("""btn_[A-Za-z0-9_-]{1,48}\\.png"""))) {
+                    if (fileName.matches(Regex("btn_[A-Za-z0-9_-]{1,48}\\\\.png"))) {
                         File(File(context.filesDir, "bl-control-images"), fileName).delete()
                     }
                     onUpdate { it.copy(customImageFile = "") }
@@ -152,7 +152,7 @@ editor = once(
                         if (it.id == targetId) it.copy(customImageFile = "") else it
                     }
                     if (fileName.isNotBlank() && buttonsList.none { it.customImageFile == fileName } &&
-                        fileName.matches(Regex("""btn_[A-Za-z0-9_-]{1,48}\\.png"""))
+                        fileName.matches(Regex("btn_[A-Za-z0-9_-]{1,48}\\\\.png"))
                     ) {
                         File(File(context.filesDir, "bl-control-images"), fileName).delete()
                     }
@@ -172,7 +172,7 @@ editor = once(
                     val fileName = buttonsList.firstOrNull { it.id == targetId }?.customImageFile.orEmpty()
                     buttonsList = buttonsList.filter { it.id != targetId }
                     if (fileName.isNotBlank() && buttonsList.none { it.customImageFile == fileName } &&
-                        fileName.matches(Regex("""btn_[A-Za-z0-9_-]{1,48}\\.png"""))
+                        fileName.matches(Regex("btn_[A-Za-z0-9_-]{1,48}\\\\.png"))
                     ) {
                         File(File(context.filesDir, "bl-control-images"), fileName).delete()
                     }

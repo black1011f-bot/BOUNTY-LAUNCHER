@@ -71,7 +71,7 @@ old_remove = """                StyleChoiceChip("УБРАТЬ ФОТО", selecte
                 }"""
 new_remove = """                StyleChoiceChip("УДАЛИТЬ ИЗОБРАЖЕНИЕ", selected = false) {
                     val fileName = button.customImageFile
-                    if (fileName.matches(Regex("""btn_[A-Za-z0-9_-]{1,48}\.png"""))) {
+                    if (fileName.matches(Regex("btn_[A-Za-z0-9_-]{1,48}\\\\.png"))) {
                         File(File(context.filesDir, "bl-control-images"), fileName).delete()
                     }
                     onUpdate { it.copy(customImageFile = "") }

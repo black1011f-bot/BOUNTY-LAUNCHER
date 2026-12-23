@@ -145,7 +145,7 @@ if 'Tr.RU to "Русский"' not in settings:
     existing_line = language_anchor.group(0).rstrip()
     if not existing_line.endswith(","):
         existing_line += ","
-    settings = settings[:language_anchor.start()] + existing_line + "\n        Tr.RU to "Русский"," + settings[language_anchor.end():]
+    settings = settings[:language_anchor.start()] + existing_line + '\n        Tr.RU to "Русский",' + settings[language_anchor.end():]
 
 sound_category = '        Triple(5, "Звук", Icons.Outlined.VolumeUp)'
 if sound_category not in settings:

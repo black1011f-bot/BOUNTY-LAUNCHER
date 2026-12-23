@@ -4741,11 +4741,13 @@ def bl_1_1_replace_once(source, old, new, label):
     return source.replace(old, new, 1)
 
 
-# Bundle the user's Minecraft background for the custom startup splash.
-loading_background_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_loading_background.jpg"
-loading_background_target = APP / "src/main/res/drawable-nodpi/bl_loading_background.jpg"
+# Bundle a decodable landscape image for the custom startup splash.
+# The old bl_loading_background.jpg in the repo is a damaged JPEG; stage 1.0.13
+# validates and installs the known-good BOUNTY landscape resource instead.
+loading_background_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_minecraft_world.webp"
+loading_background_target = APP / "src/main/res/drawable-nodpi/bl_loading_background.webp"
 if not loading_background_source.is_file():
-    raise SystemExit("BL-Client loading background image is missing.")
+    raise SystemExit("BL-Client verified loading background image is missing.")
 loading_background_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(loading_background_source, loading_background_target)
 

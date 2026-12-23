@@ -30,7 +30,7 @@ dialog_rel = JAVA + "/ui/screens/ControlButtonDialog.kt"
 dialog = read(dialog_rel)
 
 palette = [
-    ("private val Gold = Color.White", "private val Gold = Color.White"),
+    ("private val Gold = Color(0xFFE9EDF1)", "private val Gold = Color.White"),
     ("private val GoldSoft = Color(0xFFD8DDE3)", "private val GoldSoft = Color(0xFFE6EAF0)"),
     ("private val Cream = Color(0xFFF1F3F6)", "private val Cream = Color(0xFFD8DEE7)"),
     ("private val Ink = Color(0xFF101317)", "private val Ink = Color(0xFF090B0E)"),
@@ -119,16 +119,16 @@ picker_rel = JAVA + "/ui/dialogs/NuxKeyPickerDialog.kt"
 picker = read(picker_rel)
 picker = once(
     picker,
-    'if (comboMode) listOf("Utama", "Navigasi & Numpad") else listOf("Utama", "Navigasi & Numpad", "Mouse")',
+    'if (comboMode) listOf("Основная", "Навигация") else listOf("Основная", "Навигация", "Мышь")',
     'if (comboMode) listOf("КЛАВИАТУРА", "НАВИГАЦИЯ") else listOf("КЛАВИАТУРА", "НАВИГАЦИЯ", "МЫШЬ")',
     "Russian key picker tabs"
 )
 picker = picker.replace(
-    'text = title ?: if (comboMode) "Tombol kedua" else "Pilih tombol"',
+    'text = title ?: if (comboMode) "Вторая клавиша" else "Выбрать клавишу"',
     'text = title ?: if (comboMode) "ВТОРАЯ КЛАВИША" else "ВЫБЕРИ КЛАВИШУ"'
 )
 picker = picker.replace(
-    'text = if (comboMode) "Ditekan bersamaan dengan tombol utama" else "Ketuk tombol yang diinginkan"',
+    'text = if (comboMode) "Нажимается вместе с основной клавишей" else "Нажми нужную клавишу на раскладке"',
     'text = if (comboMode) "Срабатывает вместе с основной клавишей" else "Нажми нужную клавишу"'
 )
 picker = picker.replace('description = "Tutup"', 'description = "Закрыть"')
@@ -173,8 +173,8 @@ for old, new in (
 ):
     toolbar = once(toolbar, old, new, "controls toolbar palette")
 toolbar = toolbar.replace("Color(0xFFB8C0CA)", "Color.White.copy(alpha = 0.68f)")
-toolbar = toolbar.replace('BarIcon(Icons.Outlined.RestartAlt, Tr.t("Reset"), Color(0xFF30363E), Color(0xFFE1E5EA), onClick = onReset)',
-                          'BarIcon(Icons.Outlined.RestartAlt, Tr.t("Reset"), ButtonDark, Color.White, onClick = onReset)')
+toolbar = toolbar.replace('BarIcon(Icons.Outlined.RestartAlt, Tr.t("Сбросить"), Color(0xFF30363E), Color(0xFFE1E5EA), onClick = onReset)',
+                          'BarIcon(Icons.Outlined.RestartAlt, Tr.t("Сбросить"), ButtonDark, Color.White, onClick = onReset)')
 write(toolbar_rel, toolbar)
 
 # D. Add a dedicated in-game crouch/SHIFT toggle beside the left movement keys.

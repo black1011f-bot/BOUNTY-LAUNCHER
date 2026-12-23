@@ -303,7 +303,7 @@ write(rel, s)
 rel = "src/main/java/com/israadev/nuxlauncher/ui/control/ControlOverlay.kt"
 s = read(rel)
 a = s.find("fun CustomVirtualButton(\n")
-b = s.find("\n/**\n * Joystick: ", a + 1) if a >= 0 else -1
+b = s.find("\n/**\n * Joystick WASD", a + 1) if a >= 0 else -1
 if a < 0 or b < 0:
     raise SystemExit("CustomVirtualButton region not found")
 part = s[a:b]

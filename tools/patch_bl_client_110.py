@@ -167,13 +167,13 @@ settings = once(
 sound_category = '        Triple(5, "Звук", Icons.Outlined.VolumeUp)'
 if sound_category not in settings:
     category_anchors = (
-        '        Triple(2, "Tampilan", Icons.Outlined.Image),\\n',
-        '        Triple(1, "Kontrol", Icons.Outlined.SportsEsports),\\n',
-        '        Triple(4, "Rust", Icons.Outlined.Memory),\\n'
+        '        Triple(2, "Tampilan", Icons.Outlined.Image),\n',
+        '        Triple(1, "Kontrol", Icons.Outlined.SportsEsports),\n',
+        '        Triple(4, "Rust", Icons.Outlined.Memory),\n'
     )
     for category_anchor in category_anchors:
         if category_anchor in settings:
-            settings = settings.replace(category_anchor, category_anchor + sound_category + "\\n", 1)
+            settings = settings.replace(category_anchor, category_anchor + sound_category + "\n", 1)
             break
     else:
         raise SystemExit("Could not locate a stable category anchor for Sound.")

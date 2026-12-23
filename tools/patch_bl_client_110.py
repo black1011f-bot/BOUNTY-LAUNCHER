@@ -84,35 +84,14 @@ settings = re.sub(
     settings,
     flags=re.MULTILINE
 )
-def optional_replace(source: str, old: str, new: str, label: str) -> str:
-    if old in source:
-        return source.replace(old, new, 1)
-    return source
+def replace_page_active(source: str, page: str, expression: str) -> str:
+    pattern = r'(^\s*SettingsPage\("' + re.escape(page) + r'",\s*)(.*?)(\)\s*\{)'
+    return re.sub(pattern, lambda m: m.group(1) + expression + m.group(3), source, count=1, flags=re.MULTILINE)
 
-settings = optional_replace(
-    settings,
-    'SettingsPage("Game › Performa", searching || (section == 0 && gameTab == 0))',
-    'SettingsPage("Game › Performa", false)',
-    "move Java performance page out of Settings"
-)
-settings = optional_replace(
-    settings,
-    'SettingsPage("Game › Grafis", searching || (section == 0 && gameTab == 1))',
-    'SettingsPage("Game › Grafis", false)',
-    "move Java graphics page out of Settings"
-)
-settings = optional_replace(
-    settings,
-    'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2))',
-    'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 0))',
-    "recording tab index"
-)
-settings = optional_replace(
-    settings,
-    'SettingsPage("Game › Lanjutan", searching || (section == 0 && gameTab == 3))',
-    'SettingsPage("Game › Lanjutan", searching || (section == 0 && gameTab == 1))',
-    "advanced tab index"
-)
+settings = replace_page_active(settings, "Game › Performa", "false")
+settings = replace_page_active(settings, "Game › Grafis", "false")
+settings = replace_page_active(settings, "Game › Rekam & Streamer", "searching || (section == 0 && gameTab == 0)")
+settings = replace_page_active(settings, "Game › Lanjutan", "searching || (section == 0 && gameTab == 1)")
 
 # D. Add a dedicated Sound category with separate master/music/environment/effect channels.
 settings = once(
@@ -320,11 +299,12 @@ if "Общая громкость\tMaster volume" not in english_dictionary:
 for required in (
     'SettingsPage("Звук", searching || section == 5)',
     "BLSoundPrefs.save(context, next)",
-    'SettingsPage("Game › Grafis", false)',
-    'SettingsPage("Game › Performa", false)',
 ):
     if required not in settings:
         raise SystemExit("Settings reorganization assertion failed: " + required)
+for page in ("Game › Grafis", "Game › Performa"):
+    if re.search(r'SettingsPage\("' + re.escape(page) + r'",\s*(?!false)', settings):
+        raise SystemExit("Legacy graphics/performance page is still active in Settings: " + page)
 for required in (
     'setOption("soundCategory_master"',
     'setOption("soundCategory_music"',

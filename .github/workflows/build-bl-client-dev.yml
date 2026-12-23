@@ -14,6 +14,7 @@ on:
       - 'tools/patch_bl_client_092.py'
       - 'tools/patch_bl_client_093.py'
       - 'tools/patch_bl_client_094.py'
+      - 'tools/patch_bl_client_095.py'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'
@@ -84,6 +85,9 @@ jobs:
 
       - name: Apply BL-Client 0.9.4 full Liquid Glass redesign
         run: python3 tools/patch_bl_client_094.py
+
+      - name: Apply BL-Client 0.9.5 complete landscape redesign
+        run: python3 tools/patch_bl_client_095.py
 
       - name: Verify development version
         shell: bash

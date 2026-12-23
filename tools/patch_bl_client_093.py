@@ -194,23 +194,58 @@ private fun DrawScope.drawCustomButtonImage(
 }
 '''
 s = once(s, "\n/**\n * Pil menu: kapsul kaca gelap tipis", "\n" + custom_draw + "\n/**\n * Pil menu: kapsul kaca gelap tipis", "custom image canvas helper")
-s = once(
-    s,
-    '''    val rest = Color.White.copy(alpha = (0.58f + 0.32f * k) * dim)
-    val s = min(w / 2f, h) * 0.56f
-    val eyeColor = when {
-        pressedSide == 2 -> ControlSkin.Yellow
-        spec.slash -> ControlSkin.YellowSoft.copy(alpha = 0.85f)
-        else -> rest
+new_menu_pill = r'''
+fun DrawScope.drawControlPill(spec: SkinSpec, pressedSide: Int, selected: Boolean = false) {
+    val w = size.width
+    val h = size.height
+    val k = spec.opacity
+    val radius = min(spec.cornerDp.dp.toPx(), min(w, h) / 2f)
+    val corner = CornerRadius(radius)
+    val dim = if (spec.slash) 0.62f else 1f
+
+    drawRoundRect(
+        color = Color.Black.copy(alpha = 0.42f * (0.4f + 0.6f * k) * dim),
+        cornerRadius = corner
+    )
+    val stroke = 1f.dp.toPx()
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.30f * dim),
+        topLeft = Offset(stroke / 2f, stroke / 2f),
+        size = Size(w - stroke, h - stroke),
+        cornerRadius = CornerRadius(max(radius - stroke / 2f, 0f)),
+        style = Stroke(width = stroke)
+    )
+    if (pressedSide == 1) {
+        clipRect(left = 0f, top = 0f, right = w / 2f, bottom = h) {
+            drawRoundRect(Color.White.copy(alpha = 0.18f), cornerRadius = corner)
+        }
+    } else if (pressedSide == 2) {
+        clipRect(left = w / 2f, top = 0f, right = w, bottom = h) {
+            drawRoundRect(Color.White.copy(alpha = 0.18f), cornerRadius = corner)
+        }
     }
-    drawControlIcon("eye", w * 0.75f, h / 2f, s, eyeColor, spec.slash)''',
-    '''    val rest = Color.White.copy(alpha = (0.58f + 0.32f * k) * dim)
-    val left = if (pressedSide == 1) ControlSkin.Ink else rest
-    val right = if (pressedSide == 2) ControlSkin.Ink else rest
-    drawControlLabel("MENU", w * 0.25f, h / 2f, w * 0.46f, h, left)
-    drawControlLabel("HUD", w * 0.75f, h / 2f, w * 0.46f, h, right)''',
-    "replace menu pictograms with text"
-)
+    drawLine(
+        color = Color.White.copy(alpha = 0.26f * dim),
+        start = Offset(w / 2f, h * 0.28f),
+        end = Offset(w / 2f, h * 0.72f),
+        strokeWidth = 1f.dp.toPx()
+    )
+    val rest = Color.White.copy(alpha = (0.72f + 0.22f * k) * dim)
+    drawControlLabel("MENU", w * 0.25f, h / 2f, w * 0.46f, h, if (pressedSide == 1) Color.White else rest)
+    drawControlLabel("HUD", w * 0.75f, h / 2f, w * 0.46f, h, if (pressedSide == 2) Color.White else rest)
+
+    if (selected) {
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(stroke / 2f, stroke / 2f),
+            size = Size(w - stroke, h - stroke),
+            cornerRadius = CornerRadius(max(radius - stroke / 2f, 0f)),
+            style = Stroke(width = 1.8f.dp.toPx())
+        )
+    }
+}
+'''
+s = region(s, "fun DrawScope.drawControlPill(", "/** Widget gulir hotbar", new_menu_pill, "replace complete text-only menu pill renderer")
 s = once(
     s,
     '''fun DrawScope.drawControlScroll(spec: SkinSpec, pressed: Boolean, selected: Boolean = false) {

@@ -178,7 +178,7 @@ if "darkColorScheme(" not in main:
     raise SystemExit("The BOUNTY CLIENT dark Material color scheme is missing.")
 
 # F. Use the user's exact background selected in the launcher settings for game startup.
-# No painterResource lookup and no generated/low-resolution substitute image.
+# No compiled drawable dependency and no generated/low-resolution substitute image.
 loading_rel = JAVA + "/ui/components/GameLoadingOverlay.kt"
 loading = r'''package com.israadev.nuxlauncher.ui.components
 
@@ -226,7 +226,7 @@ import java.io.File
 /**
  * Full-screen BOUNTY CLIENT game startup screen.
  * It uses the user's own background selected in the launcher settings; no built-in placeholder
- * image and no Android painterResource lookup. The moving bar is intentionally indeterminate:
+ * image and no Android resource lookup. The moving bar is intentionally indeterminate:
  * Minecraft does not expose a reliable startup percentage.
  */
 @Suppress("UNUSED_PARAMETER")
@@ -350,7 +350,7 @@ fun GameLoadingOverlay(
 }
 '''
 write(loading_rel, loading)
-if "painterResource" in loading or "R.drawable" in loading:
+if "painterResource(" in loading or "R.drawable." in loading:
     raise SystemExit("The game-loading screen still depends on a compiled Android image resource.")
 if 'File(context.filesDir, "home_bg")' not in loading or "FilterQuality.High" not in loading:
     raise SystemExit("The custom full-resolution loading wallpaper is not connected.")
@@ -404,7 +404,7 @@ for token in (
         raise SystemExit("1.0.16 integration check failed: " + token)
 if dashboard.count("if (showBLQuickAbout)") != 1:
     raise SystemExit("The About overlay must be rendered exactly once above the page stack.")
-if "painterResource" in loading:
+if "painterResource(" in loading:
     raise SystemExit("The crashing painterResource path remains in GameLoadingOverlay.")
 if "Amber_$stamp.mp4" in record or "Movies/AmberLauncher" in record:
     raise SystemExit("Old recording branding remains in active output paths.")

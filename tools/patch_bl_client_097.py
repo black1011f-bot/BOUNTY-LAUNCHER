@@ -48,7 +48,7 @@ for source_name, target_rel in copy_jobs:
 settings = read(JAVA + "/ui/screens/SettingsScreen.kt")
 settings = once(
     settings,
-    '            Icons.Outlined.Speed to "Performa",\n',
+    '            Icons.Outlined.Speed to "Производительность",\n',
     '',
     "remove Settings > Game > Performance tab"
 )

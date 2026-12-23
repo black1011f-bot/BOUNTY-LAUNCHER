@@ -112,8 +112,8 @@ if default_start < 0 or legacy_start < 0:
     raise SystemExit("Could not isolate the active default control layout.")
 active_default = layout[default_start:legacy_start]
 active_default, removed_menu_defaults = re.subn(
-    r'CustomControlButton\\(\\s*id\\s*=\\s*"[^"]+"\\s*,\\s*name\\s*=\\s*"(?:MENU|CLOSE)"'
-    r'[\\s\\S]*?isSystem\\s*=\\s*true\\s*,\\s*systemAction\\s*=\\s*"(?:MENU|CLOSE)"\\s*\\)\\s*,?',
+    r'CustomControlButton\(\s*id\s*=\s*"[^"]+"\s*,\s*name\s*=\s*"(?:MENU|CLOSE)"'
+    r'[\s\S]*?isSystem\s*=\s*true\s*,\s*systemAction\s*=\s*"(?:MENU|CLOSE)"\s*\)\s*,?',
     '',
     active_default
 )

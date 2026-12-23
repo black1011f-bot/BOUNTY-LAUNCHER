@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 1.0.9 settings update with its persistent signing identity (final settings, renderer controls and bilingual translations, final validation).
+# Build, verify, and publish BL-Client 1.0.10 About Client and RU/EN language update.
 
 on:
   push:
@@ -30,6 +30,7 @@ on:
       - 'tools/patch_bl_client_108.py'
       - 'tools/patch_bl_client_109.py'
       - 'tools/patch_bl_client_110.py'
+      - 'tools/patch_bl_client_111.py'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt'
@@ -154,6 +155,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.9 settings, sound and localization
         run: python3 tools/patch_bl_client_110.py
+
+      - name: Apply BL-Client 1.0.10 About Client and RU/EN language selector
+        run: python3 tools/patch_bl_client_111.py
 
       - name: Verify development version
         shell: bash

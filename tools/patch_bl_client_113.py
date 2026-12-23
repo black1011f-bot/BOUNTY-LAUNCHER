@@ -359,16 +359,15 @@ new_backup = """        val restored = readBackup()
         }"""
 layout = once(layout, old_backup, new_backup, "migrate MENU out of restored control backups")
 
-layout, migrated_default_checks = re.subn(
-    r'(private fun isUntouchedDefault\(list: List<CustomControlButton>\): Boolean =\s*)'
-    r'list == legacyDefaultButtons\(\) \|\| list == previousDefaultButtons\(\)',
-    r'\1withoutMenuButton(list) == withoutMenuButton(legacyDefaultButtons()) ||\n'
-    r'        withoutMenuButton(list) == withoutMenuButton(previousDefaultButtons())',
-    layout,
-    count=1
-)
-if migrated_default_checks != 1:
-    raise SystemExit("Could not migrate old untouched-default control layouts.")
+default_check_start = layout.find("private fun isUntouchedDefault(list: List<CustomControlButton>): Boolean")
+default_check_end = layout.find("\n\n    /**", default_check_start)
+if default_check_start < 0 or default_check_end < 0:
+    raise SystemExit("Could not locate old untouched-default control layout detection.")
+default_check_header = layout.rfind("\n", 0, default_check_start) + 1
+default_check_new = """    private fun isUntouchedDefault(list: List<CustomControlButton>): Boolean =
+        withoutMenuButton(list) == withoutMenuButton(legacyDefaultButtons()) ||
+            withoutMenuButton(list) == withoutMenuButton(previousDefaultButtons())"""
+layout = layout[:default_check_header] + default_check_new + layout[default_check_end:]
 
 layout = once(
     layout,
@@ -476,9 +475,13 @@ for required in (
     "BLClientMenuButton(",
     "R.drawable.bl_client_icon",
     'text = "BOUNTY CLIENT"',
-    'MenuSubheader("Quick actions")',
-    'label = "Touch controls"',
-    'description = "Show or hide on-screen controls"',
+    'MenuModulePanel("БЫСТРЫЕ ДЕЙСТВИЯ"',
+    'label = "Клавиатура"',
+    'description = "Открыть экранную клавиатуру"',
+    'description = "Показать или скрыть экранные кнопки"',
+    'description = "Изменить расположение и размер управления"',
+    'description = "Открыть журнал Minecraft и данные FPS"',
+    'description: String = ""',
     'val hasPill = false',
     'withoutMenuButton(newButtons)',
     'private fun withoutMenuButton',

@@ -663,6 +663,21 @@ fun BLStretchSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mod
 """
 write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLStretchSettingsScreen.kt", stretch_screen)
 
+# Copy the prepared BOUNTY-owned screens and the version-aware HUD pack manager.
+for source_name in ("BountyHudPackManager.kt",):
+    source = ROOT / "BL-CLIENT-ANDROID" / source_name
+    if not source.is_file():
+        raise SystemExit("Required BOUNTY HUD manager source is missing: " + source_name)
+    target = APP / "src/main/java/com/israadev/nuxlauncher/core/resourcepack" / source_name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+
+for source_name in ("BLFpsSettingsScreen.kt", "BLThemesScreen.kt", "BLTexturesScreen.kt"):
+    source = ROOT / "BL-CLIENT-ANDROID" / source_name
+    if not source.is_file():
+        raise SystemExit("Required BOUNTY screen source is missing: " + source_name)
+    shutil.copy2(source, APP / "src/main/java/com/israadev/nuxlauncher/ui/screens" / source_name)
+
 # The upstream branding patch already inserts the draggable resize grip, and 0.9.0
 # upgrades it to the shared validated ControlLimits. Do not inject a second grip here:
 # the old 0.9.6 text anchor used the upstream Indonesian comment, while the actual
@@ -685,9 +700,16 @@ write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLLauncherChrome.kt", c
 
 # Dashboard route mapping: the two tools are real screens, not aliases into Settings.
 dashboard = read("src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt")
+dashboard = once(
+    dashboard,
+    "    fun startInstance(inst: Instance, requiredPackVerified: Boolean = false) {",
+    "    fun startInstance(inst: Instance, requiredPackVerified: Boolean = false, hudPackVerified: Boolean = false) {",
+    "HUD pack verification parameter"
+)
 for imp in (
     "import com.israadev.nuxlauncher.core.settings.BLStretchPrefs",
-    "import com.israadev.nuxlauncher.core.settings.BountyStretchInstaller"
+    "import com.israadev.nuxlauncher.core.settings.BountyStretchInstaller",
+    "import com.israadev.nuxlauncher.core.resourcepack.BountyHudPackManager"
 ):
     if imp not in dashboard:
         dashboard = dashboard.replace(
@@ -707,6 +729,25 @@ dashboard = dashboard.replace(
                                 onNavigateBack = { currentTab = "home" },
                                 modifier = Modifier.fillMaxSize()
                             )
+                            "fps" -> BLFpsSettingsScreen(
+                                onNavigateBack = { currentTab = "home" },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "themes" -> BLThemesScreen(
+                                onNavigateBack = { currentTab = "home" },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "textures" -> BLTexturesScreen(
+                                onNavigateBack = { currentTab = "home" },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "modules" -> ModsScreen(
+                                onNavigateBack = { currentTab = "home" },
+                                onOpenAccounts = { currentTab = "accounts" },
+                                onOpenSettings = { currentTab = "settings" },
+                                initialType = "mods",
+                                modifier = Modifier.fillMaxSize()
+                            )
                             "mods" -> ModsScreen(''',
     1
 )
@@ -714,7 +755,27 @@ dashboard = once(
     dashboard,
     """        } else {
             val targetRuntime = JavaRuntimeManager.getRecommendedRuntime(inst.mcVersion)""",
-    """        } else {
+    """        } else if (!hudPackVerified) {
+            val appContext = context.applicationContext
+            scope.launch {
+                val hudResult = withContext(Dispatchers.IO) {
+                    BountyHudPackManager.ensureInstalled(
+                        appContext,
+                        InstanceManager.getInstanceGameDir(appContext, inst),
+                        inst.mcVersion
+                    )
+                }
+                if (hudResult.isFailure) {
+                    Toast.makeText(
+                        appContext,
+                        "Не удалось установить BOUNTY HUD. Запуск продолжится с текущими текстурами.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                startInstance(inst, requiredPackVerified = true, hudPackVerified = true)
+            }
+            return
+        } else {
             val stretchConfig = BLStretchPrefs.load(context)
             val stretchGameDir = InstanceManager.getInstanceDir(context, inst)
             val stretchInstalled = BountyStretchInstaller.prepare(
@@ -961,39 +1022,38 @@ for rel in (
 # Replace the inherited bottom bar with the requested landscape left navigation rail.
 chrome = r"""package com.israadev.nuxlauncher.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.ViewList
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val BLNavBlack = Color(0xFF08090B)
-private val BLNavSurface = Color(0xFF111318)
-private val BLNavLine = Color(0xFF2C3037)
-private val BLNavWhite = Color(0xFFF4F5F7)
-private val BLNavMuted = Color(0xFF858B95)
+private val BLNavBlack = Color(0xFF080A0D)
+private val BLNavSurface = Color(0xFF171C22)
+private val BLNavLine = Color(0xFF343C46)
+private val BLNavWhite = Color.White
+private val BLNavMuted = Color(0xFFADB6C1)
 
 fun blLauncherSidebarWidth(screenWidthDp: Int): Dp = when {
-    screenWidthDp < 600 -> 64.dp
-    screenWidthDp < 900 -> 76.dp
-    else -> 88.dp
+    screenWidthDp < 600 -> 70.dp
+    screenWidthDp < 900 -> 82.dp
+    else -> 94.dp
 }
 
 @Composable
@@ -1006,35 +1066,45 @@ fun BLLauncherSidebar(
     val items = listOf(
         MobileNavItem("Главная", "home", Icons.Outlined.Home),
         MobileNavItem("Версии", "versions", Icons.Outlined.ViewList),
-        MobileNavItem("Профиль", "accounts", Icons.Outlined.Person),
-        MobileNavItem("Моды", "mods", Icons.Outlined.Extension),
+        MobileNavItem("Управление", "gui_editor", Icons.Outlined.SportsEsports),
+        MobileNavItem("Растяг", "stretch", Icons.Outlined.Tune),
+        MobileNavItem("FPS", "fps", Icons.Outlined.Speed),
+        MobileNavItem("Модули", "modules", Icons.Outlined.Extension),
+        MobileNavItem("Аккаунты", "accounts", Icons.Outlined.Person),
+        MobileNavItem("Темы", "themes", Icons.Outlined.Palette),
+        MobileNavItem("Текстуры", "textures", Icons.Outlined.Image),
+        MobileNavItem("Прицел", "crosshair", Icons.Outlined.CenterFocusStrong),
         MobileNavItem("Настройки", "settings", Icons.Outlined.Settings)
     )
     val selected = when (currentTab) {
         "create_instance" -> "versions"
-        "instance_content" -> "mods"
-        "gui_editor" -> "settings"
+        "instance_content", "mods" -> "modules"
         else -> currentTab
     }
-    Surface(
-        modifier = modifier.width(width).fillMaxHeight(),
-        color = BLNavBlack,
-        shadowElevation = 14.dp,
-        shape = RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp)
+    Column(
+        modifier = modifier.width(width).fillMaxHeight()
+            .background(BLNavBlack, RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
+            .padding(horizontal = 5.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Image(
+            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
+            contentDescription = "BOUNTY CLIENT",
+            modifier = Modifier.size(31.dp)
+        )
+        Box(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(1.dp).background(BLNavLine))
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.fillMaxWidth().height(2.dp).background(BLNavLine))
             items.forEach { item ->
                 val active = selected == item.route
                 Column(
-                    Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp))
+                    Modifier.fillMaxWidth().height(39.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (active) BLNavSurface else Color.Transparent)
                         .clickable { onNavigate(item.route) }
-                        .padding(vertical = 5.dp),
+                        .padding(vertical = 3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -1042,20 +1112,14 @@ fun BLLauncherSidebar(
                         imageVector = item.icon,
                         contentDescription = item.label,
                         tint = if (active) BLNavWhite else BLNavMuted,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(Modifier.height(3.dp))
                     Text(
                         item.label,
                         color = if (active) BLNavWhite else BLNavMuted,
-                        fontSize = 9.sp,
+                        fontSize = 8.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Box(
-                        Modifier.width(15.dp).height(2.dp).clip(RoundedCornerShape(2.dp))
-                            .background(if (active) BLNavWhite else Color.Transparent)
                     )
                 }
             }
@@ -1070,6 +1134,12 @@ private data class MobileNavItem(
 )
 """
 write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLLauncherChrome.kt", chrome)
+
+for required_route in ('"fps" -> BLFpsSettingsScreen(', '"modules" -> ModsScreen(', '"themes" -> BLThemesScreen(', '"textures" -> BLTexturesScreen('):
+    if required_route not in dashboard:
+        raise SystemExit("Missing prepared navigation section: " + required_route)
+if 'Item("О клиенте"' in chrome or '"about"' in chrome:
+    raise SystemExit("About/licence navigation must not be visible")
 
 # Final static guards.
 assert "painterResource" not in read("src/main/java/com/israadev/nuxlauncher/ui/components/GameLoadingOverlay.kt")

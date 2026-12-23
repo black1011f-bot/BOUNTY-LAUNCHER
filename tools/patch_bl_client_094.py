@@ -176,7 +176,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Gamepad
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Image
@@ -213,7 +213,7 @@ fun BLLauncherSidebar(
     val items = listOf(
         Item("Главная", "home", Icons.Outlined.Home),
         Item("Версии", "versions", Icons.Outlined.ViewList),
-        Item("Управление", "gui_editor", Icons.Outlined.Gamepad),
+        Item("Управление", "gui_editor", Icons.Outlined.SportsEsports),
         Item("Растяг", "stretch", Icons.Outlined.Tune),
         Item("FPS", "fps", Icons.Outlined.Speed),
         Item("Модули", "modules", Icons.Outlined.Extension),

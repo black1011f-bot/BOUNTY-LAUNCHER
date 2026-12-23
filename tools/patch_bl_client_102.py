@@ -185,8 +185,8 @@ for old, new in (
 ):
     toolbar = once(toolbar, old, new, "controls toolbar palette")
 toolbar = toolbar.replace("Color(0xFFB8B3A0)", "Color.White.copy(alpha = 0.68f)")
-toolbar = toolbar.replace("BarIcon(Icons.Outlined.RestartAlt, Tr.t(\\"Reset\\"), Color(0xFF381C1C), Color(0xFFFF8A80), onClick = onReset)",
-                          "BarIcon(Icons.Outlined.RestartAlt, Tr.t(\\"Reset\\"), ButtonDark, Color.White, onClick = onReset)")
+toolbar = toolbar.replace('BarIcon(Icons.Outlined.RestartAlt, Tr.t("Reset"), Color(0xFF381C1C), Color(0xFFFF8A80), onClick = onReset)',
+                          'BarIcon(Icons.Outlined.RestartAlt, Tr.t("Reset"), ButtonDark, Color.White, onClick = onReset)')
 write(toolbar_rel, toolbar)
 
 # D. Add a dedicated in-game crouch/SHIFT toggle beside the left movement keys.

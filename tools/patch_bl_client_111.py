@@ -100,6 +100,16 @@ def replace_braced(source: str, anchor: str, replacement: str, label: str) -> st
     close_index = matching_brace(source, open_index)
     return source[:start] + replacement + source[close_index + 1:]
 
+def replace_braced_regex(source: str, pattern: str, replacement: str, label: str) -> str:
+    match = re.search(pattern, source)
+    if match is None:
+        if replacement.strip() in source:
+            return source
+        raise SystemExit(label + ": block pattern not found.")
+    open_index = match.end() - 1
+    close_index = matching_brace(source, open_index)
+    return source[:match.start()] + replacement + source[close_index + 1:]
+
 def merge_tsv(path: Path, entries: list[tuple[str, str]]) -> None:
     if not path.is_file():
         raise SystemExit("Missing translation dictionary: " + str(path.relative_to(ROOT)))
@@ -163,16 +173,16 @@ about_page = """SettingsPage("Tentang", searching || section == 3) {
                                 }
                             }
                         }"""
-settings = replace_braced(
+settings = replace_braced_regex(
     settings,
-    'SettingsPage("Tentang", searching || section == 3) {',
+    r'SettingsPage\("[^"]+",\s*searching\s*\|\|\s*section\s*==\s*3\)\s*\{',
     about_page,
     "replace the old About page"
 )
 
-settings = replace_braced(
+settings = replace_braced_regex(
     settings,
-    'SettingsGroup("Bahasa") {',
+    r'SettingsGroup\("(?:Bahasa|Язык)"\)\s*\{',
     "",
     "remove the old language row from Appearance"
 )

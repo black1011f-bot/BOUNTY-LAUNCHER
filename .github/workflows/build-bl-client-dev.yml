@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 1.0.2 with its persistent update signing identity.
+# Build, verify, and publish BL-Client 1.0.3 with its persistent update signing identity.
 
 on:
   push:
@@ -23,6 +23,7 @@ on:
       - 'tools/patch_bl_client_101.py'
       - 'tools/patch_bl_client_102.py'
       - 'tools/patch_bl_client_103.py'
+      - 'tools/patch_bl_client_104.py'
       - 'tools/bl-stretch-fabric/**'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
@@ -138,6 +139,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.2 graphics settings and Java options
         run: python3 tools/patch_bl_client_103.py
+
+      - name: Apply BL-Client 1.0.3 redesigned Mods section and personal content
+        run: python3 tools/patch_bl_client_104.py
 
       - name: Verify development version
         shell: bash

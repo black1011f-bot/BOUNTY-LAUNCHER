@@ -83,7 +83,7 @@ elif 'StyleChoiceChip("УДАЛИТЬ ИЗОБРАЖЕНИЕ"' not in dialog:
 
 dialog = dialog.replace('"ВЫБРАТЬ ФОТО"', '"ЗАГРУЗИТЬ ИЗОБРАЖЕНИЕ"')
 dialog = dialog.replace('"ЗАМЕНИТЬ ФОТО"', '"ЗАМЕНИТЬ ИЗОБРАЖЕНИЕ"')
-if 'onPickImage()' not in dialog or 'customImageFile = ""' not in dialog:
+if 'onPickImage' not in dialog or 'customImageFile = ""' not in dialog:
     raise SystemExit("Per-button upload/replace/remove actions are incomplete.")
 write(dialog_rel, dialog)
 

@@ -2,6 +2,7 @@
 """BOUNTY CLIENT 1.0.7: accounts/skin viewer redesign and remove broken Themes section."""
 from pathlib import Path
 import shutil
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -159,6 +160,34 @@ if theme_start < 0 or next_group < 0 or next_group <= theme_start:
 settings = settings[:theme_start] + settings[next_group:]
 write(settings_rel, settings)
 
+# Remove the actual top-level Themes navigation item and its route. The screen source remains
+# in BL-CLIENT-ANDROID only because the legacy 0.9.6 patcher expects to copy it; it is unreachable.
+chrome_rel = JAVA + "/ui/screens/BLLauncherChrome.kt"
+chrome = read(chrome_rel)
+chrome, removed_nav = re.subn(
+    r'^\\s*MobileNavItem\\("Темы",\\s*"themes",\\s*Icons\\.Outlined\\.Palette\\),\\s*\\n',
+    '',
+    chrome,
+    count=1,
+    flags=re.MULTILINE
+)
+if removed_nav == 0 and 'MobileNavItem("Темы", "themes", Icons.Outlined.Palette)' in chrome:
+    raise SystemExit("Could not remove the broken Themes navigation item.")
+write(chrome_rel, chrome)
+
+dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
+dashboard = read(dashboard_rel)
+theme_route = """                            "themes" -> BLThemesScreen(
+                                onNavigateBack = { currentTab = "home" },
+                                modifier = Modifier.fillMaxSize()
+                            )
+"""
+if theme_route in dashboard:
+    dashboard = dashboard.replace(theme_route, "", 1)
+elif '"themes" -> BLThemesScreen(' in dashboard:
+    raise SystemExit("Could not safely remove the Themes dashboard route.")
+write(dashboard_rel, dashboard)
+
 # E. Validate the integration before Gradle starts.
 viewer = read(JAVA + "/ui/screens/BLAccountSkinViewer.kt")
 for required in (
@@ -178,4 +207,4 @@ if 'SettingsGroup("Tema")' in settings:
 if 'text = "Удалить свой PNG-скин · вернуть Steve"' not in wardrobe:
     raise SystemExit("Custom skin delete/reset action was not installed.")
 
-print("BL-Client 1.0.7: 3D skin viewer with 360/top/bottom controls, skin avatar refresh, PNG save/delete cleanup, semi-rounded nickname field, and broken Themes group removed.")
+print("BL-Client 1.0.7: 3D skin viewer with 360/top/bottom controls, skin avatar refresh, PNG save/delete cleanup, semi-rounded nickname field, and Themes navigation/route/settings removed.")

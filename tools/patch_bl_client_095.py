@@ -77,7 +77,6 @@ fun BLLauncherSidebar(
         Item("Управление", "gui_editor", Icons.Outlined.SportsEsports),
         Item("Растяг", "stretch", Icons.Outlined.Tune),
         Item("FPS", "fps", Icons.Outlined.Speed),
-        Item("Прицел", "crosshair", Icons.Outlined.CenterFocusStrong),
         Item("Модули", "modules", Icons.Outlined.Extension),
         Item("Аккаунты", "accounts", Icons.Outlined.Person),
         Item("Темы", "themes", Icons.Outlined.Palette),
@@ -236,7 +235,7 @@ s = re.sub(
 )
 if 'showAboutDialog' in s or 'Tentang & lisensi' in s or 'SettingsPage("Tentang"' in s:
     raise SystemExit("SettingsScreen still contains About section/dialog")
-stretch_anchor = '                            SettingsGroup("Vulkan dan Zink") {'
+stretch_anchor = '                            BLSettingsGroup("Драйверы и графический API") {'
 stretch_block = '''                            SettingsGroup("Растяг игрового мира") {
                                 SettingSwitchRow(
                                     title = "Расширенный обзор мира",

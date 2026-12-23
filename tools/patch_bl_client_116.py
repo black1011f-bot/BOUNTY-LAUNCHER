@@ -70,8 +70,35 @@ write(chrome_rel, chrome)
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
 
-# Move the shared callback after DashboardScreen state declarations, before either
-# the control-editor early-return branch or the normal page stack.
+# Add a dedicated About-dialog state at DashboardScreen scope so the global hamburger
+# does not depend on state owned by any individual tab or branding template variant.
+const_dummy = ""
+current_tab_anchor = '    var currentTab by remember { mutableStateOf("home") }\n'
+if current_tab_anchor not in dashboard:
+    raise SystemExit("Dashboard currentTab state anchor is missing.")
+if "showBLQuickAbout" not in dashboard:
+    dashboard = dashboard.replace(
+        current_tab_anchor,
+        current_tab_anchor + "    var showBLQuickAbout by remember { mutableStateOf(false) }\n",
+        1
+    )
+
+# Put the actual About dialog at the dashboard root, before the tab-dependent screen branches.
+about_insert_anchor = '    val pendingImport by NuxAddonImportManager.pendingImport.collectAsState()\n'
+about_dialog_block = """    if (showBLQuickAbout) {
+        NuxAboutDialog(onDismissRequest = { showBLQuickAbout = false })
+    }
+
+"""
+if about_insert_anchor in dashboard and "if (showBLQuickAbout)" not in dashboard:
+    dashboard = dashboard.replace(about_insert_anchor, about_insert_anchor + about_dialog_block, 1)
+elif "if (showBLQuickAbout)" not in dashboard:
+    fallback_anchor = '    var showAboutDialog by remember { mutableStateOf(false) }\n'
+    if fallback_anchor not in dashboard:
+        raise SystemExit("Dashboard root insertion point for About dialog is missing.")
+    dashboard = dashboard.replace(fallback_anchor, fallback_anchor + about_dialog_block, 1)
+
+# Move the global section callback out of the non-home branch so the GUI editor can use it too.
 callback_match = re.search(
     r'(?ms)^    val openBLSection: \(String\) -> Unit = \{ route ->\n[\s\S]*?^    \}\n',
     dashboard
@@ -80,19 +107,15 @@ if callback_match is None:
     raise SystemExit("Could not isolate the global section callback.")
 callback_block = callback_match.group(0)
 dashboard = dashboard[:callback_match.start()] + dashboard[callback_match.end():]
-state_anchor = '    val pendingImport by NuxAddonImportManager.pendingImport.collectAsState()\n'
-if state_anchor not in dashboard:
-    state_anchor = '    val isDownloading = InstallSession.active\n'
-    if state_anchor not in dashboard:
-        raise SystemExit("Dashboard state insertion point is missing.")
-    dashboard = dashboard.replace(state_anchor, callback_block + state_anchor, 1)
-else:
-    dashboard = dashboard.replace(state_anchor, state_anchor + callback_block, 1)
+callback_insert_anchor = '    val pendingImport by NuxAddonImportManager.pendingImport.collectAsState()\n'
+if callback_insert_anchor not in dashboard:
+    raise SystemExit("Dashboard state insertion point for global navigation is missing.")
+dashboard = dashboard.replace(callback_insert_anchor, callback_insert_anchor + callback_block, 1)
 
 dashboard = once(
     dashboard,
     '"about" -> currentTab = "settings"',
-    '"about" -> showAboutDialog = true',
+    '"about" -> showBLQuickAbout = true',
     "open About dialog from global hamburger"
 )
 

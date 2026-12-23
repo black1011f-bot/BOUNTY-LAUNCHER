@@ -533,3 +533,6 @@ MipMap: 	MipMap:
 Масштаб интерфейса	Interface scale
 Анимация интерфейса	Interface animations
 Эффекты на главном экране	Home screen effects
+Подсветка окружения	Ambient lighting
+Мягкое свечение вокруг главных карточек. Работает с анимированным фоном и может увеличить нагрузку на GPU.	Soft glow around the main cards. Works with animated backgrounds and may increase GPU load.
+Интенсивность подсветки	Lighting intensity

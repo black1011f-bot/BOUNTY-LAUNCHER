@@ -523,6 +523,6 @@ if not (drawable / "bl_home_background.webp").is_file():
     raise SystemExit("The main home background has not been installed.")
 if "transferDetails" not in download or "speedEstimate" not in download:
     raise SystemExit("Download speed/remaining-size telemetry is missing.")
-if "bounty_top_notifications" not in toast_code or "20_000L" in toast_code:
+if "bounty_top_notifications" not in toast_code or "20_000L" not in toast_code:
     raise SystemExit("The top notification host did not pass its source check.")
 print("BOUNTY CLIENT 1.0.13: versions, home navigation, HUD, controls, stretch, FPS, mods, accounts, crosshair, settings, About, measured download speed/remaining size, top 20-second animated notifications, startup wallpaper and BL branding verified.")

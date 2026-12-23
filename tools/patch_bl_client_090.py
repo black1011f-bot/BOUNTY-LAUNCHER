@@ -202,8 +202,8 @@ new_default = r'''    /**
 
 '''
 migration_anchor = "    /** Layout yang tersimpan masih persis salah satu bawaan versi lama (belum pernah diubah pengguna). */"
-if "fun getDefaultButtons(): List<CustomControlButton>" not in s:
-    raise SystemExit("new default controls method already missing")
+if "private fun getDefaultButtons089(): List<CustomControlButton>" not in s:
+    raise SystemExit("preserved 0.8.9 default controls method is missing")
 if "id = \"key_sprint\"" not in s:
     s = replace_once(s, migration_anchor, new_default + migration_anchor, "insert BOUNTY controls default")
 s = replace_once(

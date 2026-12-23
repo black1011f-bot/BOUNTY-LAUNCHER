@@ -434,7 +434,7 @@ bl_components.mkdir(parents=True, exist_ok=True)
 
 font_target = bl_resources / "font/bl_onest.ttf"
 font_target.parent.mkdir(parents=True, exist_ok=True)
-font_payload = (bl_assets / "bl_onest.ttf.b64").read_text(encoding="ascii").strip()
+font_payload = re.sub(r"\s+", "", (bl_assets / "bl_onest.ttf.b64").read_text(encoding="ascii"))
 font_target.write_bytes(base64.b64decode(font_payload, validate=True))
 if font_target.stat().st_size < 100_000:
     raise SystemExit("Onest font asset is missing or unexpectedly small.")

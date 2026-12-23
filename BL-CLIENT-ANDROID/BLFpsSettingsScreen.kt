@@ -9,6 +9,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import android.app.ActivityManager
+import kotlin.math.roundToInt
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,8 +48,33 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
             BLBackAction(onNavigateBack)
         }
 
-        Column(Modifier.fillMaxWidth().clip(cardShape).background(Color(0xFF171C22))
-            .border(1.dp, Color(0xFF343C46), cardShape).padding(13.dp),
+        val maxRamMb = remember(context) {
+            val info = ActivityManager.MemoryInfo()
+            (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
+            ((info.totalMem / (1024L * 1024L)) * 0.62f).toInt().coerceIn(1024, 6144)
+        }
+
+        Column(Modifier.fillMaxWidth().blLiquidGlass(cardShape).padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("ПАМЯТЬ И РАЗРЕШЕНИЕ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("Память Minecraft: ${settings.ramMb} МБ", color = Color.White, fontSize = 11.sp)
+            Slider(
+                value = settings.ramMb.toFloat().coerceIn(512f, maxRamMb.toFloat()),
+                onValueChange = { update(settings.copy(ramMb = it.roundToInt().coerceIn(512, maxRamMb))) },
+                valueRange = 512f..maxRamMb.toFloat()
+            )
+            Text("Больше памяти не всегда означает больше FPS. Оставляй запас для Android.", color = Color(0xFFADB6C1), fontSize = 10.sp)
+            BLThinDivider()
+            Text("Масштаб рендера: ${settings.resolutionRatio}%", color = Color.White, fontSize = 11.sp)
+            Slider(
+                value = settings.resolutionRatio.toFloat().coerceIn(40f, 125f),
+                onValueChange = { update(settings.copy(resolutionRatio = it.roundToInt().coerceIn(40, 125))) },
+                valueRange = 40f..125f
+            )
+            Text("Уменьшение масштаба может повысить FPS, но сделает изображение менее чётким.", color = Color(0xFFADB6C1), fontSize = 10.sp)
+        }
+
+        Column(Modifier.fillMaxWidth().blLiquidGlass(cardShape).padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)) {
             BLToggleRow(
                 "Счётчик FPS",
@@ -106,11 +133,11 @@ internal fun BLToggleRow(
 @Composable
 internal fun BLBackAction(onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
+        Modifier.clip(RoundedCornerShape(10.dp)).blLiquidGlass(RoundedCornerShape(10.dp), selected = true)
             .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 9.dp)
     ) {
-        Text("Назад", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("Назад", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 

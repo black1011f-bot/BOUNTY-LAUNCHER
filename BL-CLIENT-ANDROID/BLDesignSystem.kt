@@ -13,6 +13,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +22,35 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val BLOnest = FontFamily(Font(com.israadev.nuxlauncher.R.font.bl_onest))
+
+/** Reusable translucent glass surface for BOUNTY controls and cards. */
+fun Modifier.blLiquidGlass(shape: Shape, selected: Boolean = false): Modifier {
+    val top = if (selected) 0.19f else 0.12f
+    val edge = if (selected) 0.48f else 0.34f
+    return this
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = top),
+                    Color.White.copy(alpha = 0.045f),
+                    Color(0xFF090B0F).copy(alpha = 0.78f)
+                )
+            ),
+            shape
+        )
+        .border(
+            1.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = edge),
+                    Color.White.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = 0.24f)
+                )
+            ),
+            shape
+        )
+}
 
 @Composable
 fun BLBrandFont(content: @Composable () -> Unit) {
@@ -39,9 +70,7 @@ fun BLSectionHeader(
 ) {
     Column(
         modifier = modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF14181E))
-            .border(1.dp, Color(0xFF343D47), RoundedCornerShape(18.dp))
+            .blLiquidGlass(RoundedCornerShape(18.dp), selected = true)
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -54,11 +83,11 @@ fun BLSectionHeader(
         if (actionLabel != null && onAction != null) {
             OutlinedButton(
                 onClick = onAction,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp).blLiquidGlass(RoundedCornerShape(11.dp)),
                 shape = RoundedCornerShape(11.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF434D59)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color(0xFF20262E), contentColor = Color.White
+                    containerColor = Color.Transparent, contentColor = Color.White
                 )
             ) {
                 Text(actionLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)

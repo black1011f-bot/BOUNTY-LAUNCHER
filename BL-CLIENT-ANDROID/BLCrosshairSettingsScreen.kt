@@ -6,12 +6,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,8 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.israadev.nuxlauncher.core.models.LauncherSettings
-import com.israadev.nuxlauncher.core.settings.SettingsManager
+import com.israadev.nuxlauncher.core.settings.BLCrosshairConfig
+import com.israadev.nuxlauncher.core.settings.BLCrosshairPrefs
 import com.israadev.nuxlauncher.ui.components.BLCrosshairOverlay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,13 +33,19 @@ import java.io.File
 import java.io.FileOutputStream
 
 @Composable
-fun BLCrosshairSettingsScreen() {
+fun BLCrosshairSettingsScreen(
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings by SettingsManager.settings.collectAsState()
-    var status by remember { mutableStateOf("Прицел появится в центре Minecraft во время игры.") }
+    var cfg by remember(context) { mutableStateOf(BLCrosshairPrefs.load(context)) }
+    var status by remember { mutableStateOf("") }
 
-    fun update(next: LauncherSettings) = SettingsManager.updateSettings(context, next)
+    fun update(next: BLCrosshairConfig) {
+        cfg = next
+        BLCrosshairPrefs.save(context, next)
+    }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) scope.launch {
@@ -54,7 +62,7 @@ fun BLCrosshairSettingsScreen() {
                     BitmapFactory.decodeFile(temp.absolutePath, bounds)
                     require(bounds.outWidth in 1..2048 && bounds.outHeight in 1..2048 &&
                         bounds.outMimeType == "image/png") {
-                        "Выбери корректное PNG размером до 2048×2048."
+                        "Выбери корректный PNG размером до 2048×2048."
                     }
                     val target = File(folder, "custom.png")
                     if (target.exists()) target.delete()
@@ -63,122 +71,150 @@ fun BLCrosshairSettingsScreen() {
                 }
             }
             result.onSuccess { path ->
-                update(SettingsManager.settings.value.copy(
-                    crosshairEnabled = true, crosshairMode = "image", crosshairImagePath = path
-                ))
-                status = "Свой PNG установлен."
+                update(cfg.copy(enabled = true, shape = "image", imagePath = path))
+                status = "Собственный PNG установлен."
             }.onFailure { error ->
                 status = error.message ?: "Не удалось загрузить изображение."
             }
         }
     }
 
+    val shapeOptions = listOf(
+        "cross" to "Крест",
+        "dot" to "Точка",
+        "circle" to "Круг",
+        "image" to "PNG",
+        "symbol" to "Символ"
+    )
+    val panel = RoundedCornerShape(18.dp)
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("ПРИЦЕЛ", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
-            Text("Настрой внешний вид прицела, который отображается поверх Minecraft.",
-                fontSize = 12.sp, color = Color(0xFFAAAAAA))
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF17191D)).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Показывать прицел", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Только во время игры, когда открыт игровой мир.", color = Color(0xFFAAAAAA), fontSize = 11.sp)
+                Text("Прицел", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                Text("Настройка прицела поверх игрового мира.", color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp)
             }
-            Switch(settings.crosshairEnabled, { update(settings.copy(crosshairEnabled = it)) })
+            Box(
+                Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)
+                    .clickable(onClick = onNavigateBack).padding(horizontal = 16.dp, vertical = 9.dp)
+            ) {
+                Text("Назад", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF17191D)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(Modifier.fillMaxWidth().clip(panel).background(Color(0xFF15171B)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Показывать прицел", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Появляется прямо поверх Minecraft во время игры.", color = Color.White.copy(alpha = 0.60f), fontSize = 11.sp)
+                }
+                Switch(checked = cfg.enabled, onCheckedChange = { update(cfg.copy(enabled = it)) })
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().clip(panel).background(Color(0xFF15171B)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Тип прицела", color = Color.White, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(settings.crosshairMode == "default",
-                    { update(settings.copy(crosshairMode = "default")) }, label = { Text("Стандартный") })
-                FilterChip(settings.crosshairMode == "image",
-                    { update(settings.copy(crosshairMode = "image")) }, label = { Text("Изображение") })
-                FilterChip(settings.crosshairMode == "symbol",
-                    { update(settings.copy(crosshairMode = "symbol")) }, label = { Text("Буква / символ") })
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                shapeOptions.forEach { (id, label) ->
+                    val active = cfg.shape == id
+                    Box(
+                        Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(if (active) Color.White else Color.Black.copy(alpha = 0.35f))
+                            .border(1.dp, Color.White.copy(alpha = if (active) 1f else 0.25f), RoundedCornerShape(10.dp))
+                            .clickable { update(cfg.copy(shape = id)) }
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Text(label, color = if (active) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
 
-            if (settings.crosshairMode == "image") {
+            if (cfg.shape == "image") {
                 Text(
-                    if (settings.crosshairImagePath.isNotBlank() && File(settings.crosshairImagePath).exists())
-                        "PNG загружен" else "Изображение ещё не выбрано",
-                    color = Color(0xFFBDBDBD), fontSize = 12.sp
+                    if (cfg.imagePath.isNotBlank() && File(cfg.imagePath).exists()) "PNG загружен" else "Своё изображение ещё не выбрано",
+                    color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { imagePicker.launch("image/png") }) { Text("Загрузить PNG") }
-                    if (settings.crosshairImagePath.isNotBlank()) {
+                    if (cfg.imagePath.isNotBlank()) {
                         OutlinedButton(onClick = {
                             scope.launch {
-                                withContext(Dispatchers.IO) { File(settings.crosshairImagePath).delete() }
-                                update(settings.copy(crosshairImagePath = "", crosshairMode = "default"))
-                                status = "Свой PNG удалён."
+                                withContext(Dispatchers.IO) { File(cfg.imagePath).delete() }
+                                update(cfg.copy(shape = "cross", imagePath = ""))
+                                status = "PNG удалён."
                             }
                         }) { Text("Удалить") }
                     }
                 }
             }
 
-            if (settings.crosshairMode == "symbol") {
+            if (cfg.shape == "symbol") {
                 OutlinedTextField(
-                    value = settings.crosshairSymbol,
-                    onValueChange = { update(settings.copy(crosshairSymbol = it.take(4))) },
+                    value = cfg.symbol,
+                    onValueChange = { update(cfg.copy(symbol = it.take(4))) },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Буква или символ") },
                     singleLine = true,
                     placeholder = { Text("Например: +, ×, A, ✦") }
                 )
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("+", "×", "⊕", "✦", "◎", "•", "A", "X").forEach { glyph ->
-                        FilterChip(settings.crosshairSymbol == glyph,
-                            { update(settings.copy(crosshairSymbol = glyph)) }, label = { Text(glyph) })
+                        FilterChip(
+                            selected = cfg.symbol == glyph,
+                            onClick = { update(cfg.copy(symbol = glyph)) },
+                            label = { Text(glyph) }
+                        )
                     }
                 }
             }
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF17191D)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text("Размер · ${settings.crosshairSizeDp} dp", color = Color.White, fontWeight = FontWeight.Bold)
-            Slider(settings.crosshairSizeDp.coerceIn(8, 96).toFloat(),
-                { update(settings.copy(crosshairSizeDp = it.toInt().coerceIn(8, 96))) },
-                valueRange = 8f..96f)
-            Text("Прозрачность · ${settings.crosshairOpacityPercent}%", color = Color.White, fontWeight = FontWeight.Bold)
-            Slider(settings.crosshairOpacityPercent.coerceIn(10, 100).toFloat(),
-                { update(settings.copy(crosshairOpacityPercent = it.toInt().coerceIn(10, 100))) },
-                valueRange = 10f..100f)
-        }
-
-        Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF17191D)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Предпросмотр", color = Color.White, fontWeight = FontWeight.Bold)
-            Box(
-                modifier = Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF34383F)).border(1.dp, Color(0xFF555B65), RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                BLCrosshairOverlay(settings.copy(crosshairEnabled = true), visible = true)
+        Column(Modifier.fillMaxWidth().clip(panel).background(Color(0xFF15171B)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Размер: \${cfg.sizeDp.toInt()} dp", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Slider(value = cfg.sizeDp, onValueChange = { update(cfg.copy(sizeDp = it)) }, valueRange = 3f..64f)
+            if (cfg.shape != "image" && cfg.shape != "symbol") {
+                Text("Толщина: \${cfg.thicknessDp.toInt()} dp", color = Color.White, fontSize = 12.sp)
+                Slider(value = cfg.thicknessDp, onValueChange = { update(cfg.copy(thicknessDp = it)) }, valueRange = 1f..6f)
+                Text("Зазор: \${cfg.gapDp.toInt()} dp", color = Color.White, fontSize = 12.sp)
+                Slider(value = cfg.gapDp, onValueChange = { update(cfg.copy(gapDp = it)) }, valueRange = 0f..12f)
+            }
+            Text("Прозрачность: \${(cfg.opacity * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+            Slider(value = cfg.opacity, onValueChange = { update(cfg.copy(opacity = it)) }, valueRange = 0.15f..1f)
+            Text("Цвет", color = Color.White, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("white" to "Белый", "black" to "Чёрный", "graphite" to "Графит").forEach { (id, label) ->
+                    val active = cfg.colorId == id
+                    Box(
+                        Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(if (active) Color.White else Color.Black.copy(alpha = 0.35f))
+                            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                            .clickable { update(cfg.copy(colorId = id)) }
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Text(label, color = if (active) Color.Black else Color.White, fontSize = 12.sp)
+                    }
+                }
             }
         }
-        Text(status, color = Color(0xFFBDBDBD), fontSize = 11.sp)
+
+        Column(Modifier.fillMaxWidth().clip(panel).background(Color(0xFF15171B)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Предпросмотр", color = Color.White, fontWeight = FontWeight.Bold)
+            Box(
+                Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF3B414A)).border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                BLCrosshairOverlay(config = cfg.copy(enabled = true), visible = true)
+            }
+        }
+        if (status.isNotBlank()) Text(status, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
     }
 }

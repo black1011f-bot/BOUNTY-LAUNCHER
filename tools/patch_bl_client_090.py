@@ -228,7 +228,9 @@ write(controls, s)
 
 
 # --------------------------------------------------------------------------------------
-# 2) Control editor: resize a selected control by dragging its bottom-right handle.
+# --------------------------------------------------------------------------------------
+# 2) Control editor: use bounded, direct corner-drag resizing. The 0.8.9 branding pass
+#    already inserts the visible grip; update that grip to the shared validated limits.
 # --------------------------------------------------------------------------------------
 editor = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
 s = read(editor)
@@ -239,81 +241,30 @@ if "import com.israadev.nuxlauncher.core.controls.ControlLimits" not in s:
         "import com.israadev.nuxlauncher.core.controls.ControlLayoutManager\nimport com.israadev.nuxlauncher.core.controls.ControlLimits",
         "import control size limits"
     )
-if "import kotlin.math.roundToInt" not in s:
-    s = replace_once(s, "import java.util.UUID", "import java.util.UUID\nimport kotlin.math.roundToInt", "import roundToInt")
-resize_anchor = """                                buttonsList = buttonsList.map {
-                                    if (it.id == btn.id) it.copy(xPercent = newXPercent, yPercent = newYPercent) else it
-                                }
-                            }
-                        }
-                    }
-            )"""
-resize_replacement = """                                buttonsList = buttonsList.map {
-                                    if (it.id == btn.id) it.copy(xPercent = newXPercent, yPercent = newYPercent) else it
-                                }
-                            }
-                        }
-                    }
-            ) {
-                if (isSelected) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(18.dp)
-                            .background(Color.White, RoundedCornerShape(6.dp))
-                            .pointerInput(btn.id) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    val dx = (dragAmount.x / density.density).roundToInt()
-                                    val dy = (dragAmount.y / density.density).roundToInt()
-                                    if (dx != 0 || dy != 0) {
-                                        buttonsList = buttonsList.map { current ->
-                                            if (current.id != btn.id) current else {
-                                                val minSize = if (current.isJoystick) ControlLimits.MIN_JOYSTICK_DP else ControlLimits.MIN_SIZE_DP
+
+old_grip_size = """                                                val minSize = if (current.isJoystick) 64 else 24
+                                                val nextWidth = (current.widthDp + dx).coerceIn(minSize, 720)
+                                                val nextHeight = (current.heightDp + dy).coerceIn(minSize, 520)"""
+new_grip_size = """                                                val minSize = if (current.isJoystick) ControlLimits.MIN_JOYSTICK_DP else ControlLimits.MIN_SIZE_DP
                                                 val maxWidth = if (current.isJoystick) ControlLimits.MAX_JOYSTICK_DP else ControlLimits.MAX_WIDTH_DP
+                                                val maxHeight = if (current.isJoystick) ControlLimits.MAX_JOYSTICK_DP else ControlLimits.MAX_HEIGHT_DP
                                                 val nextWidth = (current.widthDp + dx).coerceIn(minSize, maxWidth)
                                                 val nextHeight = if (current.isJoystick) nextWidth else
-                                                    (current.heightDp + dy).coerceIn(ControlLimits.MIN_SIZE_DP, ControlLimits.MAX_HEIGHT_DP)
-                                                current.copy(widthDp = nextWidth, heightDp = nextHeight)
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(Modifier.size(9.dp)) {
-                            drawLine(
-                                color = Color.Black,
-                                start = Offset(1.dp.toPx(), size.height - 1.dp.toPx()),
-                                end = Offset(size.width - 1.dp.toPx(), 1.dp.toPx()),
-                                strokeWidth = 1.5.dp.toPx()
-                            )
-                        }
-                    }
-                }
-            }"""
-if "align(Alignment.BottomEnd)" not in s:
-    s = replace_once(s, resize_anchor, resize_replacement, "insert drag resize handle")
-if "ControlLimits.MAX_WIDTH_DP" not in s or "align(Alignment.BottomEnd)" not in s:
-    raise SystemExit("control resize handle verification failed")
+                                                    (current.heightDp + dy).coerceIn(ControlLimits.MIN_SIZE_DP, maxHeight)"""
+s = replace_once(s, old_grip_size, new_grip_size, "bound direct control resize")
+if "BL_OVERLAY_RESIZE_GRIP" not in s or "ControlLimits.MAX_WIDTH_DP" not in s:
+    raise SystemExit("direct resize grip is missing or not using shared limits")
 write(editor, s)
 
 
-# --------------------------------------------------------------------------------------
 # 3) No-VPN install path: the version manifest now falls back to the same BMCLAPI mirror
 #    already used for version details, libraries and game assets. A malformed mirror payload
 #    is rejected before caching.
 # --------------------------------------------------------------------------------------
 manifest = APP / "src/main/java/com/israadev/nuxlauncher/core/manifest/MojangManifestService.kt"
 s = read(manifest)
-old_manifest = """            // Manifest memuat alamat dan sidik jari semua versi, jadi hanya diambil dari server resmi (tanpa mirror).
-            // Gangguan sesaat (mis. HTTP/2 direset operator) diatasi dengan mengulang lewat HTTP/1.1.
-            val bytes = ResilientHttp.getBytes(client, listOf(MANIFEST_URL))
-            val manifest = gson.fromJson(String(bytes, Charsets.UTF_8), VersionManifest::class.java)"""
-new_manifest = """            // Coba server Mojang lebih dulu, lalu mirror BMCLAPI bila jaringan tidak dapat menjangkaunya.
-            // Manifest hanya diterima bila JSON berisi daftar versi yang tidak kosong.
-            val manifestUrls = listOf(MANIFEST_URL, "$MIRROR/mc/game/version_manifest_v2.json")
+manifest_anchor = "val bytes = ResilientHttp.getBytes(client, listOf(MANIFEST_URL))"
+manifest_replacement = """val manifestUrls = listOf(MANIFEST_URL, "$MIRROR/mc/game/version_manifest_v2.json")
             val bytes = ResilientHttp.getBytes(
                 client,
                 manifestUrls,
@@ -324,9 +275,8 @@ new_manifest = """            // Coba server Mojang lebih dulu, lalu mirror BMCL
                         false
                     }
                 }
-            )
-            val manifest = gson.fromJson(String(bytes, Charsets.UTF_8), VersionManifest::class.java)"""
-s = replace_once(s, old_manifest, new_manifest, "add mirrored Minecraft version manifest")
+            )"""
+s = replace_once(s, manifest_anchor, manifest_replacement, "add mirrored Minecraft version manifest")
 if "version_manifest_v2.json" not in s or "versions.isNotEmpty()" not in s:
     raise SystemExit("manifest mirror verification failed")
 write(manifest, s)
@@ -367,57 +317,68 @@ write(record_service, s)
 
 
 # --------------------------------------------------------------------------------------
-# 5) Unified black / white theme. Backgrounds are black, text and active controls white;
-#    remove the tinted surface gradients from the shared launcher palette and game menu.
 # --------------------------------------------------------------------------------------
+# 5) Strict monochrome UI. Earlier branding patches already rewrite several of these
+#    declarations, so match property names rather than brittle pre-branding colour values.
+# --------------------------------------------------------------------------------------
+def force_property(source, name, replacement, label, pattern=None):
+    if pattern is None:
+        pattern = r"^(\s*val " + re.escape(name) + r"(?:: [^=\n]+)? = ).*$"
+    result, count = re.subn(pattern, lambda m: m.group(1) + replacement, source, count=1, flags=re.MULTILINE)
+    if count != 1:
+        raise SystemExit(f"{label}: property not found exactly once")
+    return result
+
 theme = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberUi.kt"
 s = read(theme)
-for old, new, label in [
-    ("    fun setStyle(id: String?) {\n        style = AmberStyle.fromId(id)\n    }",
-     "    fun setStyle(id: String?) {\n        style = AmberStyle.DEFAULT\n    }", "disable liquid glass style"),
-    ("    val Accent: Color get() = accentPreset.base", "    val Accent: Color get() = Color.White", "white accent"),
-    ("    val AccentBrush: Brush get() = accentPreset.brush", "    val AccentBrush: Brush get() = SolidColor(Color.White)", "solid white accent"),
-    ("    val AccentEdge: Color get() = accentPreset.edge", "    val AccentEdge: Color get() = Color.White", "white accent edge"),
-    ("    val AccentSoft: Color get() = accentPreset.soft", "    val AccentSoft: Color get() = Color.White", "white soft accent"),
-    ("    val AccentDeep: Color get() = accentPreset.deep", "    val AccentDeep: Color get() = Color.Black", "black deep accent"),
-    ("    val Surface: Color get() = panelAlpha(if (tintOn) tint.surface else Color(0x85000000))",
-     "    val Surface: Color get() = Color.Black", "pure black surface"),
-    ("    val SurfaceRaised: Color get() = raised(if (tintOn) tint.surfaceRaised else Color(0x14FFFFFF))",
-     "    val SurfaceRaised: Color get() = Color.Black", "pure black raised surface"),
-    ("    val GhostFill: Color get() = if (outlineOn) Color.Transparent else SurfaceRaised",
-     "    val GhostFill: Color get() = Color.Transparent", "transparent button fill"),
-    ("    val Border: Color get() = if (tintOn) tint.border else Color(0x24FFFFFF)",
-     "    val Border: Color get() = Color.White.copy(alpha = 0.24f)", "white border"),
-    ("    val BorderStrong: Color get() = if (tintOn) tint.borderStrong else Color(0x40FFFFFF)",
-     "    val BorderStrong: Color get() = Color.White.copy(alpha = 0.40f)", "strong white border"),
-    ("    val Text = Color(0xFFF4F3EE)", "    val Text = Color.White", "white text"),
-    ("    val TextDim = Color(0xFFB9B5BC)", "    val TextDim = Color.White", "white secondary text"),
-    ("    val ModrinthGreen = Color(0xFF2FDC7A)", "    val ModrinthGreen = Color.White", "remove green accent"),
-    ("    val HomeGlass: Color get() = panelAlpha(if (tintOn) tint.homeGlass else Color(0xD11B1720))",
-     "    val HomeGlass: Color get() = Color.Black", "black home panel"),
-    ("    val HomeGlassEdge: Color get() = outlineOf(if (tintOn) tint.homeGlassEdge else Color(0x3DFFFFFF))",
-     "    val HomeGlassEdge: Color get() = Color.White.copy(alpha = 0.24f)", "white home edge"),
-    ("    val MenuCard: Color get() = panelAlpha(if (tintOn) tint.menuCard else Color(0xF2121217))",
-     "    val MenuCard: Color get() = Color.Black", "black menu card"),
-    ("    val Danger = Color(0xFFE5575A)", "    val Danger = Color.White", "monochrome danger action")
+s, n = re.subn(
+    r"fun setStyle\(id: String\?\) \{\s*style = AmberStyle\.fromId\(id\)\s*\}",
+    "fun setStyle(id: String?) {\\n        style = AmberStyle.DEFAULT\\n    }",
+    s, count=1
+)
+if n != 1 and "style = AmberStyle.DEFAULT" not in s:
+    raise SystemExit("force monochrome style failed")
+for name, value in [
+    ("Accent", "Color.White"),
+    ("AccentBrush", "SolidColor(Color.White)"),
+    ("AccentEdge", "Color.White"),
+    ("AccentSoft", "Color.White"),
+    ("AccentDeep", "Color.Black"),
+    ("Surface", "Color.Black"),
+    ("SurfaceRaised", "Color.Black"),
+    ("GhostFill", "Color.Transparent"),
+    ("Border", "Color.White.copy(alpha = 0.24f)"),
+    ("BorderStrong", "Color.White.copy(alpha = 0.40f)"),
+    ("HomeGlass", "Color.Black"),
+    ("HomeGlassEdge", "Color.White.copy(alpha = 0.24f)"),
+    ("MenuCard", "Color.Black"),
 ]:
-    s = replace_once(s, old, new, label)
-
-s = replace_once(
-    s,
-    """        return if (outlineFollowAccent) {
-            accentPreset.soft.copy(alpha = (alpha * 1.8f).coerceAtMost(1f))
-        } else {""",
-    """        return if (outlineFollowAccent) {
-            Color.White.copy(alpha = (alpha * 1.8f).coerceAtMost(1f))
-        } else {""",
-    "monochrome outline"
+    s = force_property(
+        s, name, value, f"monochrome {name}",
+        pattern=r"^(\s*val " + re.escape(name) + r": Color(?: get\(\))? =? ?).*$"
+        if name in ("Accent","AccentEdge","AccentSoft","AccentDeep","Surface","SurfaceRaised","GhostFill","Border","BorderStrong","HomeGlass","HomeGlassEdge","MenuCard")
+        else None
+    )
+# AccentBrush has a Brush type; force the getter expression separately.
+s, n = re.subn(r"^(\s*val AccentBrush: Brush get\(\) = ).*$",
+               r"\1SolidColor(Color.White)", s, count=1, flags=re.MULTILINE)
+if n != 1:
+    raise SystemExit("monochrome AccentBrush property missing")
+for name, value in [
+    ("Text", "Color.White"),
+    ("TextDim", "Color.White"),
+    ("ModrinthGreen", "Color.White"),
+    ("Danger", "Color.White"),
+]:
+    s = force_property(s, name, value, f"monochrome {name}")
+s = s.replace(
+    "accentPreset.soft.copy(alpha = (alpha * 1.8f).coerceAtMost(1f))",
+    "Color.White.copy(alpha = (alpha * 1.8f).coerceAtMost(1f))"
 )
 scrim_pattern = re.compile(r"fun amberScrimBrush\(dim: Float\): Brush \{[\s\S]*?\n\}", re.MULTILINE)
 s, n = scrim_pattern.subn(
     "fun amberScrimBrush(dim: Float): Brush = SolidColor(Color.Black)",
-    s,
-    count=1
+    s, count=1
 )
 if n != 1:
     raise SystemExit("black background scrim could not be patched")
@@ -425,67 +386,97 @@ write(theme, s)
 
 menu_parts = APP / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/GameMenuParts.kt"
 s = read(menu_parts)
-for old, new, label in [
-    ("    val surface: Color = lerp(Color(0xFF111116), accent, 0.06f)", "    val surface: Color = Color.Black", "menu black surface"),
-    ("    val container: Color = lerp(Color(0xFF1A1A21), accent, 0.08f)", "    val container: Color = Color.Black", "menu black container"),
-    ("    val containerHigh: Color = lerp(Color(0xFF24242D), accent, 0.10f)", "    val containerHigh: Color = Color.Black", "menu black high container"),
-    ("    val onSurface: Color = AmberUi.Text", "    val onSurface: Color = Color.White", "menu white text"),
-    ("    val onSurfaceVariant: Color = AmberUi.TextDim", "    val onSurfaceVariant: Color = Color.White", "menu white secondary text"),
-    ("    val outline: Color = Color(0x3DFFFFFF)", "    val outline: Color = Color.White.copy(alpha = 0.24f)", "menu white outline"),
-    ("    val outlineVariant: Color = Color(0x1FFFFFFF)", "    val outlineVariant: Color = Color.White.copy(alpha = 0.14f)", "menu white subtle outline"),
-    ("    val primary: Color = lerp(accent, accentSoft, 0.2f)", "    val primary: Color = Color.White", "menu white primary"),
-    ("    val onPrimary: Color = Color.White", "    val onPrimary: Color = Color.Black", "menu black on primary"),
-    ("    val primaryContainer: Color = lerp(containerHigh, accent, 0.42f)", "    val primaryContainer: Color = Color.White", "menu selected white"),
-    ("    val onPrimaryContainer: Color = accentSoft", "    val onPrimaryContainer: Color = Color.Black", "menu selected black text"),
-    ("    val accentSoft: Color = accentSoft", "    val accentSoft: Color = Color.White", "menu accent white"),
-    ("    val errorContainer: Color = Color(0xFF3B1F22)", "    val errorContainer: Color = Color.Black", "menu error black"),
-    ("    val onErrorContainer: Color = Color(0xFFFFB4B6)", "    val onErrorContainer: Color = Color.White", "menu error white text")
+for name, value in [
+    ("surface", "Color.Black"),
+    ("container", "Color.Black"),
+    ("containerHigh", "Color.Black"),
+    ("onSurface", "Color.White"),
+    ("onSurfaceVariant", "Color.White"),
+    ("outline", "Color.White.copy(alpha = 0.24f)"),
+    ("outlineVariant", "Color.White.copy(alpha = 0.14f)"),
+    ("primary", "Color.White"),
+    ("onPrimary", "Color.Black"),
+    ("primaryContainer", "Color.White"),
+    ("onPrimaryContainer", "Color.Black"),
+    ("accentSoft", "Color.White"),
+    ("errorContainer", "Color.Black"),
+    ("onErrorContainer", "Color.White"),
 ]:
-    s = replace_once(s, old, new, label)
+    pattern = r"^(\s*val " + re.escape(name) + r": Color = ).*$"
+    s, n = re.subn(pattern, lambda m, v=value: m.group(1) + v, s, count=1, flags=re.MULTILINE)
+    if n != 1:
+        raise SystemExit(f"monochrome menu palette: {name} not found")
+s = s.replace("Color(0xE806080B)", "Color.Black")
 write(menu_parts, s)
 
 toolbar = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/ControlEditorToolbar.kt"
 s = read(toolbar)
-for old, new, label in [
-    ("private val Gold = Color(0xFFFFD60A)", "private val Gold = Color.White", "editor white accent"),
-    ("private val Ink = Color(0xFF111111)", "private val Ink = Color.Black", "editor black ink"),
-    ("private val BarDark = Color(0xE6171717)", "private val BarDark = Color.Black", "editor black toolbar"),
-    ("private val BarLine = Color(0xFF2E2E2E)", "private val BarLine = Color.White.copy(alpha = 0.24f)", "editor white border"),
-    ("private val ButtonDark = Color(0xFF2E2E2E)", "private val ButtonDark = Color.Black", "editor black button")
+for name, value in [
+    ("Gold", "Color.White"),
+    ("Ink", "Color.Black"),
+    ("BarDark", "Color.Black"),
+    ("BarLine", "Color.White.copy(alpha = 0.24f)"),
+    ("ButtonDark", "Color.Black"),
 ]:
-    s = replace_once(s, old, new, label)
-s = replace_all(s, "Color(0xFFB8B3A0)", "Color.White", "editor handle icon")
-s = replace_all(s, "Color(0xFF381C1C)", "Color.Black", "editor reset background")
-s = replace_all(s, "Color(0xFFFF8A80)", "Color.White", "editor reset icon")
+    pattern = r"^(\s*private val " + re.escape(name) + r" = ).*$"
+    s, n = re.subn(pattern, lambda m, v=value: m.group(1) + v, s, count=1, flags=re.MULTILINE)
+    if n != 1:
+        raise SystemExit(f"monochrome control toolbar: {name} not found")
+for old, new in [
+    ("Color(0xFFB8B3A0)", "Color.White"),
+    ("Color(0xFFB8C0CA)", "Color.White"),
+    ("Color(0xFF381C1C)", "Color.Black"),
+    ("Color(0xFF30363E)", "Color.Black"),
+    ("Color(0xFFFF8A80)", "Color.White"),
+    ("Color(0xFFE1E5EA)", "Color.White"),
+]:
+    s = s.replace(old, new)
 write(toolbar, s)
 
 gui_editor = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
 s = read(gui_editor)
-for old, new, label in [
-    ("Color(0xFFFFD60A)", "Color.White", "editor yellow to white"),
-    ("Color(0xFFE9E4CC)", "Color.White", "editor cream to white"),
-    ("Color(0xFF0E0E0E)", "Color.Black", "editor background black"),
-    ("Color(0xFF242424)", "Color.White.copy(alpha = 0.14f)", "editor dots monochrome"),
-    ("Color(0xFF171717)", "Color.Black", "editor panels black"),
-    ("Color(0xFF2E2E2E)", "Color.White.copy(alpha = 0.18f)", "editor outlines monochrome"),
-    ("Color(0xFF381C1C)", "Color.Black", "editor reset black"),
-    ("Color(0xFFFF8A80)", "Color.White", "editor reset white")
+for old, new in [
+    ("Color(0xFFFFD60A)", "Color.White"),
+    ("Color(0xFFE9EDF1)", "Color.White"),
+    ("Color(0xFFE9E4CC)", "Color.White"),
+    ("Color(0xFF0E0E0E)", "Color.Black"),
+    ("Color(0xFF080A0D)", "Color.Black"),
+    ("Color(0xFF242424)", "Color.White.copy(alpha = 0.14f)"),
+    ("Color(0xFF303741)", "Color.White.copy(alpha = 0.14f)"),
+    ("Color(0xFF171717)", "Color.Black"),
+    ("Color(0xFF2E2E2E)", "Color.White.copy(alpha = 0.18f)"),
+    ("Color(0xFF111111)", "Color.Black"),
+    ("Color(0xFFB8C0CA)", "Color.White"),
 ]:
-    s = replace_all(s, old, new, label)
+    s = s.replace(old, new)
+# The editor's own floating header is always black with white text, both in and out of a game.
+s = s.replace(
+    ".background(if (isIngame) Color.White else Color.Black, RoundedCornerShape(8.dp))",
+    ".background(Color.Black, RoundedCornerShape(8.dp))"
+)
+s = s.replace(
+    ".background(if (isIngame) Color(0xFFE9EDF1) else Color(0xFF171717), RoundedCornerShape(8.dp))",
+    ".background(Color.Black, RoundedCornerShape(8.dp))"
+)
+s = s.replace(
+    ".border(1.2.dp, if (isIngame) Color(0xFFE9E4CC) else Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))",
+    ".border(1.2.dp, Color.White, RoundedCornerShape(8.dp))"
+)
+s = s.replace("color = if (isIngame) Color.Black else Color.White,", "color = Color.White,")
+s = s.replace("tint = if (isIngame) Color.Black else Color.White,", "tint = Color.White,")
 write(gui_editor, s)
 
 guide = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLSpotlightGuide.kt"
 s = read(guide)
-for old, new, label in [
-    ("Color(0xFF11151B)", "Color.Black", "guide black card"),
-    ("Color(0xFF9FA7B2)", "Color.White", "guide white label"),
-    ("Color(0xFFD4D9E1)", "Color.White", "guide white body text")
+for old, new in [
+    ("Color(0xFF11151B)", "Color.Black"),
+    ("Color(0xFF9FA7B2)", "Color.White"),
+    ("Color(0xFFD4D9E1)", "Color.White"),
 ]:
-    s = replace_all(s, old, new, label)
+    s = s.replace(old, new)
 write(guide, s)
 
 
-# --------------------------------------------------------------------------------------
 # Final source assertions. A failed assertion stops CI before APK upload/release.
 # --------------------------------------------------------------------------------------
 assert 'id = "joy_move"' not in default_region

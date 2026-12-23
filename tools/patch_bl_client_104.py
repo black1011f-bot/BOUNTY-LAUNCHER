@@ -49,7 +49,14 @@ mods = once(mods,
         val inst = selectedInstance ?: return''',
 "prevent remote search in personal library")
 
-
+mods = once(mods,
+'''            if (mainMode == "browse" && !(activeType == "mods" && !rustInstance && browseSource == NuxModManager.SOURCE_CURSEFORGE)) {
+                performSearch(1)
+            }''',
+'''            if (showRemoteCatalog) {
+                performSearch(1)
+            }''',
+"restore native CurseForge API search and skip catalog in personal library")
 
 # B. Show Modrinth, CurseForge and the user's own files side by side.
 mods = once(mods,
@@ -67,14 +74,16 @@ mods = once(mods,
                     selectedSource = browseSource,
                     onSelect = { src ->
                         if (src != browseSource) {
-                            if (src == NuxModManager.SOURCE_CURSEFORGE && !CurseForgeApi.isConfigured()) {
-                                // Belum ada kunci API: minta pengguna mengisinya dulu
+                            if (src == NuxModManager.SOURCE_CURSEFORGE && activeType != "mods" && !CurseForgeApi.isConfigured()) {
+                                // Other addon types still use the API flow. The Mods tab opens the public website.
                                 showKeyDialog = true
                             } else {
                                 browseSource = src
                                 selectedCategory = "Semua"
                                 selectedSort = "relevance"
                                 currentPage = 1
+                                keyProblem = false
+                                showCurseForgeSite = src == NuxModManager.SOURCE_CURSEFORGE && activeType == "mods"
                             }
                         }
                     }
@@ -133,14 +142,15 @@ mods = once(mods,
                     onSelect = { src ->
                         if (src != browseSource || ownContentMode) {
                             if (src == NuxModManager.SOURCE_CURSEFORGE && !CurseForgeApi.isConfigured()) {
-                                // CurseForge requires its official API key; no placeholder or scraped catalogue is used.
                                 showKeyDialog = true
                             } else {
                                 ownContentMode = false
+                                showCurseForgeSite = false
                                 browseSource = src
                                 selectedCategory = "Semua"
                                 selectedSort = "relevance"
                                 currentPage = 1
+                                keyProblem = false
                             }
                         }
                     }

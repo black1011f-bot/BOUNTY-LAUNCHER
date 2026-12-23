@@ -2242,8 +2242,7 @@ print("BL-Client 0.8.0 full portrait UI and Java-only launcher presentation appl
 # BL-Client 0.8.1 — legacy runtime removal and verified installation totals.
 # ---------------------------------------------------------------------------
 
-if " "instances: List<Instance>" not in home_text:
-    # Main screen: apply the legacy compatibility migration only to legacy home layouts.
+# Main screen: apply the legacy compatibility migration only to legacy home layouts.
 home_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
 home_text = home_screen.read_text(encoding="utf-8")
 if "instances: List<Instance>" not in home_text:

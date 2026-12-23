@@ -359,15 +359,16 @@ new_backup = """        val restored = readBackup()
         }"""
 layout = once(layout, old_backup, new_backup, "migrate MENU out of restored control backups")
 
-layout = once(
+layout, migrated_default_checks = re.subn(
+    r'(private fun isUntouchedDefault\(list: List<CustomControlButton>\): Boolean =\s*)'
+    r'list == legacyDefaultButtons\(\) \|\| list == previousDefaultButtons\(\)',
+    r'\1withoutMenuButton(list) == withoutMenuButton(legacyDefaultButtons()) ||\n'
+    r'        withoutMenuButton(list) == withoutMenuButton(previousDefaultButtons())',
     layout,
-    """    private fun isUntouchedDefault(list: List<CustomControlButton>): Boolean =
-        list == legacyDefaultButtons() || list == previousDefaultButtons()""",
-    """    private fun isUntouchedDefault(list: List<CustomControlButton>): Boolean =
-        withoutMenuButton(list) == withoutMenuButton(legacyDefaultButtons()) ||
-            withoutMenuButton(list) == withoutMenuButton(previousDefaultButtons())""",
-    "recognize old default layouts after the menu item is removed"
+    count=1
 )
+if migrated_default_checks != 1:
+    raise SystemExit("Could not migrate old untouched-default control layouts.")
 
 layout = once(
     layout,
@@ -449,6 +450,26 @@ merge_tsv(ru_ui, menu_translations)
 ru_target = APP / "src/main/assets/lang/ru/bl-client.tsv"
 ru_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(ru_ui, ru_target)
+
+# G. Add complete Russian-to-English labels for the current modular menu and copy them
+# after stage 1.0.11 has already populated the earlier dictionary assets.
+en_ui = ROOT / "BL-CLIENT-ANDROID/assets/bl_en_ui.tsv"
+merge_tsv(en_ui, [
+    ("БЫСТРЫЕ ДЕЙСТВИЯ", "Quick actions"),
+    ("Клавиатура", "Keyboard"),
+    ("Открыть экранную клавиатуру", "Open the on-screen keyboard"),
+    ("Кнопки", "Touch controls"),
+    ("Показать или скрыть экранные кнопки", "Show or hide on-screen controls"),
+    ("Настроить", "Control editor"),
+    ("Изменить расположение и размер управления", "Change the position and size of controls"),
+    ("Логи", "Game log"),
+    ("Открыть журнал Minecraft и данные FPS", "Open Minecraft logs and FPS details"),
+    ("ЗАПИСЬ", "Recording"),
+    ("БЫСТРЫЕ КЛАВИШИ", "Quick keys")
+])
+en_ui_target = APP / "src/main/assets/bl_en_ui.tsv"
+en_ui_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(en_ui, en_ui_target)
 
 # G. Assertions to catch duplicate menus, layout regressions, missing translations and wrong branding.
 for required in (

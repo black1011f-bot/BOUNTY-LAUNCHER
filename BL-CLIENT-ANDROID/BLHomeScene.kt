@@ -71,6 +71,9 @@ fun BLHomeScene(
     val compatibility = listOf(showSkin, skinScale, rendererLabel, isReady, onOpenHelp, onEditInstance, startInset, endInset)
     val context = LocalContext.current
     val guideController = LocalBLGuideController.current
+    val legacyBuild = instance?.loader?.let {
+        it.contains("rust", true) || it.contains("starling", true) || it.contains("horizon", true)
+    } ?: false
     val installedVersions = remember(instances) {
         instances.filter { it.isDownloaded }.sortedByDescending { it.createdTime }
     }
@@ -252,7 +255,7 @@ fun BLHomeScene(
             ) {
                 HomeMenuRow("Версии") {
                     menuExpanded = false
-                    onPickInstance()
+                    onNavigate("versions")
                 }
                 HomeMenuRow("Управление") {
                     menuExpanded = false

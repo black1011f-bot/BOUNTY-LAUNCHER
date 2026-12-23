@@ -137,9 +137,11 @@ s = once(
     "fun DrawScope.drawControlButton(spec: SkinSpec, pressed: Boolean, selected: Boolean = false, pressedSide: Int = 0, customImage: ImageBitmap? = null) {",
     "custom image draw parameter"
 )
-s = once(
-    s,
-    "    drawButtonBase(spec, pressed, selected)\n\n    val w = size.width",
+draw_anchor = "    drawButtonBase(spec, pressed, selected)\\n\\n    val w = size.width"
+if s.count(draw_anchor) < 1:
+    raise SystemExit("draw custom image in control: anchor not found")
+s = s.replace(
+    draw_anchor,
     """    drawButtonBase(spec, pressed, selected)
     if (customImage != null && !spec.system) {
         drawCustomButtonImage(spec, customImage, pressed, selected)
@@ -147,7 +149,7 @@ s = once(
     }
 
     val w = size.width""",
-    "draw custom image in control"
+    1
 )
 custom_draw = r'''
 private fun DrawScope.drawCustomButtonImage(

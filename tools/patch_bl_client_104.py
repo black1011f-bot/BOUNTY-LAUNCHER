@@ -49,26 +49,7 @@ mods = once(mods,
         val inst = selectedInstance ?: return''',
 "prevent remote search in personal library")
 
-mods = once(mods,
-'''    LaunchedEffect(selectedInstance, activeType, mainMode, selectedWorld, filterByGameVersion, filterByLoader, selectedSort, browseSource, rustSource) {
-        if (selectedInstance != null) {
-            reloadWorlds()
-            reloadInstalled()
-            if (mainMode == "browse") {
-                performSearch(1)
-            }
-        }
-    }''',
-'''    LaunchedEffect(selectedInstance, activeType, mainMode, ownContentMode, selectedWorld, filterByGameVersion, filterByLoader, selectedSort, browseSource, rustSource) {
-        if (selectedInstance != null) {
-            reloadWorlds()
-            reloadInstalled()
-            if (showRemoteCatalog) {
-                performSearch(1)
-            }
-        }
-    }''',
-"reload content without a remote search")
+
 
 # B. Show Modrinth, CurseForge and the user's own files side by side.
 mods = once(mods,

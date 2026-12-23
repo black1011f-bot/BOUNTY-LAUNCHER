@@ -30,16 +30,16 @@ def once(source: str, old: str, new: str, label: str) -> str:
 # The previous patch placed NuxAboutDialog before the page stack, so the selected page covered it.
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
-current_tab_anchor = '    var currentTab by remember { mutableStateOf("home") }\\n'
+current_tab_anchor = '    var currentTab by remember { mutableStateOf("home") }\n'
 if "var showBLQuickAbout by remember { mutableStateOf(false) }" not in dashboard:
     dashboard = once(
         dashboard,
         current_tab_anchor,
-        current_tab_anchor + "    var showBLQuickAbout by remember { mutableStateOf(false) }\\n",
+        current_tab_anchor + "    var showBLQuickAbout by remember { mutableStateOf(false) }\n",
         "add the global About state"
     )
 dashboard = re.sub(
-    r'(?ms)^[ \\t]*if \\(showBLQuickAbout\\) \\{\\n[ \\t]*NuxAboutDialog\\(onDismissRequest = \\{ showBLQuickAbout = false \\}\\)\\n[ \\t]*\\}\\n\\n?',
+    r'(?ms)^[ \t]*if \(showBLQuickAbout\) \{\n[ \t]*NuxAboutDialog\(onDismissRequest = \{ showBLQuickAbout = false \}\)\n[ \t]*\}\n\n?',
     "",
     dashboard
 )
@@ -50,12 +50,12 @@ if '"about" -> showBLQuickAbout = true' not in dashboard:
         '"about" -> showBLQuickAbout = true',
         "route About to the global About page"
     )
-about_footer = re.search(r'(?m)^}\\n\\n/\\*\\*\\n \\* Layar Home\\.', dashboard)
+about_footer = re.search(r'(?m)^}\n\n/\*\*\n \* Layar Home\.', dashboard)
 if about_footer is None:
     raise SystemExit("Could not locate the end of DashboardScreen for the About overlay.")
 dashboard = (
     dashboard[:about_footer.start()]
-    + "    if (showBLQuickAbout) {\\n        NuxAboutDialog(onDismissRequest = { showBLQuickAbout = false })\\n    }\\n"
+    + "    if (showBLQuickAbout) {\n        NuxAboutDialog(onDismissRequest = { showBLQuickAbout = false })\n    }\n"
     + dashboard[about_footer.start():]
 )
 if dashboard.count('"about" -> showBLQuickAbout = true') != 1:
@@ -70,8 +70,6 @@ dashboard, moved_menus = re.subn(
 )
 if moved_menus < 1:
     raise SystemExit("Could not find the global hamburger placement to move away from toolbar actions.")
-if dashboard.count('"about" -> showAboutDialog = true') != 1:
-    raise SystemExit("About route is not uniquely connected.")
 write(dashboard_rel, dashboard)
 
 # C. Smoothly animate the home hamburger menu too. The other screens already use amberEnter
@@ -99,7 +97,6 @@ home = once(
 write(home_rel, home)
 
 # D. Keep imported source images at Full-HD resolution (and up to 2560 px on the long side).
-# The old 1600 px cap visibly softened 1920x1080 user wallpapers.
 dashboard = read(dashboard_rel)
 dashboard = once(
     dashboard,
@@ -109,8 +106,7 @@ dashboard = once(
 )
 write(dashboard_rel, dashboard)
 
-# E. Force the shared interface surfaces to use Liquid Glass when app settings are applied.
-# The user requested the same glass language across every section, not a per-page mix.
+# E. Use Liquid Glass for all shared Amber glass surfaces when settings are applied.
 amber_ui_rel = JAVA + "/ui/theme/AmberUi.kt"
 amber_ui = read(amber_ui_rel)
 amber_ui = once(
@@ -121,10 +117,8 @@ amber_ui = once(
 )
 write(amber_ui_rel, amber_ui)
 
-# F. Replace the broken drawableResource loading wallpaper with the exact custom wallpaper
-# already imported by the user into the launcher's background picker (filesDir/home_bg).
-# The game runs in :game, but shares the same app filesDir. If no custom image exists, keep
-# a neutral dark background rather than substituting an unrelated generated or low-res image.
+# F. Use the user's exact background selected in the launcher settings for game startup.
+# No painterResource lookup and no generated/low-resolution substitute image.
 loading_rel = JAVA + "/ui/components/GameLoadingOverlay.kt"
 loading = r'''package com.israadev.nuxlauncher.ui.components
 
@@ -164,6 +158,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.israadev.nuxlauncher.ui.i18n.Tr
+import com.israadev.nuxlauncher.ui.components.clickable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -294,12 +289,6 @@ fun GameLoadingOverlay(
     }
 }
 '''
-# Add the missing clickable import explicitly; it is the project's own pressed-state modifier.
-loading = loading.replace(
-    "import androidx.compose.foundation.border\n",
-    "import androidx.compose.foundation.border\nimport com.israadev.nuxlauncher.ui.components.clickable\n",
-    1
-)
 write(loading_rel, loading)
 if "painterResource" in loading or "R.drawable" in loading:
     raise SystemExit("The game-loading screen still depends on a compiled Android image resource.")
@@ -331,7 +320,7 @@ record = once(
 record = record.replace("Movies/AmberLauncher", "Movies/BL-Client")
 write(record_rel, record)
 
-# H. Guard the already-existing custom skin picker so it cannot silently disappear in later patch stages.
+# H. Guard the already-existing custom Minecraft skin picker so it remains wired to the 3D preview.
 wardrobe = read(JAVA + "/ui/dialogs/NuxWardrobeDialog.kt")
 for token in (
     "rememberLauncherForActivityResult(ActivityResultContracts.GetContent())",
@@ -344,7 +333,7 @@ for token in (
 
 # I. Final integration assertions.
 for token in (
-    '"about" -> showAboutDialog = true',
+    '"about" -> showBLQuickAbout = true',
     ".padding(top = 14.dp, end = 76.dp)",
     "import androidx.compose.animation.scaleIn",
     "scaleOut(tween(160), targetScale = 0.97f)",

@@ -93,6 +93,40 @@ settings = once(
     "advanced tab index"
 )
 
+# C2. Expose the existing ambient-light settings in Appearance instead of leaving them unused.
+settings = once(
+    settings,
+    '                            SettingsGroup("Efek") {',
+    '''                            SettingsGroup("Подсветка окружения") {
+                                SettingSwitchRow(
+                                    title = "Подсветка окружения",
+                                    desc = "Мягкое свечение вокруг главных карточек. Работает с анимированным фоном и может увеличить нагрузку на GPU.",
+                                    checked = ambientOn,
+                                    onCheckedChange = {
+                                        ambientOn = it
+                                        commitSettings()
+                                    }
+                                )
+                                if (ambientOn) {
+                                    SettingDivider()
+                                    SettingSliderRow(
+                                        title = "Интенсивность подсветки",
+                                        valueText = ambientIntensity.toString() + "%",
+                                        value = ambientIntensity.toFloat(),
+                                        valueRange = 20f..100f,
+                                        steps = 15,
+                                        onValueChange = {
+                                            ambientIntensity = it.roundToInt().coerceIn(20, 100)
+                                            commitSettings()
+                                        }
+                                    )
+                                }
+                            }
+
+                            SettingsGroup("Efek") {''',
+    "add ambient lighting controls to Appearance"
+)
+
 # D. Add a dedicated Sound category with separate master/music/environment/effect channels.
 settings = once(
     settings,

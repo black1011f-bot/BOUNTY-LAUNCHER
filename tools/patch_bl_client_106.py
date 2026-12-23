@@ -172,6 +172,7 @@ fun BLStretchSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mod
     }
 }
 """
+screen = screen.replace(r"\${", "${")
 write(JAVA + "/ui/screens/BLStretchSettingsScreen.kt", screen)
 
 game_rel = JAVA + "/GameActivity.kt"

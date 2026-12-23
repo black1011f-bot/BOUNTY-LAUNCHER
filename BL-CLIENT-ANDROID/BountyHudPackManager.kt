@@ -185,7 +185,6 @@ object BountyHudPackManager {
             ?: JSONArray()
         val ordered = JSONArray()
         ordered.put("vanilla")
-        ordered.put(packId)
         for (index in 0 until existing.length()) {
             val item = existing.optString(index)
             if (item.isNotBlank() && item != "vanilla" && item != packId &&
@@ -193,6 +192,9 @@ object BountyHudPackManager {
                 ordered.put(item)
             }
         }
+        // Minecraft applies higher-priority selected packs last in options.txt.
+        // Keep the user's BOUNTY HUD above every other enabled pack.
+        ordered.put(packId)
         val incompatible = lines.firstOrNull { it.startsWith("incompatibleResourcePacks:") }
             ?.substringAfter(':')
             ?.let { runCatching { JSONArray(it) }.getOrNull() }

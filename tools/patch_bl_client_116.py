@@ -261,10 +261,9 @@ new_header = """        Row(
 if header_start >= 0 and header_end > header_start:
     accounts = accounts[:header_start] + new_header + accounts[header_end:]
 else:
-    # Some earlier patch revisions already removed the localized header comment.
-    # In that case, find the actual navigation component rather than relying on its comment.
+    # Some earlier patch revisions use a different header comment.
     nav_match = re.search(
-        r'(?ms)^[ \\t]*AmberNavPill\\([\\s\\S]*?^[ \\t]*\\)[ \\t]*\\n[ \\t]*Spacer\\(modifier = Modifier\\.weight\\(1f\\)\\)',
+        r'(?ms)^[ \t]*AmberNavPill\([\s\S]*?^[ \t]*\)[ \t]*\n[ \t]*Spacer\(modifier = Modifier\.weight\(1f\)\)',
         accounts
     )
     if nav_match:
@@ -277,7 +276,7 @@ else:
     elif "АККАУНТЫ" not in accounts:
         lazy_anchor = accounts.find("                LazyColumn(")
         if lazy_anchor >= 0:
-            accounts = accounts[:lazy_anchor] + '                    Text("АККАУНТЫ", color = AmberUi.Text, fontWeight = FontWeight.Bold, fontSize = 12.sp)\\n' + accounts[lazy_anchor:]
+            accounts = accounts[:lazy_anchor] + '                    Text("АККАУНТЫ", color = AmberUi.Text, fontWeight = FontWeight.Bold, fontSize = 12.sp)\n' + accounts[lazy_anchor:]
         else:
             raise SystemExit("Could not locate the account list column for its left-side title.")
 
@@ -500,7 +499,7 @@ for token in (
     "blStretchSettingsReceiver",
     "R.drawable.bl_game_loading_user",
     "painterResource",
-    "Профили и внешний вид персонажа"
+    "АККАУНТЫ"
 ):
     joined = "\n".join((dashboard, game, loading, accounts, intro, stretch_screen))
     if token not in joined:

@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,7 +136,7 @@ internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
         Canvas(
             modifier = Modifier.fillMaxSize().pointerInput(controller.index) {
                 // Пока идёт обучение, случайные касания не активируют элементы под затемнением.
-                androidx.compose.foundation.gestures.detectTapGestures(onTap = { })
+                detectTapGestures(onTap = { })
             }
         ) {
             val padding = 9.dp.toPx()

@@ -1,5 +1,7 @@
 package com.israadev.nuxlauncher.ui.screens
 
+import com.israadev.nuxlauncher.ui.components.BLSoundEffects
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -125,7 +127,7 @@ fun BLHomeScene(
         LaunchedEffect(guideController?.visible, guideController?.index, maxWidth, maxHeight) {
             if (guideController?.visible == true && maxWidth >= 620.dp) {
                 yield()
-                val targetId = guideController.steps.getOrNull(guide.index)?.target
+                val targetId = guideController.steps.getOrNull(guideController.index)?.target
                 val rect = targetId?.let { guideController.targets[it] }
                 if (rect != null) {
                     val topLimit = with(density) { 62.dp.toPx() }

@@ -60,20 +60,32 @@ mods = once(mods,
 
 # B. Show Modrinth, CurseForge and the user's own files side by side.
 mods = once(mods,
-'''            AmberNavPill(
-                active = "mods",
-                activeLabel = modsTypeShortLabel(activeType),
-                activeIcon = if (mainMode == "installed") Icons.Outlined.Inventory2 else Icons.Outlined.FileDownload,
-                onBack = onNavigateBack,
-                onMods = {},
-                onAccounts = onOpenAccounts,
-                onSettings = onOpenSettings
-            )
-            if (mainMode == "browse") {
-                if (!rustInstance && !worldsTab) ModsSourcePill(
-                    selectedSource = browseSource,
-                    onSelect = { src ->
-                        if (src != browseSource) {
+'''                activeIcon = if (mainMode == "installed") Icons.Outlined.Inventory2 else Icons.Outlined.FileDownload,''',
+'''                activeIcon = if (showInstalledContent) Icons.Outlined.Inventory2 else Icons.Outlined.FileDownload,''',
+"personal library header icon")
+
+mods = once(mods,
+'''                if (!rustInstance && !worldsTab) ModsSourcePill(''',
+'''                if (!rustInstance) ModsSourcePill(''',
+"show personal source for every Java addon type")
+
+mods = once(mods,
+'''                    selectedSource = browseSource,
+                    onSelect = { src ->''',
+'''                    selectedSource = if (worldsTab) NuxModManager.SOURCE_CURSEFORGE else browseSource,
+                    localSelected = ownContentMode,
+                    showModrinth = !worldsTab,
+                    onOwnContent = {
+                        ownContentMode = true
+                        installedSearch = ""
+                        searchHits = emptyList()
+                        searchErrorMessage = null
+                    },
+                    onSelect = { src ->''',
+"personal source chip call arguments")
+
+mods = once(mods,
+'''                        if (src != browseSource) {
                             if (src == NuxModManager.SOURCE_CURSEFORGE && activeType != "mods" && !CurseForgeApi.isConfigured()) {
                                 // Other addon types still use the API flow. The Mods tab opens the public website.
                                 showKeyDialog = true
@@ -85,62 +97,8 @@ mods = once(mods,
                                 keyProblem = false
                                 showCurseForgeSite = src == NuxModManager.SOURCE_CURSEFORGE && activeType == "mods"
                             }
-                        }
-                    }
-                ) else if (rustInstance && !rustMods) {
-                    // Shader dan resource pack mesin Rust: katalog Horizon atau Modrinth (mod hanya dari Horizon)
-                    RustSourcePill(
-                        selectedSource = rustSource,
-                        onSelect = { src ->
-                            if (src != rustSource) {
-                                rustSource = src
-                                selectedCategory = "Semua"
-                                selectedSort = "relevance"
-                                currentPage = 1
-                            }
-                        }
-                    )
-                }
-            } else {
-                ModsActionPill(
-                    onAdd = { onOpenBrowse(activeType) },
-                    onImport = {
-                        if (selectedInstance == null) {
-                            Toast.makeText(context, "Pilih instance terlebih dahulu!", Toast.LENGTH_SHORT).show()
-                        } else {
-                            filePicker.launch(getMimeTypesForType(activeType, rustInstance))
-                        }
-                    }
-                )
-            }
-            AmberSearchPill(
-                value = if (mainMode == "browse") browseQuery else installedSearch,
-                onValueChange = { if (mainMode == "browse") onQueryChanged(it) else installedSearch = it },
-                placeholder = if (mainMode == "browse") modsSearchPlaceholder(activeType) else "Cari di ${installedItems.size} item...",
-                modifier = Modifier.weight(1f)
-            )''',
-'''            AmberNavPill(
-                active = "mods",
-                activeLabel = modsTypeShortLabel(activeType),
-                activeIcon = if (showInstalledContent) Icons.Outlined.Inventory2 else Icons.Outlined.FileDownload,
-                onBack = onNavigateBack,
-                onMods = {},
-                onAccounts = onOpenAccounts,
-                onSettings = onOpenSettings
-            )
-            if (mainMode == "browse") {
-                if (!rustInstance) ModsSourcePill(
-                    selectedSource = if (worldsTab) NuxModManager.SOURCE_CURSEFORGE else browseSource,
-                    localSelected = ownContentMode,
-                    showModrinth = !worldsTab,
-                    onOwnContent = {
-                        ownContentMode = true
-                        installedSearch = ""
-                        searchHits = emptyList()
-                        searchErrorMessage = null
-                    },
-                    onSelect = { src ->
-                        if (src != browseSource || ownContentMode) {
+                        }''',
+'''                        if (src != browseSource || ownContentMode) {
                             if (src == NuxModManager.SOURCE_CURSEFORGE && !CurseForgeApi.isConfigured()) {
                                 showKeyDialog = true
                             } else {
@@ -152,40 +110,21 @@ mods = once(mods,
                                 currentPage = 1
                                 keyProblem = false
                             }
-                        }
-                    }
-                ) else if (!rustMods) {
-                    RustSourcePill(
-                        selectedSource = rustSource,
-                        onSelect = { src ->
-                            if (src != rustSource) {
-                                rustSource = src
-                                selectedCategory = "Semua"
-                                selectedSort = "relevance"
-                                currentPage = 1
-                            }
-                        }
-                    )
-                }
-            } else {
-                ModsActionPill(
-                    onAdd = { onOpenBrowse(activeType) },
-                    onImport = {
-                        if (selectedInstance == null) {
-                            Toast.makeText(context, "Pilih instance terlebih dahulu!", Toast.LENGTH_SHORT).show()
-                        } else {
-                            filePicker.launch(getMimeTypesForType(activeType, rustInstance))
-                        }
-                    }
-                )
-            }
-            AmberSearchPill(
-                value = if (showRemoteCatalog) browseQuery else installedSearch,
+                        }''',
+"native CurseForge selection handler")
+
+mods = once(mods,
+'''                value = if (mainMode == "browse") browseQuery else installedSearch,
+                onValueChange = { if (mainMode == "browse") onQueryChanged(it) else installedSearch = it },
+                placeholder = if (mainMode == "browse") modsSearchPlaceholder(activeType) else "Cari di ${installedItems.size} item...",''',
+'''                value = if (showRemoteCatalog) browseQuery else installedSearch,
                 onValueChange = { if (showRemoteCatalog) onQueryChanged(it) else installedSearch = it },
-                placeholder = if (showRemoteCatalog) modsSearchPlaceholder(activeType) else "Поиск по ${installedItems.size} файлам...",
-                modifier = Modifier.weight(1f)
-            )''',
-"three-source Mods header")
+                placeholder = if (showRemoteCatalog) modsSearchPlaceholder(activeType) else "Поиск по ${installedItems.size} файлам...",''',
+"personal content search bar")
+
+
+
+
 
 mods = once(mods,
 '''                            if (mainMode == "installed" && !worldsTab) {''',

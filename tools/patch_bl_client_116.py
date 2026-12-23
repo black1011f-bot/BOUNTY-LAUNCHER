@@ -233,8 +233,7 @@ accounts_rel = JAVA + "/ui/screens/AccountsScreen.kt"
 accounts = read(accounts_rel)
 header_start = accounts.find("        // Baris atas: navigasi di kiri, tambah akun di kanan")
 header_end = accounts.find("        if (accounts.isEmpty())", header_start)
-if header_start >= 0 and header_end > header_start:
-    new_header = """        Row(
+new_header = """        Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -259,9 +258,29 @@ if header_start >= 0 and header_end > header_start:
         }
 
 """
+if header_start >= 0 and header_end > header_start:
     accounts = accounts[:header_start] + new_header + accounts[header_end:]
-elif "Профили и внешний вид персонажа" not in accounts:
-    raise SystemExit("Could not replace the old account navigation strip.")
+else:
+    # Some earlier patch revisions already removed the localized header comment.
+    # In that case, find the actual navigation component rather than relying on its comment.
+    nav_match = re.search(
+        r'(?ms)^[ \\t]*AmberNavPill\\([\\s\\S]*?^[ \\t]*\\)[ \\t]*\\n[ \\t]*Spacer\\(modifier = Modifier\\.weight\\(1f\\)\\)',
+        accounts
+    )
+    if nav_match:
+        left_title = """            Column(modifier = Modifier.weight(1f)) {
+                Text("АККАУНТЫ", color = AmberUi.Text, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text("Профили и внешний вид персонажа", color = AmberUi.TextDim, fontSize = 10.sp)
+            }
+            Spacer(modifier = Modifier.weight(1f))"""
+        accounts = accounts[:nav_match.start()] + left_title + accounts[nav_match.end():]
+    elif "АККАУНТЫ" not in accounts:
+        lazy_anchor = accounts.find("                LazyColumn(")
+        if lazy_anchor >= 0:
+            accounts = accounts[:lazy_anchor] + '                    Text("АККАУНТЫ", color = AmberUi.Text, fontWeight = FontWeight.Bold, fontSize = 12.sp)\\n' + accounts[lazy_anchor:]
+        else:
+            raise SystemExit("Could not locate the account list column for its left-side title.")
+
 
 detail_start = accounts.find("@Composable\nprivate fun AccountDetailCard(")
 identity_start = accounts.find(

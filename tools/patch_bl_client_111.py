@@ -263,6 +263,22 @@ if bl_en.is_file():
         ("Проверить обновления", "Check for updates")
     ])
 
+# E. Copy the merged dictionaries after stage 1.0.9 has copied older versions.
+ru_source = ROOT / "BL-CLIENT-ANDROID/assets/lang/ru/01_bl_client_settings.tsv"
+ru_target = APP / "src/main/assets/lang/ru/01_bl_client_settings.tsv"
+ru_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(ru_source, ru_target)
+
+en_source = ROOT / "BL-CLIENT-ANDROID/assets/lang/en/02_bl_client_settings.tsv"
+en_target = APP / "src/main/assets/lang/en/02_bl_client_settings.tsv"
+en_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(en_source, en_target)
+
+if bl_en.is_file():
+    bl_en_target = APP / "src/main/assets/bl_en_ui.tsv"
+    bl_en_target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(bl_en, bl_en_target)
+
 # E. Assertions: no old Appearance language control, no legacy About tools, and only RU/EN choices.
 for required in (
     'SettingsPage("Tentang", searching || section == 3)',
@@ -288,5 +304,7 @@ if "Tr.SYSTEM to" in settings or "Tr.ID to" in settings or "Tr.ES to" in setting
     raise SystemExit("Unsupported language options are still exposed in the selector.")
 if "const val DEFAULT_CHOICE = RU" not in tr or "RU, EN -> value" not in tr:
     raise SystemExit("Language defaults and validation were not updated.")
+if "Версия клиента" not in ru_target.read_text(encoding="utf-8") or "Client version" not in en_target.read_text(encoding="utf-8"):
+    raise SystemExit("The updated RU/EN dictionaries were not copied into Android assets.")
 
 print("BOUNTY CLIENT 1.0.10: About page replaced with current version, live update check and RU/EN selector.")

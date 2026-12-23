@@ -82,6 +82,16 @@ old_menu_state = """    var showBLClientBMenu by remember { mutableStateOf(false
     }
 """
 game = game.replace(old_menu_state, "", 1)
+# Older branding edits can alter the explanatory comment around the injected hotkey.
+# Strip the old hotkey line and its Compose state block independently as a safety net.
+game = re.sub(
+    r'(?ms)^\s*var showBLClientBMenu by remember\s*\{[^\n]*\}\s*\n.*?'
+    r'(?=^\s*var isCustomGuiEditorActive\b)',
+    '',
+    game,
+    count=1
+)
+game = re.sub(r'(?m)^\s*.*BLClientBMenuHotkey.*(?:\n|$)', '', game)
 game = game.replace(
     "val overlayCoversGame = showBLClientBMenu || showInGameSettingsDialog",
     "val overlayCoversGame = showInGameSettingsDialog",

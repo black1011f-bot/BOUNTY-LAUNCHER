@@ -55,13 +55,18 @@ for rel, method in (
         )
     write(rel, s)
 
-# Home layout follows the real aspect ratio so phone/tablet both use the same wide shell.
-home = read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt")
-home = home.replace("if (maxWidth >= 500.dp)", "if (maxWidth > maxHeight * 1.12f)")
-home = home.replace("if (maxWidth >= 620.dp)", "if (maxWidth > maxHeight * 1.12f)")
-if "maxWidth > maxHeight * 1.12f" not in home:
-    raise SystemExit("home aspect-ratio breakpoint wasn't found")
-write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt", home)
+if "instances: List<Instance>" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"):
+    # Home layout follows the real aspect ratio so phone/tablet both use the same wide shell.
+    home = read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt")
+    home = home.replace("if (maxWidth >= 500.dp)", "if (maxWidth > maxHeight * 1.12f)")
+    home = home.replace("if (maxWidth >= 620.dp)", "if (maxWidth > maxHeight * 1.12f)")
+    if "maxWidth > maxHeight * 1.12f" not in home:
+        raise SystemExit("home aspect-ratio breakpoint wasn't found")
+    write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt", home)
+    
+    
+else:
+    print("0.9.8 home uses BoxWithConstraints on the landscape screen")
 
 settings = read("src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt")
 settings = settings.replace("val chipNav = embedded && compactNav", "val chipNav = false")

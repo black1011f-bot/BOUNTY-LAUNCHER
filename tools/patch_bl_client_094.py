@@ -519,66 +519,71 @@ s = replace_region(
 write(rel, s)
 
 # --------------------------------------------------------------------------------------
-# E. Main screen cards use the wallpaper blur already produced by DashboardScreen.
-# --------------------------------------------------------------------------------------
-rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
-s = read(rel)
-for imp in [
-    "import com.israadev.nuxlauncher.ui.theme.amberGlass\n",
-    "import com.israadev.nuxlauncher.ui.theme.AmberGlassKind\n",
-]:
-    if imp.strip() not in s:
-        s = s.replace("import com.israadev.nuxlauncher.core.models.Instance\n",
-                      imp + "import com.israadev.nuxlauncher.core.models.Instance\n", 1)
-s = once(
-    s,
-    '''    Surface(
-        modifier = modifier,
-        shape = shape,
-        color = Color.White.copy(alpha = 0.055f * intensity),''',
-    '''    Surface(
-        modifier = modifier.amberGlass(shape, AmberGlassKind.Home),
-        shape = shape,
-        color = Color.Transparent,''',
-    "home glass card backdrop"
-)
-s = once(
-    s,
-    '''    Surface(
-        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape)
-            .clickable(''',
-    '''    Surface(
-        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape)
-            .then(if (primary) Modifier else Modifier.amberGlass(shape, AmberGlassKind.Home))
-            .clickable(''',
-    "home glass buttons"
-)
-s = s.replace(
-    'color = if (primary) Color.White else Color.White.copy(alpha = if (enabled) 0.065f else 0.025f),',
-    'color = if (primary) Color.White else Color.Transparent,',
-    1
-)
-# The quick cards use the same frosted backdrop as the main hero cards.
-s = once(
-    s,
-    '''    Surface(
-        modifier = modifier.heightIn(min = 112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape).clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        shape = shape,
-        color = Color.White.copy(alpha = 0.055f),''',
-    '''    Surface(
-        modifier = modifier.heightIn(min = 112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape).amberGlass(shape, AmberGlassKind.Home)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        shape = shape,
-        color = Color.Transparent,''',
-    "home quick card frosted glass"
-)
-write(rel, s)
+if "instances: List<Instance>" not in read(rel):
+    # E. Main screen cards use the wallpaper blur already produced by DashboardScreen.
+    # --------------------------------------------------------------------------------------
+    rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
+    s = read(rel)
+    for imp in [
+        "import com.israadev.nuxlauncher.ui.theme.amberGlass\n",
+        "import com.israadev.nuxlauncher.ui.theme.AmberGlassKind\n",
+    ]:
+        if imp.strip() not in s:
+            s = s.replace("import com.israadev.nuxlauncher.core.models.Instance\n",
+                          imp + "import com.israadev.nuxlauncher.core.models.Instance\n", 1)
+    s = once(
+        s,
+        '''    Surface(
+            modifier = modifier,
+            shape = shape,
+            color = Color.White.copy(alpha = 0.055f * intensity),''',
+        '''    Surface(
+            modifier = modifier.amberGlass(shape, AmberGlassKind.Home),
+            shape = shape,
+            color = Color.Transparent,''',
+        "home glass card backdrop"
+    )
+    s = once(
+        s,
+        '''    Surface(
+            modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(shape)
+                .clickable(''',
+        '''    Surface(
+            modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(shape)
+                .then(if (primary) Modifier else Modifier.amberGlass(shape, AmberGlassKind.Home))
+                .clickable(''',
+        "home glass buttons"
+    )
+    s = s.replace(
+        'color = if (primary) Color.White else Color.White.copy(alpha = if (enabled) 0.065f else 0.025f),',
+        'color = if (primary) Color.White else Color.Transparent,',
+        1
+    )
+    # The quick cards use the same frosted backdrop as the main hero cards.
+    s = once(
+        s,
+        '''    Surface(
+            modifier = modifier.heightIn(min = 112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(shape).clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            shape = shape,
+            color = Color.White.copy(alpha = 0.055f),''',
+        '''    Surface(
+            modifier = modifier.heightIn(min = 112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(shape).amberGlass(shape, AmberGlassKind.Home)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            shape = shape,
+            color = Color.Transparent,''',
+        "home quick card frosted glass"
+    )
+    write(rel, s)
+    
+    # --------------------------------------------------------------------------------------
+    
+else:
+    print("0.9.8 home already has its own glass components")
 
-# --------------------------------------------------------------------------------------
 # F. The installed-versions catalogue adopts the same frosted panel language.
 # --------------------------------------------------------------------------------------
 rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLInstalledVersions.kt"

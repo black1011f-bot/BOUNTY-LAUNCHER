@@ -619,62 +619,67 @@ for old, new, label in [
 s = s[:a] + part + s[b:]
 write(rel, s)
 
-# 8. Tutorial: the phone must auto-scroll to each spotlight target, just as the tablet does.
-rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
-s = read(rel)
-s = once(s, "    val wideScroll = rememberScrollState()\n",
-         "    val wideScroll = rememberScrollState()\n    val mobileScroll = rememberScrollState()\n",
-         "mobile guide scroll state")
-old_effect = """        LaunchedEffect(guideController?.visible, guideController?.index, maxWidth, maxHeight) {
-            if (guideController?.visible == true && maxWidth >= 620.dp) {
-                yield()
-                val targetId = guideController.steps.getOrNull(guideController.index)?.target
-                val rect = targetId?.let { guideController.targets[it] }
-                if (rect != null) {
-                    val topLimit = with(density) { 62.dp.toPx() }
-                    val bottomLimit = with(density) { (maxHeight - 210.dp).toPx() }
-                    val delta = when {
-                        rect.top < topLimit -> rect.top - topLimit
-                        rect.bottom > bottomLimit -> rect.bottom - bottomLimit
-                        else -> 0f
-                    }
-                    if (abs(delta) > 12f) {
-                        val target = (wideScroll.value + delta).toInt().coerceIn(0, wideScroll.maxValue)
-                        wideScroll.animateScrollTo(target)
-                    }
-                }
-            }
-        }"""
-new_effect = """        LaunchedEffect(guideController?.visible, guideController?.index, maxWidth, maxHeight) {
-            if (guideController?.visible == true) {
-                yield()
-                val targetId = guideController.steps.getOrNull(guideController.index)?.target
-                val rect = targetId?.let { guideController.targets[it] }
-                val scroll = if (maxWidth >= 620.dp) wideScroll else mobileScroll
-                if (rect != null) {
-                    val viewportHeight = with(density) { maxHeight.toPx() }
-                    val topLimit = viewportHeight * 0.20f
-                    val bottomLimit = viewportHeight * 0.70f
-                    val delta = when {
-                        rect.top < topLimit -> rect.top - topLimit
-                        rect.bottom > bottomLimit -> rect.bottom - bottomLimit
-                        else -> 0f
-                    }
-                    if (kotlin.math.abs(delta) > 8f) {
-                        val destination = (scroll.value + delta).toInt().coerceIn(0, scroll.maxValue)
-                        scroll.animateScrollTo(destination)
+if "instances: List<Instance>" not in read(rel):
+    # 8. Tutorial: the phone must auto-scroll to each spotlight target, just as the tablet does.
+    rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
+    s = read(rel)
+    s = once(s, "    val wideScroll = rememberScrollState()\n",
+             "    val wideScroll = rememberScrollState()\n    val mobileScroll = rememberScrollState()\n",
+             "mobile guide scroll state")
+    old_effect = """        LaunchedEffect(guideController?.visible, guideController?.index, maxWidth, maxHeight) {
+                if (guideController?.visible == true && maxWidth >= 620.dp) {
+                    yield()
+                    val targetId = guideController.steps.getOrNull(guideController.index)?.target
+                    val rect = targetId?.let { guideController.targets[it] }
+                    if (rect != null) {
+                        val topLimit = with(density) { 62.dp.toPx() }
+                        val bottomLimit = with(density) { (maxHeight - 210.dp).toPx() }
+                        val delta = when {
+                            rect.top < topLimit -> rect.top - topLimit
+                            rect.bottom > bottomLimit -> rect.bottom - bottomLimit
+                            else -> 0f
+                        }
+                        if (abs(delta) > 12f) {
+                            val target = (wideScroll.value + delta).toInt().coerceIn(0, wideScroll.maxValue)
+                            wideScroll.animateScrollTo(target)
+                        }
                     }
                 }
-            }
-        }"""
-s = once(s, old_effect, new_effect, "auto-scroll spotlight target on mobile")
-s = once(
-    s,
-    "Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),",
-    "Modifier.fillMaxSize().verticalScroll(mobileScroll).padding(14.dp),",
-    "mobile home scroll connection"
-)
-write(rel, s)
+            }"""
+    new_effect = """        LaunchedEffect(guideController?.visible, guideController?.index, maxWidth, maxHeight) {
+                if (guideController?.visible == true) {
+                    yield()
+                    val targetId = guideController.steps.getOrNull(guideController.index)?.target
+                    val rect = targetId?.let { guideController.targets[it] }
+                    val scroll = if (maxWidth >= 620.dp) wideScroll else mobileScroll
+                    if (rect != null) {
+                        val viewportHeight = with(density) { maxHeight.toPx() }
+                        val topLimit = viewportHeight * 0.20f
+                        val bottomLimit = viewportHeight * 0.70f
+                        val delta = when {
+                            rect.top < topLimit -> rect.top - topLimit
+                            rect.bottom > bottomLimit -> rect.bottom - bottomLimit
+                            else -> 0f
+                        }
+                        if (kotlin.math.abs(delta) > 8f) {
+                            val destination = (scroll.value + delta).toInt().coerceIn(0, scroll.maxValue)
+                            scroll.animateScrollTo(destination)
+                        }
+                    }
+                }
+            }"""
+    s = once(s, old_effect, new_effect, "auto-scroll spotlight target on mobile")
+    s = once(
+        s,
+        "Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),",
+        "Modifier.fillMaxSize().verticalScroll(mobileScroll).padding(14.dp),",
+        "mobile home scroll connection"
+    )
+    write(rel, s)
+    
+    
+else:
+    print("0.9.8 home uses fixed viewport; skipped old scroll patch")
 
 # 9. Use the same BOUNTY CLIENT background for every Minecraft version.
 # The workflow runs this patch after the old splash guard (patch_087), so the drawable
@@ -756,7 +761,7 @@ if "onPickImage = {" not in read("src/main/java/com/israadev/nuxlauncher/ui/scre
     raise SystemExit("gallery picker callback is not connected")
 if "rememberControlButtonImage(button.customImageFile)" not in read("src/main/java/com/israadev/nuxlauncher/ui/control/ControlOverlay.kt"):
     raise SystemExit("live HUD custom image is not connected")
-if "val mobileScroll = rememberScrollState()" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt") or "scroll.animateScrollTo(destination)" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"):
+if "instances: List<Instance>" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt") and ("val mobileScroll = rememberScrollState()" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt") or "scroll.animateScrollTo(destination)" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt")):
     raise SystemExit("mobile tutorial auto-scroll is missing")
 if "bl_loading_background" not in read("src/main/java/com/israadev/nuxlauncher/ui/components/GameLoadingOverlay.kt"):
     raise SystemExit("shared BOUNTY loading image is not connected")

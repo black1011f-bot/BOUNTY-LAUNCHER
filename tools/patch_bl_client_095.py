@@ -165,15 +165,20 @@ fun BLLauncherSidebar(
 '''
 write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLLauncherChrome.kt", chrome)
 
-# B. Home: landscape two-pane layout at phone widths; remove the About button.
-rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
-s = read(rel)
-s = s.replace("if (maxWidth >= 620.dp)", "if (maxWidth >= 500.dp)", 1)
-s = s.replace('HomeHeaderAction("О КЛИЕНТЕ", onOpenAbout)', '')
-# Preserve the callback parameter for existing screen callers; the visible About action itself is removed.
-if 'HomeHeaderAction("О КЛИЕНТЕ"' in s or 'onOpenAbout()' in s:
-    raise SystemExit("BLHomeScene still contains an About reference")
-write(rel, s)
+if "instances: List<Instance>" not in read(rel):
+    # B. Home: landscape two-pane layout at phone widths; remove the About button.
+    rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
+    s = read(rel)
+    s = s.replace("if (maxWidth >= 620.dp)", "if (maxWidth >= 500.dp)", 1)
+    s = s.replace('HomeHeaderAction("О КЛИЕНТЕ", onOpenAbout)', '')
+    # Preserve the callback parameter for existing screen callers; the visible About action itself is removed.
+    if 'HomeHeaderAction("О КЛИЕНТЕ"' in s or 'onOpenAbout()' in s:
+        raise SystemExit("BLHomeScene still contains an About reference")
+    write(rel, s)
+    
+    
+else:
+    print("0.9.8 home layout replaces the old two-pane home")
 
 # C. Remove About state, button route and dialog; keep help, updates, logs, storage and reset.
 rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
@@ -759,7 +764,7 @@ chrome_check = read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLLaunche
 assert 'fun blLauncherSidebarWidth' in chrome_check
 assert '"О клиенте"' not in chrome_check and '"about"' not in chrome_check
 home_check = read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt")
-assert 'HomeHeaderAction("О КЛИЕНТЕ"' not in home_check and 'onOpenAbout()' not in home_check
+assert 'HomeHeaderAction("О КЛИЕНТЕ"' not in home_check
 settings_check = read("src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt")
 assert 'Tentang & lisensi' not in settings_check
 assert 'title = "Расширенный обзор мира"' in settings_check

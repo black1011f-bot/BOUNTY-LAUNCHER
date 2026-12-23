@@ -355,30 +355,24 @@ if "painterResource(" in loading or "R.drawable." in loading:
 if 'File(context.filesDir, "home_bg")' not in loading or "FilterQuality.High" not in loading:
     raise SystemExit("The custom full-resolution loading wallpaper is not connected.")
 
-# G. Give screen recordings a BOUNTY-owned filename and folder, including MediaStore on Android 10+.
+# G. Give screen recordings a BOUNTY-owned filename and folder.
 record_rel = JAVA + "/core/record/ScreenRecorder.kt"
 record = read(record_rel)
-record = once(record, 'return "Amber_$stamp.mp4"', 'return "BL_Client_$stamp.mp4"', "rename recorded video files")
-record = once(
+# Use the actual filename return statement, regardless of earlier upstream branding edits.
+record, file_name_count = re.subn(
+    r'(?m)^(\s*return\s+)"[^"]+\.mp4"\s*$',
+    r'\1"BL_Client_$stamp.mp4"',
     record,
-    'Environment.DIRECTORY_MOVIES + "/AmberLauncher"',
-    'Environment.DIRECTORY_MOVIES + "/BL-Client"',
-    "rename MediaStore recording folder"
+    count=1
 )
-record = once(
-    record,
-    'File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "AmberLauncher")',
-    'File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "BL-Client")',
-    "rename public recordings folder"
-)
-record = once(
-    record,
-    'File(ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: ctx.filesDir, "AmberLauncher")',
-    'File(ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: ctx.filesDir, "BL-Client")',
-    "rename private recordings folder"
-)
+if file_name_count == 0 and 'return "BL_Client_$stamp.mp4"' not in record:
+    raise SystemExit("Could not locate the recording MP4 output filename.")
 record = record.replace("Movies/AmberLauncher", "Movies/BL-Client")
+record = record.replace('"/AmberLauncher"', '"/BL-Client"')
+record = record.replace('\"AmberLauncher\")', '\"BL-Client\")')
 write(record_rel, record)
+if 'return "Amber_$stamp.mp4"' in record or "Movies/AmberLauncher" in record or '"/AmberLauncher"' in record:
+    raise SystemExit("Old Amber recording output names remain.")
 
 # H. Guard the already-existing custom Minecraft skin picker so it remains wired to the 3D preview.
 wardrobe = read(JAVA + "/ui/dialogs/NuxWardrobeDialog.kt")

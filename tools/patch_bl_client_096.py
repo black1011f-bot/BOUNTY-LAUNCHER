@@ -663,58 +663,15 @@ fun BLStretchSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mod
 """
 write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLStretchSettingsScreen.kt", stretch_screen)
 
-# Keep the optional joystick editable, but resize a selected control directly by dragging its bottom-right handle.
+# The upstream branding patch already inserts the draggable resize grip, and 0.9.0
+# upgrades it to the shared validated ControlLimits. Do not inject a second grip here:
+# the old 0.9.6 text anchor used the upstream Indonesian comment, while the actual
+# patched editor has a Russian comment and an existing Box content lambda.
 editor = read("src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt")
-if "import com.israadev.nuxlauncher.core.controls.ControlLimits" not in editor:
-    editor = editor.replace("import com.israadev.nuxlauncher.core.controls.ControlLayoutManager\n",
-                            "import com.israadev.nuxlauncher.core.controls.ControlLayoutManager\nimport com.israadev.nuxlauncher.core.controls.ControlLimits\n", 1)
-if "import kotlin.math.roundToInt" not in editor:
-    editor = editor.replace("import java.util.UUID\\n", "import java.util.UUID\\nimport kotlin.math.roundToInt\\n", 1)
-close_anchor = """                    }
-            )
-        }
-
-        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
-resize_child = """                    }
-            ) {
-                if (isSelected && !previewing) {
-                    Box(
-                        Modifier.align(Alignment.BottomEnd)
-                            .size(18.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color.White)
-                            .border(1.dp, Color.Black, RoundedCornerShape(5.dp))
-                            .pointerInput(btn.id, screenWidthPx, screenHeightPx) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    val current = buttonsList.firstOrNull { it.id == btn.id } ?: return@detectDragGestures
-                                    val dx = with(density) { dragAmount.x.toDp().value.roundToInt() }
-                                    val dy = with(density) { dragAmount.y.toDp().value.roundToInt() }
-                                    buttonsList = buttonsList.map { item ->
-                                        if (item.id != btn.id) item else {
-                                            val w = (current.widthDp + dx).coerceIn(ControlLimits.MIN_SIZE_DP, ControlLimits.MAX_WIDTH_DP)
-                                            val h = (current.heightDp + dy).coerceIn(ControlLimits.MIN_SIZE_DP, ControlLimits.MAX_HEIGHT_DP)
-                                            when {
-                                                current.isJoystick -> {
-                                                    val side = maxOf(w, h)
-                                                    current.copy(widthDp = side, heightDp = side, cornerRadiusDp = side / 2)
-                                                }
-                                                current.isMenuPill -> current.copy(widthDp = maxOf(w, h * 2), heightDp = h, cornerRadiusDp = h / 2)
-                                                else -> current.copy(widthDp = w, heightDp = h)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                    )
-                }
-            }
-        }
-
-        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
-editor = once(editor, close_anchor, resize_child, "HUD resize handle")
-editor = editor.replace("Color(0xFFFFD60A)", "Color.White")
-editor = editor.replace("Color(0xFFE9E4CC)", "Color.White")
+if editor.count("BL_OVERLAY_RESIZE_GRIP") != 1:
+    raise SystemExit("HUD resize grip must exist exactly once before 0.9.6")
+if "ControlLimits.MAX_WIDTH_DP" not in editor or "ControlLimits.MAX_HEIGHT_DP" not in editor:
+    raise SystemExit("HUD resize grip is missing validated width/height limits")
 write("src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt", editor)
 
 # Add the crosshair rail item.

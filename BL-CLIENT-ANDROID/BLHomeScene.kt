@@ -60,21 +60,12 @@ private val BLAction = Color(0xFF353D47)
 
 @Composable
 fun BLHomeScene(
-    instance: Instance?,
-    isReady: Boolean,
-    account: UserAccount?,
-    showSkin: Boolean,
-    skinScale: Float,
-    rendererLabel: String,
-    onOpenAbout: () -> Unit,
-    onOpenHelp: () -> Unit,
-    onPickInstance: () -> Unit,
-    onPlay: () -> Unit,
-    onCreateInstance: () -> Unit,
-    onEditInstance: () -> Unit,
-    onNavigate: (String) -> Unit,
-    startInset: Dp,
-    endInset: Dp,
+    instance: Instance?, isReady: Boolean, account: UserAccount?,
+    showSkin: Boolean, skinScale: Float, rendererLabel: String,
+    onOpenAbout: () -> Unit, onOpenHelp: () -> Unit,
+    onPickInstance: () -> Unit, onPlay: () -> Unit,
+    onCreateInstance: () -> Unit, onEditInstance: () -> Unit,
+    onNavigate: (String) -> Unit, startInset: Dp, endInset: Dp,
     modifier: Modifier = Modifier
 ) {
     @Suppress("UNUSED_VARIABLE")
@@ -83,235 +74,230 @@ fun BLHomeScene(
     var soundEnabled by remember(context) { mutableStateOf(BLSoundEffects.isEnabled()) }
     val appVersion = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            .getOrNull()?.let { "v$it" } ?: "BL-CLIENT"
+            .getOrNull()?.let { "Версия " + it } ?: "BOUNTY CLIENT"
     }
-    val guideController = LocalBLGuideController.current
+    val guide = LocalBLGuideController.current
     val accountName = account?.username ?: "Гость"
     val accountDescription = when {
         account == null -> "Добавь аккаунт для входа в игру"
         account.isOffline -> "Локальный профиль"
         else -> "Аккаунт Minecraft подключён"
     }
-    val loaderLabel = instance?.let {
+    val loader = instance?.let {
         if (it.loader.contains("rust", true) || it.loader.contains("starling", true) ||
-            it.loader.contains("horizon", true)) "Устаревшая сборка"
-        else it.loader.uppercase()
+            it.loader.contains("horizon", true)) "Устаревшая сборка" else it.loader.uppercase()
     } ?: "Не выбран"
-    val safeRenderer = rendererLabel.takeIf {
+    val renderer = rendererLabel.takeIf {
         it.isNotBlank() && !it.contains("rust", true) && !it.contains("starling", true)
     } ?: "Автоматически"
 
-    BoxWithConstraints(
-        modifier = modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF151A21), BLInk, Color(0xFF07090C)))
-        )
-    ) {
-        val horizontalPadding = if (maxWidth < 360.dp) 13.dp else 17.dp
-        Column(
-            modifier = Modifier.fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = horizontalPadding, end = horizontalPadding, top = 14.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(52.dp),
-                    shape = RoundedCornerShape(13.dp),
-                    color = BLAction,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
+        if (maxWidth >= 620.dp) {
+            Row(Modifier.fillMaxSize().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(
+                    Modifier.weight(0.9f).fillMaxHeight().clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFF080808)).border(1.dp, Color(0xFF303030), RoundedCornerShape(22.dp))
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Image(
-                        painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
-                        contentDescription = "BL-Client",
-                        modifier = Modifier.fillMaxSize().padding(3.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("BL-CLIENT", color = BLWhite, fontSize = 17.sp,
-                        fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
-                    Text("MINECRAFT JAVA ДЛЯ ANDROID", color = BLMuted,
-                        fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-                }
-                HomeSoundAction(soundEnabled) {
-                    soundEnabled = !soundEnabled
-                    BLSoundEffects.setEnabled(context, soundEnabled)
-                }
-                HomeHeaderAction("Справка") {
-                    if (guideController != null) guideController.start() else onOpenHelp()
-                }
-                HomeHeaderAction("О клиенте", onOpenAbout)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("MINECRAFT JAVA", color = BLWhite, fontSize = 27.sp,
-                    lineHeight = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 0.25.sp)
-                Text("Сборки, моды, управление и запуск — в одном приложении.",
-                    color = BLMuted, fontSize = 13.sp, lineHeight = 19.sp)
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth()
-                    .onGloballyPositioned { guideController?.capture("profile", it.boundsInRoot()) },
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = BLSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, BLLine)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier.size(48.dp), shape = CircleShape, color = BLSurface2,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BLLine)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Person, "Профиль", tint = BLWhite, modifier = Modifier.size(25.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Image(painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
+                            "Значок BOUNTY CLIENT", Modifier.size(52.dp), contentScale = ContentScale.Fit)
+                        Column(Modifier.weight(1f)) {
+                            Text("BOUNTY CLIENT", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("КЛИЕНТ MINECRAFT JAVA", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("ПРОФИЛЬ ИГРОКА", color = BLMuted, fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                        Text(accountName, color = BLWhite, fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(accountDescription, color = BLMuted, fontSize = 11.sp,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF303030)))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("ТВОЯ ИГРА.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("ТВОИ ПРАВИЛА.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Всё необходимое для Minecraft Java — в одном месте.",
+                            color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
                     }
-                    OutlinedButton(
-                        onClick = { onNavigate("accounts") },
-                        shape = RoundedCornerShape(11.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BLLine),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BLWhite),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp)
-                    ) { Text("АККАУНТЫ", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    Card(
+                        Modifier.fillMaxWidth().onGloballyPositioned { guide?.capture("profile", it.boundsInRoot()) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.Black),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030))
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(Modifier.size(42.dp), shape = CircleShape, color = Color(0xFF111111)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.Person, "Профиль", tint = Color.White)
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("ИГРОК", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(accountName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(accountDescription, color = Color.White, fontSize = 10.sp, maxLines = 2)
+                            }
+                            HomeHeaderAction("АККАУНТЫ") { onNavigate("accounts") }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HomeSoundAction(soundEnabled) {
+                            soundEnabled = !soundEnabled
+                            BLSoundEffects.setEnabled(context, soundEnabled)
+                        }
+                        HomeHeaderAction("СПРАВКА") { if (guide != null) guide.start() else onOpenHelp() }
+                        HomeHeaderAction("О КЛИЕНТЕ", onOpenAbout)
+                    }
+                    Text(appVersion, color = Color.White, fontSize = 10.sp)
                 }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth()
-                    .onGloballyPositioned { guideController?.capture("version", it.boundsInRoot()) },
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = BLSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, BLLine)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    Modifier.weight(1.35f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ViewList, null, tint = BLMuted, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("ВЫБРАННАЯ СБОРКА", color = BLMuted, fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text("ГЛАВНАЯ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Подготовься к игре", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Text("JAVA EDITION", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text(instance?.name ?: "Сборка не выбрана", color = BLWhite,
-                        fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        instance?.let { "Minecraft ${it.mcVersion}  ·  $loaderLabel" }
-                            ?: "Выбери готовую сборку или создай новую.",
-                        color = BLMuted, fontSize = 12.sp, lineHeight = 17.sp
-                    )
+                    Card(
+                        Modifier.fillMaxWidth().onGloballyPositioned { guide?.capture("version", it.boundsInRoot()) },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF080808)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.ViewList, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("ВЫБРАННАЯ СБОРКА", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(instance?.name ?: "Сборка не выбрана", color = Color.White, fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(instance?.let { "Minecraft " + it.mcVersion + " • " + loader }
+                                ?: "Выбери готовую сборку или создай новую.",
+                                color = Color.White, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                OutlinedButton(onClick = onPickInstance, Modifier.weight(1f).height(46.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                                    Text("ВЫБРАТЬ СБОРКУ", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                if (instance != null) {
+                                    OutlinedButton(onClick = onEditInstance, Modifier.weight(1f).height(46.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030)),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                                        Text("НАСТРОИТЬ", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = onPlay,
+                        Modifier.fillMaxWidth().height(62.dp).onGloballyPositioned { guide?.capture("play", it.boundsInRoot()) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black,
+                            disabledContainerColor = Color(0xFF242424), disabledContentColor = Color.White),
+                        enabled = instance != null
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(25.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Text(when {
+                            instance == null -> "СНАЧАЛА СОЗДАЙ СБОРКУ"
+                            isReady -> "ЗАПУСТИТЬ ИГРУ"
+                            else -> "СКАЧАТЬ И УСТАНОВИТЬ"
+                        }, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                     OutlinedButton(
-                        onClick = onPickInstance,
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BLLine),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = BLSurface2, contentColor = BLWhite
-                        )
-                    ) { Text("ВЫБРАТЬ СБОРКУ", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    if (instance != null) {
-                        OutlinedButton(
-                            onClick = onEditInstance,
-                            modifier = Modifier.fillMaxWidth().height(42.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, BLLine),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = BLWhite)
-                        ) { Text("НАСТРОИТЬ СБОРКУ", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        onClick = onCreateInstance,
+                        Modifier.fillMaxWidth().height(50.dp).onGloballyPositioned { guide?.capture("create", it.boundsInRoot()) },
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Filled.Add, null, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("СОЗДАТЬ НОВУЮ СБОРКУ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BLQuickCard(Modifier.weight(1f).onGloballyPositioned { guide?.capture("mods", it.boundsInRoot()) },
+                            "МОДЫ И ТЕКСТУРЫ", "Дополнения для игры",
+                            { Icon(Icons.Outlined.Extension, null, tint = Color.White, modifier = Modifier.size(21.dp)) }) {
+                            onNavigate("mods")
+                        }
+                        BLQuickCard(Modifier.weight(1f).onGloballyPositioned { guide?.capture("controls", it.boundsInRoot()) },
+                            "УПРАВЛЕНИЕ", "Настройка кнопок",
+                            { Icon(Icons.Outlined.Tune, null, tint = Color.White, modifier = Modifier.size(21.dp)) }) {
+                            onNavigate("gui_editor")
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF080808)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030))) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("СОСТОЯНИЕ ИГРЫ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            HomeInfoRow("Графический движок", renderer)
+                            HomeInfoRow("Версия Minecraft", instance?.mcVersion ?: "Не выбрана")
+                            HomeInfoRow("Готовность", if (isReady) "Можно запускать" else "Нужна установка")
+                        }
                     }
                 }
             }
-
-            Button(
-                onClick = onPlay,
-                modifier = Modifier.fillMaxWidth().height(56.dp)
-                    .onGloballyPositioned { guideController?.capture("play", it.boundsInRoot()) },
-                shape = RoundedCornerShape(15.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = BLAction, contentColor = BLWhite,
-                    disabledContainerColor = Color(0xFF22272E), disabledContentColor = BLMuted
-                ),
-                enabled = instance != null
-            ) {
-                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(23.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    when {
-                        instance == null -> "СНАЧАЛА СОЗДАЙ СБОРКУ"
-                        isReady -> "ИГРАТЬ"
-                        else -> "СКАЧАТЬ И УСТАНОВИТЬ"
-                    },
-                    fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 0.35.sp
-                )
-            }
-
-            OutlinedButton(
-                onClick = onCreateInstance,
-                modifier = Modifier.fillMaxWidth().height(48.dp)
-                    .onGloballyPositioned { guideController?.capture("create", it.boundsInRoot()) },
-                shape = RoundedCornerShape(14.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, BLLine),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = BLSurface, contentColor = BLWhite)
-            ) {
-                Icon(Icons.Filled.Add, null, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("СОЗДАТЬ НОВУЮ СБОРКУ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                BLQuickCard(
-                    modifier = Modifier.weight(1f)
-                        .onGloballyPositioned { guideController?.capture("mods", it.boundsInRoot()) },
-                    title = "МОДЫ И РЕСУРСЫ", subtitle = "Моды, текстуры и шейдеры",
-                    icon = { Icon(Icons.Outlined.Extension, null, tint = BLWhite, modifier = Modifier.size(21.dp)) },
-                    onClick = { onNavigate("mods") }
-                )
-                BLQuickCard(
-                    modifier = Modifier.weight(1f)
-                        .onGloballyPositioned { guideController?.capture("controls", it.boundsInRoot()) },
-                    title = "УПРАВЛЕНИЕ", subtitle = "Кнопки и сенсор",
-                    icon = { Icon(Icons.Outlined.Tune, null, tint = BLWhite, modifier = Modifier.size(21.dp)) },
-                    onClick = { onNavigate("gui_editor") }
-                )
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(17.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF101419)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, BLLine)
-            ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("ПАРАМЕТРЫ ЗАПУСКА", color = BLMuted, fontSize = 10.sp,
-                        letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold)
-                    HomeInfoRow("Рендерер", safeRenderer)
-                    HomeInfoRow("Версия", instance?.mcVersion ?: "Не выбрана")
-                    HomeInfoRow("Статус", if (isReady) "Готово к запуску" else "Требуется установка")
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
+                        "Значок BOUNTY CLIENT", Modifier.size(44.dp), contentScale = ContentScale.Fit)
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("BOUNTY CLIENT", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("КЛИЕНТ MINECRAFT JAVA", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    HomeSoundAction(soundEnabled) {
+                        soundEnabled = !soundEnabled
+                        BLSoundEffects.setEnabled(context, soundEnabled)
+                    }
                 }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("BL-CLIENT  /  ANDROID", color = BLMuted, fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-                Spacer(Modifier.weight(1f))
-                Text(appVersion, color = BLMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("ТВОЯ ИГРА. ТВОИ ПРАВИЛА.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Card(Modifier.fillMaxWidth().onGloballyPositioned { guide?.capture("profile", it.boundsInRoot()) },
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF080808)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030))) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Person, "Профиль", tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(accountName, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(accountDescription, color = Color.White, fontSize = 10.sp)
+                        }
+                        HomeHeaderAction("АККАУНТЫ") { onNavigate("accounts") }
+                    }
+                }
+                Text(instance?.name ?: "Сборка не выбрана", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(instance?.let { "Minecraft " + it.mcVersion + " • " + loader } ?: "Выбери сборку или создай новую.",
+                    color = Color.White, fontSize = 11.sp)
+                Button(onClick = onPlay, enabled = instance != null, modifier = Modifier.fillMaxWidth().height(54.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                    Text(if (isReady) "ЗАПУСТИТЬ ИГРУ" else "СКАЧАТЬ И УСТАНОВИТЬ", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(onClick = onPickInstance, modifier = Modifier.fillMaxWidth(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("ВЫБРАТЬ СБОРКУ") }
+                OutlinedButton(onClick = onCreateInstance, modifier = Modifier.fillMaxWidth(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303030)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("СОЗДАТЬ НОВУЮ СБОРКУ") }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    HomeHeaderAction("СПРАВКА") { if (guide != null) guide.start() else onOpenHelp() }
+                    HomeHeaderAction("О КЛИЕНТЕ", onOpenAbout)
+                    HomeHeaderAction("МОДЫ") { onNavigate("mods") }
+                    HomeHeaderAction("УПРАВЛЕНИЕ") { onNavigate("gui_editor") }
+                }
+                Text(appVersion, color = Color.White, fontSize = 10.sp)
             }
         }
-        guideController?.let { BLSpotlightGuideOverlay(it) }
+        guide?.let { BLSpotlightGuideOverlay(it) }
     }
 }
 

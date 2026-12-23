@@ -72,7 +72,7 @@ settings_rel = JAVA + "/ui/screens/SettingsScreen.kt"
 settings = read(settings_rel)
 # C. Keep only recording/streaming and advanced settings in Game. The unified FPS screen owns graphics.
 settings = re.sub(
-    r'^\s*Icons\.Outlined\.(?:Speed|Layers) to "(?:Performa|Grafis)",\s*\n',
+    r'^\s*Icons\.Outlined\.[A-Za-z0-9_]+ to "(?:Performa|Grafis)",\s*\n',
     '',
     settings,
     flags=re.MULTILINE

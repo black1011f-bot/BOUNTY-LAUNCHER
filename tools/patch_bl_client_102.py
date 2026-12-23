@@ -30,7 +30,7 @@ dialog_rel = JAVA + "/ui/screens/ControlButtonDialog.kt"
 dialog = read(dialog_rel)
 
 palette = [
-    ("private val Gold = Color(0xFFE9EDF1)", "private val Gold = Color.White"),
+    ("private val Gold = Color.White", "private val Gold = Color.White"),
     ("private val GoldSoft = Color(0xFFD8DDE3)", "private val GoldSoft = Color(0xFFE6EAF0)"),
     ("private val Cream = Color(0xFFF1F3F6)", "private val Cream = Color(0xFFD8DEE7)"),
     ("private val Ink = Color(0xFF101317)", "private val Ink = Color(0xFF090B0E)"),
@@ -58,13 +58,10 @@ dialog = once(
     "wider and taller button settings window"
 )
 
-old_column = """            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {"""
-new_column = """            Column(modifier = Modifier.fillMaxSize()) {
+header_anchor = """            Column(modifier = Modifier.fillMaxSize()) {
+                // Горизонтальная навигация редактора кнопки.
+"""
+header_insert = """            Column(modifier = Modifier.fillMaxSize()) {
                 val bindingLabel = when {
                     button.isSystem -> "СИСТЕМНАЯ"
                     button.isJoystick -> "ДЖОЙСТИК"
@@ -112,18 +109,9 @@ new_column = """            Column(modifier = Modifier.fillMaxSize()) {
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(LineDark))
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {"""
-dialog = once(dialog, old_column, new_column, "button settings header insertion")
-dialog = once(
-    dialog,
-    ".width(80.dp)",
-    ".width(86.dp)",
-    "slightly wider settings navigation rail"
-)
+                // Горизонтальная навигация редактора кнопки.
+"""
+dialog = once(dialog, header_anchor, header_insert, "button settings header insertion")
 write(dialog_rel, dialog)
 
 # B. Redesign the keyboard/mouse picker with the same monochrome style and Russian base labels.
@@ -144,7 +132,7 @@ picker = picker.replace(
     'text = if (comboMode) "Срабатывает вместе с основной клавишей" else "Нажми нужную клавишу"'
 )
 picker = picker.replace('description = "Tutup"', 'description = "Закрыть"')
-picker = picker.replace("val ink = if (selected) NuxColors.Yellow else NuxColors.GrayNeutral",
+picker = picker.replace("val ink = if (selected) Color.White else NuxColors.GrayNeutral",
                         "val ink = if (selected) Color.White else NuxColors.GrayNeutral")
 picker = picker.replace(".background(if (selected) NuxColors.Yellow else Color.Transparent)",
                         ".background(if (selected) Color.White else Color.Transparent)")

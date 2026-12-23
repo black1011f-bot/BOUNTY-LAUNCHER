@@ -196,7 +196,7 @@ sneak_anchor = """            CustomControlButton(id = "key_shift_menu", name = 
                 isToggle = true, xPercent = 23.5f, yPercent = 91f, widthDp = 58, heightDp = 40,
                 opacity = 0.90f, cornerRadiusDp = 10, showMode = ControlShowMode.MENU),"""
 sneak_insert = """            CustomControlButton(id = "key_sneak", name = "SHIFT", keyCode = LwjglGlfwKeycode.GLFW_KEY_LEFT_SHIFT,
-                isToggle = true, xPercent = 23.5f, yPercent = 91f, widthDp = 58, heightDp = 40,
+                isToggle = true, xPercent = 23.5f, yPercent = 78f, widthDp = 58, heightDp = 40,
                 opacity = 0.92f, cornerRadiusDp = 10, showMode = ControlShowMode.GAME),
             // Same reachable position is reused for Shift-click when an inventory or menu is open.
             CustomControlButton(id = "key_shift_menu", name = "SHIFT", keyCode = LwjglGlfwKeycode.GLFW_KEY_LEFT_SHIFT,
@@ -216,13 +216,19 @@ if "private fun before101DefaultButtons()" not in layout:
     layout = layout.replace(marker, helper + marker, 1)
 
 pred_start = layout.find("    private fun isUntouchedDefault(list: List<CustomControlButton>): Boolean =")
-pred_end = layout.find("\\n", pred_start)
-if pred_start < 0 or pred_end < 0:
+signature_end = layout.find("\\n", pred_start)
+if pred_start < 0 or signature_end < 0:
+    raise SystemExit("Could not read default layout migration signature.")
+expression_start = signature_end + 1
+expression_end = layout.find("\\n", expression_start)
+if expression_end < 0:
     raise SystemExit("Could not read default layout migration expression.")
-predicate = layout[pred_start:pred_end]
+predicate = layout[expression_start:expression_end]
 if "before101DefaultButtons()" not in predicate:
+    if "oldJoystickDefaultButtons()" not in predicate:
+        raise SystemExit("0.9.11 default layout predicate anchor is missing.")
     predicate += " || list == before101DefaultButtons()"
-    layout = layout[:pred_start] + predicate + layout[pred_end:]
+    layout = layout[:expression_start] + predicate + layout[expression_end:]
 
 if 'id = "key_sneak"' not in layout or 'showMode = ControlShowMode.GAME' not in layout:
     raise SystemExit("New default Java crouch key is missing.")

@@ -46,8 +46,7 @@ fun BLThemesScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier) {
             BLBackAction(onNavigateBack)
         }
 
-        Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF171C22))
-            .border(1.dp, Color(0xFF343C46), shape).padding(13.dp),
+        Column(Modifier.fillMaxWidth().clip(shape).blLiquidGlass(shape).padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("ЧЁРНО-БЕЛАЯ ТЕМА", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Text(

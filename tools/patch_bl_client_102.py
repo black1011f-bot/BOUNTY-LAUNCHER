@@ -30,18 +30,18 @@ dialog_rel = JAVA + "/ui/screens/ControlButtonDialog.kt"
 dialog = read(dialog_rel)
 
 palette = [
-    ("private val Gold = Color(0xFFFFD60A)", "private val Gold = Color.White"),
-    ("private val GoldSoft = Color(0xFFFFE566)", "private val GoldSoft = Color(0xFFE6EAF0)"),
-    ("private val Cream = Color(0xFFE9E4CC)", "private val Cream = Color(0xFFD8DEE7)"),
-    ("private val Ink = Color(0xFF111111)", "private val Ink = Color(0xFF090B0E)"),
-    ("private val RailDark = Color(0xFF121212)", "private val RailDark = Color(0xFF0B0D10)"),
-    ("private val CardDark = Color(0xFF1B1B1B)", "private val CardDark = Color(0xFF171B21)"),
-    ("private val FieldDark = Color(0xFF242424)", "private val FieldDark = Color(0xFF20252D)"),
-    ("private val LineDark = Color(0xFF313131)", "private val LineDark = Color(0xFF39414B)"),
-    ("private val DangerDark = Color(0xFF3E181B)", "private val DangerDark = Color(0xFF252A31)"),
-    ("private val DangerText = Color(0xFFFF8A80)", "private val DangerText = Color(0xFFE7EAF0)"),
-    ("private val CardShape = RoundedCornerShape(10.dp)", "private val CardShape = RoundedCornerShape(14.dp)"),
-    ("private val FieldShape = RoundedCornerShape(8.dp)", "private val FieldShape = RoundedCornerShape(10.dp)"),
+    ("private val Gold = Color(0xFFE9EDF1)", "private val Gold = Color.White"),
+    ("private val GoldSoft = Color(0xFFD8DDE3)", "private val GoldSoft = Color(0xFFE6EAF0)"),
+    ("private val Cream = Color(0xFFF1F3F6)", "private val Cream = Color(0xFFD8DEE7)"),
+    ("private val Ink = Color(0xFF101317)", "private val Ink = Color(0xFF090B0E)"),
+    ("private val RailDark = Color(0xFF0B0D10)", "private val RailDark = Color(0xFF0B0D10)"),
+    ("private val CardDark = Color(0xFF171C22)", "private val CardDark = Color(0xFF171B21)"),
+    ("private val FieldDark = Color(0xFF20262E)", "private val FieldDark = Color(0xFF20252D)"),
+    ("private val LineDark = Color(0xFF343C46)", "private val LineDark = Color(0xFF39414B)"),
+    ("private val DangerDark = Color(0xFF30363E)", "private val DangerDark = Color(0xFF252A31)"),
+    ("private val DangerText = Color(0xFFE1E5EA)", "private val DangerText = Color(0xFFE7EAF0)"),
+    ("private val CardShape = RoundedCornerShape(14.dp)", "private val CardShape = RoundedCornerShape(14.dp)"),
+    ("private val FieldShape = RoundedCornerShape(10.dp)", "private val FieldShape = RoundedCornerShape(10.dp)"),
     ("private const val FADED_CARD_ALPHA = 0.10f", "private const val FADED_CARD_ALPHA = 0.16f"),
     ("private const val DIALOG_DENSITY_SCALE = 0.88f", "private const val DIALOG_DENSITY_SCALE = 0.94f"),
     ("private const val DIALOG_SCRIM_ALPHA = 0.62f", "private const val DIALOG_SCRIM_ALPHA = 0.72f")
@@ -177,15 +177,15 @@ write(picker_rel, picker)
 toolbar_rel = JAVA + "/ui/screens/ControlEditorToolbar.kt"
 toolbar = read(toolbar_rel)
 for old, new in (
-    ("private val Gold = Color(0xFFFFD60A)", "private val Gold = Color.White"),
-    ("private val Ink = Color(0xFF111111)", "private val Ink = Color(0xFF090B0E)"),
-    ("private val BarDark = Color(0xE6171717)", "private val BarDark = Color(0xE6101216)"),
-    ("private val BarLine = Color(0xFF2E2E2E)", "private val BarLine = Color(0x44FFFFFF)"),
-    ("private val ButtonDark = Color(0xFF2E2E2E)", "private val ButtonDark = Color(0x1FFFFFFF)")
+    ("private val Gold = Color(0xFFE9EDF1)", "private val Gold = Color.White"),
+    ("private val Ink = Color(0xFF101317)", "private val Ink = Color(0xFF090B0E)"),
+    ("private val BarDark = Color(0xE6101317)", "private val BarDark = Color(0xE6101216)"),
+    ("private val BarLine = Color(0xFF343C46)", "private val BarLine = Color(0x44FFFFFF)"),
+    ("private val ButtonDark = Color(0xFF20262E)", "private val ButtonDark = Color(0x1FFFFFFF)")
 ):
     toolbar = once(toolbar, old, new, "controls toolbar palette")
-toolbar = toolbar.replace("Color(0xFFB8B3A0)", "Color.White.copy(alpha = 0.68f)")
-toolbar = toolbar.replace('BarIcon(Icons.Outlined.RestartAlt, Tr.t("Reset"), Color(0xFF381C1C), Color(0xFFFF8A80), onClick = onReset)',
+toolbar = toolbar.replace("Color(0xFFB8C0CA)", "Color.White.copy(alpha = 0.68f)")
+toolbar = toolbar.replace('BarIcon(Icons.Outlined.RestartAlt, Tr.t("Reset"), Color(0xFF30363E), Color(0xFFE1E5EA), onClick = onReset)',
                           'BarIcon(Icons.Outlined.RestartAlt, Tr.t("Reset"), ButtonDark, Color.White, onClick = onReset)')
 write(toolbar_rel, toolbar)
 

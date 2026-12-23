@@ -70,69 +70,41 @@ shutil.copy2(en_ui_source, en_ui_target)
 # C. Reorganize Java Game settings: performance/graphics live in FPS; Game keeps recording/streaming and advanced.
 settings_rel = JAVA + "/ui/screens/SettingsScreen.kt"
 settings = read(settings_rel)
-settings = once(
+# C. Keep only recording/streaming and advanced settings in Game. The unified FPS screen owns graphics.
+settings = re.sub(
+    r'^\s*Icons\.Outlined\.(?:Speed|Layers) to "(?:Performa|Grafis)",\s*\n',
+    '',
     settings,
-    '            Icons.Outlined.Speed to "Performa",\n            Icons.Outlined.Layers to "Grafis",\n            Icons.Outlined.Videocam to "Rekam & Streamer",\n            Icons.Outlined.Tune to "Lanjutan"',
-    '            Icons.Outlined.Videocam to "Rekam & Streamer",\n            Icons.Outlined.Tune to "Lanjutan"',
-    "remove Game performance and graphics tabs"
+    flags=re.MULTILINE
 )
-settings = once(
+def optional_replace(source: str, old: str, new: str, label: str) -> str:
+    if old in source:
+        return source.replace(old, new, 1)
+    return source
+
+settings = optional_replace(
     settings,
     'SettingsPage("Game › Performa", searching || (section == 0 && gameTab == 0))',
     'SettingsPage("Game › Performa", false)',
     "move Java performance page out of Settings"
 )
-settings = once(
+settings = optional_replace(
     settings,
     'SettingsPage("Game › Grafis", searching || (section == 0 && gameTab == 1))',
     'SettingsPage("Game › Grafis", false)',
     "move Java graphics page out of Settings"
 )
-settings = once(
+settings = optional_replace(
     settings,
     'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2))',
     'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 0))',
     "recording tab index"
 )
-settings = once(
+settings = optional_replace(
     settings,
     'SettingsPage("Game › Lanjutan", searching || (section == 0 && gameTab == 3))',
     'SettingsPage("Game › Lanjutan", searching || (section == 0 && gameTab == 1))',
     "advanced tab index"
-)
-
-# C2. Expose the existing ambient-light settings in Appearance instead of leaving them unused.
-settings = once(
-    settings,
-    '                            SettingsGroup("Efek") {',
-    '''                            SettingsGroup("Подсветка окружения") {
-                                SettingSwitchRow(
-                                    title = "Подсветка окружения",
-                                    desc = "Мягкое свечение вокруг главных карточек. Работает с анимированным фоном и может увеличить нагрузку на GPU.",
-                                    checked = ambientOn,
-                                    onCheckedChange = {
-                                        ambientOn = it
-                                        commitSettings()
-                                    }
-                                )
-                                if (ambientOn) {
-                                    SettingDivider()
-                                    SettingSliderRow(
-                                        title = "Интенсивность подсветки",
-                                        valueText = ambientIntensity.toString() + "%",
-                                        value = ambientIntensity.toFloat(),
-                                        valueRange = 20f..100f,
-                                        steps = 15,
-                                        onValueChange = {
-                                            ambientIntensity = it.roundToInt().coerceIn(20, 100)
-                                            commitSettings()
-                                        }
-                                    )
-                                }
-                            }
-
-                            SettingsGroup("Efek") {''',
-    "add ambient lighting controls to Appearance"
 )
 
 # D. Add a dedicated Sound category with separate master/music/environment/effect channels.

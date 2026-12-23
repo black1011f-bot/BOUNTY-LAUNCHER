@@ -132,26 +132,27 @@ amber_ui = once(
 )
 write(amber_ui_rel, amber_ui)
 
-# F. Set an explicit dark monochrome Material palette globally. Material's old default
-# light palette produced white primary surfaces with white inherited text in legacy buttons.
+# F. Use the black-and-white Material dark palette already installed by the branding pass.
+# If the branding pass has not installed it yet, add it; otherwise leave the palette untouched.
 main_rel = JAVA + "/MainActivity.kt"
 main = read(main_rel)
-if "import androidx.compose.material3.darkColorScheme" not in main:
-    main = main.replace(
-        "import androidx.compose.material3.MaterialTheme\n",
-        "import androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.darkColorScheme\n",
-        1
-    )
-if "import androidx.compose.ui.graphics.Color" not in main:
-    main = main.replace(
-        "import androidx.compose.ui.Modifier\n",
-        "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Color\n",
-        1
-    )
-main = once(
-    main,
-    "                    MaterialTheme {",
-    """                    MaterialTheme(
+if "darkColorScheme(" not in main:
+    if "import androidx.compose.material3.darkColorScheme" not in main:
+        main = main.replace(
+            "import androidx.compose.material3.MaterialTheme\n",
+            "import androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.darkColorScheme\n",
+            1
+        )
+    if "import androidx.compose.ui.graphics.Color" not in main:
+        main = main.replace(
+            "import androidx.compose.ui.Modifier\n",
+            "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Color\n",
+            1
+        )
+    main = once(
+        main,
+        "                    MaterialTheme {",
+        """                    MaterialTheme(
                         colorScheme = darkColorScheme(
                             primary = Color.White,
                             onPrimary = Color(0xFF090B0E),
@@ -170,9 +171,11 @@ main = once(
                             onError = Color(0xFF090B0E)
                         )
                     ) {""",
-    "set global black-and-white button contrast"
-)
+        "set global black-and-white button contrast"
+    )
 write(main_rel, main)
+if "darkColorScheme(" not in main:
+    raise SystemExit("The BOUNTY CLIENT dark Material color scheme is missing.")
 
 # F. Use the user's exact background selected in the launcher settings for game startup.
 # No painterResource lookup and no generated/low-resolution substitute image.

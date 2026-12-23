@@ -3,14 +3,13 @@ package com.israadev.nuxlauncher.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,8 +84,7 @@ fun BLTexturesScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier) 
         }
 
         Row(
-            Modifier.fillMaxWidth().clip(shape).background(Color(0xFF171C22))
-                .border(1.dp, Color(0xFF343C46), shape).padding(12.dp),
+            Modifier.fillMaxWidth().clip(shape).blLiquidGlass(shape).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
@@ -102,35 +100,31 @@ fun BLTexturesScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier) 
             }
         }
 
-        Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF171C22))
-            .border(1.dp, Color(0xFF343C46), shape).padding(13.dp),
+        Column(Modifier.fillMaxWidth().clip(shape).blLiquidGlass(shape).padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
                 if (imported) "АРХИВ ПОДКЛЮЧЁН" else "НУЖЕН ОДИН ИМПОРТ",
                 color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp
             )
             Text(status, color = Color(0xFFADB6C1), fontSize = 11.sp, lineHeight = 16.sp)
-            Button(
-                onClick = {
-                    picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
-                },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black,
-                    disabledContainerColor = Color(0xFF454B54),
-                    disabledContentColor = Color.White
-                )
+            Box(
+                modifier = Modifier.fillMaxWidth().height(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .blLiquidGlass(RoundedCornerShape(12.dp), selected = true)
+                    .then(if (busy) Modifier else Modifier.clickable {
+                        picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                    })
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text(if (busy) "ПРОВЕРКА…" else if (imported) "ЗАМЕНИТЬ ZIP-АРХИВ" else "ИМПОРТИРОВАТЬ ZIP-АРХИВ",
-                    fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(
+                    if (busy) "ПРОВЕРКА…" else if (imported) "ЗАМЕНИТЬ ZIP-АРХИВ" else "ИМПОРТИРОВАТЬ ZIP-АРХИВ",
+                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp
+                )
             }
         }
 
-        Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF11151A))
-            .border(1.dp, Color(0xFF303741), shape).padding(13.dp),
+        Column(Modifier.fillMaxWidth().clip(shape).blLiquidGlass(shape).padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("КАК РАБОТАЕТ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text("• ZIP импортируется один раз во внутреннюю память клиента.", color = Color(0xFFADB6C1), fontSize = 10.sp)

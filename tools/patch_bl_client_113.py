@@ -41,26 +41,23 @@ def merge_tsv(path: Path, entries: list[tuple[str, str]]) -> None:
             lines.append(replacement)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-# A. Keep the existing app icon as the one source of truth for both the launcher icon
-# and the small in-game BL button. Branding runs before this script.
+# A. Verify that the branding stage uses the validated dedicated BL logo,
+# not the broken BL-CLIENT-ANDROID asset or the separate B-Menu artwork.
 brand_path = ROOT / "tools/brand_bl_java.py"
 if not brand_path.is_file():
     raise SystemExit("The BOUNTY app branding script is missing.")
 brand = brand_path.read_text(encoding="utf-8")
-old_candidates = """icon_candidates = [
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp",
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp",
-    ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp",
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/mipmap-nodpi/ic_launcher.png",
-]"""
-new_candidates = """icon_candidates = [
-    ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp",
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp",
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp",
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/mipmap-nodpi/ic_launcher.png",
-]"""
-brand = once(brand, old_candidates, new_candidates, "make the BL-Client icon the primary Android launcher icon")
-brand_path.write_text(brand, encoding="utf-8")
+icon_start = brand.find("icon_candidates = [")
+icon_end = brand.find("\n]", icon_start)
+if icon_start < 0 or icon_end < 0:
+    raise SystemExit("The Android app icon candidate list is missing.")
+icon_candidates_block = brand[icon_start:icon_end]
+if 'ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp"' not in icon_candidates_block:
+    raise SystemExit("The dedicated BL-Client app icon is not the selected icon source.")
+if "BL-CLIENT-ANDROID/assets/bl_client_icon.webp" in icon_candidates_block or "bl_bmenu_logo" in icon_candidates_block:
+    raise SystemExit("The broken BL asset or B-Menu artwork must not become the app icon.")
+if 'preferred_bl_icon = ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp"' not in brand:
+    raise SystemExit("The Android app icon validation does not point to the BL-Client logo.")
 
 # B. Remove the parallel B-Menu dialog injected by the older build step.
 game_rel = JAVA + "/GameActivity.kt"

@@ -74,20 +74,9 @@ if 'Icons.Outlined.Speed to "Производительность"' in settings:
     raise SystemExit("The FPS tab is still inside Settings.")
 write(JAVA + "/ui/screens/SettingsScreen.kt", settings)
 
-# C. All sidebar destinations must go to their own screens; Versions opens version creation/selection.
+# C. Reuse the persistent left rail installed by the earlier branding patch.
+# Do not mount another rail here: there is already one in the dashboard and one in the editor shell.
 dashboard = read(JAVA + "/ui/screens/DashboardScreen.kt")
-if dashboard.count("currentTab = tab") != 2:
-    raise SystemExit("Expected the two Home navigation callbacks; route mapping needs review.")
-dashboard = dashboard.replace(
-    "currentTab = tab",
-    'currentTab = if (tab == "versions") "create_instance" else tab'
-)
-dashboard = once(
-    dashboard,
-    "                            else -> SettingsScreen(",
-    "                            else -> if (currentTab == \"settings\") SettingsScreen(",
-    "prevent unknown routes opening Settings"
-)
 required_routes = (
     '"crosshair" -> BLCrosshairSettingsScreen(',
     '"stretch" -> BLStretchSettingsScreen(',
@@ -100,40 +89,15 @@ for route in required_routes:
     if route not in dashboard:
         raise SystemExit("Missing dedicated route: " + route)
 
-# The 0.9.6 rail existed as a component but was never attached to the screen tree.
-# Mount it as a persistent left rail and reserve its width so it cannot cover controls.
-dashboard = once(
-    dashboard,
-    "        val (leftInset, rightInset) = rememberCameraSideInsets()",
-    "        val (leftInset, rightInset) = rememberCameraSideInsets()\n"
-    "        val navWidth = blLauncherSidebarWidth(LocalConfiguration.current.screenWidthDp)",
-    "calculate persistent navigation rail width"
-)
-if dashboard.count("startInset = leftInset,") != 2:
-    raise SystemExit("Expected desktop and home start insets for sidebar layout.")
-dashboard = dashboard.replace("startInset = leftInset,", "startInset = leftInset + navWidth,")
-dashboard = once(
-    dashboard,
-    ".padding(start = leftInset, end = rightInset)",
-    ".padding(start = leftInset + navWidth, end = rightInset)",
-    "reserve rail width for secondary screens"
-)
-dashboard = once(
-    dashboard,
-    "            }\n            }\n\n            // Beberapa partikel efek di atas UI",
-    "            }\n"
-    "            if (currentTab != \"gui_editor\") {\n"
-    "                BLLauncherSidebar(\n"
-    "                    currentTab = currentTab,\n"
-    "                    width = navWidth,\n"
-    "                    modifier = Modifier.align(Alignment.CenterStart),\n"
-    "                    onNavigate = { tab ->\n"
-    "                        currentTab = if (tab == \"versions\") \"create_instance\" else tab\n"
-    "                    }\n"
-    "                )\n"
-    "            }\n"
-    "            }\n\n            // Beberapa partikel efek di atas UI",
-    "mount and wire persistent BOUNTY navigation rail"
+if "BLLauncherSidebar(" not in dashboard or "blRailWidth" not in dashboard:
+    raise SystemExit("The existing BOUNTY navigation rail is not mounted.")
+# The Versions item has no standalone library in this build; route it to the
+# version creation/selection screen instead of the Settings fallback.
+if 'else -> currentTab = route' not in dashboard:
+    raise SystemExit("Existing sidebar route fallback was not found.")
+dashboard = dashboard.replace(
+    'else -> currentTab = route',
+    'else -> currentTab = if (route == "versions") "create_instance" else route'
 )
 write(JAVA + "/ui/screens/DashboardScreen.kt", dashboard)
 

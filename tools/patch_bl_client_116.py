@@ -70,18 +70,8 @@ write(chrome_rel, chrome)
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
 
-# Keep a dedicated About flag at DashboardScreen scope. The shared hamburger callback
-# is also used in the control-editor early-return branch, so it must not capture a
-# state variable declared in a sibling UI subtree.
-state_anchor = '    var modsBackTab by remember { mutableStateOf("home") }\n'
-if "showAboutFromQuickMenu" not in dashboard:
-    dashboard = once(
-        dashboard,
-        state_anchor,
-        state_anchor + '    var showAboutFromQuickMenu by remember { mutableStateOf(false) }\n',
-        "add top-level hamburger About state"
-    )
-
+# Move the shared callback after DashboardScreen state declarations, before either
+# the control-editor early-return branch or the normal page stack.
 callback_match = re.search(
     r'(?ms)^    val openBLSection: \(String\) -> Unit = \{ route ->\n[\s\S]*?^    \}\n',
     dashboard
@@ -90,30 +80,20 @@ if callback_match is None:
     raise SystemExit("Could not isolate the global section callback.")
 callback_block = callback_match.group(0)
 dashboard = dashboard[:callback_match.start()] + dashboard[callback_match.end():]
-menu_state_anchor = '    var showAboutFromQuickMenu by remember { mutableStateOf(false) }\n'
-dashboard = once(
-    dashboard,
-    menu_state_anchor,
-    menu_state_anchor + callback_block,
-    "move shared hamburger callback to DashboardScreen scope"
-)
+state_anchor = '    val pendingImport by NuxAddonImportManager.pendingImport.collectAsState()\n'
+if state_anchor not in dashboard:
+    state_anchor = '    val isDownloading = InstallSession.active\n'
+    if state_anchor not in dashboard:
+        raise SystemExit("Dashboard state insertion point is missing.")
+    dashboard = dashboard.replace(state_anchor, callback_block + state_anchor, 1)
+else:
+    dashboard = dashboard.replace(state_anchor, state_anchor + callback_block, 1)
 
 dashboard = once(
     dashboard,
     '"about" -> currentTab = "settings"',
-    '"about" -> showAboutFromQuickMenu = true',
+    '"about" -> showAboutDialog = true',
     "open About dialog from global hamburger"
-)
-dashboard = once(
-    dashboard,
-    '        if (showAboutDialog) {\n',
-    '''        if (showAboutFromQuickMenu) {
-            NuxAboutDialog(onDismissRequest = { showAboutFromQuickMenu = false })
-        }
-
-        if (showAboutDialog) {
-''',
-    "render About dialog from the global hamburger"
 )
 
 route_anchor = '                            "mods" -> ModsScreen(\n'

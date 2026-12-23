@@ -381,7 +381,7 @@ toast_target.write_text(toast_code, encoding="utf-8")
 
 # 17 and 19. Use the second supplied landscape image for the animated BL startup
 # screen; keep the first supplied image on the main home screen.
-loading_background = ROOT / "BL-CLIENT-ANDROID/assets/bl_loading_background.jpg"
+loading_background = ROOT / "BL-CLIENT-ANDROID/assets/bl_minecraft_world.webp"
 home_background = ROOT / "BL-CLIENT-ANDROID/assets/bl_home_background.webp"
 for image in (loading_background, home_background):
     if not image.is_file() or image.stat().st_size < 5000:
@@ -397,7 +397,7 @@ except Exception as exc:
 
 drawable = APP / "src/main/res/drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
-shutil.copy2(loading_background, drawable / "bl_loading_background.jpg")
+shutil.copy2(loading_background, drawable / "bl_loading_background.webp")
 splash_source = ROOT / "BL-CLIENT-ANDROID/BLLaunchExperience.kt"
 if not splash_source.is_file():
     raise SystemExit("BL launch experience source is missing.")
@@ -534,7 +534,7 @@ shutil.copy2(en_ui, en_target)
 # supplied backgrounds all exist in the exact Android resources consumed by the APK.
 if "BLClientMenuButton(" not in game or "R.drawable.bl_client_icon" not in read(JAVA + "/BLClientMenuButton.kt"):
     raise SystemExit("The fixed in-game BL icon button is missing.")
-if "bl_loading_background" not in splash or not (drawable / "bl_loading_background.jpg").is_file():
+if "bl_loading_background" not in splash or not (drawable / "bl_loading_background.webp").is_file():
     raise SystemExit("The startup background has not been installed.")
 if not (drawable / "bl_home_background.webp").is_file():
     # The 0.9.8 stage installs the home image before this stage.

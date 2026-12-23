@@ -54,13 +54,13 @@ settings = once(
 )
 settings = once(
     settings,
-    'SettingsPage("Game › Performa", searching || (section == 0 && gameTab == 0))',
-    'SettingsPage("Game › Performa", false)',
+    'SettingsPage("Игра › Производительность", searching || (section == 0 && gameTab == 0))',
+    'SettingsPage("Игра › Производительность", false)',
     "disable embedded performance page"
 )
 for old, new, label in (
-    ('SettingsPage("Game › Grafis", searching || (section == 0 && gameTab == 1))',
-     'SettingsPage("Game › Grafis", searching || (section == 0 && gameTab == 0))',
+    ('SettingsPage("Игра › Графика", searching || (section == 0 && gameTab == 1))',
+     'SettingsPage("Игра › Графика", searching || (section == 0 && gameTab == 0))',
      "shift graphics tab"),
     ('SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2))',
      'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 1))',
@@ -70,7 +70,7 @@ for old, new, label in (
      "shift advanced tab"),
 ):
     settings = once(settings, old, new, label)
-if 'Icons.Outlined.Speed to "Performa"' in settings:
+if 'Icons.Outlined.Speed to "Производительность"' in settings:
     raise SystemExit("The FPS tab is still inside Settings.")
 write(JAVA + "/ui/screens/SettingsScreen.kt", settings)
 

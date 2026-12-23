@@ -136,12 +136,393 @@ if 'import com.israadev.nuxlauncher.core.settings.BLSoundPrefs' not in settings:
         "sound settings imports"
     )
 
+if 'Tr.RU to "Русский"' not in settings:
+    language_anchor = re.search(r'^\s*Tr\.EN\s+to\s+"[^"]+",\s*
+sound_category = '        Triple(5, "Звук", Icons.Outlined.VolumeUp)'
+if sound_category not in settings:
+    category_anchors = (
+        '        Triple(2, "Tampilan", Icons.Outlined.Image),\n',
+        '        Triple(1, "Kontrol", Icons.Outlined.SportsEsports),\n',
+        '        Triple(4, "Rust", Icons.Outlined.Memory),\n'
+    )
+    for category_anchor in category_anchors:
+        if category_anchor in settings:
+            settings = settings.replace(category_anchor, category_anchor + sound_category + "\n", 1)
+            break
+    else:
+        raise SystemExit("Could not locate a stable category anchor for Sound.")
+
+sound_page = r"""
+                        // ===================== BOUNTY SOUND =====================
+                        SettingsPage("Звук", searching || section == 5) {
+                            SettingsGroup("Общая громкость") {
+                                SettingSliderRow(
+                                    title = "Общая громкость",
+                                    desc = "Уровень всех звуков Minecraft. Ноль полностью отключает звук игры.",
+                                    valueText = "${soundConfig.master}%",
+                                    value = soundConfig.master.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(master = it.roundToInt())) }
+                                )
+                            }
+                            SettingsGroup("Музыка и окружение") {
+                                SettingSliderRow(
+                                    title = "Музыка",
+                                    desc = "Фоновая музыка Minecraft.",
+                                    valueText = "${soundConfig.music}%",
+                                    value = soundConfig.music.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(music = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Погода",
+                                    desc = "Дождь, гроза и другие погодные звуки.",
+                                    valueText = "${soundConfig.weather}%",
+                                    value = soundConfig.weather.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(weather = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Окружение",
+                                    desc = "Пещеры, ветер, вода и звуки окружающей среды.",
+                                    valueText = "${soundConfig.ambient}%",
+                                    value = soundConfig.ambient.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(ambient = it.roundToInt())) }
+                                )
+                            }
+                            SettingsGroup("Звуки игры") {
+                                SettingSliderRow(
+                                    title = "Блоки и предметы",
+                                    desc = "Шаги, разрушение, установка и использование предметов.",
+                                    valueText = "${soundConfig.blocks}%",
+                                    value = soundConfig.blocks.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(blocks = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Враждебные существа",
+                                    desc = "Звуки зомби, скелетов и других враждебных мобов.",
+                                    valueText = "${soundConfig.hostile}%",
+                                    value = soundConfig.hostile.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(hostile = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Мирные существа",
+                                    desc = "Животные, жители и другие нейтральные существа.",
+                                    valueText = "${soundConfig.neutral}%",
+                                    value = soundConfig.neutral.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(neutral = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Игроки",
+                                    desc = "Звуки действий других игроков.",
+                                    valueText = "${soundConfig.players}%",
+                                    value = soundConfig.players.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(players = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Голос",
+                                    desc = "Голосовые и разговорные звуки, если их поддерживает установленный контент.",
+                                    valueText = "${soundConfig.voice}%",
+                                    value = soundConfig.voice.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(voice = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Музыкальные блоки",
+                                    desc = "Нотные блоки и проигрыватели пластинок.",
+                                    valueText = "${soundConfig.records}%",
+                                    value = soundConfig.records.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(records = it.roundToInt())) }
+                                )
+                            }
+                            SettingActionRow(
+                                title = "Сбросить уровни звука",
+                                desc = "Вернуть стандартные значения всех каналов.",
+                                actionLabel = "Сбросить",
+                                onClick = { updateSound(BLSoundConfig()) }
+                            )
+                        }
+
+"""
 settings = once(
     settings,
-    '        Tr.EN to "English",\n',
-    '        Tr.EN to "English",\n        Tr.RU to "Русский",\n',
-    "Russian language selector option"
+    '                        // ===================== KONTROL =====================',
+    sound_page + '                        // ===================== KONTROL =====================',
+    "insert Sound settings page"
 )
+write(settings_rel, settings)
+
+# E. Apply sound levels to Minecraft's real options.txt alongside the existing FPS/graphics options.
+game_rel = JAVA + "/GameActivity.kt"
+game = read(game_rel)
+sound_import = "import com.israadev.nuxlauncher.core.settings.BLSoundPrefs"
+if sound_import not in game:
+    anchor = "import com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs\n"
+    game = once(game, anchor, anchor + sound_import + "\n", "sound preferences GameActivity import")
+apply_anchor = """                    BLGraphicsPrefs.applyToOptions(this@GameActivity) { key, value ->
+                        MCOptions.set(key, value)
+                    }
+"""
+sound_apply = apply_anchor + """
+                    BLSoundPrefs.applyToOptions(this@GameActivity) { key, value ->
+                        MCOptions.set(key, value)
+                    }
+"""
+if sound_apply not in game:
+    game = once(game, apply_anchor, sound_apply, "apply sound levels before Minecraft starts")
+write(game_rel, game)
+
+# F. Copy a Russian dictionary into the app's normal Tr translator and validate the settings flow.
+dictionary = ru_source.read_text(encoding="utf-8")
+for required in (
+    "Kontrol\tУправление",
+    "Tampilan\tВнешний вид",
+    "Общая громкость",
+    "Клавиатура и мышь",
+    "Сенсорное управление",
+):
+    if required not in dictionary:
+        raise SystemExit("Russian settings dictionary is missing: " + required)
+for required in (
+    'SettingsPage("Звук", searching || section == 5)',
+    "BLSoundPrefs.save(context, next)",
+    'SettingsPage("Game › Grafis", false)',
+    'SettingsPage("Game › Performa", false)',
+):
+    if required not in settings:
+        raise SystemExit("Settings reorganization assertion failed: " + required)
+for required in (
+    'setOption("soundCategory_master"',
+    'setOption("soundCategory_music"',
+    'setOption("soundCategory_block"',
+    'setOption("soundCategory_hostile"',
+    'setOption("soundCategory_record"',
+):
+    if required not in sound_target.read_text(encoding="utf-8"):
+        raise SystemExit("Sound option mapping missing: " + required)
+if "BLSoundPrefs.applyToOptions(this@GameActivity)" not in game:
+    raise SystemExit("Sound options are not connected to the Minecraft launch path.")
+
+print("BOUNTY CLIENT 1.0.9: Game tabs simplified, sound category added, sound channels persist and apply to Minecraft, Russian locale registered.")
+, settings, re.MULTILINE)
+    if language_anchor is None:
+        language_anchor = re.search(r'^\s*Tr\.ID\s+to\s+"[^"]+",\s*
+sound_category = '        Triple(5, "Звук", Icons.Outlined.VolumeUp)'
+if sound_category not in settings:
+    category_anchors = (
+        '        Triple(2, "Tampilan", Icons.Outlined.Image),\n',
+        '        Triple(1, "Kontrol", Icons.Outlined.SportsEsports),\n',
+        '        Triple(4, "Rust", Icons.Outlined.Memory),\n'
+    )
+    for category_anchor in category_anchors:
+        if category_anchor in settings:
+            settings = settings.replace(category_anchor, category_anchor + sound_category + "\n", 1)
+            break
+    else:
+        raise SystemExit("Could not locate a stable category anchor for Sound.")
+
+sound_page = r"""
+                        // ===================== BOUNTY SOUND =====================
+                        SettingsPage("Звук", searching || section == 5) {
+                            SettingsGroup("Общая громкость") {
+                                SettingSliderRow(
+                                    title = "Общая громкость",
+                                    desc = "Уровень всех звуков Minecraft. Ноль полностью отключает звук игры.",
+                                    valueText = "${soundConfig.master}%",
+                                    value = soundConfig.master.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(master = it.roundToInt())) }
+                                )
+                            }
+                            SettingsGroup("Музыка и окружение") {
+                                SettingSliderRow(
+                                    title = "Музыка",
+                                    desc = "Фоновая музыка Minecraft.",
+                                    valueText = "${soundConfig.music}%",
+                                    value = soundConfig.music.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(music = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Погода",
+                                    desc = "Дождь, гроза и другие погодные звуки.",
+                                    valueText = "${soundConfig.weather}%",
+                                    value = soundConfig.weather.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(weather = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Окружение",
+                                    desc = "Пещеры, ветер, вода и звуки окружающей среды.",
+                                    valueText = "${soundConfig.ambient}%",
+                                    value = soundConfig.ambient.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(ambient = it.roundToInt())) }
+                                )
+                            }
+                            SettingsGroup("Звуки игры") {
+                                SettingSliderRow(
+                                    title = "Блоки и предметы",
+                                    desc = "Шаги, разрушение, установка и использование предметов.",
+                                    valueText = "${soundConfig.blocks}%",
+                                    value = soundConfig.blocks.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(blocks = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Враждебные существа",
+                                    desc = "Звуки зомби, скелетов и других враждебных мобов.",
+                                    valueText = "${soundConfig.hostile}%",
+                                    value = soundConfig.hostile.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(hostile = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Мирные существа",
+                                    desc = "Животные, жители и другие нейтральные существа.",
+                                    valueText = "${soundConfig.neutral}%",
+                                    value = soundConfig.neutral.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(neutral = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Игроки",
+                                    desc = "Звуки действий других игроков.",
+                                    valueText = "${soundConfig.players}%",
+                                    value = soundConfig.players.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(players = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Голос",
+                                    desc = "Голосовые и разговорные звуки, если их поддерживает установленный контент.",
+                                    valueText = "${soundConfig.voice}%",
+                                    value = soundConfig.voice.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(voice = it.roundToInt())) }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Музыкальные блоки",
+                                    desc = "Нотные блоки и проигрыватели пластинок.",
+                                    valueText = "${soundConfig.records}%",
+                                    value = soundConfig.records.toFloat(),
+                                    valueRange = 0f..100f,
+                                    steps = 19,
+                                    onValueChange = { updateSound(soundConfig.copy(records = it.roundToInt())) }
+                                )
+                            }
+                            SettingActionRow(
+                                title = "Сбросить уровни звука",
+                                desc = "Вернуть стандартные значения всех каналов.",
+                                actionLabel = "Сбросить",
+                                onClick = { updateSound(BLSoundConfig()) }
+                            )
+                        }
+
+"""
+settings = once(
+    settings,
+    '                        // ===================== KONTROL =====================',
+    sound_page + '                        // ===================== KONTROL =====================',
+    "insert Sound settings page"
+)
+write(settings_rel, settings)
+
+# E. Apply sound levels to Minecraft's real options.txt alongside the existing FPS/graphics options.
+game_rel = JAVA + "/GameActivity.kt"
+game = read(game_rel)
+sound_import = "import com.israadev.nuxlauncher.core.settings.BLSoundPrefs"
+if sound_import not in game:
+    anchor = "import com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs\n"
+    game = once(game, anchor, anchor + sound_import + "\n", "sound preferences GameActivity import")
+apply_anchor = """                    BLGraphicsPrefs.applyToOptions(this@GameActivity) { key, value ->
+                        MCOptions.set(key, value)
+                    }
+"""
+sound_apply = apply_anchor + """
+                    BLSoundPrefs.applyToOptions(this@GameActivity) { key, value ->
+                        MCOptions.set(key, value)
+                    }
+"""
+if sound_apply not in game:
+    game = once(game, apply_anchor, sound_apply, "apply sound levels before Minecraft starts")
+write(game_rel, game)
+
+# F. Copy a Russian dictionary into the app's normal Tr translator and validate the settings flow.
+dictionary = ru_source.read_text(encoding="utf-8")
+for required in (
+    "Kontrol\tУправление",
+    "Tampilan\tВнешний вид",
+    "Общая громкость",
+    "Клавиатура и мышь",
+    "Сенсорное управление",
+):
+    if required not in dictionary:
+        raise SystemExit("Russian settings dictionary is missing: " + required)
+for required in (
+    'SettingsPage("Звук", searching || section == 5)',
+    "BLSoundPrefs.save(context, next)",
+    'SettingsPage("Game › Grafis", false)',
+    'SettingsPage("Game › Performa", false)',
+):
+    if required not in settings:
+        raise SystemExit("Settings reorganization assertion failed: " + required)
+for required in (
+    'setOption("soundCategory_master"',
+    'setOption("soundCategory_music"',
+    'setOption("soundCategory_block"',
+    'setOption("soundCategory_hostile"',
+    'setOption("soundCategory_record"',
+):
+    if required not in sound_target.read_text(encoding="utf-8"):
+        raise SystemExit("Sound option mapping missing: " + required)
+if "BLSoundPrefs.applyToOptions(this@GameActivity)" not in game:
+    raise SystemExit("Sound options are not connected to the Minecraft launch path.")
+
+print("BOUNTY CLIENT 1.0.9: Game tabs simplified, sound category added, sound channels persist and apply to Minecraft, Russian locale registered.")
+, settings, re.MULTILINE)
+    if language_anchor is None:
+        raise SystemExit("Could not locate a stable language selector anchor.")
+    settings = settings[:language_anchor.end()] + '\n        Tr.RU to "Русский",' + settings[language_anchor.end():]
 
 sound_category = '        Triple(5, "Звук", Icons.Outlined.VolumeUp)'
 if sound_category not in settings:

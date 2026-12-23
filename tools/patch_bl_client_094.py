@@ -519,7 +519,7 @@ s = replace_region(
 write(rel, s)
 
 # --------------------------------------------------------------------------------------
-if "instances: List<Instance>" not in read(rel):
+if "instances: List<Instance>" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"):
     # E. Main screen cards use the wallpaper blur already produced by DashboardScreen.
     # --------------------------------------------------------------------------------------
     rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"

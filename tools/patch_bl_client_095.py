@@ -165,7 +165,7 @@ fun BLLauncherSidebar(
 '''
 write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLLauncherChrome.kt", chrome)
 
-if "instances: List<Instance>" not in read(rel):
+if "instances: List<Instance>" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"):
     # B. Home: landscape two-pane layout at phone widths; remove the About button.
     rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
     s = read(rel)

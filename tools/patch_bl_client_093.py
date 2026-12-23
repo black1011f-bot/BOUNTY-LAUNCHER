@@ -619,7 +619,7 @@ for old, new, label in [
 s = s[:a] + part + s[b:]
 write(rel, s)
 
-if "instances: List<Instance>" not in read(rel):
+if "instances: List<Instance>" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"):
     # 8. Tutorial: the phone must auto-scroll to each spotlight target, just as the tablet does.
     rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
     s = read(rel)

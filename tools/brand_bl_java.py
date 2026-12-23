@@ -2243,15 +2243,16 @@ print("BL-Client 0.8.0 full portrait UI and Java-only launcher presentation appl
 # ---------------------------------------------------------------------------
 
 if " "instances: List<Instance>" not in home_text:
-    # Main screen: a saved unsupported build is retained on disk but cannot be launched.
-    home_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
-    home_text = home_screen.read_text(encoding="utf-8")
+    # Main screen: apply the legacy compatibility migration only to legacy home layouts.
+home_screen = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
+home_text = home_screen.read_text(encoding="utf-8")
+if "instances: List<Instance>" not in home_text:
     home_anchor = '    val guideController = LocalBLGuideController.current\n    val accountName = account?.username ?: "Гость"'
     home_replacement = '''    val guideController = LocalBLGuideController.current
-        val legacyBuild = instance?.loader?.let {
-            it.contains("rust", true) || it.contains("starling", true) || it.contains("horizon", true)
-        } ?: false
-        val accountName = account?.username ?: "Гость"'''
+    val legacyBuild = instance?.loader?.let {
+        it.contains("rust", true) || it.contains("starling", true) || it.contains("horizon", true)
+    } ?: false
+    val accountName = account?.username ?: "Гость"'''
     if home_anchor not in home_text:
         raise SystemExit("BL-Client home legacy-state anchor missing")
     home_text = home_text.replace(home_anchor, home_replacement, 1)
@@ -2270,15 +2271,13 @@ if " "instances: List<Instance>" not in home_text:
     home_text = home_text.replace(
         'HomeInfoRow("Статус", if (isReady) "Готово к запуску" else "Требуется установка")',
         '''HomeInfoRow("Статус", when {
-                            legacyBuild -> "Старая сборка не поддерживается"
-                            isReady -> "Готово к запуску"
-                            else -> "Требуется установка"
-                        })''',
+                        legacyBuild -> "Старая сборка не поддерживается"
+                        isReady -> "Готово к запуску"
+                        else -> "Требуется установка"
+                    })''',
         1
     )
     home_screen.write_text(home_text, encoding="utf-8")
-    
-    
 else:
     print("BL-Client 0.9.8 home detected; skipped legacy home migration")
 

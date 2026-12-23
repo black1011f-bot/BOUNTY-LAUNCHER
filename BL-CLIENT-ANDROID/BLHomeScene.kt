@@ -384,9 +384,9 @@ private fun HomeGlassButton(
         Box(
             modifier = Modifier
                 .background(
-                    Brush.verticalGradient(
-                        if (primary) listOf(Color.White, Color.White)
-                        else listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.045f))
+                    if (primary) Color.White
+                    else Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.045f))
                     )
                 )
                 .heightIn(min = if (compact) 39.dp else 53.dp)

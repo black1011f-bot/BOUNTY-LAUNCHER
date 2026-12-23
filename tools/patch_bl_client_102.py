@@ -196,7 +196,7 @@ sneak_anchor = """            CustomControlButton(id = "key_shift_menu", name = 
                 isToggle = true, xPercent = 23.5f, yPercent = 91f, widthDp = 58, heightDp = 40,
                 opacity = 0.90f, cornerRadiusDp = 10, showMode = ControlShowMode.MENU),"""
 sneak_insert = """            CustomControlButton(id = "key_sneak", name = "SHIFT", keyCode = LwjglGlfwKeycode.GLFW_KEY_LEFT_SHIFT,
-                isToggle = true, xPercent = 23.5f, yPercent = 78f, widthDp = 58, heightDp = 40,
+                isToggle = true, xPercent = 25.5f, yPercent = 78f, widthDp = 58, heightDp = 40,
                 opacity = 0.92f, cornerRadiusDp = 10, showMode = ControlShowMode.GAME),
             // Same reachable position is reused for Shift-click when an inventory or menu is open.
             CustomControlButton(id = "key_shift_menu", name = "SHIFT", keyCode = LwjglGlfwKeycode.GLFW_KEY_LEFT_SHIFT,
@@ -269,15 +269,23 @@ translations = [
     ("Изображение добавлено на кнопку", "Image added to the button"),
     ("Не удалось загрузить фото. Выбери другое изображение.", "Could not load the image. Choose a different one.")
 ]
-dictionary_rel = "assets/bl_en_ui.tsv"
-dictionary = read(dictionary_rel)
+dictionary_rel = "src/main/assets/bl_en_ui.tsv"
+dictionary_path = APP / dictionary_rel
+dictionary_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_en_ui.tsv"
+if dictionary_path.is_file():
+    dictionary = dictionary_path.read_text(encoding="utf-8")
+elif dictionary_source.is_file():
+    dictionary = dictionary_source.read_text(encoding="utf-8")
+else:
+    raise SystemExit("English UI dictionary source is missing.")
 existing_keys = {line.split("\t", 1)[0] for line in dictionary.splitlines() if "\t" in line}
 additions = [f"{ru}\t{en}" for ru, en in translations if ru not in existing_keys]
 if additions:
     if not dictionary.endswith("\n"):
         dictionary += "\n"
     dictionary += "\n".join(additions) + "\n"
-write(dictionary_rel, dictionary)
+dictionary_path.parent.mkdir(parents=True, exist_ok=True)
+dictionary_path.write_text(dictionary, encoding="utf-8")
 
 # F. Static source checks.
 assert 'id = "key_sneak"' in layout

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -84,9 +85,10 @@ fun BLTexturesScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier) 
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                painter = painterResource(R.drawable.bl_client_icon),
-                contentDescription = "BOUNTY CLIENT",
-                modifier = Modifier.size(58.dp)
+                painter = painterResource(R.drawable.bl_minecraft_world),
+                contentDescription = "BOUNTY HUD artwork",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(width = 102.dp, height = 68.dp).clip(RoundedCornerShape(10.dp))
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

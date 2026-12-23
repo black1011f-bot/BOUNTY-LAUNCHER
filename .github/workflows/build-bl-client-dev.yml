@@ -10,6 +10,7 @@ on:
       - 'tools/brand_bl_java.py'
       - 'tools/patch_bl_client_bmenu.py'
       - 'tools/patch_bl_client_087.py'
+      - 'tools/patch_bl_client_090.py'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'
@@ -68,6 +69,9 @@ jobs:
 
       - name: Apply BL-Client 0.8.9 fixes
         run: python3 tools/patch_bl_client_087.py
+
+      - name: Apply BL-Client 0.9.0 fixes
+        run: python3 tools/patch_bl_client_090.py
 
       - name: Verify development version
         shell: bash

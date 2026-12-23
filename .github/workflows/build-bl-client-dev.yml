@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 0.9.11 with its persistent update signing identity.
+# Build, verify, and publish BL-Client 1.0.1 with its persistent update signing identity.
 
 on:
   push:
@@ -21,6 +21,7 @@ on:
       - 'tools/patch_bl_client_099.py'
       - 'tools/patch_bl_client_100.py'
       - 'tools/patch_bl_client_101.py'
+      - 'tools/patch_bl_client_102.py'
       - 'tools/bl-stretch-fabric/**'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
@@ -130,6 +131,9 @@ jobs:
 
       - name: Apply BL-Client 0.9.11 HUD image ownership, replacement and rendering fixes
         run: python3 tools/patch_bl_client_101.py
+
+      - name: Apply BL-Client 1.0.1 controls and two-thumb Java layout redesign
+        run: python3 tools/patch_bl_client_102.py
 
       - name: Verify development version
         shell: bash

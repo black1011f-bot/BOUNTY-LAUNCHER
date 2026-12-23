@@ -1,6 +1,7 @@
 package com.israadev.nuxlauncher.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -106,9 +107,9 @@ internal fun BLToggleRow(
 internal fun BLBackAction(onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
+            .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 9.dp)
     ) {
-        androidx.compose.foundation.clickable(onClick = onClick)
         Text("Назад", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }

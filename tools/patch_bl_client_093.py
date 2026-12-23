@@ -198,7 +198,6 @@ s = once(
     s,
     '''    val rest = Color.White.copy(alpha = (0.58f + 0.32f * k) * dim)
     val s = min(w / 2f, h) * 0.56f
-    drawControlIcon("gear", w * 0.25f, h / 2f, s, if (pressedSide == 1) ControlSkin.Yellow else rest)
     val eyeColor = when {
         pressedSide == 2 -> ControlSkin.Yellow
         spec.slash -> ControlSkin.YellowSoft.copy(alpha = 0.85f)
@@ -287,6 +286,17 @@ part = part.replace(
 )
 part = part.replace("drawControlScroll(spec, isPressed)", "drawControlScroll(spec, isPressed, customImage = customImage)")
 s = s[:a] + part + s[b:]
+menu_logo = """        Image(
+            painter = painterResource(id = R.drawable.bl_client_icon),
+            contentDescription = "BL-Client",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = btn.heightDp.dp * 0.25f)
+                .size(btn.heightDp.dp * 0.50f)
+                .clip(RoundedCornerShape(8.dp))
+        )"""
+s = once(s, menu_logo, "", "remove menu-pill logo image in game HUD")
 write(rel, s)
 
 # 4. Rename the button editor's sections and replace stock icon selection with a gallery-photo control.
@@ -302,17 +312,17 @@ for old, new, label in [
 s = once(
     s,
     '''internal enum class ControlButtonTab(val label: String, val icon: ImageVector) {
-    INFO("Umum", Icons.Outlined.Info),
-    SIZE("Ukuran", Icons.Outlined.OpenInFull),
-    STYLE("Gaya", Icons.Outlined.Palette),
-    ACTION("Aksi", Icons.Outlined.TouchApp),
-    MACRO("Makro", Icons.Outlined.Bolt)
+    INFO("Общее", Icons.Outlined.Info),
+    SIZE("Размер", Icons.Outlined.OpenInFull),
+    STYLE("Стиль", Icons.Outlined.Palette),
+    ACTION("Клавиши", Icons.Outlined.TouchApp),
+    MACRO("Команды", Icons.Outlined.Bolt)
 }''',
     '''internal enum class ControlButtonTab(val label: String, val icon: ImageVector) {
-    INFO("НАЗВАНИЕ", Icons.Outlined.Info),
+    INFO("ОБЩЕЕ", Icons.Outlined.Info),
     SIZE("РАЗМЕР", Icons.Outlined.OpenInFull),
     STYLE("ВИД", Icons.Outlined.Palette),
-    ACTION("ФУНКЦИЯ", Icons.Outlined.TouchApp),
+    ACTION("КЛАВИШИ", Icons.Outlined.TouchApp),
     MACRO("МАКРОС", Icons.Outlined.Bolt)
 }''',
     "Russian button editor sections"
@@ -531,6 +541,19 @@ s = once(
                 onOpenMacroBuilder = { showMacroBuilderForId = targetId },""",
     "button dialog gallery callback"
 )
+preview_logo = """                if (btn.isMenuPill()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.bl_client_icon),
+                        contentDescription = "BL-Client",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = btn.heightDp.dp * 0.25f)
+                            .size(btn.heightDp.dp * 0.50f)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                }"""
+s = once(s, preview_logo, "", "remove menu-pill logo image in editor preview")
 write(rel, s)
 
 # 6. Attach loaded photos to each live virtual control.

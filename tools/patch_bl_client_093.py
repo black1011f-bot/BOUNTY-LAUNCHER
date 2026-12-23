@@ -302,10 +302,10 @@ write(rel, s)
 # 3. Attach the decoded image to all normal, macro and scroll controls while preserving touch actions.
 rel = "src/main/java/com/israadev/nuxlauncher/ui/control/ControlOverlay.kt"
 s = read(rel)
-a = s.find("fun CustomVirtualButton(\n")
-b = s.find("\n/**\n * Joystick WASD", a + 1) if a >= 0 else -1
+a = s.find("fun CustomVirtualButton(")
+b = s.find("\n@Composable\nfun CustomVirtualJoystick(", a + 1) if a >= 0 else -1
 if a < 0 or b < 0:
-    raise SystemExit("CustomVirtualButton region not found")
+    raise SystemExit("CustomVirtualButton region not found (start=" + str(a) + ", end=" + str(b) + ")")
 part = s[a:b]
 part = once(
     part,

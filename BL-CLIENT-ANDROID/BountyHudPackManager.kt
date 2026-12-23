@@ -3,9 +3,9 @@ package com.israadev.nuxlauncher.core.resourcepack
 import android.content.Context
 import android.net.Uri
 import org.json.JSONArray
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -83,8 +83,9 @@ object BountyHudPackManager {
                 "Это не тот архив BOUNTY HUD или файл повреждён. Выбери исходный ZIP без распаковки."
             }
             validateArchive(temp)
-            if (target.exists() && !target.delete()) error("Не удалось заменить предыдущий архив.")
-            require(temp.renameTo(target)) { "Не удалось сохранить архив в памяти клиента." }
+            replaceSafely(temp, target, { it.isFile && it.length() == total && sha256(it) == EXPECTED_ARCHIVE_SHA256 }) {
+                "Не удалось сохранить архив в памяти клиента."
+            }
         } catch (error: Throwable) {
             temp.delete()
             throw error
@@ -124,8 +125,9 @@ object BountyHudPackManager {
                         }
                     }
                     require(isValidPack(temp)) { "ZIP-набор для Minecraft $mcVersion не прошёл проверку." }
-                    if (target.exists() && !target.delete()) error("Не удалось заменить старый HUD-пак.")
-                    require(temp.renameTo(target)) { "Не удалось установить HUD-пак." }
+                    replaceSafely(temp, target, ::isValidPack) {
+                        "Не удалось установить HUD-пак для Minecraft $mcVersion."
+                    }
                 } catch (error: Throwable) {
                     temp.delete()
                     throw error
@@ -144,25 +146,81 @@ object BountyHudPackManager {
             packs.forEach { pack ->
                 val entry = zip.getEntry(PACK_ROOT + pack.file)
                     ?: error("В архиве отсутствует ${pack.file}.")
-                val bytes = zip.getInputStream(entry).use { it.readBytes() }
-                require(containsPackMeta(bytes)) { "Набор ${pack.file} повреждён." }
+                validateNestedPack(zip, entry, pack.file)
             }
         }
     }
 
-    private fun containsPackMeta(bytes: ByteArray): Boolean {
-        return try {
-            ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+    private fun validateNestedPack(archive: ZipFile, entry: ZipEntry, fileName: String) {
+        require(!entry.isDirectory) { "Набор $fileName не является ZIP-файлом." }
+        require(entry.size < 24L * 1024L * 1024L || entry.size == -1L) {
+            "Вложенный набор $fileName неожиданно большой."
+        }
+        val hasMeta = archive.getInputStream(entry).use { nested ->
+            ZipInputStream(nested).use { packZip ->
                 var found = false
                 while (true) {
-                    val entry: ZipEntry = zip.nextEntry ?: break
-                    if (entry.name == "pack.mcmeta") found = true
-                    if (found) break
+                    val item = packZip.nextEntry ?: break
+                    if (!item.isDirectory && item.name == "pack.mcmeta") {
+                        found = true
+                        break
+                    }
                 }
                 found
             }
-        } catch (_: Throwable) {
-            false
+        }
+        require(hasMeta) { "Набор $fileName повреждён: отсутствует pack.mcmeta." }
+    }
+
+    /**
+     * Replaces a file without discarding the previous working copy until the new file
+     * has been copied and validated. This also handles providers/filesystems where
+     * File.renameTo() is unsupported.
+     */
+    private fun replaceSafely(
+        temp: File,
+        target: File,
+        isValid: (File) -> Boolean,
+        errorMessage: () -> String
+    ) {
+        val backup = File(target.parentFile, ".${target.name}.backup")
+        if (backup.exists() && !backup.delete()) error("Не удалось очистить резервную копию ${target.name}.")
+        val hadOriginal = target.isFile
+        if (hadOriginal) {
+            try {
+                target.copyTo(backup, overwrite = true)
+            } catch (failure: Throwable) {
+                error("Не удалось сохранить предыдущий файл ${target.name}: ${failure.localizedMessage ?: "ошибка копирования"}.")
+            }
+        }
+
+        try {
+            if (target.exists() && !target.delete()) error("Не удалось заменить файл ${target.name}.")
+            if (!temp.renameTo(target)) {
+                FileOutputStream(target).use { output ->
+                    temp.inputStream().use { input -> input.copyTo(output, 64 * 1024) }
+                    output.fd.sync()
+                }
+                if (!temp.delete()) temp.deleteOnExit()
+            }
+            require(isValid(target)) { errorMessage() }
+            if (backup.exists() && !backup.delete()) backup.deleteOnExit()
+        } catch (failure: Throwable) {
+            if (target.exists()) target.delete()
+            if (backup.isFile) {
+                try {
+                    backup.copyTo(target, overwrite = true)
+                    backup.delete()
+                } catch (restoreFailure: Throwable) {
+                    throw IllegalStateException(
+                        "${errorMessage()} Не удалось восстановить предыдущий файл: ${restoreFailure.localizedMessage}",
+                        failure
+                    )
+                }
+            }
+            throw failure
+        } finally {
+            if (temp.exists()) temp.delete()
         }
     }
 
@@ -214,14 +272,11 @@ object BountyHudPackManager {
 
         val temp = File(gameDir, ".options.txt.bounty.tmp")
         temp.writeText(lines.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
-        if (optionsFile.exists() && !optionsFile.delete()) {
-            temp.delete()
-            error("Не удалось обновить настройки resource packs.")
-        }
-        require(temp.renameTo(optionsFile)) {
-            temp.delete()
-            "Не удалось сохранить порядок текстур."
-        }
+        replaceSafely(
+            temp,
+            optionsFile,
+            { file -> file.isFile && file.readLines(Charsets.UTF_8).any { it.startsWith("resourcePacks:") } }
+        ) { "Не удалось сохранить порядок текстур." }
     }
 
     private fun parseVersion(value: String): List<Int>? {

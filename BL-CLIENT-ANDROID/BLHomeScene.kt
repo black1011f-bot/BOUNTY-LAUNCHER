@@ -50,13 +50,13 @@ import androidx.compose.ui.unit.sp
 import com.israadev.nuxlauncher.core.models.Instance
 import com.israadev.nuxlauncher.core.models.UserAccount
 
-private val BLInk = Color(0xFF080A0D)
-private val BLSurface = Color(0xFF14181E)
-private val BLSurface2 = Color(0xFF20262E)
-private val BLLine = Color(0xFF343D47)
-private val BLWhite = Color(0xFFF4F6F8)
-private val BLMuted = Color(0xFFADB6C1)
-private val BLAction = Color(0xFF353D47)
+private val BLInk = Color.Black
+private val BLSurface = Color(0xFF080808)
+private val BLSurface2 = Color(0xFF111111)
+private val BLLine = Color(0xFF303030)
+private val BLWhite = Color.White
+private val BLMuted = Color.White
+private val BLAction = Color.White
 
 @Composable
 fun BLHomeScene(
@@ -157,7 +157,7 @@ fun BLHomeScene(
                             Text("ГЛАВНАЯ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text("Подготовься к игре", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                        Text("JAVA EDITION", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("ИЗДАНИЕ JAVA", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                     Card(
                         Modifier.fillMaxWidth().onGloballyPositioned { guide?.capture("version", it.boundsInRoot()) },

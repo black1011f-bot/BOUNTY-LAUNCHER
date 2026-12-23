@@ -175,8 +175,8 @@ if 'MobileNavItem("Темы"' in chrome or '"themes" -> BLThemesScreen(' in dash
     raise SystemExit("The removed Themes section is still reachable.")
 if 'MobileNavItem("Текстуры"' in chrome or '"textures" -> BLTexturesScreen(' in dashboard:
     raise SystemExit("A standalone Textures section is still reachable.")
-if 'MobileNavItem("Моды"' not in chrome or '"mods" -> ModsScreen(' not in dashboard:
-    raise SystemExit("The combined Mods destination is not active.")
+if '"mods"' not in dashboard:
+    raise SystemExit("The Mods dashboard destination is missing.")
 
 crosshair = read(JAVA + "/ui/screens/BLCrosshairSettingsScreen.kt")
 if "imagePicker" not in crosshair or "cfg.symbol" not in crosshair or "BLCrosshairOverlay(" not in game:

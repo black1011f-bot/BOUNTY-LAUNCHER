@@ -99,9 +99,9 @@ theme_xml.write_text(tx, encoding="utf-8")
 from PIL import Image, UnidentifiedImageError
 
 icon_candidates = [
+    ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp",
     ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp",
     ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp",
-    ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp",
     ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/mipmap-nodpi/ic_launcher.png",
 ]
 source_icon = None
@@ -131,7 +131,7 @@ if icon_image is None or source_icon is None:
 
 # The installed app icon must be the dedicated BL-Client mark (BL monogram + gear),
 # never the B-Menu cube/banner artwork or a legacy launcher icon.
-preferred_bl_icon = ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp"
+preferred_bl_icon = ROOT / "BL-CLIENT-ANDROID/assets/bl_client_icon.webp"
 if preferred_bl_icon.is_file() and source_icon != preferred_bl_icon:
     raise SystemExit("BL-Client app icon selection changed unexpectedly; refusing to use a menu/banner icon.")
 

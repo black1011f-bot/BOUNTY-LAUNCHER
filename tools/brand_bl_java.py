@@ -439,8 +439,11 @@ font_target.write_bytes(base64.b64decode(font_payload, validate=True))
 if font_target.stat().st_size < 100_000:
     raise SystemExit("Onest font asset is missing or unexpectedly small.")
 art_target = bl_resources / "drawable-nodpi/bl_minecraft_world.webp"
-if art_target.exists():
-    art_target.unlink()
+art_source = bl_assets / "bl_minecraft_world.webp"
+if not art_source.is_file():
+    raise SystemExit("BOUNTY Minecraft world artwork asset is missing.")
+art_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(art_source, art_target)
 
 for source_name in ("BLDesignSystem.kt", "BLInstalledVersions.kt", "BLLaunchExperience.kt"):
     shutil.copy2(bl_custom / source_name, bl_ui / source_name)

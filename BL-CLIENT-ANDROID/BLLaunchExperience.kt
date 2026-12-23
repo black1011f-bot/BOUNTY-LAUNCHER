@@ -49,7 +49,7 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
     }
     val guideController = remember(prefs) {
         BLGuideController {
-            prefs.edit().putBoolean("first_spotlight_guide_059_done", true).apply()
+            prefs.edit().putBoolean("first_spotlight_guide_091_done", true).apply()
         }
     }
     var splashVisible by rememberSaveable { mutableStateOf(true) }
@@ -58,7 +58,7 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
         BLSoundEffects.playStartup()
         delay(2480)
         splashVisible = false
-        if (!prefs.getBoolean("first_spotlight_guide_059_done", false)) {
+        if (!prefs.getBoolean("first_spotlight_guide_091_done", false)) {
             guideController.start()
         }
     }

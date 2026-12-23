@@ -591,30 +591,6 @@ preview_logo = """                if (btn.isMenuPill()) {
 s = once(s, preview_logo, "", "remove menu-pill logo image in editor preview")
 write(rel, s)
 
-# 6. Attach loaded photos to each live virtual control.
-rel = "src/main/java/com/israadev/nuxlauncher/ui/control/ControlOverlay.kt"
-s = read(rel)
-a = s.find("fun CustomVirtualButton(\n")
-b = s.find("\n/**\n * Joystick: ", a + 1) if a >= 0 else -1
-if a < 0 or b < 0:
-    raise SystemExit("CustomVirtualButton block not found")
-part = s[a:b]
-part = once(
-    part,
-    "    val spec = remember(button) { skinSpecFor(button) }\n",
-    "    val spec = remember(button) { skinSpecFor(button) }\n    val customImage = rememberControlButtonImage(button.customImageFile)\n",
-    "live HUD image state"
-)
-part = part.replace("drawControlButton(spec, false)", "drawControlButton(spec, false, customImage = customImage)")
-part = part.replace("drawControlButton(spec, isPressed)", "drawControlButton(spec, isPressed, customImage = customImage)")
-part = part.replace(
-    "drawControlButton(spec, isPressed || (isSequence && MacroRegistry.isRunning(button.id)))",
-    "drawControlButton(spec, isPressed || (isSequence && MacroRegistry.isRunning(button.id)), customImage = customImage)"
-)
-part = part.replace("drawControlScroll(spec, isPressed)", "drawControlScroll(spec, isPressed, customImage = customImage)")
-s = s[:a] + part + s[b:]
-write(rel, s)
-
 # 7. Standard default layout uses actual keyboard-style letters and abbreviations.
 rel = "src/main/java/com/israadev/nuxlauncher/core/controls/ControlLayoutManager.kt"
 s = read(rel)

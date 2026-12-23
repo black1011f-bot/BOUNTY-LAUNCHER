@@ -626,5 +626,7 @@ assert 'amberGlass(shape)' in read("src/main/java/com/israadev/nuxlauncher/ui/co
 assert 'initialPage = settingsFocus' in read("src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt")
 assert 'blLauncherSidebarWidth(screenWidthDp: Int): Dp =' in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLLauncherChrome.kt")
 assert 'BLVersionCard' in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLInstalledVersions.kt")
-assert 'options = listOf("liquid" to "Liquid Glass")' in read("src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt")
+settings_check = read("src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt")
+assert 'title = "LIQUID GLASS"' in settings_check
+assert 'Стиль включён для всех разделов приложения' in settings_check
 print("BL-Client 0.9.4: full monochrome Liquid Glass shell, left navigation, deep-linked sections and frosted cards applied.")

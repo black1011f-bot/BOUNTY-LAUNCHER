@@ -264,5 +264,5 @@ assert "Выбрать версию" in versions
 assert "СОЗДАТЬ НОВУЮ СБОРКУ" not in versions
 assert "instanceName" not in ci
 assert "val viewportHeight = maxHeight" in home
-assert "if (primary) Color.White" not in home
+assert old_bg not in home
 print("BL-Client 0.9.9: Versions library, compact choose-version button, auto-named downloads and main-screen Kotlin fixes applied.")

@@ -144,7 +144,7 @@ wardrobe = once(
 wardrobe = once(
     wardrobe,
     'text = "↺ Reset ke Skin Default (Klasik)"',
-    'text = "Удалить свой PNG-скин · вернуть Steve"',
+    'text = "Удалить локальный PNG-скин"',
     "label custom skin removal action"
 )
 write(wardrobe_rel, wardrobe)
@@ -187,6 +187,10 @@ if theme_route in dashboard:
 elif '"themes" -> BLThemesScreen(' in dashboard:
     raise SystemExit("Could not safely remove the Themes dashboard route.")
 write(dashboard_rel, dashboard)
+if 'MobileNavItem("Темы", "themes", Icons.Outlined.Palette)' in chrome:
+    raise SystemExit("Themes navigation item is still visible.")
+if '"themes" -> BLThemesScreen(' in dashboard:
+    raise SystemExit("Themes dashboard route is still active.")
 
 # E. Validate the integration before Gradle starts.
 viewer = read(JAVA + "/ui/screens/BLAccountSkinViewer.kt")
@@ -204,7 +208,7 @@ if "cornerRadiusDp = 14" not in accounts:
     raise SystemExit("Nickname field is not semi-rounded.")
 if 'SettingsGroup("Tema")' in settings:
     raise SystemExit("The broken Themes section is still present.")
-if 'text = "Удалить свой PNG-скин · вернуть Steve"' not in wardrobe:
+if 'text = "Удалить локальный PNG-скин"' not in wardrobe:
     raise SystemExit("Custom skin delete/reset action was not installed.")
 
 print("BL-Client 1.0.7: 3D skin viewer with 360/top/bottom controls, skin avatar refresh, PNG save/delete cleanup, semi-rounded nickname field, and Themes navigation/route/settings removed.")

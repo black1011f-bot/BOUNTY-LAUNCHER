@@ -177,15 +177,15 @@ fun BLCrosshairSettingsScreen(
 
         Column(Modifier.fillMaxWidth().clip(panel).background(Color(0xFF15171B)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Размер: \${cfg.sizeDp.toInt()} dp", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Размер: ${cfg.sizeDp.toInt()} dp", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Slider(value = cfg.sizeDp, onValueChange = { update(cfg.copy(sizeDp = it)) }, valueRange = 3f..64f)
             if (cfg.shape != "image" && cfg.shape != "symbol") {
-                Text("Толщина: \${cfg.thicknessDp.toInt()} dp", color = Color.White, fontSize = 12.sp)
+                Text("Толщина: ${cfg.thicknessDp.toInt()} dp", color = Color.White, fontSize = 12.sp)
                 Slider(value = cfg.thicknessDp, onValueChange = { update(cfg.copy(thicknessDp = it)) }, valueRange = 1f..6f)
-                Text("Зазор: \${cfg.gapDp.toInt()} dp", color = Color.White, fontSize = 12.sp)
+                Text("Зазор: ${cfg.gapDp.toInt()} dp", color = Color.White, fontSize = 12.sp)
                 Slider(value = cfg.gapDp, onValueChange = { update(cfg.copy(gapDp = it)) }, valueRange = 0f..12f)
             }
-            Text("Прозрачность: \${(cfg.opacity * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+            Text("Прозрачность: ${(cfg.opacity * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
             Slider(value = cfg.opacity, onValueChange = { update(cfg.copy(opacity = it)) }, valueRange = 0.15f..1f)
             Text("Цвет", color = Color.White, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {

@@ -51,19 +51,19 @@ write(model_rel, model)
 # C. Add a dedicated Crosshair category and settings page.
 settings_rel = JAVA + "/ui/screens/SettingsScreen.kt"
 settings = read(settings_rel)
-category_anchor = '        Triple(1, "Kontrol", Icons.Outlined.SportsEsports),'
-category_new = category_anchor + '\n        Triple(5, "Прицел", Icons.Outlined.GpsFixed),'
+category_anchor = '        Triple(1, "Управление", Icons.Outlined.SportsEsports),'
+category_new = category_anchor + '\n        Triple(6, "Прицел", Icons.Outlined.GpsFixed),'
 if 'Triple(5, "Прицел", Icons.Outlined.GpsFixed)' not in settings:
     if category_anchor not in settings:
         raise SystemExit("Settings categories anchor missing.")
     settings = settings.replace(category_anchor, category_new, 1)
 page_anchor = '                        SettingsPage("Tentang", searching || section == 3) {'
-page = """                        SettingsPage("Прицел", searching || section == 5) {
+page = """                        SettingsPage("Прицел", searching || section == 6) {
                             BLCrosshairSettingsScreen()
                         }
 
 """
-if 'SettingsPage("Прицел", searching || section == 5)' not in settings:
+if 'SettingsPage("Прицел", searching || section == 6)' not in settings:
     if page_anchor not in settings:
         raise SystemExit("Settings page insertion anchor missing.")
     settings = settings.replace(page_anchor, page + page_anchor, 1)

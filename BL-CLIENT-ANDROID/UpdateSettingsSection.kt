@@ -130,19 +130,19 @@ private fun statusFor(state: UpdateState, bits: String): Pair<String, Color> = w
     is UpdateState.Checking ->
         "Memeriksa pembaruan..." to NuxColors.GrayNeutral
     is UpdateState.UpToDate ->
-        "Sudah versi terbaru. Diperiksa pukul \${clock(state.checkedAt)}." to NuxColors.DarkGray
+        "Sudah versi terbaru. Diperiksa pukul ${clock(state.checkedAt)}." to NuxColors.DarkGray
     is UpdateState.NoApk ->
-        "Versi \${state.tag.removePrefix("v")} sudah terbit, tetapi APK untuk HP ini ($bits) belum tersedia. Coba lagi nanti." to AmberUi.AccentSoft
+        "Versi ${state.tag.removePrefix("v")} sudah terbit, tetapi APK untuk HP ini ($bits) belum tersedia. Coba lagi nanti." to AmberUi.AccentSoft
     is UpdateState.Failed ->
         (state.failure.message ?: "Pemeriksaan pembaruan gagal.") to NuxColors.ErrorRed
     is UpdateState.Available ->
-        "Versi \${state.update.versionName} tersedia." to AmberUi.AccentSoft
+        "Versi ${state.update.versionName} tersedia." to AmberUi.AccentSoft
     is UpdateState.Downloading -> {
         val percent = if (state.totalBytes > 0) (state.doneBytes * 100 / state.totalBytes).toInt() else 0
-        "Mengunduh versi \${state.update.versionName}... $percent%" to AmberUi.AccentSoft
+        "Mengunduh versi ${state.update.versionName}... $percent%" to AmberUi.AccentSoft
     }
     is UpdateState.ReadyToInstall ->
-        "Versi \${state.update.versionName} siap dipasang." to AmberUi.AccentSoft
+        "Versi ${state.update.versionName} siap dipasang." to AmberUi.AccentSoft
     is UpdateState.NeedsInstallPermission ->
         "Butuh izin memasang aplikasi dari Android." to AmberUi.AccentSoft
     is UpdateState.Installing ->

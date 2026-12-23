@@ -141,9 +141,8 @@ write(JAVA + "/ui/screens/DashboardScreen.kt", dashboard)
 chrome = read(JAVA + "/ui/screens/BLLauncherChrome.kt")
 chrome = once(
     chrome,
-    '.background(if (active) Color.White else Color.Transparent, itemShape)\n'
-    '                        .border(if (active) 1.dp else 0.dp, if (active) Color.White else Color.Transparent, itemShape)',
-    '.blLiquidGlass(itemShape, selected = active)',
+    ".background(if (active) BLNavSurface else Color.Transparent)",
+    ".blLiquidGlass(RoundedCornerShape(10.dp), selected = active)",
     "glass sidebar selection"
 )
 chrome = chrome.replace('tint = if (active) Color.Black else Color.White.copy(alpha = 0.80f),',

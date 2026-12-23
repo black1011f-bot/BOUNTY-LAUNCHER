@@ -26,30 +26,40 @@ def once(source: str, old: str, new: str, label: str) -> str:
         raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
     return source.replace(old, new, 1)
 
-# A. The About screen is already rendered above the Dashboard's page stack.
-# The 1.0.15 patch inserted a second copy before the page stack, where it was covered.
+# A. Render About at the end of DashboardScreen, above the selected page.
+# The previous patch placed NuxAboutDialog before the page stack, so the selected page covered it.
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
-if "var showAboutDialog by remember { mutableStateOf(false) }" not in dashboard:
-    raise SystemExit("The existing Dashboard About state is missing.")
+current_tab_anchor = '    var currentTab by remember { mutableStateOf("home") }\\n'
+if "var showBLQuickAbout by remember { mutableStateOf(false) }" not in dashboard:
+    dashboard = once(
+        dashboard,
+        current_tab_anchor,
+        current_tab_anchor + "    var showBLQuickAbout by remember { mutableStateOf(false) }\\n",
+        "add the global About state"
+    )
 dashboard = re.sub(
-    r'(?m)^[ \t]*var showBLQuickAbout by remember \{ mutableStateOf\(false\) \}\n',
+    r'(?ms)^[ \\t]*if \\(showBLQuickAbout\\) \\{\\n[ \\t]*NuxAboutDialog\\(onDismissRequest = \\{ showBLQuickAbout = false \\}\\)\\n[ \\t]*\\}\\n\\n?',
     "",
     dashboard
 )
-dashboard = re.sub(
-    r'(?ms)^[ \t]*if \(showBLQuickAbout\) \{\n[ \t]*NuxAboutDialog\(onDismissRequest = \{ showBLQuickAbout = false \}\)\n[ \t]*\}\n\n?',
-    "",
-    dashboard
+if '"about" -> showBLQuickAbout = true' not in dashboard:
+    dashboard = once(
+        dashboard,
+        '"about" -> currentTab = "settings"',
+        '"about" -> showBLQuickAbout = true',
+        "route About to the global About page"
+    )
+about_footer = re.search(r'(?m)^}\\n\\n/\\*\\*\\n \\* Layar Home\\.', dashboard)
+if about_footer is None:
+    raise SystemExit("Could not locate the end of DashboardScreen for the About overlay.")
+dashboard = (
+    dashboard[:about_footer.start()]
+    + "    if (showBLQuickAbout) {\\n        NuxAboutDialog(onDismissRequest = { showBLQuickAbout = false })\\n    }\\n"
+    + dashboard[about_footer.start():]
 )
-dashboard = once(
-    dashboard,
-    '"about" -> showBLQuickAbout = true',
-    '"about" -> showAboutDialog = true',
-    "route About to the visible Dashboard dialog"
-)
-if "showBLQuickAbout" in dashboard:
-    raise SystemExit("A covered duplicate About dialog still exists.")
+if dashboard.count('"about" -> showBLQuickAbout = true') != 1:
+    raise SystemExit("The global About route is not uniquely connected.")
 
 # B. The global hamburger was positioned on top of each section's top-right action buttons.
 # Move it left, leaving a clear touch-safe gap for Save/Apply and other page actions.
@@ -343,8 +353,8 @@ for token in (
     joined = "\n".join((dashboard, home))
     if token not in joined:
         raise SystemExit("1.0.16 integration check failed: " + token)
-if "showBLQuickAbout" in dashboard:
-    raise SystemExit("The hidden duplicate About state remains.")
+if dashboard.count("if (showBLQuickAbout)") != 1:
+    raise SystemExit("The About overlay must be rendered exactly once above the page stack.")
 if "painterResource" in loading:
     raise SystemExit("The crashing painterResource path remains in GameLoadingOverlay.")
 if "Amber_$stamp.mp4" in record or "Movies/AmberLauncher" in record:

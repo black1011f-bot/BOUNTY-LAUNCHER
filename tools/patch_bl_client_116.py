@@ -145,7 +145,12 @@ if "ACTION_STRETCH_CHANGED" not in prefs:
         """            .putString("mode", if (config.mode == "proportional") "proportional" else "free")
             .apply()
         context.applicationContext.sendBroadcast(
-            Intent(ACTION_STRETCH_CHANGED).setPackage(context.packageName)
+            Intent(ACTION_STRETCH_CHANGED)
+                .setPackage(context.packageName)
+                .putExtra("enabled", config.enabled)
+                .putExtra("width", config.widthPercent)
+                .putExtra("height", config.heightPercent)
+                .putExtra("mode", config.mode)
         )
     }
 }""",
@@ -155,14 +160,44 @@ write(prefs_rel, prefs)
 
 game_rel = JAVA + "/GameActivity.kt"
 game = read(game_rel)
+if "private var stretchOverride: BLStretchConfig? = null" not in game:
+    game = once(
+        game,
+        '    private var instanceName = "Minecraft"\n',
+        '    private var stretchOverride: BLStretchConfig? = null\n    private var instanceName = "Minecraft"\n',
+        "add cached live Stretch configuration"
+    )
+if "val stretch = BLStretchPrefs.load(this)" in game:
+    game = once(
+        game,
+        "val stretch = BLStretchPrefs.load(this)",
+        "val stretch = stretchOverride ?: BLStretchPrefs.load(this)",
+        "use live Stretch configuration in game surface sizing"
+    )
+else:
+    raise SystemExit("Native Stretch surface sizing method was not found.")
 if "import android.content.BroadcastReceiver" not in game:
     game = game.replace(
         "import android.content.Context\n",
         "import android.content.Context\nimport android.content.BroadcastReceiver\nimport android.content.IntentFilter\n",
         1
     )
-receiver = """    private val blStretchSettingsReceiver = object : BroadcastReceiver() {
+if "import com.israadev.nuxlauncher.core.settings.BLStretchConfig" not in game:
+    game = game.replace(
+        "import com.israadev.nuxlauncher.core.settings.BLStretchPrefs\n",
+        "import com.israadev.nuxlauncher.core.settings.BLStretchPrefs\nimport com.israadev.nuxlauncher.core.settings.BLStretchConfig\n",
+        1
+    )
+receiver = """    private var stretchOverride: BLStretchConfig? = null
+    private val blStretchSettingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
+            intent ?: return
+            stretchOverride = BLStretchConfig(
+                enabled = intent.getBooleanExtra("enabled", false),
+                widthPercent = intent.getFloatExtra("width", 100f),
+                heightPercent = intent.getFloatExtra("height", 100f),
+                mode = intent.getStringExtra("mode") ?: "free"
+            )
             window.decorView.post {
                 if (surfaceHolderRef != null || gameTextureView?.surfaceTexture != null) {
                     runCatching { pushResolutionToSurface("Растяг") }
@@ -186,6 +221,7 @@ if "BLStretchPrefs.ACTION_STRETCH_CHANGED" not in game:
         "        super.onCreate(savedInstanceState)\n",
         """        super.onCreate(savedInstanceState)
         try {
+            stretchOverride = BLStretchPrefs.load(this)
             androidx.core.content.ContextCompat.registerReceiver(
                 this,
                 blStretchSettingsReceiver,
@@ -224,6 +260,10 @@ stretch_screen = stretch_screen.replace(
 stretch_screen = stretch_screen.replace(
     "Встроенная функция клиента — работает на Vanilla без модов.",
     "Изменения сохраняются сразу; при открытой игре растяг применяется без перезапуска."
+)
+stretch_screen = stretch_screen.replace(
+    "Применяется автоматически при следующем запуске игры. Fabric, Forge и NeoForge не требуются.",
+    "Сохраняется автоматически и применяется в открытой игре сразу. Fabric, Forge и NeoForge не требуются."
 )
 write(stretch_screen_rel, stretch_screen)
 

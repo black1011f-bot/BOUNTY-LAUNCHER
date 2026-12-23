@@ -129,6 +129,12 @@ for candidate in icon_candidates:
 if icon_image is None or source_icon is None:
     raise SystemExit("No usable Bounty app icon could be decoded: " + "; ".join(icon_errors))
 
+# The installed app icon must be the dedicated BL-Client mark (BL monogram + gear),
+# never the B-Menu cube/banner artwork or a legacy launcher icon.
+preferred_bl_icon = ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp"
+if preferred_bl_icon.is_file() and source_icon != preferred_bl_icon:
+    raise SystemExit("BL-Client app icon selection changed unexpectedly; refusing to use a menu/banner icon.")
+
 # Normalize the master to a true 512px transparent PNG. The 64px legacy PNG fallback
 # is enlarged only when the two original 512px WebP assets cannot be decoded.
 icon_image = icon_image.resize((512, 512), Image.Resampling.LANCZOS)

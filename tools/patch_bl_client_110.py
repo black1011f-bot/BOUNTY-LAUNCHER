@@ -156,17 +156,19 @@ settings = once(
     "Russian language selector option"
 )
 
-category_anchor = '        Triple(3, "Tentang", Icons.Outlined.Info)\n'
-if category_anchor in settings:
-    settings = once(
-        settings,
-        category_anchor,
-        '        Triple(3, "Tentang", Icons.Outlined.Info),\n'
-        '        Triple(5, "Звук", Icons.Outlined.VolumeUp)\n',
-        "sound category navigation"
+sound_category = '        Triple(5, "Звук", Icons.Outlined.VolumeUp)'
+if sound_category not in settings:
+    category_anchors = (
+        '        Triple(2, "Tampilan", Icons.Outlined.Image),\\n',
+        '        Triple(1, "Kontrol", Icons.Outlined.SportsEsports),\\n',
+        '        Triple(4, "Rust", Icons.Outlined.Memory),\\n'
     )
-elif 'Triple(5, "Звук", Icons.Outlined.VolumeUp)' not in settings:
-    raise SystemExit("Settings category insertion anchor was not found.")
+    for category_anchor in category_anchors:
+        if category_anchor in settings:
+            settings = settings.replace(category_anchor, category_anchor + sound_category + "\\n", 1)
+            break
+    else:
+        raise SystemExit("Could not locate a stable category anchor for Sound.")
 
 sound_page = r"""
                         // ===================== BOUNTY SOUND =====================

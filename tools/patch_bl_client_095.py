@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -170,8 +171,8 @@ rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
 s = read(rel)
 s = s.replace("if (maxWidth >= 620.dp)", "if (maxWidth >= 500.dp)", 1)
 s = s.replace('HomeHeaderAction("О КЛИЕНТЕ", onOpenAbout)', '')
-s = s.replace('    onOpenAbout: () -> Unit,\n', '')
-if 'onOpenAbout' in s or 'О КЛИЕНТЕ' in s:
+# Preserve the callback parameter for existing screen callers; the visible About action itself is removed.
+if 'HomeHeaderAction("О КЛИЕНТЕ"' in s or 'onOpenAbout()' in s:
     raise SystemExit("BLHomeScene still contains an About reference")
 write(rel, s)
 
@@ -541,7 +542,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberInfiniteTransition
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -600,7 +601,8 @@ fun GameLoadingOverlay(
                     tint = Color.White, modifier = Modifier.size(19.dp))
             }
         }
-        val markSize = (maxHeight.value * 0.27f).coerceIn(76f, 148f).sp
+        val availableHeight = maxHeight.value
+        val markSize = (availableHeight * 0.27f).coerceIn(76f, 148f).sp
         Column(
             modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.82f),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -625,7 +627,7 @@ fun GameLoadingOverlay(
             Text(
                 "BOUNTY CLIENT",
                 color = Color.White.copy(alpha = 0.92f),
-                fontSize = (maxHeight.value * 0.034f).coerceIn(12f, 17f).sp,
+                fontSize = (availableHeight * 0.034f).coerceIn(12f, 17f).sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 2.2.sp,
                 maxLines = 1
@@ -757,7 +759,7 @@ chrome_check = read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLLaunche
 assert 'fun blLauncherSidebarWidth' in chrome_check
 assert '"О клиенте"' not in chrome_check and '"about"' not in chrome_check
 home_check = read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt")
-assert 'HomeHeaderAction("О КЛИЕНТЕ"' not in home_check and 'onOpenAbout' not in home_check
+assert 'HomeHeaderAction("О КЛИЕНТЕ"' not in home_check and 'onOpenAbout()' not in home_check
 settings_check = read("src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt")
 assert 'Tentang & lisensi' not in settings_check
 assert 'title = "Расширенный обзор мира"' in settings_check

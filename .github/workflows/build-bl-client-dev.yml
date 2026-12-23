@@ -226,7 +226,6 @@ jobs:
             exit 1
           fi
           unzip -tq "$APK"
-          unzip -l "$APK" | grep -F 'assets/bl_loading_background.jpg'
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$AAPT"
@@ -234,6 +233,7 @@ jobs:
 
           RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_loading_background'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
 

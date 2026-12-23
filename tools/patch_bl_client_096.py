@@ -981,11 +981,7 @@ for rel in (
         s = s.replace(old, new)
     write(rel, s)
 
-# Copy the compiled world-only Fabric module to app assets. The workflow builds it first.
-stretch_jar = ROOT / "tools/bl-stretch-fabric/build/libs/bl-client-stretch-fabric-1.0.0.jar"
-if not stretch_jar.is_file():
-    raise SystemExit("world-only Stretch jar not found; build tools/bl-stretch-fabric before patch_096")
-shutil.copy2(stretch_jar, assets / "bl_client_stretch_fabric_1.21.jar")
+# Stretch is now implemented by the Android game surface; no Fabric module is packaged.
 
 # BL-Menu: keep all eight columns visible in phone landscape and tablet layouts.
 bmenu = read(JAVA + "/BLClientBMenu.kt")

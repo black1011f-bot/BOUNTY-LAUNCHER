@@ -1,0 +1,139 @@
+Game	Игра
+Kontrol	Управление
+Tampilan	Внешний вид
+Tentang	О приложении
+Game › Performa	Игра › Производительность
+Game › Grafis	Игра › Графика
+Game › Rekam & Streamer	Игра › Запись и стрим
+Game › Lanjutan	Игра › Дополнительно
+Kontrol › Sentuh	Управление › Сенсорное
+Kontrol › Keyboard & mouse	Управление › Клавиатура и мышь
+Kontrol › Controller	Управление › Геймпад
+Tampilan › Umum	Внешний вид › Общие
+Tampilan › Warna & gaya	Внешний вид › Цвет и стиль
+Tampilan › Latar & efek	Внешний вид › Фон и эффекты
+Performa	Производительность
+Rekam & Streamer	Запись и стрим
+Lanjutan	Дополнительно
+Sentuh	Сенсорное управление
+Keyboard & mouse	Клавиатура и мышь
+Controller	Геймпад
+Umum	Общие
+Warna & gaya	Цвет и стиль
+Latar & efek	Фон и эффекты
+Game saja	Только игра
+Dengan tombol	С кнопками управления
+Hemat	Экономный
+Ringan	Лёгкий
+Tajam	Высокое качество
+Perekaman layar	Запись экрана
+Kualitas rekaman layar	Качество записи экрана
+Makin kecil makin ringan untuk HP. Hemat 540p, Ringan 720p, Tajam 1080p.	Чем ниже качество, тем меньше нагрузка на телефон. Экономный — 540p, лёгкий — 720p, высокое качество — 1080p.
+FPS rekaman	Частота кадров записи
+30 fps jauh lebih ringan. 60 fps hanya untuk HP yang kuat.	30 FPS заметно легче для телефона. 60 FPS — только для мощных устройств.
+Isi rekaman	Что записывать
+Rekam suara mikrofon	Записывать звук микрофона
+Menambahkan suara dari mikrofon ke rekaman. Suara game belum ikut terekam.	Добавляет звук микрофона в запись. Звук самой игры пока не записывается.
+Hentikan rekaman saat HP terlalu panas	Останавливать запись при перегреве
+Menyimpan rekaman dan berhenti otomatis supaya game tidak ikut melambat karena panas.	Сохраняет запись и автоматически останавливает её, чтобы игра не тормозила из-за перегрева.
+Mode streamer	Режим стримера
+Menampilkan overlay (teks, gambar, link, timer, overlay web) di atas game. Menyalakan dan menyembunyikannya lewat menu dalam game (ikon gerigi), tanpa tombol tambahan di layar.	Показывает поверх игры текст, изображения, ссылки, таймеры и веб-виджеты. Управляется из игрового меню — дополнительные кнопки на экране не нужны.
+Atur overlay	Настроить оверлей
+Teks, gambar, link dengan kode QR, dan timer yang tampil di atas game.	Текст, изображения, ссылки с QR-кодом и таймеры поверх игры.
+Argumen JVM tambahan	Дополнительные аргументы JVM
+Opsional, untuk pengguna mahir. Salah isi bisa membuat game gagal jalan.	Необязательно. Для опытных пользователей. Неверные параметры могут помешать запуску игры.
+Plugin native library	Нативные плагины
+Belum ada plugin terpasang	Плагины не установлены
+Pindai ulang plugin	Повторно проверить плагины
+Kontrol sentuh	Сенсорное управление
+Pukul lewat layar	Атака касанием экрана
+Ketuk atau tahan di area kosong layar untuk memukul. Matikan supaya menggeser kamera tidak ikut memukul; pakai tombol pukul.	Нажимай или удерживай свободную область экрана для атаки. Отключи, чтобы движение камеры не вызывало удар — используй отдельную кнопку атаки.
+Hotbar sentuh	Выбор ячейки касанием
+Ketuk hotbar di bagian bawah layar untuk memilih slot, seperti di Minecraft Bedrock. Posisi slot mengikuti GUI scale game.	Нажимай на панель быстрого доступа внизу экрана, чтобы выбирать предметы, как в Minecraft Bedrock. Положение зависит от масштаба интерфейса игры.
+Geser kamera dari tombol	Поворот камеры при перетаскивании кнопок
+Menahan tombol pukul, pakai, atau lompat lalu menggeser jari ikut memutar kamera. Matikan supaya pandangan tidak bergeser saat bertarung (PvP).	Если удерживать атаку, использование или прыжок и вести палец, камера будет поворачиваться. Отключи для более точного управления в PvP.
+Geser antar tombol	Переход между кнопками свайпом
+Menggeser jari dari satu tombol keyboard ke tombol lain (mis. W ke D) langsung menekan tombol yang dilewati, tanpa mengangkat jari. Tombol pukul dan pakai tidak ikut.	Перемещай палец между кнопками (например, с W на D), не отрывая его от экрана. Атака и использование предмета не затрагиваются.
+Opasitas tombol layar	Прозрачность экранных кнопок
+Dukungan TouchController	Поддержка TouchController
+Eksperimental. Bila mod TouchController terpasang dan tersambung, sentuhan saat bermain juga diteruskan ke mod. Tombol dan mouse virtual launcher tetap aktif, jadi keduanya bisa dipakai bersamaan.	Экспериментально. Если установлен и подключён мод TouchController, касания также передаются ему. Экранные кнопки и виртуальная мышь клиента продолжают работать.
+Kamera dan kursor	Камера и курсор
+Sensitivitas kamera	Чувствительность камеры
+Kecepatan memutar pandangan di dalam game.	Скорость поворота камеры в игре.
+Mode mouse di menu	Режим мыши в меню
+Sentuh tombol atau slot menu langsung di mana jari menekan.	Нажатие непосредственно в точке касания.
+Geser jari untuk menggerakkan kursor virtual, ketuk layar untuk klik.	Перемещай виртуальный курсор пальцем и нажимай на экран для клика.
+Sensitivitas kursor virtual	Чувствительность виртуального курсора
+Kecepatan kursor saat berada di menu Minecraft.	Скорость курсора в меню Minecraft.
+Ukuran kursor virtual	Размер виртуального курсора
+Gyro	Гироскоп
+Kamera dengan gyro	Управление камерой гироскопом
+Putar kamera dengan menggerakkan HP. Hanya aktif saat bermain, bukan di menu. Bisa juga dinyalakan dari menu dalam game.	Поворачивай камеру движением телефона. Работает только во время игры. Также включается из игрового меню.
+Sensitivitas gyro	Чувствительность гироскопа
+Kehalusan gyro	Сглаживание гироскопа
+Balik atas-bawah	Инвертировать вертикальную ось
+Condongkan HP ke atas untuk melihat ke bawah.	Наклоняй телефон вверх, чтобы смотреть вниз.
+Mouse dan keyboard	Мышь и клавиатура
+Langsung bisa dipakai	Готово к использованию
+Penunjuk kursor	Указатель курсора
+Mouse fisik	Физическая мышь
+Pakai kursor sistem Android	Использовать системный курсор Android
+Kecepatan kursor mouse	Скорость курсора мыши
+Kecepatan kamera mouse	Скорость камеры мышью
+Makro	Макросы
+Makro mouse dan keyboard	Макросы мыши и клавиатуры
+Tombol controller	Кнопки геймпада
+Kecepatan stick	Чувствительность стиков
+Bahasa	Язык
+Bahasa teks di launcher. Berlaku langsung tanpa memulai ulang.	Язык интерфейса клиента. Применяется сразу, без перезапуска.
+Ikuti sistem	Как в системе
+Bahasa Indonesia	Индонезийский
+Mode Desktop	Режим рабочего стола
+Ganti Home dengan tampilan seperti PC: ikon instance di desktop (klik 2x untuk main, klik kanan untuk menu) dan taskbar di bawah. Cocok untuk mouse dan keyboard fisik, juga layar besar seperti tablet. Bawaan mati.	Заменяет главный экран интерфейсом в стиле ПК: ярлыки сборок, двойной щелчок для запуска, контекстное меню и панель задач. Удобно с мышью, клавиатурой и на планшетах.
+Discord	Discord
+Tepi dan panel	Границы и панели
+Tepi panel	Обводка панелей
+Garis tipis di sekeliling panel, kartu, dan tombol. Matikan untuk tampilan yang lebih polos.	Тонкая обводка панелей, карточек и кнопок. Отключи для более минималистичного вида.
+Kekuatan tepi	Яркость обводки
+Seberapa jelas garis tepi terlihat. 100% adalah bawaan.	Насколько заметна обводка. Значение по умолчанию — 100%.
+Tepi ikut warna aksen	Обводка в цвет акцента
+Garis tepi memakai warna aksen, bukan putih tipis.	Использовать цвет акцента вместо белой обводки.
+Kepekatan panel	Непрозрачность панелей
+Seberapa pekat latar panel dan kartu. 100% adalah bawaan; turunkan agar wallpaper lebih terlihat.	Насколько плотный фон панелей и карточек. Уменьши значение, чтобы сильнее видеть обои.
+Ukuran	Размер
+Ukuran UI	Масштаб интерфейса
+Perbesar atau perkecil seluruh tampilan launcher (menu, tombol, dan teks). Bawaan 100%. Di layar sempit batas atasnya turun sendiri supaya tombol tidak terpotong.	Увеличивает или уменьшает меню, кнопки и текст клиента. По умолчанию — 100%. На узком экране максимальный масштаб ограничивается, чтобы элементы не обрезались.
+Latar	Фон
+Redupkan latar	Затемнение фона
+Seberapa gelap latar di layar selain Home.	Затемнение фона на всех экранах, кроме главного.
+Gerakkan GIF dan video	Анимация GIF и видео
+Matikan untuk menampilkan gambar diam saja. Paling hemat baterai dan RAM.	Отключи, чтобы показывать только статичное изображение. Это экономит батарею и память.
+Jeda saat Hemat Baterai	Пауза при энергосбережении
+GIF dan video berhenti otomatis selama mode Hemat Baterai HP menyala.	GIF и видео автоматически приостанавливаются при включённом энергосбережении телефона.
+Suara video	Звук видео
+Bawaan mati. Otomatis bisu bila aplikasi lain sedang memutar musik.	По умолчанию выключен. Автоматически отключается, если другое приложение воспроизводит музыку.
+Volume video	Громкость видео
+Efek	Эффекты
+Pratinjau skin di Home	Предпросмотр скина на главном экране
+Figur skin diam di kanan Home. Geser kiri-kanan untuk memutarnya. Matikan bila HP terasa berat.	Модель скина справа на главном экране. Поворачивай её свайпом. Отключи, если телефон начинает тормозить.
+Ukuran skin di Home	Размер скина на главном экране
+Besar figur skin di Home saja, terpisah dari Ukuran UI. Bawaan 100%.	Размер модели скина на главном экране. Не зависит от общего масштаба интерфейса.
+Efek di beranda	Эффекты на главном экране
+Partikel yang turun atau melayang di Beranda dan layar lain: salju, sakura, daun, hujan, dan lainnya. Bawaan mati.	Падающие и парящие частицы: снег, сакура, листья, дождь и другие эффекты. По умолчанию выключены.
+Animasi antarmuka	Анимация интерфейса
+Gerak halus saat pindah layar, membuka dialog, dan menekan tombol. Matiin kalo kamu merasa lag atau patah-patah.	Плавные переходы между экранами, открытие окон и нажатия кнопок. Отключи, если интерфейс работает с задержками.
+Jenis efek	Pредустановленный эффект
+Pilih yang cocok dengan wallpaper-mu. Sakura dan daun cocok untuk pemandangan, kunang-kunang dan kilau bintang untuk wallpaper gelap, hujan dan gelembung untuk suasana sejuk.	Выбери эффект под обои: сакура и листья для природы, светлячки и звёзды для тёмного фона, дождь и пузыри для спокойной атмосферы.
+Jumlah efek	Количество частиц
+Pembaruan	Обновления
+Log game	Журнал игры
+Penyimpanan data	Хранилище данных
+Aplikasi	Приложение
+Bantuan	Помощь
+Reset ke default	Сбросить настройки
+Reset default	Сбросить
+Ekspor	Экспорт
+Impor	Импорт
+Preset	Пресет
+Buka editor	Открыть редактор
+Cari pengaturan...	Поиск настроек...

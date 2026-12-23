@@ -8,33 +8,31 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 
@@ -57,32 +55,32 @@ internal class BLGuideController(
         BLGuideStep(
             "profile",
             "ПРОФИЛЬ ИГРОКА",
-            "Здесь отображается активный профиль. Через кнопку «Аккаунты» можно добавить или выбрать игровой аккаунт."
+            "Здесь указан твой игровой профиль. Нажми «АККАУНТЫ», чтобы добавить новый профиль или сменить текущий."
         ),
         BLGuideStep(
             "version",
-            "ВЫБРАННАЯ СБОРКА",
-            "В этой карточке показана текущая сборка и версия Minecraft. Нажми «Выбрать сборку», чтобы переключиться, или «Настроить», чтобы изменить её параметры."
+            "ВЕРСИЯ MINECRAFT",
+            "В этой карточке показана выбранная сборка и версия игры. Нажми «ВЫБРАТЬ СБОРКУ», чтобы выбрать другую."
         ),
         BLGuideStep(
             "play",
-            "ЗАПУСК И УСТАНОВКА",
-            "Когда сборка готова, эта кнопка запускает Minecraft. При первой установке или отсутствии файлов она начинает загрузку и установку."
+            "СКАЧАТЬ ИЛИ ЗАПУСТИТЬ",
+            "При первой установке кнопка скачает нужные файлы. Когда игра готова, эта же кнопка запускает Minecraft."
         ),
         BLGuideStep(
             "create",
-            "СОЗДАНИЕ СБОРКИ",
-            "Создай отдельную сборку Minecraft. В следующем окне выберешь версию игры и доступный загрузчик модификаций."
+            "СОЗДАТЬ СБОРКУ",
+            "Здесь создаётся отдельная сборка Minecraft. После создания выбери версию игры и нужные параметры."
         ),
         BLGuideStep(
             "mods",
             "МОДЫ И ТЕКСТУРЫ",
-            "Здесь открывается раздел дополнений: моды, ресурс-паки, шейдеры и другой контент для игры."
+            "В этом разделе находятся дополнения для игры: моды, карты, текстуры и другие материалы."
         ),
         BLGuideStep(
             "controls",
             "УПРАВЛЕНИЕ",
-            "Открой редактор сенсорных кнопок. В нём можно перемещать элементы, менять их размер и подстраивать раскладку под себя."
+            "Открой настройку сенсорных кнопок. Там можно передвигать их, менять размер, назначать клавиши и добавлять свои изображения."
         )
     )
 
@@ -125,8 +123,7 @@ internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val targetCenterY = target?.center?.y
-        val targetIsLow = targetCenterY?.let { it > with(density) { maxHeight.toPx() * 0.52f } }
+        val targetIsLow = target?.let { it.center.y > with(density) { maxHeight.toPx() * 0.52f } }
         val panelAlignment = when {
             target == null -> Alignment.Center
             targetIsLow == true -> Alignment.TopCenter
@@ -135,53 +132,51 @@ internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
 
         Canvas(
             modifier = Modifier.fillMaxSize().pointerInput(controller.index) {
-                // Пока идёт обучение, случайные касания не активируют элементы под затемнением.
                 detectTapGestures(onTap = { })
             }
         ) {
-            val padding = 9.dp.toPx()
+            val paddingPx = 10.dp.toPx()
             val raw = target?.let {
                 Rect(
-                    left = (it.left - padding).coerceAtLeast(5.dp.toPx()),
-                    top = (it.top - padding).coerceAtLeast(5.dp.toPx()),
-                    right = (it.right + padding).coerceAtMost(size.width - 5.dp.toPx()),
-                    bottom = (it.bottom + padding).coerceAtMost(size.height - 5.dp.toPx())
+                    left = (it.left - paddingPx).coerceAtLeast(5.dp.toPx()),
+                    top = (it.top - paddingPx).coerceAtLeast(5.dp.toPx()),
+                    right = (it.right + paddingPx).coerceAtMost(size.width - 5.dp.toPx()),
+                    bottom = (it.bottom + paddingPx).coerceAtMost(size.height - 5.dp.toPx())
                 )
             }
-            val targetOnScreen = target != null && target.right > 0f &&
-                target.left < size.width && target.bottom > 0f && target.top < size.height
-            val visibleHole = raw?.takeIf {
-                it.width > 8.dp.toPx() && it.height > 8.dp.toPx() && targetOnScreen
-            }
+            val onScreen = target != null &&
+                target.right > 0f && target.left < size.width &&
+                target.bottom > 0f && target.top < size.height
+            val focus = raw?.takeIf { onScreen && it.width > 8.dp.toPx() && it.height > 8.dp.toPx() }
 
             val full = Path().apply { addRect(Rect(0f, 0f, size.width, size.height)) }
-            val cutout = Path().apply {
-                visibleHole?.let { addRoundRect(RoundRect(it, CornerRadius(20.dp.toPx()))) }
+            val hole = Path().apply {
+                focus?.let { addRoundRect(RoundRect(it, CornerRadius(19.dp.toPx()))) }
             }
-            val scrim = if (visibleHole != null) {
-                Path.combine(PathOperation.Difference, full, cutout)
+            val dimmed = if (focus != null) {
+                Path.combine(PathOperation.Difference, full, hole)
             } else full
-            drawPath(scrim, Color.Black.copy(alpha = 0.94f))
 
-            visibleHole?.let { focus ->
+            drawPath(dimmed, Color.Black.copy(alpha = 0.93f))
+            focus?.let {
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.10f),
-                    topLeft = androidx.compose.ui.geometry.Offset(focus.left, focus.top),
-                    size = androidx.compose.ui.geometry.Size(focus.width, focus.height),
-                    cornerRadius = CornerRadius(20.dp.toPx())
+                    color = Color.White.copy(alpha = 0.12f),
+                    topLeft = androidx.compose.ui.geometry.Offset(it.left, it.top),
+                    size = androidx.compose.ui.geometry.Size(it.width, it.height),
+                    cornerRadius = CornerRadius(19.dp.toPx())
                 )
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.19f),
-                    topLeft = androidx.compose.ui.geometry.Offset(focus.left, focus.top),
-                    size = androidx.compose.ui.geometry.Size(focus.width, focus.height),
-                    cornerRadius = CornerRadius(22.dp.toPx()),
-                    style = Stroke(width = 11.dp.toPx())
+                    color = Color.White.copy(alpha = 0.20f),
+                    topLeft = androidx.compose.ui.geometry.Offset(it.left, it.top),
+                    size = androidx.compose.ui.geometry.Size(it.width, it.height),
+                    cornerRadius = CornerRadius(21.dp.toPx()),
+                    style = Stroke(width = 10.dp.toPx())
                 )
                 drawRoundRect(
                     color = Color.White,
-                    topLeft = androidx.compose.ui.geometry.Offset(focus.left, focus.top),
-                    size = androidx.compose.ui.geometry.Size(focus.width, focus.height),
-                    cornerRadius = CornerRadius(20.dp.toPx()),
+                    topLeft = androidx.compose.ui.geometry.Offset(it.left, it.top),
+                    size = androidx.compose.ui.geometry.Size(it.width, it.height),
+                    cornerRadius = CornerRadius(19.dp.toPx()),
                     style = Stroke(width = 1.8.dp.toPx())
                 )
             }
@@ -190,69 +185,97 @@ internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
         Column(
             modifier = Modifier
                 .align(panelAlignment)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(22.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .fillMaxWidth(0.95f)
+                .clip(RoundedCornerShape(20.dp))
                 .background(
-                    Brush.linearGradient(
+                    Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.17f),
-                            Color(0xFF171717).copy(alpha = 0.97f),
-                            Color(0xFF090909).copy(alpha = 0.99f)
+                            Color.White.copy(alpha = 0.15f),
+                            Color(0xF00B0B0B),
+                            Color(0xF5090909)
                         )
                     )
                 )
                 .border(
                     1.dp,
                     Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.12f))
+                        listOf(Color.White.copy(alpha = 0.52f), Color.White.copy(alpha = 0.14f))
                     ),
-                    RoundedCornerShape(22.dp)
+                    RoundedCornerShape(20.dp)
                 )
-                .padding(horizontal = 17.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "ИНТЕРАКТИВНОЕ ОБУЧЕНИЕ",
+                    "КАК ПОЛЬЗОВАТЬСЯ КЛИЕНТОМ",
                     modifier = Modifier.weight(1f),
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 9.sp,
+                    color = Color.White.copy(alpha = 0.74f),
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
+                    letterSpacing = 0.8.sp
                 )
                 Text(
                     (controller.index + 1).toString() + " / " + controller.steps.size,
                     color = Color.White,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                controller.steps.indices.forEach { i ->
+
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                controller.steps.indices.forEach { step ->
                     Box(
-                        Modifier.weight(1f).height(3.dp).clip(CircleShape)
-                            .background(if (i <= controller.index) Color.White else Color.White.copy(alpha = 0.20f))
+                        Modifier.weight(1f).height(4.dp).clip(CircleShape)
+                            .background(
+                                if (step <= controller.index) Color.White
+                                else Color.White.copy(alpha = 0.20f)
+                            )
                     )
                 }
             }
+
             AnimatedContent(
                 targetState = controller.index,
                 transitionSpec = {
-                    (fadeIn() + slideInHorizontally { it / 12 }) togetherWith
+                    (fadeIn() + slideInHorizontally { it / 14 }) togetherWith
                         (fadeOut() + slideOutHorizontally { -it / 16 })
                 },
-                label = "bl-glass-guide-step"
+                label = "bounty-client-guide-step"
             ) { page ->
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(controller.steps[page].title, color = Color.White,
-                        fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.35.sp)
-                    Text(controller.steps[page].message, color = Color.White.copy(alpha = 0.86f),
-                        fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Текущий элемент выделен. Остальная часть экрана затемнена.",
-                        color = Color.White.copy(alpha = 0.58f), fontSize = 9.sp, lineHeight = 13.sp)
+                    Text(
+                        controller.steps[page].title,
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        controller.steps[page].message,
+                        color = Color.White.copy(alpha = 0.90f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (target == null) {
+                        Text(
+                            "Этот элемент пока не найден на экране. Перейди дальше или вернись к шагу позже.",
+                            color = Color.White.copy(alpha = 0.68f),
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
+                    } else {
+                        Text(
+                            "Смотри на элемент с белой рамкой. Остальная часть экрана затемнена.",
+                            color = Color.White.copy(alpha = 0.64f),
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
+                    }
                 }
             }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -260,19 +283,20 @@ internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
             ) {
                 OutlinedButton(
                     onClick = { controller.skip() },
-                    shape = RoundedCornerShape(13.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.38f)),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.36f)),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                 ) {
                     Text("ПРОПУСТИТЬ", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (controller.index > 0) {
                         OutlinedButton(
                             onClick = { controller.back() },
-                            shape = RoundedCornerShape(13.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.38f)),
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.36f)),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                         ) {
@@ -281,14 +305,15 @@ internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
                     }
                     Button(
                         onClick = { controller.next() },
-                        shape = RoundedCornerShape(13.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
                     ) {
                         Text(
-                            if (controller.index == controller.steps.lastIndex) "ЗАВЕРШИТЬ" else "ДАЛЕЕ",
+                            if (controller.index == controller.steps.lastIndex) "ЗАВЕРШИТЬ"
+                            else "ДАЛЕЕ",
                             fontSize = 9.sp,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }

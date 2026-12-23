@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,11 +38,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.israadev.nuxlauncher.ui.i18n.Text
 import java.util.Locale
 
-private val BLDownloadCard = Color(0xFF151A21)
-private val BLDownloadLine = Color(0xFF343D47)
+private val BLDownloadCard = Color(0xD90A0A0A)
+private val BLDownloadLine = Color(0x66FFFFFF)
 private val BLDownloadWhite = Color(0xFFF2F4F7)
-private val BLDownloadMuted = Color(0xFFADB6C1)
-private val BLDownloadAction = Color(0xFF353D47)
+private val BLDownloadMuted = Color(0xFFD0D0D0)
+private val BLDownloadAction = Color(0x26FFFFFF)
 private val BLByteAmount = Regex(
     """([0-9]+(?:[.,][0-9]+)?)\s*/\s*([0-9]+(?:[.,][0-9]+)?)\s*(?:MB|МБ)""",
     RegexOption.IGNORE_CASE
@@ -73,19 +74,25 @@ fun NuxDownloadProgressDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = false)
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.80f)), contentAlignment = Alignment.Center) {
             Surface(
                 modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 16.dp),
                 shape = RoundedCornerShape(22.dp),
                 color = BLDownloadCard,
-                border = androidx.compose.foundation.BorderStroke(1.dp, BLDownloadLine),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.46f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.30f))
+                    )
+                ),
                 shadowElevation = 18.dp
             ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             modifier = Modifier.padding(end = 10.dp).height(42.dp).widthIn(min = 42.dp),
-                            shape = RoundedCornerShape(12.dp), color = Color(0xFF252D37)
+                            shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.10f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Outlined.Download, null, tint = BLDownloadWhite)
@@ -112,8 +119,12 @@ fun NuxDownloadProgressDialog(
                     )
                     Surface(
                         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF20262E),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BLDownloadLine)
+                        color = Color.White.copy(alpha = 0.075f),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp, Brush.linearGradient(
+                                listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.10f))
+                            )
+                        )
                     ) {
                         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(when {
@@ -129,13 +140,17 @@ fun NuxDownloadProgressDialog(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onPauseResume, modifier = Modifier.weight(1f).height(46.dp),
-                            shape = RoundedCornerShape(11.dp)) {
+                            shape = RoundedCornerShape(13.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.32f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.075f), contentColor = Color.White
+                            )) {
                             Text(if (paused) "ПРОДОЛЖИТЬ" else "ПАУЗА",
                                 fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Button(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
-                            shape = RoundedCornerShape(11.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BLDownloadAction, contentColor = BLDownloadWhite)) {
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                             Text("ОТМЕНИТЬ УСТАНОВКУ", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
@@ -152,8 +167,12 @@ fun NuxDownloadProgressDialog(
 fun DownloadMiniBar(instanceName: String, progress: Float, paused: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        color = Color(0xF014181E), shape = RoundedCornerShape(13.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, BLDownloadLine), shadowElevation = 8.dp
+        color = Color(0xD90A0A0A), shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.24f))
+            )
+        ), shadowElevation = 8.dp
     ) {
         Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp).widthIn(min = 180.dp, max = 360.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)) {

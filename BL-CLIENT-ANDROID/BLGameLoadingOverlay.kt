@@ -56,7 +56,7 @@ import com.israadev.nuxlauncher.ui.i18n.Text
 import com.israadev.nuxlauncher.ui.i18n.Tr
 import com.israadev.nuxlauncher.ui.theme.AmberUi
 
-private val LOADING_BACKGROUND = Color(0xFF0F1115)
+private val LOADING_BACKGROUND = Color.Black
 
 /**
  * Layar loading sebelum logo Mojang, bergaya Amber tapi sengaja ringan: latar gelap dengan dua cahaya
@@ -182,8 +182,8 @@ fun GameLoadingOverlay(
                     .padding(top = edge, end = edge)
                     .size(closeSize)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .border(1.dp, Color.White.copy(alpha = 0.34f), CircleShape)
                     .clickable(onClick = onClose),
                 contentAlignment = Alignment.Center
             ) {
@@ -231,8 +231,23 @@ fun GameLoadingOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xD9141920), cardShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), cardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.14f),
+                                Color(0xC80A0A0A),
+                                Color(0xB80A0A0A)
+                            )
+                        ),
+                        cardShape
+                    )
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.28f))
+                        ),
+                        cardShape
+                    )
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(7.dp)

@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 1.0.13 with the full BOUNTY UI, telemetry and notification pass.
+# Build, verify, and publish BL-Client 1.0.14 with hamburger-only animated section navigation.
 
 on:
   push:
@@ -34,6 +34,7 @@ on:
       - 'tools/patch_bl_client_112.py'
       - 'tools/patch_bl_client_113.py'
       - 'tools/patch_bl_client_114.py'
+      - 'tools/patch_bl_client_115.py'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt'
@@ -170,6 +171,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.13 completion and integration fixes
         run: python3 tools/patch_bl_client_114.py
+
+      - name: Apply BL-Client 1.0.14 hamburger-only animated navigation
+        run: python3 tools/patch_bl_client_115.py
 
       - name: Verify development version
         shell: bash

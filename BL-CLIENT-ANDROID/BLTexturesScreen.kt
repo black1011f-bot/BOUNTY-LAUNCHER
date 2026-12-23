@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,13 +39,17 @@ import kotlinx.coroutines.withContext
 fun BLTexturesScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var imported by remember(context) { mutableStateOf(BountyHudPackManager.isArchiveImported(context)) }
+    var imported by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember {
-        mutableStateOf(
-            if (imported) "Архив проверен. Нужный набор будет включаться автоматически перед запуском Minecraft."
-            else "Архив ещё не импортирован. Добавь ZIP один раз — дальше клиент выберет пакет сам."
-        )
+    var status by remember { mutableStateOf("Проверка локального архива BOUNTY HUD…") }
+    LaunchedEffect(context) {
+        val ready = withContext(Dispatchers.IO) { BountyHudPackManager.isArchiveImported(context) }
+        imported = ready
+        status = if (ready) {
+            "Архив проверен. Нужный набор будет включаться автоматически перед запуском Minecraft."
+        } else {
+            "Архив ещё не импортирован. Добавь ZIP один раз — дальше клиент выберет пакет сам."
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {

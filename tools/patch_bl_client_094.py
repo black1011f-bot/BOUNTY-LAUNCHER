@@ -412,7 +412,7 @@ s = once(s, '    var uiStyleId by remember(currentSettings.uiStyle) { mutableSta
 s = once(s, '    var uiTintOn by remember(currentSettings.uiTintOn) { mutableStateOf(currentSettings.uiTintOn) }',
     '    var uiTintOn by remember { mutableStateOf(false) }', "fixed no-tint setting state")
 # Add an optional initialPage parameter without disturbing old call sites.
-sig = re.search(r'(fun SettingsScreen\([\s\S]*?compactNav:\s*Boolean\s*=\s*false,\n)(\s*modifier:\s*Modifier\s*=\s*Modifier)', s)
+sig = re.search(r'(fun SettingsScreen\([\s\S]*?)(\s*modifier:\s*Modifier\s*=\s*Modifier\n\))', s)
 if sig:
     s = s[:sig.start()] + sig.group(1) + "    initialPage: String = \"performance\",\n" + sig.group(2) + s[sig.end():]
 elif "initialPage: String = \"performance\"" not in s:

@@ -309,12 +309,14 @@ dictionary = ru_source.read_text(encoding="utf-8")
 for required in (
     "Kontrol\tУправление",
     "Tampilan\tВнешний вид",
-    "Общая громкость",
     "Клавиатура и мышь",
     "Сенсорное управление",
 ):
     if required not in dictionary:
         raise SystemExit("Russian settings dictionary is missing: " + required)
+english_dictionary = en_source.read_text(encoding="utf-8")
+if "Общая громкость\tMaster volume" not in english_dictionary:
+    raise SystemExit("English sound dictionary is missing the master volume label.")
 for required in (
     'SettingsPage("Звук", searching || section == 5)',
     "BLSoundPrefs.save(context, next)",

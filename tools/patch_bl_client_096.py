@@ -711,7 +711,7 @@ resize_child = """                    }
             }
         }
 
-        // Panel Kembali"""
+        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
 editor = once(editor, close_anchor, resize_child, "HUD resize handle")
 editor = editor.replace("Color(0xFFFFD60A)", "Color.White")
 editor = editor.replace("Color(0xFFE9E4CC)", "Color.White")

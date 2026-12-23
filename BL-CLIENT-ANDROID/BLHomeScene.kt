@@ -89,14 +89,14 @@ fun BLHomeScene(
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull()?.let { "Версия " + it } ?: "BOUNTY CLIENT"
     }
-    val guide = LocalBLGuideController.current
+    val guideController = LocalBLGuideController.current
     val accountName = account?.username ?: "Гость"
     val accountDescription = when {
         account == null -> "Добавь аккаунт для входа в игру"
         account.isOffline -> "Локальный профиль"
         else -> "Аккаунт Minecraft подключён"
     }
-    val loader = instance?.let {
+    val loader = if (legacyBuild) "НЕ ПОДДЕРЖИВАЕТСЯ" else instance?.let {
         if (it.loader.contains("rust", true) || it.loader.contains("starling", true) ||
             it.loader.contains("horizon", true)) "Устаревшая сборка"
         else it.loader.uppercase()
@@ -122,11 +122,11 @@ fun BLHomeScene(
             )
         }
 
-        LaunchedEffect(guide?.visible, guide?.index, maxWidth, maxHeight) {
-            if (guide?.visible == true && maxWidth >= 620.dp) {
+        LaunchedEffect(guideController?.visible, guideController?.index, maxWidth, maxHeight) {
+            if (guideController?.visible == true && maxWidth >= 620.dp) {
                 yield()
-                val targetId = guide.steps.getOrNull(guide.index)?.target
-                val rect = targetId?.let { guide.targets[it] }
+                val targetId = guideController.steps.getOrNull(guide.index)?.target
+                val rect = targetId?.let { guideController.targets[it] }
                 if (rect != null) {
                     val topLimit = with(density) { 62.dp.toPx() }
                     val bottomLimit = with(density) { (maxHeight - 210.dp).toPx() }
@@ -184,7 +184,7 @@ fun BLHomeScene(
                         }
                         BLGlassPanel(
                             modifier = Modifier.fillMaxWidth()
-                                .onGloballyPositioned { guide?.capture("profile", it.boundsInRoot()) },
+                                .onGloballyPositioned { guideController?.capture("profile", it.boundsInRoot()) },
                             radius = 18.dp,
                             intensity = 0.8f
                         ) {
@@ -222,7 +222,7 @@ fun BLHomeScene(
                                 BLSoundEffects.setEnabled(context, soundEnabled)
                             }
                             HomeHeaderAction("ПОДСКАЗКА") {
-                                if (guide != null) guide.start() else onOpenHelp()
+                                if (guideController != null) guideController.start() else onOpenHelp()
                             }
                             HomeHeaderAction("О КЛИЕНТЕ", onOpenAbout)
                         }
@@ -250,7 +250,7 @@ fun BLHomeScene(
 
                     BLGlassPanel(
                         modifier = Modifier.fillMaxWidth()
-                            .onGloballyPositioned { guide?.capture("version", it.boundsInRoot()) },
+                            .onGloballyPositioned { guideController?.capture("version", it.boundsInRoot()) },
                         radius = 21.dp
                     ) {
                         Column(Modifier.fillMaxWidth().padding(17.dp),
@@ -262,11 +262,12 @@ fun BLHomeScene(
                                 Text("ВЫБРАННАЯ СБОРКА", color = BLGlassMuted,
                                     fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             }
-                            Text(instance?.name ?: "Сборка не выбрана", color = BLGlassWhite,
+                            Text(if (legacyBuild) "Старая сборка" else instance?.name ?: "Сборка не выбрана", color = BLGlassWhite,
                                 fontSize = 20.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                instance?.let { "Minecraft " + it.mcVersion + " • " + loader }
+                                if (legacyBuild) "Эта сборка больше не поддерживается. Создай новую."
+                                else instance?.let { "Minecraft " + it.mcVersion + " • " + loader }
                                     ?: "Выбери готовую сборку или создай новую.",
                                 color = BLGlassMuted, fontSize = 12.sp, lineHeight = 17.sp
                             )
@@ -277,7 +278,7 @@ fun BLHomeScene(
                                     compact = true,
                                     onClick = onPickInstance
                                 )
-                                if (instance != null) {
+                                if (instance != null && !legacyBuild) {
                                     BLGlassButton(
                                         label = "НАСТРОИТЬ",
                                         modifier = Modifier.weight(0.78f),
@@ -291,15 +292,15 @@ fun BLHomeScene(
 
                     BLGlassButton(
                         label = when {
-                            instance == null -> "СНАЧАЛА СОЗДАЙ СБОРКУ"
+                            instance == null || legacyBuild -> "СОЗДАЙ НОВУЮ СБОРКУ"
                             isReady -> "ЗАПУСТИТЬ ИГРУ"
                             else -> "СКАЧАТЬ И УСТАНОВИТЬ"
                         },
                         modifier = Modifier.fillMaxWidth()
-                            .onGloballyPositioned { guide?.capture("play", it.boundsInRoot()) },
+                            .onGloballyPositioned { guideController?.capture("play", it.boundsInRoot()) },
                         primary = true,
                         icon = Icons.Filled.PlayArrow,
-                        enabled = instance != null,
+                        enabled = instance != null && !legacyBuild,
                         height = 62.dp,
                         onClick = onPlay
                     )
@@ -307,7 +308,7 @@ fun BLHomeScene(
                     BLGlassButton(
                         label = "СОЗДАТЬ НОВУЮ СБОРКУ",
                         modifier = Modifier.fillMaxWidth()
-                            .onGloballyPositioned { guide?.capture("create", it.boundsInRoot()) },
+                            .onGloballyPositioned { guideController?.capture("create", it.boundsInRoot()) },
                         icon = Icons.Filled.Add,
                         height = 52.dp,
                         onClick = onCreateInstance
@@ -316,7 +317,7 @@ fun BLHomeScene(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         BLQuickCard(
                             modifier = Modifier.weight(1f)
-                                .onGloballyPositioned { guide?.capture("mods", it.boundsInRoot()) },
+                                .onGloballyPositioned { guideController?.capture("mods", it.boundsInRoot()) },
                             title = "МОДЫ И ТЕКСТУРЫ",
                             subtitle = "Дополнения для игры",
                             icon = Icons.Outlined.Extension,
@@ -324,7 +325,7 @@ fun BLHomeScene(
                         )
                         BLQuickCard(
                             modifier = Modifier.weight(1f)
-                                .onGloballyPositioned { guide?.capture("controls", it.boundsInRoot()) },
+                                .onGloballyPositioned { guideController?.capture("controls", it.boundsInRoot()) },
                             title = "УПРАВЛЕНИЕ",
                             subtitle = "Настройка сенсорных кнопок",
                             icon = Icons.Outlined.Tune,
@@ -338,7 +339,7 @@ fun BLHomeScene(
                                 letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                             HomeInfoRow("Графический движок", renderer)
                             HomeInfoRow("Версия Minecraft", instance?.mcVersion ?: "Не выбрана")
-                            HomeInfoRow("Готовность", if (isReady) "Можно запускать" else "Нужна установка")
+                            HomeInfoRow("Готовность", when { legacyBuild -> "Старая сборка не поддерживается"; isReady -> "Можно запускать"; else -> "Нужна установка" })
                         }
                     }
                 }
@@ -370,7 +371,7 @@ fun BLHomeScene(
                 Text("ТВОЯ ИГРА. ТВОИ ПРАВИЛА.", color = BLGlassWhite,
                     fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 BLGlassPanel(
-                    Modifier.fillMaxWidth().onGloballyPositioned { guide?.capture("profile", it.boundsInRoot()) }
+                    Modifier.fillMaxWidth().onGloballyPositioned { guideController?.capture("profile", it.boundsInRoot()) }
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Person, "Профиль", tint = BLGlassWhite)
@@ -383,43 +384,44 @@ fun BLHomeScene(
                     }
                 }
                 BLGlassPanel(
-                    Modifier.fillMaxWidth().onGloballyPositioned { guide?.capture("version", it.boundsInRoot()) }
+                    Modifier.fillMaxWidth().onGloballyPositioned { guideController?.capture("version", it.boundsInRoot()) }
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("ВЫБРАННАЯ СБОРКА", color = BLGlassMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(instance?.name ?: "Сборка не выбрана", color = BLGlassWhite,
+                        Text(if (legacyBuild) "Старая сборка" else instance?.name ?: "Сборка не выбрана", color = BLGlassWhite,
                             fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(instance?.let { "Minecraft " + it.mcVersion + " • " + loader }
-                            ?: "Выбери готовую сборку или создай новую.",
+                        Text(if (legacyBuild) "Эта сборка больше не поддерживается. Создай новую."
+                            else instance?.let { "Minecraft " + it.mcVersion + " • " + loader }
+                                ?: "Выбери готовую сборку или создай новую.",
                             color = BLGlassMuted, fontSize = 11.sp)
                         BLGlassButton("ВЫБРАТЬ СБОРКУ", modifier = Modifier.fillMaxWidth(),
                             compact = true, onClick = onPickInstance)
-                        if (instance != null) BLGlassButton("НАСТРОИТЬ СБОРКУ", modifier = Modifier.fillMaxWidth(),
+                        if (instance != null && !legacyBuild) BLGlassButton("НАСТРОИТЬ СБОРКУ", modifier = Modifier.fillMaxWidth(),
                             compact = true, onClick = onEditInstance)
                     }
                 }
                 BLGlassButton(
                     label = if (isReady) "ЗАПУСТИТЬ ИГРУ" else "СКАЧАТЬ И УСТАНОВИТЬ",
                     modifier = Modifier.fillMaxWidth().onGloballyPositioned {
-                        guide?.capture("play", it.boundsInRoot())
+                        guideController?.capture("play", it.boundsInRoot())
                     },
                     primary = true,
                     icon = Icons.Filled.PlayArrow,
-                    enabled = instance != null,
+                    enabled = instance != null && !legacyBuild,
                     height = 56.dp,
                     onClick = onPlay
                 )
                 BLGlassButton("СОЗДАТЬ НОВУЮ СБОРКУ", modifier = Modifier.fillMaxWidth()
-                    .onGloballyPositioned { guide?.capture("create", it.boundsInRoot()) },
+                    .onGloballyPositioned { guideController?.capture("create", it.boundsInRoot()) },
                     icon = Icons.Filled.Add, onClick = onCreateInstance)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BLQuickCard(Modifier.weight(1f).onGloballyPositioned {
-                        guide?.capture("mods", it.boundsInRoot())
+                        guideController?.capture("mods", it.boundsInRoot())
                     }, "МОДЫ И ТЕКСТУРЫ", "Дополнения для игры", Icons.Outlined.Extension) {
                         onNavigate("mods")
                     }
                     BLQuickCard(Modifier.weight(1f).onGloballyPositioned {
-                        guide?.capture("controls", it.boundsInRoot())
+                        guideController?.capture("controls", it.boundsInRoot())
                     }, "УПРАВЛЕНИЕ", "Сенсорные кнопки", Icons.Outlined.Tune) {
                         onNavigate("gui_editor")
                     }
@@ -430,17 +432,17 @@ fun BLHomeScene(
                             fontWeight = FontWeight.Bold)
                         HomeInfoRow("Графический движок", renderer)
                         HomeInfoRow("Версия Minecraft", instance?.mcVersion ?: "Не выбрана")
-                        HomeInfoRow("Готовность", if (isReady) "Можно запускать" else "Нужна установка")
+                        HomeInfoRow("Готовность", when { legacyBuild -> "Старая сборка не поддерживается"; isReady -> "Можно запускать"; else -> "Нужна установка" })
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    HomeHeaderAction("ПОДСКАЗКА") { if (guide != null) guide.start() else onOpenHelp() }
+                    HomeHeaderAction("ПОДСКАЗКА") { if (guideController != null) guideController.start() else onOpenHelp() }
                     HomeHeaderAction("О КЛИЕНТЕ", onOpenAbout)
                 }
                 Text(appVersion, color = BLGlassMuted, fontSize = 10.sp)
             }
         }
-        guide?.let { BLSpotlightGuideOverlay(it) }
+        guideController?.let { BLSpotlightGuideOverlay(it) }
     }
 }
 

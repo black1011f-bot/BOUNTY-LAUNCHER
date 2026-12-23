@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 1.0.3 with its persistent update signing identity.
+# Build, verify, and publish BL-Client 1.0.5 with its persistent update signing identity.
 
 on:
   push:
@@ -25,7 +25,7 @@ on:
       - 'tools/patch_bl_client_103.py'
       - 'tools/patch_bl_client_104.py'
       - 'tools/patch_bl_client_105.py'
-      - 'tools/bl-stretch-fabric/**'
+      - 'tools/patch_bl_client_106.py'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'
@@ -100,23 +100,6 @@ jobs:
       - name: Apply BL-Client 0.9.5 complete landscape redesign
         run: python3 tools/patch_bl_client_095.py
 
-      - name: Build BOUNTY world-only Stretch module (Fabric 1.21)
-        shell: bash
-        run: |
-          set -euo pipefail
-          chmod +x third_party/AmberLauncher/gradlew
-          built=0
-          for attempt in 1 2 3; do
-            echo "Stretch module build attempt $attempt/3"
-            if third_party/AmberLauncher/gradlew --no-daemon --max-workers=2 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=120000 -p tools/bl-stretch-fabric clean build; then
-              built=1
-              break
-            fi
-            sleep 15
-          done
-          test "$built" = "1"
-          test -s tools/bl-stretch-fabric/build/libs/bl-client-stretch-fabric-1.0.0.jar
-
       - name: Apply BL-Client 0.9.6 complete landscape and gameplay redesign
         run: python3 tools/patch_bl_client_096.py
 
@@ -146,6 +129,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.4 CurseForge public metadata fallback
         run: python3 tools/patch_bl_client_105.py
+
+      - name: Apply BL-Client 1.0.5 native Vanilla Stretch
+        run: python3 tools/patch_bl_client_106.py
 
       - name: Verify development version
         shell: bash
@@ -199,7 +185,6 @@ jobs:
           fi
           unzip -tq "$APK"
           unzip -l "$APK" | grep -F 'assets/bl_loading_background.jpg'
-          unzip -l "$APK" | grep -F 'assets/bl_client_stretch_fabric_1.21.jar'
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$AAPT"

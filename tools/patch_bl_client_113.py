@@ -2,6 +2,7 @@
 """BOUNTY CLIENT 1.0.12: one native BL menu, fixed BL icon button and clean control layouts."""
 from pathlib import Path
 import re
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"

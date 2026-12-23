@@ -36,19 +36,9 @@ shutil.copy2(viewer_source, viewer_target)
 
 accounts_rel = JAVA + "/ui/screens/AccountsScreen.kt"
 accounts = read(accounts_rel)
-accounts = once(
-    accounts,
-    """            AccountSkinPreview(
-                account = account,
-                modifier = Modifier.fillMaxSize()
-            )""",
-    """            BLAccountSkinViewer(
-                account = account,
-                modifier = Modifier.fillMaxSize()
-            )""",
-    "replace flat account preview with real 3D skin viewer"
-)
-# Minecraft skin heads are square-ish avatars rather than circular profile photos.
+
+# Keep the account list on the left: every row shows the head from the currently saved skin
+# and the account name. The active account's live 3D preview occupies the right pane.
 card_start = accounts.find("private fun AccountListCard(")
 card_end = accounts.find("private fun AccountDetailCard(", card_start)
 if card_start < 0 or card_end < 0:
@@ -63,6 +53,213 @@ card = once(
     "skin head avatar shape"
 )
 accounts = accounts[:card_start] + card + accounts[card_end:]
+
+# Replace the inherited compact profile card with a full-size 3D viewport.
+detail_start = accounts.find("@Composable\nprivate fun AccountDetailCard(")
+detail_end = accounts.find("/** Satu baris info", detail_start)
+if detail_start < 0 or detail_end < 0:
+    raise SystemExit("Account detail card boundaries were not found.")
+detail_card = """@Composable
+private fun AccountDetailCard(
+    account: UserAccount,
+    refreshing: Boolean,
+    onEdit: () -> Unit,
+    onOpenSkin: () -> Unit,
+    onRefresh: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(20.dp)
+    val type = account.safeAccountType
+    val needsRefresh = type == "microsoft" && MicrosoftAuthService.needsRefresh(account)
+    val (statusText, statusColor) = when {
+        type == "offline" -> "Offline" to AmberUi.TextDim
+        needsRefresh -> "Требуется обновление" to NuxColors.Amber
+        else -> "Подключён" to AmberUi.AccentSoft
+    }
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .amberGlass(shape)
+    ) {
+        BLAccountSkinViewer(
+            account = account,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(10.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color(0xC9090B0E))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(13.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NuxAccountAvatar(
+                account = account,
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
+            )
+            Spacer(Modifier.width(9.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    account.username,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).background(statusColor, CircleShape))
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        "$type · $statusText",
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.width(7.dp))
+            AmberRoundIcon(
+                icon = Icons.Outlined.Edit,
+                description = "Изменить скин",
+                onClick = onEdit
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(9.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AmberPillButton(
+                text = "Скины",
+                icon = Icons.Outlined.Image,
+                filled = false,
+                onClick = onOpenSkin
+            )
+            AmberPillButton(
+                text = if (refreshing) "Обновление..." else "Обновить",
+                icon = Icons.Outlined.Refresh,
+                filled = false,
+                enabled = (type == "microsoft" || type == "elyby") && !refreshing,
+                onClick = onRefresh
+            )
+            AmberPillButton(
+                text = "Удалить",
+                icon = Icons.Outlined.Delete,
+                filled = false,
+                danger = true,
+                onClick = onDelete
+            )
+        }
+    }
+}
+
+"""
+accounts = accounts[:detail_start] + detail_card + accounts[detail_end:]
+
+# Restore the requested landscape split: account avatars/names on the left, 3D model on the right.
+body_start_anchor = """        } else {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {"""
+body_end_anchor = """        }
+    }
+
+    // DIALOG: SKIN & JUBAH"""
+body_start = accounts.find(body_start_anchor)
+body_end = accounts.find(body_end_anchor, body_start)
+if body_start < 0 or body_end < 0:
+    raise SystemExit("Could not locate the portrait account layout to replace.")
+new_body = """        } else {
+            Row(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(0.82f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "АККАУНТЫ",
+                        color = AmberUi.Text,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 1.sp
+                    )
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp)
+                    ) {
+                        items(accounts, key = { it.id }) { item ->
+                            AccountListCard(
+                                account = item,
+                                isCurrent = item.id == currentAccount?.id,
+                                onClick = { AccountManager.selectAccount(item) }
+                            )
+                        }
+                    }
+                }
+
+                val acc = currentAccount
+                if (acc != null) {
+                    AccountDetailCard(
+                        account = acc,
+                        refreshing = refreshing,
+                        onEdit = { openWardrobe(acc) },
+                        onOpenSkin = { openWardrobe(acc) },
+                        onRefresh = {
+                            val accType = acc.safeAccountType
+                            if (accType != "microsoft" && accType != "elyby") return@AccountDetailCard
+                            coroutineScope.launch {
+                                refreshing = true
+                                val refreshResult = if (accType == "elyby") {
+                                    ElyByAuthService.refreshElyByAccount(acc)
+                                } else {
+                                    MicrosoftAuthService.refreshMicrosoftAccount(acc)
+                                }
+                                refreshResult
+                                    .onSuccess { fresh ->
+                                        AccountManager.updateAccount(context, fresh)
+                                        if (accType == "microsoft") SkinUtils.refreshMojangTextures(fresh.uuid)
+                                        Toast.makeText(context, "Авторизация обновлена", Toast.LENGTH_SHORT).show()
+                                    }
+                                    .onFailure { e ->
+                                        Toast.makeText(
+                                            context,
+                                            e.message ?: "Не удалось обновить авторизацию",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                refreshing = false
+                            }
+                        },
+                        onDelete = { accountToDelete = acc },
+                        modifier = Modifier.weight(1.55f).fillMaxHeight()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.weight(1.55f).fillMaxHeight(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Выбери аккаунт для просмотра скина", color = AmberUi.TextDim, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+
+    // DIALOG: SKIN & JUBAH"""
+accounts = accounts[:body_start] + new_body + accounts[body_end + len(body_end_anchor):]
 write(accounts_rel, accounts)
 
 # B. Make only the first/offline registration nickname field semi-rounded.

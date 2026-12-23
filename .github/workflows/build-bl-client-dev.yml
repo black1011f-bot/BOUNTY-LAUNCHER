@@ -96,7 +96,16 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x third_party/AmberLauncher/gradlew
-          third_party/AmberLauncher/gradlew --no-daemon -p tools/bl-stretch-fabric clean build
+          built=0
+          for attempt in 1 2 3; do
+            echo "Stretch module build attempt $attempt/3"
+            if third_party/AmberLauncher/gradlew --no-daemon --max-workers=2 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=120000 -p tools/bl-stretch-fabric clean build; then
+              built=1
+              break
+            fi
+            sleep 15
+          done
+          test "$built" = "1"
           test -s tools/bl-stretch-fabric/build/libs/bl-client-stretch-fabric-1.0.0.jar
 
       - name: Apply BL-Client 0.9.6 complete landscape and gameplay redesign

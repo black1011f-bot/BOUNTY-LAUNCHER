@@ -72,6 +72,7 @@ private val LOADING_BACKGROUND = Color.Black
  * satu langkah tiap 450 ms, supaya JVM yang sedang menyala tidak berebut CPU dengan UI.
  * Ukuran huruf dan garis mengikuti tinggi layar.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun GameLoadingOverlay(
     visible: Boolean,
@@ -165,7 +166,7 @@ fun GameLoadingOverlay(
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = Tr.t("Memuat game").uppercase(),
+                text = "ЗАПУСК BOUNTY CLIENT",
                 color = Color.White.copy(alpha = 0.70f),
                 fontSize = labelSize,
                 fontWeight = FontWeight.SemiBold,
@@ -226,17 +227,17 @@ fun GameLoadingOverlay(
             }
             Spacer(modifier = Modifier.height(edge * 0.6f))
 
-            // The latest loader message is a centered, vertical status card.
-            val cardShape = RoundedCornerShape(16.dp)
+            // Clean branded launch state: never expose technical logs to the player.
+            val cardShape = RoundedCornerShape(18.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.14f),
-                                Color(0xC80A0A0A),
-                                Color(0xB80A0A0A)
+                                Color.White.copy(alpha = 0.16f),
+                                Color.White.copy(alpha = 0.055f),
+                                Color(0xC8080A0D)
                             )
                         ),
                         cardShape
@@ -244,29 +245,36 @@ fun GameLoadingOverlay(
                     .border(
                         1.dp,
                         Brush.linearGradient(
-                            listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.28f))
+                            listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.28f))
                         ),
                         cardShape
                     )
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                    .padding(horizontal = 22.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text(
-                    text = "СООБЩЕНИЕ ЗАГРУЗКИ",
-                    color = Color.White.copy(alpha = 0.62f),
+                    text = "ВХОД В ИГРУ",
+                    color = Color.White,
                     fontSize = labelSize,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.0.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.5.sp,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = if (latestLog.isNotBlank()) latestLog else "Подготовка игрового клиента...",
-                    color = Color.White.copy(alpha = 0.94f),
+                    text = "Подготавливаем Minecraft и загружаем выбранный мир.",
+                    color = Color.White.copy(alpha = 0.90f),
                     fontSize = logSize,
-                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Не закрывай BOUNTY CLIENT",
+                    color = Color.White.copy(alpha = 0.62f),
+                    fontSize = labelSize,
+                    fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )
             }

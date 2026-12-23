@@ -303,7 +303,9 @@ for required in (
     if required not in settings:
         raise SystemExit("Settings reorganization assertion failed: " + required)
 for page in ("Game › Grafis", "Game › Performa"):
-    if re.search(r'SettingsPage\("' + re.escape(page) + r'",\s*(?!false)', settings):
+    page_prefix = 'SettingsPage("' + page + '",'
+    hidden_page = page_prefix + " false)"
+    if page_prefix in settings and hidden_page not in settings:
         raise SystemExit("Legacy graphics/performance page is still active in Settings: " + page)
 for required in (
     'setOption("soundCategory_master"',

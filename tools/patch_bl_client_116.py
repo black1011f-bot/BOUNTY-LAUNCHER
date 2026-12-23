@@ -160,13 +160,6 @@ write(prefs_rel, prefs)
 
 game_rel = JAVA + "/GameActivity.kt"
 game = read(game_rel)
-if "private var stretchOverride: BLStretchConfig? = null" not in game:
-    game = once(
-        game,
-        '    private var instanceName = "Minecraft"\n',
-        '    private var stretchOverride: BLStretchConfig? = null\n    private var instanceName = "Minecraft"\n',
-        "add cached live Stretch configuration"
-    )
 if "val stretch = BLStretchPrefs.load(this)" in game:
     game = once(
         game,

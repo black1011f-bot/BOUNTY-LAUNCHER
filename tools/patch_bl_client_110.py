@@ -38,10 +38,17 @@ shutil.copy2(sound_source, sound_target)
 # B. Add Russian to the existing language selector and load the Russian dictionary.
 tr_rel = JAVA + "/ui/i18n/Tr.kt"
 tr = read(tr_rel)
-tr = once(tr, '    const val EN = "en"\n', '    const val EN = "en"\n    const val RU = "ru"\n', "Russian language constant")
-tr = once(tr, 'private val DICTIONARY_LANGS = setOf(EN, ES, VI, PT, TH, ZH, FIL)',
-          'private val DICTIONARY_LANGS = setOf(EN, RU, ES, VI, PT, TH, ZH, FIL)',
-          "Russian language dictionary registration")
+if 'const val RU = "ru"' not in tr:
+    tr, n = re.subn(r'(\s*const val EN = "en"\s*\n)', r'\1    const val RU = "ru"\n', tr, count=1)
+    if n != 1:
+        raise SystemExit("Could not add Russian language constant to Tr.kt.")
+m = re.search(r'(private\s+val\s+DICTIONARY_LANGS\s*=\s*setOf\()(.*?)(\))', tr, re.S)
+if not m:
+    raise SystemExit("Could not locate the language dictionary set in Tr.kt.")
+if "RU" not in m.group(2):
+    items = re.sub(r'\bEN\b', 'EN, RU', m.group(2), count=1)
+    tr = tr[:m.start()] + m.group(1) + items + m.group(3) + tr[m.end():]
+
 write(tr_rel, tr)
 
 ru_source = ROOT / "BL-CLIENT-ANDROID/assets/lang/ru/01_bl_client_settings.tsv"

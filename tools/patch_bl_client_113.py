@@ -106,6 +106,27 @@ game, removed = re.subn(
 if removed != 1:
     raise SystemExit("The duplicate BLClientBMenu dialog was not found or was already changed.")
 
+# The injected source has changed shape across earlier branding patches. Remove any
+# leftover parallel-menu state, hotkey callbacks and dialog calls without touching GameMenuSheet.
+game, _ = re.subn(
+    r'(?ms)^\s*var showBLClientBMenu by remember[^\n]*\n.*?^\s*var isCustomGuiEditorActive\b',
+    '    var isCustomGuiEditorActive',
+    game,
+    count=1
+)
+game = re.sub(r'(?m)^\s*.*BLClientBMenuHotkey.*(?:\n|$)', '', game)
+game = re.sub(r'(?m)^\s*import .*BLClientBMenu.*(?:\n|$)', '', game)
+while "BLClientBMenu(" in game:
+    call_index = game.find("BLClientBMenu(")
+    line_start = game.rfind("\n", 0, call_index) + 1
+    closing = re.search(r'(?m)^ {8}\)\s*(?:\n|$)', game[call_index:])
+    if closing is None:
+        raise SystemExit("Could not safely remove the remaining BLClientBMenu dialog call.")
+    call_end = call_index + closing.end()
+    game = game[:line_start] + game[call_end:]
+if "showBLClientBMenu" in game or "BLClientBMenuHotkey" in game or "BLClientBMenu(" in game:
+    raise SystemExit("The parallel legacy B-Menu is still connected to GameActivity.")
+
 # The app-icon button is an independent game overlay, not a control-layout item.
 button_file = r'''package com.israadev.nuxlauncher
 
@@ -502,7 +523,7 @@ for required in (
     joined = "\n".join((game, menu, control, layout, ru_ui.read_text(encoding="utf-8"), button_file))
     if required not in joined:
         raise SystemExit("1.0.12 integration assertion failed: " + required)
-if "BLClientBMenu(" in game or "BLClientBMenuHotkey" in game:
+if "BLClientBMenu(" in game or "BLClientBMenuHotkey" in game or "showBLClientBMenu" in game:
     raise SystemExit("The parallel legacy B-Menu is still connected to GameActivity.")
 default_start = layout.find("fun getDefaultButtons()")
 legacy_start = layout.find("private fun isUntouchedDefault", default_start)

@@ -18,6 +18,7 @@ on:
       - 'tools/patch_bl_client_096.py'
       - 'tools/patch_bl_client_097.py'
       - 'tools/patch_bl_client_098.py'
+      - 'tools/patch_bl_client_099.py'
       - 'tools/bl-stretch-fabric/**'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
@@ -118,6 +119,9 @@ jobs:
 
       - name: Apply BL-Client 0.9.8 redesigned home screen and user wallpaper
         run: python3 tools/patch_bl_client_098.py
+
+      - name: Apply BL-Client 0.9.9 Versions redesign and main screen compile fixes
+        run: python3 tools/patch_bl_client_099.py
 
       - name: Verify development version
         shell: bash

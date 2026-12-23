@@ -165,15 +165,15 @@ write(picker_rel, picker)
 toolbar_rel = JAVA + "/ui/screens/ControlEditorToolbar.kt"
 toolbar = read(toolbar_rel)
 for old, new in (
-    ("private val Gold = Color(0xFFE9EDF1)", "private val Gold = Color.White"),
-    ("private val Ink = Color(0xFF101317)", "private val Ink = Color(0xFF090B0E)"),
-    ("private val BarDark = Color(0xE6101317)", "private val BarDark = Color(0xE6101216)"),
-    ("private val BarLine = Color(0xFF343C46)", "private val BarLine = Color(0x44FFFFFF)"),
-    ("private val ButtonDark = Color(0xFF20262E)", "private val ButtonDark = Color(0x1FFFFFFF)")
+    ("private val Gold = Color.White", "private val Gold = Color.White"),
+    ("private val Ink = Color.Black", "private val Ink = Color(0xFF090B0E)"),
+    ("private val BarDark = Color.Black", "private val BarDark = Color(0xE6101216)"),
+    ("private val BarLine = Color.White.copy(alpha = 0.24f)", "private val BarLine = Color.White.copy(alpha = 0.24f)"),
+    ("private val ButtonDark = Color.Black", "private val ButtonDark = Color(0x1FFFFFFF)")
 ):
     toolbar = once(toolbar, old, new, "controls toolbar palette")
 toolbar = toolbar.replace("Color(0xFFB8C0CA)", "Color.White.copy(alpha = 0.68f)")
-toolbar = toolbar.replace('BarIcon(Icons.Outlined.RestartAlt, Tr.t("Сбросить"), Color(0xFF30363E), Color(0xFFE1E5EA), onClick = onReset)',
+toolbar = toolbar.replace('BarIcon(Icons.Outlined.RestartAlt, Tr.t("Сбросить"), Color.Black, Color.White, onClick = onReset)',
                           'BarIcon(Icons.Outlined.RestartAlt, Tr.t("Сбросить"), ButtonDark, Color.White, onClick = onReset)')
 write(toolbar_rel, toolbar)
 

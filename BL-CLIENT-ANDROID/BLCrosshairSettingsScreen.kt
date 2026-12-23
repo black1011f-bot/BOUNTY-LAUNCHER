@@ -155,11 +155,11 @@ fun BLCrosshairSettingsScreen() {
                 .background(Color(0xFF17191D)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("Размер · \${settings.crosshairSizeDp} dp", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Размер · ${settings.crosshairSizeDp} dp", color = Color.White, fontWeight = FontWeight.Bold)
             Slider(settings.crosshairSizeDp.coerceIn(8, 96).toFloat(),
                 { update(settings.copy(crosshairSizeDp = it.toInt().coerceIn(8, 96))) },
                 valueRange = 8f..96f)
-            Text("Прозрачность · \${settings.crosshairOpacityPercent}%", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Прозрачность · ${settings.crosshairOpacityPercent}%", color = Color.White, fontWeight = FontWeight.Bold)
             Slider(settings.crosshairOpacityPercent.coerceIn(10, 100).toFloat(),
                 { update(settings.copy(crosshairOpacityPercent = it.toInt().coerceIn(10, 100))) },
                 valueRange = 10f..100f)

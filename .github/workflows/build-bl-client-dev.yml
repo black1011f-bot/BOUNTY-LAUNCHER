@@ -16,6 +16,7 @@ on:
       - 'tools/patch_bl_client_094.py'
       - 'tools/patch_bl_client_095.py'
       - 'tools/patch_bl_client_096.py'
+      - 'tools/patch_bl_client_097.py'
       - 'tools/bl-stretch-fabric/**'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
@@ -111,6 +112,9 @@ jobs:
       - name: Apply BL-Client 0.9.6 complete landscape and gameplay redesign
         run: python3 tools/patch_bl_client_096.py
 
+      - name: Apply BL-Client 0.9.7 import, navigation, glass buttons and update fixes
+        run: python3 tools/patch_bl_client_097.py
+
       - name: Verify development version
         shell: bash
         run: |
@@ -131,13 +135,9 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/.android"
           if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=BL-Client DEV Test,O=Bounty Gaming,C=US" \
-              -keyalg RSA -keysize 2048 -validity 10000
+            echo "ERROR: the previously used BL-Client signing key was not restored from cache."
+            echo "Refusing to generate a new key because it would prevent in-place updates."
+            exit 1
           fi
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
 

@@ -69,6 +69,25 @@ write(chrome_rel, chrome)
 # About dialog; Graphics is an alias for the unified FPS page, never a separate section.
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
+
+# Move the shared menu callback out of the non-home else branch. The control editor
+# is an early-return sibling branch and must use the exact same navigation callback.
+if "val openBLSection: (String) -> Unit" in dashboard:
+    callback_match = re.search(
+        r'(?ms)^    val openBLSection: \(String\) -> Unit = \{ route ->\n[\s\S]*?^    \}\n',
+        dashboard
+    )
+    if callback_match is None:
+        raise SystemExit("Could not isolate the global section callback.")
+    callback_block = callback_match.group(0)
+    dashboard = dashboard[:callback_match.start()] + dashboard[callback_match.end():]
+    state_anchor = '    var showAboutDialog by remember { mutableStateOf(false) }\n'
+    if state_anchor not in dashboard:
+        raise SystemExit("Dashboard About state anchor is missing.")
+    dashboard = dashboard.replace(state_anchor, state_anchor + callback_block, 1)
+else:
+    raise SystemExit("Dashboard global section callback is missing.")
+
 dashboard = once(
     dashboard,
     '"about" -> currentTab = "settings"',

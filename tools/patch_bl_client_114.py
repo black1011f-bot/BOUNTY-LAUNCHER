@@ -138,19 +138,19 @@ for token in ("toggleItemEnabled", "deleteItem", "download"):
 dashboard = read(JAVA + "/ui/screens/DashboardScreen.kt")
 chrome = read(JAVA + "/ui/screens/BLLauncherChrome.kt")
 dashboard, _ = re.subn(
-    r'(?ms)^\\s*"themes"\\s*->\\s*BLThemesScreen\\([\\s\\S]*?^\\s*\\)\\s*\\n',
+    r'(?ms)^\s*"themes"\s*->\s*BLThemesScreen\([\s\S]*?^\s*\)\s*\n',
     '',
     dashboard,
     count=1
 )
 dashboard, _ = re.subn(
-    r'(?ms)^\\s*"textures"\\s*->\\s*BLTexturesScreen\\([\\s\\S]*?^\\s*\\)\\s*\\n',
+    r'(?ms)^\s*"textures"\s*->\s*BLTexturesScreen\([\s\S]*?^\s*\)\s*\n',
     '',
     dashboard,
     count=1
 )
-chrome = re.sub(r'(?m)^\\s*MobileNavItem\\("Темы"[^\\n]*\\n', '', chrome)
-chrome = re.sub(r'(?m)^\\s*MobileNavItem\\("Текстуры"[^\\n]*\\n', '', chrome)
+chrome = re.sub(r'(?m)^\s*MobileNavItem\("Темы"[^\n]*\n', '', chrome)
+chrome = re.sub(r'(?m)^\s*MobileNavItem\("Текстуры"[^\n]*\n', '', chrome)
 write(JAVA + "/ui/screens/DashboardScreen.kt", dashboard)
 write(JAVA + "/ui/screens/BLLauncherChrome.kt", chrome)
 if 'MobileNavItem("Темы"' in chrome or '"themes" -> BLThemesScreen(' in dashboard:

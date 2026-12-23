@@ -179,13 +179,13 @@ write(rel, s)
 # C. Remove About state, button route and dialog; keep help, updates, logs, storage and reset.
 rel = "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
 s = read(rel)
-s = s.replace('    var showAboutDialog by remember { mutableStateOf(false) }\n', '')
-s = re.sub(r'onOpenAbout = \{ showAboutDialog = true \},\s*(?=onOpenHelp)', '', s)
-s = s.replace('onOpenAbout = { showAboutDialog = true },', 'onOpenAbout = {},')
+s = re.sub(r'\\s*var showAboutDialog by remember \\{[^\\n]*\\}\\s*', '\\n', s)
+s = re.sub(r'onOpenAbout\\s*=\\s*\\{[^{}]*showAboutDialog[^{}]*\\}', 'onOpenAbout = {}', s)
 s = s.replace('"about" -> showAboutDialog = true', '"about" -> { settingsFocus = "general"; currentTab = "settings" }')
+# Remove the modal itself even if an upstream comment or surrounding whitespace changes.
 s = re.sub(
-    r'\n\s*// About & Open Source Licenses Dialog \(GPL-3\.0 & Zalith Compliance\)\s*\n\s*if \(showAboutDialog\) \{\s*NuxAboutDialog\([\s\S]*?\n\s*\}\s*',
-    '\n',
+    r'\\s*if \\(showAboutDialog\\) \\{\\s*NuxAboutDialog\\([\\s\\S]*?\\n\\s*\\}\\s*',
+    '\\n',
     s,
     count=1
 )

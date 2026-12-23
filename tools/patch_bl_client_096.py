@@ -905,6 +905,7 @@ for rel in (
         ("NuxColors.SageGreen", "Color.White"),
         ("NuxColors.ForestGreen", "Color.White"),
         ("NuxColors.MintGreen", "Color.White"),
+        ("NuxColors.YellowPale", "Color.White.copy(alpha = 0.14f)"),
         ("NuxColors.Yellow", "Color.White"),
         ("NuxColors.SkyBlueDark", "Color.White"),
         ("NuxColors.PurpleDark", "Color.White"),

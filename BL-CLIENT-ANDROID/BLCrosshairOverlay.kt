@@ -19,15 +19,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.israadev.nuxlauncher.core.models.LauncherSettings
+import com.israadev.nuxlauncher.core.settings.BLCrosshairConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Transparent, touch-through crosshair drawn above the Minecraft surface. */
+/** Touch-through overlay rendered above the Minecraft surface while the world is active. */
 @Composable
-fun BLCrosshairOverlay(settings: LauncherSettings, visible: Boolean) {
-    if (!visible || !settings.crosshairEnabled) return
-    val imagePath = settings.crosshairImagePath
+fun BLCrosshairOverlay(config: BLCrosshairConfig, visible: Boolean) {
+    if (!visible || !config.enabled) return
+
+    val imagePath = config.imagePath
     val imageState = produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, imagePath) {
         value = withContext(Dispatchers.IO) {
             if (imagePath.isBlank()) null else runCatching {
@@ -35,41 +36,59 @@ fun BLCrosshairOverlay(settings: LauncherSettings, visible: Boolean) {
             }.getOrNull()
         }
     }
-    val sizeDp = settings.crosshairSizeDp.coerceIn(8, 96).dp
-    val opacity = settings.crosshairOpacityPercent.coerceIn(10, 100) / 100f
-    val tint = Color(settings.crosshairColorArgb)
+    val tintBase = when (config.colorId) {
+        "black" -> Color.Black
+        "graphite" -> Color(0xFF697380)
+        else -> Color.White
+    }
+    val tint = tintBase.copy(alpha = config.opacity.coerceIn(0.15f, 1f))
+    val arm = config.sizeDp.coerceIn(3f, 64f)
+    val gap = config.gapDp.coerceIn(0f, 12f)
+    val thickness = config.thicknessDp.coerceIn(1f, 6f)
+    val canvasSize = (arm * 2f + gap * 2f + thickness * 2f).dp
+
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        when (settings.crosshairMode) {
+        when (config.shape) {
             "image" -> imageState.value?.let { bitmap ->
-                Image(bitmap, "Прицел", contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(sizeDp).alpha(opacity))
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = "Собственный прицел",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size((arm * 2f).dp).alpha(config.opacity.coerceIn(0.15f, 1f))
+                )
             }
             "symbol" -> Text(
-                text = settings.crosshairSymbol.ifBlank { "+" }.take(4),
+                text = config.symbol.ifBlank { "+" }.take(4),
                 color = tint,
-                fontSize = (settings.crosshairSizeDp.coerceIn(8, 96) * 0.82f).sp,
-                lineHeight = (settings.crosshairSizeDp.coerceIn(8, 96) * 0.9f).sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.alpha(opacity)
+                fontSize = (arm * 2f).sp,
+                lineHeight = (arm * 2.1f).sp,
+                fontWeight = FontWeight.Bold
             )
-            else -> Canvas(Modifier.size(sizeDp).alpha(opacity)) {
+            else -> Canvas(Modifier.size(canvasSize).alpha(config.opacity.coerceIn(0.15f, 1f))) {
                 val cx = size.width / 2f
                 val cy = size.height / 2f
-                val gap = size.minDimension * 0.15f
-                val end = size.minDimension * 0.43f
-                val black = Color.Black.copy(alpha = 0.82f)
-                val lines = listOf(
-                    androidx.compose.ui.geometry.Offset(cx, cy - end) to androidx.compose.ui.geometry.Offset(cx, cy - gap),
-                    androidx.compose.ui.geometry.Offset(cx, cy + gap) to androidx.compose.ui.geometry.Offset(cx, cy + end),
-                    androidx.compose.ui.geometry.Offset(cx - end, cy) to androidx.compose.ui.geometry.Offset(cx - gap, cy),
-                    androidx.compose.ui.geometry.Offset(cx + gap, cy) to androidx.compose.ui.geometry.Offset(cx + end, cy)
-                )
-                lines.forEach { (start, finish) ->
-                    drawLine(black, start, finish, 4.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(tint, start, finish, 2.dp.toPx(), cap = StrokeCap.Round)
+                val armPx = arm.dp.toPx()
+                val gapPx = gap.dp.toPx()
+                val stroke = thickness.dp.toPx()
+                when (config.shape) {
+                    "dot" -> drawCircle(tint, radius = maxOf(stroke, armPx * 0.18f), center = androidx.compose.ui.geometry.Offset(cx, cy))
+                    "circle" -> drawCircle(
+                        tint, radius = armPx, center = androidx.compose.ui.geometry.Offset(cx, cy),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
+                    )
+                    else -> {
+                        val c = androidx.compose.ui.geometry.Offset(cx, cy)
+                        val segments = listOf(
+                            androidx.compose.ui.geometry.Offset(cx - gapPx - armPx, cy) to androidx.compose.ui.geometry.Offset(cx - gapPx, cy),
+                            androidx.compose.ui.geometry.Offset(cx + gapPx, cy) to androidx.compose.ui.geometry.Offset(cx + gapPx + armPx, cy),
+                            androidx.compose.ui.geometry.Offset(cx, cy - gapPx - armPx) to androidx.compose.ui.geometry.Offset(cx, cy - gapPx),
+                            androidx.compose.ui.geometry.Offset(cx, cy + gapPx) to androidx.compose.ui.geometry.Offset(cx, cy + gapPx + armPx)
+                        )
+                        segments.forEach { (start, end) ->
+                            drawLine(tint, start, end, strokeWidth = stroke, cap = StrokeCap.Round)
+                        }
+                    }
                 }
-                drawCircle(black, 2.4.dp.toPx())
-                drawCircle(tint, 1.2.dp.toPx())
             }
         }
     }

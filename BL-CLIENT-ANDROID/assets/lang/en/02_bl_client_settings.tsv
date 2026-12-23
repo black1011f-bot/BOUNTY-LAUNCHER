@@ -1,0 +1,48 @@
+Русский	Russian
+Звук	Sound
+Игра	Game
+Управление	Controls
+Внешний вид	Appearance
+Запись и стрим	Game recording & streaming
+Дополнительно	Advanced
+Сенсорное управление	Touch controls
+Клавиатура и мышь	Keyboard & mouse
+Геймпад	Gamepad
+Цвет и стиль	Color & style
+Фон и эффекты	Background & effects
+Общая громкость	Master volume
+Уровень всех звуков Minecraft. Ноль полностью отключает звук игры.	Controls all Minecraft audio. Zero mutes the game.
+Музыка и окружение	Music & environment
+Музыка	Music
+Фоновая музыка Minecraft.	Minecraft background music.
+Погода	Weather
+Дождь, гроза и другие погодные звуки.	Rain, thunder and other weather sounds.
+Окружение	Environment
+Пещеры, ветер, вода и звуки окружающей среды.	Caves, wind, water and ambient sounds.
+Звуки игры	Game sounds
+Блоки и предметы	Blocks & items
+Шаги, разрушение, установка и использование предметов.	Footsteps, breaking, placing and using items.
+Враждебные существа	Hostile creatures
+Звуки зомби, скелетов и других враждебных мобов.	Zombies, skeletons and other hostile mobs.
+Мирные существа	Passive creatures
+Животные, жители и другие нейтральные существа.	Animals, villagers and other neutral creatures.
+Игроки	Players
+Звуки действий других игроков.	Sounds made by other players.
+Голос	Voice
+Голосовые и разговорные звуки, если их поддерживает установленный контент.	Voice and speech sounds when supported by installed content.
+Музыкальные блоки	Note blocks & records
+Нотные блоки и проигрыватели пластинок.	Note blocks and jukebox records.
+Сбросить уровни звука	Reset sound levels
+Вернуть стандартные значения всех каналов.	Restore the default levels for every channel.
+Подсветка окружения	Ambient lighting
+Мягкое свечение вокруг главных карточек. Работает с анимированным фоном и может увеличить нагрузку на GPU.	Soft glow around the main cards. Works with animated backgrounds and may increase GPU load.
+Интенсивность подсветки	Lighting intensity
+ГРАФИЧЕСКИЙ ДВИЖОК	GRAPHICS RENDERER
+Выбор рендерера и графического API. Эти параметры больше не находятся в общих настройках.	Choose the renderer and graphics API. These options are no longer in general settings.
+ГРАФИЧЕСКИЙ API	GRAPHICS API
+ДРАЙВЕР VULKAN	VULKAN DRIVER
+Системный	SYSTEM
+Системный драйвер для Zink	System Vulkan driver for Zink
+Использовать встроенный Vulkan-драйвер телефона.	Use the phone's built-in Vulkan driver.
+V-Sync для Zink	V-Sync for Zink
+Синхронизация кадров для рендерера Zink.	Frame synchronization for the Zink renderer.

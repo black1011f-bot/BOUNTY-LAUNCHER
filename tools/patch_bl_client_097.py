@@ -99,6 +99,42 @@ required_routes = (
 for route in required_routes:
     if route not in dashboard:
         raise SystemExit("Missing dedicated route: " + route)
+
+# The 0.9.6 rail existed as a component but was never attached to the screen tree.
+# Mount it as a persistent left rail and reserve its width so it cannot cover controls.
+dashboard = once(
+    dashboard,
+    "        val (leftInset, rightInset) = rememberCameraSideInsets()",
+    "        val (leftInset, rightInset) = rememberCameraSideInsets()\n"
+    "        val navWidth = blLauncherSidebarWidth(LocalConfiguration.current.screenWidthDp)",
+    "calculate persistent navigation rail width"
+)
+if dashboard.count("startInset = leftInset,") != 2:
+    raise SystemExit("Expected desktop and home start insets for sidebar layout.")
+dashboard = dashboard.replace("startInset = leftInset,", "startInset = leftInset + navWidth,")
+dashboard = once(
+    dashboard,
+    ".padding(start = leftInset, end = rightInset)",
+    ".padding(start = leftInset + navWidth, end = rightInset)",
+    "reserve rail width for secondary screens"
+)
+dashboard = once(
+    dashboard,
+    "            }\n            }\n\n            // Beberapa partikel efek di atas UI",
+    "            }\n"
+    "            if (currentTab != \"gui_editor\") {\n"
+    "                BLLauncherSidebar(\n"
+    "                    currentTab = currentTab,\n"
+    "                    width = navWidth,\n"
+    "                    modifier = Modifier.align(Alignment.CenterStart),\n"
+    "                    onNavigate = { tab ->\n"
+    "                        currentTab = if (tab == \"versions\") \"create_instance\" else tab\n"
+    "                    }\n"
+    "                )\n"
+    "            }\n"
+    "            }\n\n            // Beberapa partikel efek di atas UI",
+    "mount and wire persistent BOUNTY navigation rail"
+)
 write(JAVA + "/ui/screens/DashboardScreen.kt", dashboard)
 
 # D. Make the selected rail item translucent glass instead of a solid white slab.

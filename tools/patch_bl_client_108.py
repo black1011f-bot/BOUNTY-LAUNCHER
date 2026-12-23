@@ -165,7 +165,7 @@ write(settings_rel, settings)
 chrome_rel = JAVA + "/ui/screens/BLLauncherChrome.kt"
 chrome = read(chrome_rel)
 chrome, removed_nav = re.subn(
-    r'^\\s*MobileNavItem\\("Темы",\\s*"themes",\\s*Icons\\.Outlined\\.Palette\\),\\s*\\n',
+    r'^\s*MobileNavItem\("Темы",\s*"themes",\s*Icons\.Outlined\.Palette\),\s*\n',
     '',
     chrome,
     count=1,

@@ -55,13 +55,17 @@ for rel, method in (
         )
     write(rel, s)
 
-# Home layout follows the real aspect ratio so phone/tablet both use the same wide shell.
+# Home layout aspect-ratio patch is for the legacy home only. The new 0.9.8
+# home uses BoxWithConstraints and is already hosted in the forced-landscape shell.
 home = read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt")
-home = home.replace("if (maxWidth >= 500.dp)", "if (maxWidth > maxHeight * 1.12f)")
-home = home.replace("if (maxWidth >= 620.dp)", "if (maxWidth > maxHeight * 1.12f)")
-if "maxWidth > maxHeight * 1.12f" not in home:
-    raise SystemExit("home aspect-ratio breakpoint wasn't found")
-write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt", home)
+if "instances: List<Instance>" not in home:
+    home = home.replace("if (maxWidth >= 500.dp)", "if (maxWidth > maxHeight * 1.12f)")
+    home = home.replace("if (maxWidth >= 620.dp)", "if (maxWidth > maxHeight * 1.12f)")
+    if "maxWidth > maxHeight * 1.12f" not in home:
+        raise SystemExit("home aspect-ratio breakpoint wasn't found")
+    write("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt", home)
+else:
+    print("BL-Client 0.9.8 home detected; skipped legacy aspect-ratio rewrite")
 
 settings = read("src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt")
 settings = settings.replace("val chipNav = embedded && compactNav", "val chipNav = false")

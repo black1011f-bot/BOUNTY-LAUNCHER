@@ -216,11 +216,11 @@ if "private fun before101DefaultButtons()" not in layout:
     layout = layout.replace(marker, helper + marker, 1)
 
 pred_start = layout.find("    private fun isUntouchedDefault(list: List<CustomControlButton>): Boolean =")
-signature_end = layout.find("\\n", pred_start)
+signature_end = layout.find("\n", pred_start)
 if pred_start < 0 or signature_end < 0:
     raise SystemExit("Could not read default layout migration signature.")
 expression_start = signature_end + 1
-expression_end = layout.find("\\n", expression_start)
+expression_end = layout.find("\n", expression_start)
 if expression_end < 0:
     raise SystemExit("Could not read default layout migration expression.")
 predicate = layout[expression_start:expression_end]
@@ -271,12 +271,12 @@ translations = [
 ]
 dictionary_rel = "assets/bl_en_ui.tsv"
 dictionary = read(dictionary_rel)
-existing_keys = {line.split("\\t", 1)[0] for line in dictionary.splitlines() if "\\t" in line}
-additions = [f"{ru}\\t{en}" for ru, en in translations if ru not in existing_keys]
+existing_keys = {line.split("\t", 1)[0] for line in dictionary.splitlines() if "\t" in line}
+additions = [f"{ru}\t{en}" for ru, en in translations if ru not in existing_keys]
 if additions:
-    if not dictionary.endswith("\\n"):
-        dictionary += "\\n"
-    dictionary += "\\n".join(additions) + "\\n"
+    if not dictionary.endswith("\n"):
+        dictionary += "\n"
+    dictionary += "\n".join(additions) + "\n"
 write(dictionary_rel, dictionary)
 
 # F. Static source checks.
@@ -289,6 +289,6 @@ assert 'НАВИГАЦИЯ' in picker and 'КЛАВИАТУРА' in picker
 assert 'NuxColors.Yellow' not in picker
 assert 'private val Gold = Color.White' in toolbar
 for ru, en in translations:
-    if f"{ru}\\t{en}" not in dictionary:
+    if f"{ru}\t{en}" not in dictionary:
         raise SystemExit("Missing English translation: " + ru)
 print("BL-Client 1.0.1: redesigned key settings and picker, monochrome editor controls, Russian/English labels, and dedicated game crouch toggle added to the Java touch layout.")

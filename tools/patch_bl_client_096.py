@@ -786,7 +786,7 @@ if "import com.israadev.nuxlauncher.core.settings.BLCrosshairPrefs" not in game:
     )
 game = once(
     game,
-    "    val mouseControlMode = if (launcherSettings.mouseControlMode == "CLICK") MouseControlMode.CLICK else MouseControlMode.SLIDE",
+    '    val mouseControlMode = if (launcherSettings.mouseControlMode == "CLICK") MouseControlMode.CLICK else MouseControlMode.SLIDE',
     """    var crosshairConfig by remember { mutableStateOf(BLCrosshairPrefs.load(context)) }
     LaunchedEffect(Unit) {
         while (isActive) {

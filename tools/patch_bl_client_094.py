@@ -53,10 +53,10 @@ if 'accentPreset = AMBER_ACCENTS.first()' not in s:
 
 s = once(
     s,
-    '''    fun setStyle(id: String?) {
-        style = AmberStyle.fromId(id)
+    '''fun setStyle(id: String?) {
+        style = AmberStyle.DEFAULT
     }''',
-    '''    fun setStyle(id: String?) {
+    '''fun setStyle(id: String?) {
         // Liquid Glass is the product-wide visual language, not an optional theme.
         style = AmberStyle.LIQUID
     }''',

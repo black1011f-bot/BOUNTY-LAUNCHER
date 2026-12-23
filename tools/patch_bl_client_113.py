@@ -116,6 +116,9 @@ game, _ = re.subn(
 )
 game = re.sub(r'(?m)^\s*.*BLClientBMenuHotkey.*(?:\n|$)', '', game)
 game = re.sub(r'(?m)^\s*import .*BLClientBMenu.*(?:\n|$)', '', game)
+# Removing the old onDispose callback can leave an empty DisposableEffect shell.
+game = re.sub(r'(?ms)^\s*DisposableEffect\(Unit\)\s*\{\s*\}\s*', '', game)
+game = re.sub(r'(?m)^\s*SideEffect\s*\{\s*\}\s*', '', game)
 while "BLClientBMenu(" in game:
     call_index = game.find("BLClientBMenu(")
     line_start = game.rfind("\n", 0, call_index) + 1

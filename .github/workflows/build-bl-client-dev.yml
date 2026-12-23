@@ -184,7 +184,7 @@ jobs:
       - name: Upload BL-Client Android DEV APK
         uses: actions/upload-artifact@v7
         with:
-          name: BL-Client-Android-DEV-arm64
+          name: BL-Client-Android-DEV
           path: third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -198,7 +198,7 @@ jobs:
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
           APK_SOURCE="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
           mkdir -p dist
-          APK="dist/BL-Client-Android-$VERSION-arm64.apk"
+          APK="dist/BL-Client-Android-$VERSION.apk"
           cp "$APK_SOURCE" "$APK"
           TAG="v$VERSION"
           NOTES="BL-Client $VERSION for Android — Minecraft Java Edition. Direct-installable ARM64 APK. Verified package identity, version, minimum/target SDK, ARM64 ABI, launcher icon resources, APK integrity and signature by GitHub Actions."

@@ -234,7 +234,7 @@ s = once(
 }''',
     "remove hotbar arrows"
 )
-// The optional joystick also uses the keyboard letters rather than chevrons or dots.
+# The optional joystick also uses keyboard letters rather than decorative arrows.
 s = once(
     s,
     """    // Four small direction markers replace the old heavy arrows around the joystick.

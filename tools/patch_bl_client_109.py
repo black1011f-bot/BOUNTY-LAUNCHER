@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""BOUNTY CLIENT 1.0.8: native in-game crosshair, PNG import and glyph crosshair."""
+"""BOUNTY CLIENT 1.0.8: extend the existing crosshair panel and render custom PNG/glyph overlays in Minecraft."""
 from pathlib import Path
+import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,92 +19,77 @@ def write(rel: str, value: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(value, encoding="utf-8")
 
-# A. Install native Compose components authored in this repository.
+# A. Replace the existing crosshair panel implementation while keeping its Dashboard route API.
 for source, target in [
     (ROOT / "BL-CLIENT-ANDROID/BLCrosshairOverlay.kt", APP / JAVA / "ui/components/BLCrosshairOverlay.kt"),
     (ROOT / "BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt", APP / JAVA / "ui/screens/BLCrosshairSettingsScreen.kt"),
 ]:
     if not source.is_file():
-        raise SystemExit("Missing BOUNTY source: " + str(source.relative_to(ROOT)))
+        raise SystemExit("Missing BOUNTY crosshair source: " + str(source.relative_to(ROOT)))
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
 
-# B. Persist crosshair settings in the existing Gson-backed settings JSON.
-model_rel = JAVA + "/core/models/LauncherSettings.kt"
-model = read(model_rel)
-anchor = "    // Ubahan tombol controller (mode terjemahan ke keyboard/mouse)"
-fields = """    // Crosshair overlay rendered above the Minecraft surface while the world has captured the cursor.
-    val crosshairEnabled: Boolean = false,
-    val crosshairMode: String = "default", // default, image, symbol
-    val crosshairImagePath: String = "",
-    val crosshairSymbol: String = "+",
-    val crosshairSizeDp: Int = 24, // 8 - 96
-    val crosshairOpacityPercent: Int = 100, // 10 - 100
-    val crosshairColorArgb: Int = 0xFFFFFFFF.toInt(),
+# B. Extend the existing SharedPreferences model; old settings remain compatible.
+prefs_rel = JAVA + "/core/settings/BLCrosshairPrefs.kt"
+prefs = read(prefs_rel)
+old_model = '    val colorId: String = "white"\n)'
+new_model = '    val colorId: String = "white",\n    val imagePath: String = "",\n    val symbol: String = "+"\n)'
+if new_model not in prefs:
+    if old_model not in prefs:
+        raise SystemExit("Existing crosshair preferences model anchor missing.")
+    prefs = prefs.replace(old_model, new_model, 1)
+old_load = '            p.getString("color", "white") ?: "white"\n        )'
+new_load = '            p.getString("color", "white") ?: "white",\n            p.getString("image_path", "") ?: "",\n            p.getString("symbol", "+") ?: "+"\n        )'
+if new_load not in prefs:
+    if old_load not in prefs:
+        raise SystemExit("Existing crosshair preferences load anchor missing.")
+    prefs = prefs.replace(old_load, new_load, 1)
+old_save = '            .putString("color", c.colorId).apply()'
+new_save = '            .putString("color", c.colorId)\n            .putString("image_path", c.imagePath)\n            .putString("symbol", c.symbol).apply()'
+if new_save not in prefs:
+    if old_save not in prefs:
+        raise SystemExit("Existing crosshair preferences save anchor missing.")
+    prefs = prefs.replace(old_save, new_save, 1)
+prefs = prefs.replace('coerceIn(3f, 28f)', 'coerceIn(3f, 64f)')
+write(prefs_rel, prefs)
 
-"""
-if fields.strip() not in model:
-    if anchor not in model:
-        raise SystemExit("LauncherSettings insertion anchor missing.")
-    model = model.replace(anchor, fields + anchor, 1)
-write(model_rel, model)
-
-# C. Add a dedicated Crosshair category and settings page.
-settings_rel = JAVA + "/ui/screens/SettingsScreen.kt"
-settings = read(settings_rel)
-category_anchor = '        Triple(1, "Управление", Icons.Outlined.SportsEsports),'
-category_new = category_anchor + '\n        Triple(6, "Прицел", Icons.Outlined.GpsFixed),'
-if 'Triple(6, "Прицел", Icons.Outlined.GpsFixed)' not in settings:
-    if category_anchor not in settings:
-        raise SystemExit("Settings categories anchor missing.")
-    settings = settings.replace(category_anchor, category_new, 1)
-page_anchor = '                        SettingsPage("Tentang", searching || section == 3) {'
-page = """                        SettingsPage("Прицел", searching || section == 6) {
-                            BLCrosshairSettingsScreen()
-                        }
-
-"""
-if 'SettingsPage("Прицел", searching || section == 6)' not in settings:
-    if page_anchor not in settings:
-        raise SystemExit("Settings page insertion anchor missing.")
-    settings = settings.replace(page_anchor, page + page_anchor, 1)
-write(settings_rel, settings)
-
-# D. Render the overlay above the live Minecraft surface. No pointer handlers are installed.
+# C. Replace the existing Canvas-only crosshair renderer with the shared overlay renderer.
 game_rel = "GameActivity.kt"
 game = read(game_rel)
-import_anchor = "import com.israadev.nuxlauncher.ui.components.GameLoadingOverlay"
-if "import com.israadev.nuxlauncher.ui.components.BLCrosshairOverlay" not in game:
-    if import_anchor not in game:
-        raise SystemExit("GameActivity import anchor missing.")
-    game = game.replace(import_anchor,
-        import_anchor + "\nimport com.israadev.nuxlauncher.ui.components.BLCrosshairOverlay", 1)
-overlay_anchor = "        // 2b. Game Loading Screen Overlay with Launcher Tips"
-overlay_call = """        // BOUNTY crosshair: drawn directly over the live Minecraft surface, only in-world.
-        // This Compose layer has no pointer input and does not consume gameplay touches.
-        BLCrosshairOverlay(
-            settings = launcherSettings,
-            visible = controlsAllowed &&
-                gameCursorMode == CURSOR_DISABLED &&
-                !showInGameSettingsDialog &&
-                !isCustomGuiEditorActive &&
-                !streamerEditorOpen
+overlay_import = "import com.israadev.nuxlauncher.ui.components.BLCrosshairOverlay"
+if overlay_import not in game:
+    anchor = "import com.israadev.nuxlauncher.core.settings.BLCrosshairPrefs\n"
+    if anchor not in game:
+        raise SystemExit("GameActivity existing crosshair preferences import missing.")
+    game = game.replace(anchor, anchor + overlay_import + "\n", 1)
+
+pattern = re.compile(
+    r'        if \(crosshairConfig\.enabled && gameCursorMode == CURSOR_DISABLED\) \{\n'
+    r'            Canvas\(Modifier\.fillMaxSize\(\)\) \{[\s\S]*?\n'
+    r'        \}\n\n',
+    re.MULTILINE
+)
+replacement = """        BLCrosshairOverlay(
+            config = crosshairConfig,
+            visible = gameCursorMode == CURSOR_DISABLED
         )
 
 """
-if "BOUNTY crosshair: drawn directly over the live Minecraft surface" not in game:
-    if overlay_anchor not in game:
-        raise SystemExit("GameActivity crosshair insertion anchor missing.")
-    game = game.replace(overlay_anchor, overlay_call + overlay_anchor, 1)
+game, count = pattern.subn(replacement, game, count=1)
+if count == 0 and "BLCrosshairOverlay(" not in game:
+    raise SystemExit("Existing in-game crosshair draw block was not found.")
 write(game_rel, game)
 
-# E. Validate integration before Gradle starts.
-if 'Triple(5, "Прицел", Icons.Outlined.GpsFixed)' not in settings:
-    raise SystemExit("Crosshair category was not added.")
-if 'SettingsPage("Прицел", searching || section == 5)' not in settings:
-    raise SystemExit("Crosshair settings page was not added.")
+# D. Ensure the existing sidebar route is preserved and the new UI retains its route callback.
+dashboard = read(JAVA + "/ui/screens/DashboardScreen.kt")
+if '"crosshair" -> BLCrosshairSettingsScreen(' not in dashboard:
+    raise SystemExit("Existing dedicated Crosshair route is missing.")
+screen_text = read(JAVA + "/ui/screens/BLCrosshairSettingsScreen.kt")
+for required in ("onNavigateBack: () -> Unit", "BLCrosshairPrefs.load(context)", "imagePicker", "cfg.symbol"):
+    if required not in screen_text:
+        raise SystemExit("Crosshair panel integration is incomplete: " + required)
+if "imagePath" not in prefs or "symbol" not in prefs:
+    raise SystemExit("Custom image and symbol preferences are not persisted.")
 if "BLCrosshairOverlay(" not in game:
-    raise SystemExit("Crosshair is not wired into GameActivity.")
-if "crosshairImagePath" not in model or "crosshairSymbol" not in model:
-    raise SystemExit("Crosshair settings were not persisted.")
-print("BL-Client 1.0.8: crosshair category, PNG import, text/glyph mode, size/opacity controls, and touch-through in-game overlay integrated.")
+    raise SystemExit("The crosshair overlay is not mounted in GameActivity.")
+print("BL-Client 1.0.8: existing Crosshair section retained; PNG import, text/glyph mode and live in-game overlay integrated.")

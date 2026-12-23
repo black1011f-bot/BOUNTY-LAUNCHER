@@ -60,11 +60,6 @@ mods = once(mods,
 
 # B. Show Modrinth, CurseForge and the user's own files side by side.
 mods = once(mods,
-'''                activeIcon = if (mainMode == "installed") Icons.Outlined.Inventory2 else Icons.Outlined.FileDownload,''',
-'''                activeIcon = if (showInstalledContent) Icons.Outlined.Inventory2 else Icons.Outlined.FileDownload,''',
-"personal library header icon")
-
-mods = once(mods,
 '''                if (!rustInstance && !worldsTab) ModsSourcePill(''',
 '''                if (!rustInstance) ModsSourcePill(''',
 "show personal source for every Java addon type")

@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 1.0.9 settings update with its persistent signing identity (final settings, renderer controls and language selector).
+# Build, verify, and publish BL-Client 1.0.9 settings update with its persistent signing identity (final settings, renderer controls and language selector, syntax-checked).
 
 on:
   push:

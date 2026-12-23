@@ -192,12 +192,17 @@ menu = once(
     "val panelShape = RoundedCornerShape(24.dp)",
     "use a centered rounded BL dashboard panel"
 )
-menu = once(
-    menu,
+root_box = """        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures { dismiss() } },
+            contentAlignment = Alignment.CenterEnd
+        ) {"""
+root_box_new = root_box.replace(
     "contentAlignment = Alignment.CenterEnd",
-    "contentAlignment = if (hasLeft) Alignment.CenterEnd else Alignment.Center",
-    "center the native menu when no streamer side panel is open"
+    "contentAlignment = if (hasLeft) Alignment.CenterEnd else Alignment.Center"
 )
+menu = once(menu, root_box, root_box_new, "center the native menu when no streamer side panel is open")
 old_surface = """                modifier = Modifier
                     .fillMaxHeight()
                     // fractionWidthCapped: pecahan lebar layar tetapi paling lebar 380dp (lihat penjelasannya).
@@ -242,7 +247,7 @@ for old, new, label in (
     menu = once(menu, old, new, "translate native BL menu " + label)
 
 action_start = menu.find("@Composable\nprivate fun ActionTile(")
-action_end = menu.find("\n/**\n * Pintasan tombol keyboard", action_start)
+action_end = menu.find("\n@Composable\nprivate fun KeyGrid", action_start)
 if action_start < 0 or action_end < 0:
     raise SystemExit("Could not locate the native ActionTile component.")
 new_action_tile = r'''@Composable

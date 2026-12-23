@@ -205,7 +205,6 @@ settings = once(
 )
 if 'title = "Bahasa"' not in settings:
     raise SystemExit("Language picker dialog title is missing.")
-settings = once(settings, 'title = "Bahasa"', 'title = "Bahasa"', "keep language picker title")
 write(settings_rel, settings)
 
 # D. Update the translation dictionaries used by the normal launcher translator.

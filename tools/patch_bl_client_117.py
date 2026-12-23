@@ -130,6 +130,48 @@ amber_ui = once(
 )
 write(amber_ui_rel, amber_ui)
 
+# F. Set an explicit dark monochrome Material palette globally. Material's old default
+# light palette produced white primary surfaces with white inherited text in legacy buttons.
+main_rel = JAVA + "/MainActivity.kt"
+main = read(main_rel)
+if "import androidx.compose.material3.darkColorScheme" not in main:
+    main = main.replace(
+        "import androidx.compose.material3.MaterialTheme\n",
+        "import androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.darkColorScheme\n",
+        1
+    )
+if "import androidx.compose.ui.graphics.Color" not in main:
+    main = main.replace(
+        "import androidx.compose.ui.Modifier\n",
+        "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Color\n",
+        1
+    )
+main = once(
+    main,
+    "                    MaterialTheme {",
+    """                    MaterialTheme(
+                        colorScheme = darkColorScheme(
+                            primary = Color.White,
+                            onPrimary = Color(0xFF090B0E),
+                            secondary = Color(0xFFD6DCE3),
+                            onSecondary = Color(0xFF090B0E),
+                            tertiary = Color(0xFFB8C0CA),
+                            onTertiary = Color(0xFF090B0E),
+                            background = Color(0xFF07090D),
+                            onBackground = Color.White,
+                            surface = Color(0xFF11151B),
+                            onSurface = Color.White,
+                            surfaceVariant = Color(0xFF202630),
+                            onSurfaceVariant = Color(0xFFE6EAF0),
+                            outline = Color(0xFF747D88),
+                            error = Color(0xFFFF5A60),
+                            onError = Color(0xFF090B0E)
+                        )
+                    ) {""",
+    "set global black-and-white button contrast"
+)
+write(main_rel, main)
+
 # F. Use the user's exact background selected in the launcher settings for game startup.
 # No painterResource lookup and no generated/low-resolution substitute image.
 loading_rel = JAVA + "/ui/components/GameLoadingOverlay.kt"

@@ -58,10 +58,11 @@ dialog = once(
     "wider and taller button settings window"
 )
 
-header_anchor = """            Column(modifier = Modifier.fillMaxSize()) {
-                // Горизонтальная навигация редактора кнопки.
+header_anchor = """        CompositionLocalProvider(LocalAdjustTracker provides tracker) {
+            Column(modifier = Modifier.fillMaxSize()) {
 """
-header_insert = """            Column(modifier = Modifier.fillMaxSize()) {
+header_insert = """        CompositionLocalProvider(LocalAdjustTracker provides tracker) {
+            Column(modifier = Modifier.fillMaxSize()) {
                 val bindingLabel = when {
                     button.isSystem -> "СИСТЕМНАЯ"
                     button.isJoystick -> "ДЖОЙСТИК"

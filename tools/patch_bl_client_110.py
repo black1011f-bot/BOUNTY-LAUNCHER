@@ -185,7 +185,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Общая громкость",
                                     desc = "Уровень всех звуков Minecraft. Ноль полностью отключает звук игры.",
-                                    valueText = "\${soundConfig.master}%",
+                                    valueText = "${soundConfig.master}%",
                                     value = soundConfig.master.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -196,7 +196,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Музыка",
                                     desc = "Фоновая музыка Minecraft.",
-                                    valueText = "\${soundConfig.music}%",
+                                    valueText = "${soundConfig.music}%",
                                     value = soundConfig.music.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -206,7 +206,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Погода",
                                     desc = "Дождь, гроза и другие погодные звуки.",
-                                    valueText = "\${soundConfig.weather}%",
+                                    valueText = "${soundConfig.weather}%",
                                     value = soundConfig.weather.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -216,7 +216,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Окружение",
                                     desc = "Пещеры, ветер, вода и звуки окружающей среды.",
-                                    valueText = "\${soundConfig.ambient}%",
+                                    valueText = "${soundConfig.ambient}%",
                                     value = soundConfig.ambient.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -227,7 +227,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Блоки и предметы",
                                     desc = "Шаги, разрушение, установка и использование предметов.",
-                                    valueText = "\${soundConfig.blocks}%",
+                                    valueText = "${soundConfig.blocks}%",
                                     value = soundConfig.blocks.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -237,7 +237,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Враждебные существа",
                                     desc = "Звуки зомби, скелетов и других враждебных мобов.",
-                                    valueText = "\${soundConfig.hostile}%",
+                                    valueText = "${soundConfig.hostile}%",
                                     value = soundConfig.hostile.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -247,7 +247,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Мирные существа",
                                     desc = "Животные, жители и другие нейтральные существа.",
-                                    valueText = "\${soundConfig.neutral}%",
+                                    valueText = "${soundConfig.neutral}%",
                                     value = soundConfig.neutral.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -257,7 +257,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Игроки",
                                     desc = "Звуки действий других игроков.",
-                                    valueText = "\${soundConfig.players}%",
+                                    valueText = "${soundConfig.players}%",
                                     value = soundConfig.players.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -267,7 +267,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Голос",
                                     desc = "Голосовые и разговорные звуки, если их поддерживает установленный контент.",
-                                    valueText = "\${soundConfig.voice}%",
+                                    valueText = "${soundConfig.voice}%",
                                     value = soundConfig.voice.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,
@@ -277,7 +277,7 @@ sound_page = r"""
                                 SettingSliderRow(
                                     title = "Музыкальные блоки",
                                     desc = "Нотные блоки и проигрыватели пластинок.",
-                                    valueText = "\${soundConfig.records}%",
+                                    valueText = "${soundConfig.records}%",
                                     value = soundConfig.records.toFloat(),
                                     valueRange = 0f..100f,
                                     steps = 19,

@@ -751,7 +751,7 @@ if "onPickImage = {" not in read("src/main/java/com/israadev/nuxlauncher/ui/scre
     raise SystemExit("gallery picker callback is not connected")
 if "rememberControlButtonImage(button.customImageFile)" not in read("src/main/java/com/israadev/nuxlauncher/ui/control/ControlOverlay.kt"):
     raise SystemExit("live HUD custom image is not connected")
-if "mobileScroll.animateScrollTo" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"):
+if "val mobileScroll = rememberScrollState()" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt") or "scroll.animateScrollTo(destination)" not in read("src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"):
     raise SystemExit("mobile tutorial auto-scroll is missing")
 if "bl_loading_background" not in read("src/main/java/com/israadev/nuxlauncher/ui/components/GameLoadingOverlay.kt"):
     raise SystemExit("shared BOUNTY loading image is not connected")

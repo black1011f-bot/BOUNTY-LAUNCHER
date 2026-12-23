@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""BOUNTY CLIENT 1.0.16: fix navigation placement, About routing, real loading wallpaper and branding."""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "third_party/AmberLauncher/app"
+JAVA = "src/main/java/com/israadev/nuxlauncher"
+
+def read(rel: str) -> str:
+    path = APP / rel
+    if not path.is_file():
+        raise SystemExit("1.0.16 required source is missing: " + rel)
+    return path.read_text(encoding="utf-8")
+
+def write(rel: str, content: str) -> None:
+    path = APP / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+def once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count == 0 and new in source:
+        return source
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
+    return source.replace(old, new, 1)
+
+# A. The About screen is already rendered above the Dashboard's page stack.
+# The 1.0.15 patch inserted a second copy before the page stack, where it was covered.
+dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
+dashboard = read(dashboard_rel)
+if "var showAboutDialog by remember { mutableStateOf(false) }" not in dashboard:
+    raise SystemExit("The existing Dashboard About state is missing.")
+dashboard = re.sub(
+    r'(?m)^[ \t]*var showBLQuickAbout by remember \{ mutableStateOf\(false\) \}\n',
+    "",
+    dashboard
+)
+dashboard = re.sub(
+    r'(?ms)^[ \t]*if \(showBLQuickAbout\) \{\n[ \t]*NuxAboutDialog\(onDismissRequest = \{ showBLQuickAbout = false \}\)\n[ \t]*\}\n\n?',
+    "",
+    dashboard
+)
+dashboard = once(
+    dashboard,
+    '"about" -> showBLQuickAbout = true',
+    '"about" -> showAboutDialog = true',
+    "route About to the visible Dashboard dialog"
+)
+if "showBLQuickAbout" in dashboard:
+    raise SystemExit("A covered duplicate About dialog still exists.")
+
+# B. The global hamburger was positioned on top of each section's top-right action buttons.
+# Move it left, leaving a clear touch-safe gap for Save/Apply and other page actions.
+dashboard, moved_menus = re.subn(
+    r'\.padding\(top = 14\.dp, end = 18\.dp\)',
+    ".padding(top = 14.dp, end = 76.dp)",
+    dashboard
+)
+if moved_menus < 1:
+    raise SystemExit("Could not find the global hamburger placement to move away from toolbar actions.")
+if dashboard.count('"about" -> showAboutDialog = true') != 1:
+    raise SystemExit("About route is not uniquely connected.")
+write(dashboard_rel, dashboard)
+
+# C. Smoothly animate the home hamburger menu too. The other screens already use amberEnter
+# as their keyed page transition; the shared menu itself already has fade/scale/slide staggering.
+home_rel = JAVA + "/ui/screens/BLHomeScene.kt"
+home = read(home_rel)
+if "import androidx.compose.animation.scaleIn" not in home:
+    home = home.replace(
+        "import androidx.compose.animation.slideInVertically\n",
+        "import androidx.compose.animation.slideInVertically\nimport androidx.compose.animation.scaleIn\nimport androidx.compose.animation.scaleOut\n",
+        1
+    )
+home = once(
+    home,
+    "enter = fadeIn(tween(160)) + slideInVertically(tween(180)) { -it / 7 },",
+    "enter = fadeIn(tween(180)) + scaleIn(tween(210), initialScale = 0.94f) + slideInVertically(tween(210)) { -it / 7 },",
+    "animate the home menu opening"
+)
+home = once(
+    home,
+    "exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { -it / 9 }",
+    "exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.97f) + slideOutVertically(tween(160)) { -it / 9 }",
+    "animate the home menu closing"
+)
+write(home_rel, home)
+
+# D. Keep imported source images at Full-HD resolution (and up to 2560 px on the long side).
+# The old 1600 px cap visibly softened 1920x1080 user wallpapers.
+dashboard = read(dashboard_rel)
+dashboard = once(
+    dashboard,
+    "private const val BG_MAX_SIDE = 1600",
+    "private const val BG_MAX_SIDE = 2560",
+    "preserve Full-HD and higher-resolution wallpapers"
+)
+write(dashboard_rel, dashboard)
+
+# E. Force the shared interface surfaces to use Liquid Glass when app settings are applied.
+# The user requested the same glass language across every section, not a per-page mix.
+amber_ui_rel = JAVA + "/ui/theme/AmberUi.kt"
+amber_ui = read(amber_ui_rel)
+amber_ui = once(
+    amber_ui,
+    "        setStyle(s.uiStyle)",
+    "        setStyle(AmberStyle.LIQUID.id)",
+    "use Liquid Glass throughout the BOUNTY CLIENT interface"
+)
+write(amber_ui_rel, amber_ui)
+
+# F. Replace the broken drawableResource loading wallpaper with the exact custom wallpaper
+# already imported by the user into the launcher's background picker (filesDir/home_bg).
+# The game runs in :game, but shares the same app filesDir. If no custom image exists, keep
+# a neutral dark background rather than substituting an unrelated generated or low-res image.
+loading_rel = JAVA + "/ui/components/GameLoadingOverlay.kt"
+loading = r'''package com.israadev.nuxlauncher.ui.components
+
+import android.graphics.BitmapFactory
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberInfiniteTransition
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.israadev.nuxlauncher.ui.i18n.Tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Full-screen BOUNTY CLIENT game startup screen.
+ * It uses the user's own background selected in the launcher settings; no built-in placeholder
+ * image and no Android painterResource lookup. The moving bar is intentionally indeterminate:
+ * Minecraft does not expose a reliable startup percentage.
+ */
+@Suppress("UNUSED_PARAMETER")
+@Composable
+fun GameLoadingOverlay(
+    visible: Boolean,
+    instanceName: String,
+    latestLog: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    showClose: Boolean = true,
+    mcVersion: String = "",
+    loaderLabel: String = ""
+) {
+    if (!visible) return
+
+    val context = LocalContext.current
+    val customBackground by produceState<ImageBitmap?>(initialValue = null, key1 = visible) {
+        value = withContext(Dispatchers.IO) {
+            val file = File(context.filesDir, "home_bg")
+            if (!file.isFile || file.length() <= 0L) {
+                null
+            } else {
+                runCatching {
+                    BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+                }.getOrNull()
+            }
+        }
+    }
+
+    val movement = rememberInfiniteTransition(label = "bl-game-loading")
+    val bandPosition by movement.animateFloat(
+        initialValue = -1.1f,
+        targetValue = 3.2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1650, easing = LinearEasing)
+        ),
+        label = "bl-game-loading-line"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF050609))
+    ) {
+        customBackground?.let { bitmap ->
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // A light scrim keeps the cancel control and progress line readable without hiding the wallpaper.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = 0.22f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.42f)
+                        )
+                    )
+                )
+        )
+
+        if (showClose) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(22.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.34f))
+                    .border(1.dp, Color.White.copy(alpha = 0.64f), CircleShape)
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = Tr.t("Отменить запуск"),
+                    tint = Color.White,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        }
+
+        // Full-width, animated indeterminate line at the bottom edge.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp, bottom = 25.dp)
+                .height(5.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.24f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.30f)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = size.width * bandPosition
+                    }
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.98f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+        }
+    }
+}
+'''
+# Add the missing clickable import explicitly; it is the project's own pressed-state modifier.
+loading = loading.replace(
+    "import androidx.compose.foundation.border\n",
+    "import androidx.compose.foundation.border\nimport com.israadev.nuxlauncher.ui.components.clickable\n",
+    1
+)
+write(loading_rel, loading)
+if "painterResource" in loading or "R.drawable" in loading:
+    raise SystemExit("The game-loading screen still depends on a compiled Android image resource.")
+if 'File(context.filesDir, "home_bg")' not in loading or "FilterQuality.High" not in loading:
+    raise SystemExit("The custom full-resolution loading wallpaper is not connected.")
+
+# G. Give screen recordings a BOUNTY-owned filename and folder, including MediaStore on Android 10+.
+record_rel = JAVA + "/core/record/ScreenRecorder.kt"
+record = read(record_rel)
+record = once(record, 'return "Amber_$stamp.mp4"', 'return "BL_Client_$stamp.mp4"', "rename recorded video files")
+record = once(
+    record,
+    'Environment.DIRECTORY_MOVIES + "/AmberLauncher"',
+    'Environment.DIRECTORY_MOVIES + "/BL-Client"',
+    "rename MediaStore recording folder"
+)
+record = once(
+    record,
+    'File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "AmberLauncher")',
+    'File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "BL-Client")',
+    "rename public recordings folder"
+)
+record = once(
+    record,
+    'File(ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: ctx.filesDir, "AmberLauncher")',
+    'File(ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: ctx.filesDir, "BL-Client")',
+    "rename private recordings folder"
+)
+record = record.replace("Movies/AmberLauncher", "Movies/BL-Client")
+write(record_rel, record)
+
+# H. Guard the already-existing custom skin picker so it cannot silently disappear in later patch stages.
+wardrobe = read(JAVA + "/ui/dialogs/NuxWardrobeDialog.kt")
+for token in (
+    "rememberLauncherForActivityResult(ActivityResultContracts.GetContent())",
+    "SkinUtils.importSkinFromUri(context, account.id, uri)",
+    "playerSkin.loadSkin(file, selectedModel)",
+    "customSkinPath = skinFile?.absolutePath"
+):
+    if token not in wardrobe:
+        raise SystemExit("Custom Minecraft skin upload path is missing: " + token)
+
+# I. Final integration assertions.
+for token in (
+    '"about" -> showAboutDialog = true',
+    ".padding(top = 14.dp, end = 76.dp)",
+    "import androidx.compose.animation.scaleIn",
+    "scaleOut(tween(160), targetScale = 0.97f)",
+    "private const val BG_MAX_SIDE = 2560",
+):
+    joined = "\n".join((dashboard, home))
+    if token not in joined:
+        raise SystemExit("1.0.16 integration check failed: " + token)
+if "showBLQuickAbout" in dashboard:
+    raise SystemExit("The hidden duplicate About state remains.")
+if "painterResource" in loading:
+    raise SystemExit("The crashing painterResource path remains in GameLoadingOverlay.")
+if "Amber_$stamp.mp4" in record or "Movies/AmberLauncher" in record:
+    raise SystemExit("Old recording branding remains in active output paths.")
+print("BOUNTY CLIENT 1.0.16: moved hamburger, smooth home-menu transition, working About route, Liquid Glass default, user-selected full-resolution loading background, safe full-screen animated loading line, and BL-Client recording paths.")

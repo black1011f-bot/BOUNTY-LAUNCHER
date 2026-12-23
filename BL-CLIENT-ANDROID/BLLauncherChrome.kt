@@ -37,8 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private val BLNavBlack = Color(0xF20A0C10)
-private val BLNavSurface = Color(0xFF171C23)
+private val BLNavBlack = Color(0xCF0A0C10)
+private val BLNavSurface = Color(0xB8171C23)
 private val BLNavLine = Color(0xFF3B424C)
 private val BLNavWhite = Color(0xFFF4F6F8)
 private val BLNavMuted = Color(0xFF9AA4B0)
@@ -94,6 +94,7 @@ fun BLNavigationMenu(
     }
 
     BoxWithConstraints(modifier = modifier) {
+        val menuMaxHeight = (maxHeight * 0.78f).coerceAtLeast(190.dp)
         Column(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -144,7 +145,7 @@ fun BLNavigationMenu(
                 Surface(
                     modifier = Modifier
                         .width(238.dp)
-                        .heightIn(max = (maxHeight * 0.78f).coerceAtLeast(190.dp)),
+                        .heightIn(max = menuMaxHeight),
                     shape = RoundedCornerShape(18.dp),
                     color = BLNavBlack,
                     border = androidx.compose.foundation.BorderStroke(

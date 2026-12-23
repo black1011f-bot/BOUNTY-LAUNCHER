@@ -10,8 +10,10 @@ base {
 }
 
 repositories {
-    maven { url = "https://maven.fabricmc.net/" }
+    // Resolve shared libraries (Apache Commons, Gson, etc.) from Maven Central first.
+    // Fabric Maven may transiently time out even for artifacts mirrored there.
     mavenCentral()
+    maven { url = "https://maven.fabricmc.net/" }
 }
 
 dependencies {

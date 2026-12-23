@@ -536,3 +536,12 @@ MipMap: 	MipMap:
 Подсветка окружения	Ambient lighting
 Мягкое свечение вокруг главных карточек. Работает с анимированным фоном и может увеличить нагрузку на GPU.	Soft glow around the main cards. Works with animated backgrounds and may increase GPU load.
 Интенсивность подсветки	Lighting intensity
+ГРАФИЧЕСКИЙ ДВИЖОК	GRAPHICS RENDERER
+Выбор рендерера и графического API. Эти параметры больше не находятся в общих настройках.	Choose the renderer and graphics API. These options are no longer in general settings.
+ГРАФИЧЕСКИЙ API	GRAPHICS API
+ДРАЙВЕР VULKAN	VULKAN DRIVER
+Системный	SYSTEM
+Системный драйвер для Zink	System Vulkan driver for Zink
+Использовать встроенный Vulkan-драйвер телефона.	Use the phone's built-in Vulkan driver.
+V-Sync для Zink	V-Sync for Zink
+Синхронизация кадров для рендерера Zink.	Frame synchronization for the Zink renderer.

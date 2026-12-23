@@ -517,7 +517,12 @@ for required in (
         raise SystemExit("1.0.12 integration assertion failed: " + required)
 if "BLClientBMenu(" in game or "BLClientBMenuHotkey" in game:
     raise SystemExit("The parallel legacy B-Menu is still connected to GameActivity.")
-if 'systemAction = "MENU"' in layout or 'systemAction = "CLOSE"' in layout:
+default_start = layout.find("fun getDefaultButtons()")
+legacy_start = layout.find("private fun isUntouchedDefault", default_start)
+if default_start < 0 or legacy_start < 0:
+    raise SystemExit("Could not verify the new default control layout.")
+default_layout = layout[default_start:legacy_start]
+if 'systemAction = "MENU"' in default_layout or 'systemAction = "CLOSE"' in default_layout:
     raise SystemExit("The default control layout still creates a MENU item.")
 if 'android:icon="@mipmap/bl_client_launcher_icon"' not in read("src/main/AndroidManifest.xml"):
     raise SystemExit("The Android application icon is not the generated BL-Client app icon.")

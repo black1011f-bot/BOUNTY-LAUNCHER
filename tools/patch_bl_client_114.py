@@ -137,6 +137,22 @@ for token in ("toggleItemEnabled", "deleteItem", "download"):
 
 dashboard = read(JAVA + "/ui/screens/DashboardScreen.kt")
 chrome = read(JAVA + "/ui/screens/BLLauncherChrome.kt")
+dashboard, _ = re.subn(
+    r'(?ms)^\\s*"themes"\\s*->\\s*BLThemesScreen\\([\\s\\S]*?^\\s*\\)\\s*\\n',
+    '',
+    dashboard,
+    count=1
+)
+dashboard, _ = re.subn(
+    r'(?ms)^\\s*"textures"\\s*->\\s*BLTexturesScreen\\([\\s\\S]*?^\\s*\\)\\s*\\n',
+    '',
+    dashboard,
+    count=1
+)
+chrome = re.sub(r'(?m)^\\s*MobileNavItem\\("Темы"[^\\n]*\\n', '', chrome)
+chrome = re.sub(r'(?m)^\\s*MobileNavItem\\("Текстуры"[^\\n]*\\n', '', chrome)
+write(JAVA + "/ui/screens/DashboardScreen.kt", dashboard)
+write(JAVA + "/ui/screens/BLLauncherChrome.kt", chrome)
 if 'MobileNavItem("Темы"' in chrome or '"themes" -> BLThemesScreen(' in dashboard:
     raise SystemExit("The removed Themes section is still reachable.")
 if 'MobileNavItem("Текстуры"' in chrome or '"textures" -> BLTexturesScreen(' in dashboard:
@@ -279,9 +295,8 @@ class BountyToastMessage internal constructor(
             }
             val density = context.resources.displayMetrics.density
             fun dp(value: Int): Int = (value * density).toInt()
-            var stack = root.findViewWithTag<LinearLayout>("bounty_top_notifications")
-            if (stack == null) {
-                stack = LinearLayout(context).apply {
+            val stack = root.findViewWithTag<LinearLayout>("bounty_top_notifications")
+                ?: LinearLayout(context).apply {
                     tag = "bounty_top_notifications"
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -290,14 +305,14 @@ class BountyToastMessage internal constructor(
                     setPadding(dp(14), dp(14), dp(14), 0)
                     isClickable = false
                     isFocusable = false
+                }.also {
+                    root.addView(it, FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.TOP
+                    ))
+                    it.bringToFront()
                 }
-                root.addView(stack, FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP
-                ))
-                stack.bringToFront()
-            }
             while (stack.childCount >= 4) stack.removeViewAt(0)
             val card = TextView(context).apply {
                 text = message

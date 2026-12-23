@@ -15,12 +15,11 @@ import android.view.KeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,12 +27,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedButton
-import com.israadev.nuxlauncher.ui.i18n.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,17 +56,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.israadev.nuxlauncher.ui.i18n.Text
+import com.israadev.nuxlauncher.ui.i18n.Tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+private val BMenuSurface = Color(0xFF101318)
+private val BMenuCard = Color(0xFF191D24)
+private val BMenuLine = Color(0xFF303640)
+private val BMenuText = Color(0xFFF4F6F8)
+private val BMenuMuted = Color(0xFF9BA4B0)
+private val BMenuSelected = Color(0xFF303640)
 
 /** Independent BL-Client hotkey; leaves all non-configured Minecraft keyboard input untouched. */
 object BLClientBMenuHotkey {
@@ -116,6 +139,14 @@ object BLClientBMenuHotkey {
     }
 }
 
+private enum class BMenuPage(val label: String, val icon: ImageVector) {
+    HOME("Главная", Icons.Outlined.Home),
+    CONTROLS("Управление", Icons.Outlined.Keyboard),
+    DISPLAY("Экран", Icons.Outlined.Tune),
+    RECORD("Запись", Icons.Outlined.Videocam),
+    SESSION("Ещё", Icons.Outlined.MoreHoriz)
+}
+
 @Composable
 fun BLClientBMenu(
     visible: Boolean,
@@ -136,6 +167,7 @@ fun BLClientBMenu(
     val context = LocalContext.current
     val keyCode by BLClientBMenuHotkey.keyCode.collectAsState()
     var waitingForKey by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(BMenuPage.HOME) }
 
     LaunchedEffect(context) {
         BLClientBMenuHotkey.load(context)
@@ -145,201 +177,328 @@ fun BLClientBMenu(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        val outerShape = RoundedCornerShape(16.dp)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.985f)
-                .fillMaxHeight(0.94f)
-                .clip(outerShape)
-                .background(Color.Transparent)
-                .border(1.dp, Color.Transparent, outerShape)
-                .padding(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("BL-CLIENT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
-                    Text(
-                        instanceName + "  •  Minecraft " + mcVersion,
-                        color = Color(0xFFB7BEC8),
-                        fontSize = 10.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Text("B-MENU", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            }
-            Image(
-                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_bmenu_logo),
-                contentDescription = "BOUNTY CLIENT",
-                modifier = Modifier.fillMaxWidth().height(104.dp),
-                contentScale = ContentScale.Fit
+        val panelShape = RoundedCornerShape(22.dp)
+        Box(Modifier.fillMaxSize()) {
+            // The game remains visible; only taps outside the panel dismiss this menu.
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    indication = null,
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                ) { onDismiss() }
             )
-            Spacer(Modifier.height(9.dp))
 
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val columns = when {
-                    maxWidth < 520.dp -> 1
-                    maxWidth < 780.dp -> 2
-                    maxWidth < 1120.dp -> 3
-                    else -> 5
-                }
-                val gap = 9.dp
-                val cardWidth = if (columns == 1) maxWidth else (maxWidth - gap * (columns - 1)) / columns
-                val cardHeight = when {
-                    maxWidth < 520.dp -> 178.dp
-                    maxWidth < 780.dp -> 210.dp
-                    maxWidth < 1120.dp -> 238.dp
-                    else -> 262.dp
-                }
-
-                FlowRow(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    verticalArrangement = Arrangement.spacedBy(gap)
-                ) {
-                    BMenuPanel("КЛИЕНТ", Modifier.width(cardWidth).height(cardHeight)) {
-                        BMenuAction("Настройки игры", onOpenGameSettings)
-                        BMenuAction("Консоль и логи") {
-                            onDismiss()
-                            onOpenConsoleLog()
-                        }
-                    }
-                    BMenuPanel("УПРАВЛЕНИЕ", Modifier.width(cardWidth).height(cardHeight)) {
-                        BMenuAction("Открыть клавиатуру") {
-                            onDismiss()
-                            onRequestKeyboard()
-                        }
-                        BMenuAction(if (controlsVisible) "Скрыть кнопки" else "Показать кнопки") {
-                            onDismiss()
-                            onToggleControls()
-                        }
-                        BMenuAction("Редактор кнопок") {
-                            onDismiss()
-                            onOpenCustomGui()
-                        }
-                    }
-                    BMenuPanel("РАСТЯЖЕНИЕ", Modifier.width(cardWidth).height(cardHeight)) {
-                        BMenuAction(
-                            if (stretchMinecraft) "Растяжение: ВКЛ" else "Растянуть Minecraft"
-                        ) {
-                            onStretchMinecraftChange(!stretchMinecraft)
-                        }
-                        Text(
-                            "Режим 4:3 растягивает изображение на весь экран.",
-                            color = Color(0xFFADB5C0),
-                            fontSize = 10.5.sp,
-                            lineHeight = 14.sp
-                        )
-                    }
-                    BMenuPanel("ЗАПИСЬ", Modifier.width(cardWidth).height(cardHeight)) {
-                        BMenuAction("Начать / остановить запись") {
-                            onDismiss()
-                            onToggleRecord()
-                        }
-                        Text(
-                            "Запись экрана Minecraft.",
-                            color = Color(0xFFADB5C0),
-                            fontSize = 10.5.sp,
-                            lineHeight = 14.sp
-                        )
-                    }
-                    BMenuPanel("СЕАНС", Modifier.width(cardWidth).height(cardHeight)) {
-                        BMenuAction("Выйти из игры") {
-                            onDismiss()
-                            onExitRequest()
-                        }
-                        BMenuAction("Закрыть меню", onDismiss)
-                    }
-                    BMenuPanel("КЛАВИША МЕНЮ", Modifier.width(cardWidth).height(cardHeight)) {
-                        BMenuAction(if (waitingForKey) "Нажми новую клавишу…" else "Назначить клавишу") {
-                            waitingForKey = true
-                            BLClientBMenuHotkey.beginCapture(context) { waitingForKey = false }
-                        }
-                        Text(
-                            "Сейчас: " + KeyEvent.keyCodeToString(keyCode),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "Клавиша сохраняется между запусками.",
-                            color = Color(0xFFADB5C0),
-                            fontSize = 10.5.sp,
-                            lineHeight = 14.sp
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight(0.94f)
+                    .fillMaxWidth(0.62f)
+                    .widthIn(max = 420.dp)
+                    .clip(panelShape)
+                    .background(BMenuSurface)
+                    .border(1.dp, BMenuLine, panelShape)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    ) { }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Text(
-                    "ЧЁРНЫЙ ИНТЕРФЕЙС  •  БЕЛЫЕ ПОДПИСИ",
-                    color = Color(0xFF7F8996),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                BMenuAction("Закрыть", onDismiss)
+                // Compact BL-Client header. The old full-width banner image is intentionally removed.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
+                        contentDescription = Tr.t("BL-Client"),
+                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    Spacer(Modifier.width(9.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "BL-CLIENT",
+                            color = BMenuText,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.7.sp,
+                            maxLines = 1
+                        )
+                        Text(
+                            instanceName + "  •  Minecraft " + mcVersion,
+                            color = BMenuMuted,
+                            fontSize = 9.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(CircleShape)
+                            .background(BMenuCard)
+                            .clickable { onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Menu,
+                            contentDescription = Tr.t("Меню"),
+                            tint = BMenuText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(9.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(BMenuLine))
+                Spacer(Modifier.height(10.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when (page) {
+                        BMenuPage.HOME -> {
+                            BMenuSectionTitle("Быстрый доступ")
+                            BMenuAction(
+                                title = "Настройки игры",
+                                subtitle = "Открыть настройки BL-Client",
+                                icon = Icons.Outlined.Settings,
+                                onClick = {
+                                    onDismiss()
+                                    onOpenGameSettings()
+                                }
+                            )
+                            BMenuAction(
+                                title = "Консоль и логи",
+                                subtitle = "Журнал текущего запуска Minecraft",
+                                icon = Icons.Outlined.ListAlt,
+                                onClick = {
+                                    onDismiss()
+                                    onOpenConsoleLog()
+                                }
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            BMenuSectionTitle("Клавиша меню")
+                            BMenuAction(
+                                title = if (waitingForKey) "Нажми новую клавишу…" else "Назначить клавишу меню",
+                                subtitle = "Сейчас: " + KeyEvent.keyCodeToString(keyCode),
+                                icon = Icons.Outlined.Keyboard,
+                                onClick = {
+                                    waitingForKey = true
+                                    BLClientBMenuHotkey.beginCapture(context) { waitingForKey = false }
+                                }
+                            )
+                            BMenuHint("Назначенная клавиша сохраняется между запусками.")
+                        }
+
+                        BMenuPage.CONTROLS -> {
+                            BMenuSectionTitle("Управление")
+                            BMenuAction(
+                                title = "Открыть клавиатуру",
+                                subtitle = "Показать экранную клавиатуру",
+                                icon = Icons.Outlined.Keyboard,
+                                onClick = {
+                                    onDismiss()
+                                    onRequestKeyboard()
+                                }
+                            )
+                            BMenuAction(
+                                title = if (controlsVisible) "Скрыть кнопки" else "Показать кнопки",
+                                subtitle = "Сенсорные кнопки поверх игрового экрана",
+                                icon = Icons.Outlined.Tune,
+                                onClick = {
+                                    onDismiss()
+                                    onToggleControls()
+                                }
+                            )
+                            BMenuAction(
+                                title = "Редактор кнопок",
+                                subtitle = "Изменить расположение и размер управления",
+                                icon = Icons.Outlined.Settings,
+                                onClick = {
+                                    onDismiss()
+                                    onOpenCustomGui()
+                                }
+                            )
+                        }
+
+                        BMenuPage.DISPLAY -> {
+                            BMenuSectionTitle("Экран и растяжение")
+                            BMenuAction(
+                                title = if (stretchMinecraft) "Отключить растяжение" else "Включить растяжение",
+                                subtitle = if (stretchMinecraft) {
+                                    "Сейчас изображение растянуто на весь экран."
+                                } else {
+                                    "Режим 4:3 растягивает изображение Minecraft на весь экран."
+                                },
+                                icon = Icons.Outlined.Tune,
+                                active = stretchMinecraft,
+                                onClick = { onStretchMinecraftChange(!stretchMinecraft) }
+                            )
+                            BMenuHint("Изменение применяется к игровому изображению, не растягивая элементы системного меню.")
+                        }
+
+                        BMenuPage.RECORD -> {
+                            BMenuSectionTitle("Запись экрана")
+                            BMenuAction(
+                                title = "Начать / остановить запись",
+                                subtitle = "Записать игровой экран Minecraft",
+                                icon = Icons.Outlined.Videocam,
+                                onClick = {
+                                    onDismiss()
+                                    onToggleRecord()
+                                }
+                            )
+                            BMenuHint("Во время работы меню запись автоматически приостанавливается и продолжается после закрытия.")
+                        }
+
+                        BMenuPage.SESSION -> {
+                            BMenuSectionTitle("Текущий сеанс")
+                            BMenuAction(
+                                title = "Выйти из игры",
+                                subtitle = "Завершить текущий запуск Minecraft",
+                                icon = Icons.Outlined.Close,
+                                danger = true,
+                                onClick = {
+                                    onDismiss()
+                                    onExitRequest()
+                                }
+                            )
+                            BMenuAction(
+                                title = "Закрыть меню",
+                                subtitle = "Вернуться к игре",
+                                icon = Icons.Outlined.Menu,
+                                onClick = onDismiss
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                BMenuTabBar(selected = page, onSelect = { page = it })
             }
         }
     }
 }
 
 @Composable
-private fun BMenuPanel(
+private fun BMenuSectionTitle(title: String) {
+    Text(
+        title,
+        color = BMenuMuted,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.7.sp,
+        modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 1.dp)
+    )
+}
+
+@Composable
+private fun BMenuHint(text: String) {
+    Text(
+        text = text,
+        color = BMenuMuted,
+        fontSize = 9.5.sp,
+        lineHeight = 13.sp,
+        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+    )
+}
+
+@Composable
+private fun BMenuAction(
     title: String,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
+    subtitle: String,
+    icon: ImageVector,
+    active: Boolean = false,
+    danger: Boolean = false,
+    onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(Color(0xE90D1015))
-            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
-            .padding(9.dp)
+    val shape = RoundedCornerShape(13.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(shape)
+            .background(if (active) BMenuSelected else BMenuCard)
+            .border(1.dp, Color.White.copy(alpha = if (active) 0.18f else 0.07f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            title,
-            color = Color.White,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.0.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.16f)))
-        Spacer(Modifier.height(8.dp))
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-            content = content
-        )
+        Box(
+            modifier = Modifier.size(31.dp).clip(RoundedCornerShape(9.dp))
+                .background(Color.White.copy(alpha = 0.07f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (danger) Color(0xFFE28B8B) else BMenuText,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Spacer(Modifier.width(9.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                color = if (danger) Color(0xFFE28B8B) else BMenuText,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                color = BMenuMuted,
+                fontSize = 9.sp,
+                lineHeight = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
 @Composable
-private fun BMenuAction(label: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(9.dp)
+private fun BMenuTabBar(selected: BMenuPage, onSelect: (BMenuPage) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(BMenuCard).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BMenuPage.values().forEach { item ->
+            val active = item == selected
+            Column(
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    .clickable { onSelect(item) }.padding(vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier.size(width = 34.dp, height = 22.dp)
+                        .clip(CircleShape)
+                        .background(if (active) BMenuSelected else Color.Transparent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = Tr.t(item.label),
+                        tint = if (active) BMenuText else BMenuMuted,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Text(
+                    text = item.label,
+                    color = if (active) BMenuText else BMenuMuted,
+                    fontSize = 8.5.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 '''
+
 
 if not GAME.is_file():
     raise SystemExit(f"GameActivity.kt not found: {GAME}")
@@ -421,12 +580,7 @@ if text.count(menu_anchor) != 1:
     raise SystemExit("B-Menu UI insertion anchor mismatch")
 text = text.replace(menu_anchor, menu_replacement, 1)
 
-logo_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_bmenu_logo.webp"
-logo_target = APP / "src/main/res/drawable-nodpi/bl_bmenu_logo.webp"
-if not logo_source.is_file():
-    raise SystemExit("BL-Client B-Menu logo image is missing.")
-logo_target.parent.mkdir(parents=True, exist_ok=True)
-shutil.copy2(logo_source, logo_target)
+# No screenshot/banner is copied into the menu; the header uses the app launcher icon.
 
 MENU.parent.mkdir(parents=True, exist_ok=True)
 MENU.write_text(menu_source, encoding="utf-8")

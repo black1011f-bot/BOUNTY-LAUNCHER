@@ -158,7 +158,7 @@ for token in (
     '"stretch" -> BLStretchSettingsScreen(',
     '"fps", "graphics" -> BLFpsSettingsScreen(',
     '"crosshair" -> BLCrosshairSettingsScreen(',
-    '"about" -> showAboutDialog = true'
+    '"about" -> showBLQuickAbout = true'
 ):
     if token not in dashboard:
         raise SystemExit("A launcher destination is not connected: " + token)
@@ -571,7 +571,7 @@ for token in (
     '"stretch" -> BLStretchSettingsScreen(',
     '"fps", "graphics" -> BLFpsSettingsScreen(',
     '"crosshair" -> BLCrosshairSettingsScreen(',
-    '"about" -> showAboutDialog = true',
+    '"about" -> showBLQuickAbout = true',
     "BLStretchPrefs.ACTION_STRETCH_CHANGED",
     "blStretchSettingsReceiver",
     "R.drawable.bl_game_loading_user",

@@ -339,7 +339,8 @@ s = s.replace(
                     when (route) {
                         "mods", "modules" -> { modsInitialType = "mods"; modsBackTab = "home"; currentTab = "mods" }
                         "textures" -> { modsInitialType = "resourcepacks"; modsBackTab = "home"; currentTab = "mods" }
-                        "stretch", "fps" -> { settingsFocus = "graphics"; currentTab = "settings" }
+                        "stretch" -> { settingsFocus = "stretch"; currentTab = "settings" }
+                        "fps" -> { settingsFocus = "performance"; currentTab = "settings" }
                         "themes" -> { settingsFocus = "themes"; currentTab = "settings" }
                         "about" -> showAboutDialog = true
                         "settings" -> { settingsFocus = "performance"; currentTab = "settings" }
@@ -372,8 +373,12 @@ new_nav = '''                onNavigate = { route ->
                             modsBackTab = "home"
                             currentTab = "mods"
                         }
-                        "stretch", "fps" -> {
-                            settingsFocus = "graphics"
+                        "stretch" -> {
+                            settingsFocus = "stretch"
+                            currentTab = "settings"
+                        }
+                        "fps" -> {
+                            settingsFocus = "performance"
                             currentTab = "settings"
                         }
                         "themes" -> {
@@ -397,6 +402,28 @@ settings_call_new = '''                                onOpenGuiEditor = { curre
                                 initialPage = settingsFocus,
                                 modifier = Modifier.fillMaxSize()'''
 s = once(s, settings_call, settings_call_new, "settings focus wiring")
+# Restore the dedicated installed-version library as a real sidebar destination.
+versions_anchor = '''                        when (currentTab) {
+                            "mods" -> ModsScreen('''
+versions_replacement = '''                        when (currentTab) {
+                            "versions" -> BLVersionsPage(
+                                instances = instances,
+                                selectedId = selectedInstance?.id,
+                                onSelect = { instance ->
+                                    InstanceManager.selectInstance(instance)
+                                    currentTab = "home"
+                                },
+                                onCreate = { currentTab = "create_instance" },
+                                onEdit = { instance ->
+                                    InstanceManager.selectInstance(instance)
+                                    showEditInstanceDialog = true
+                                },
+                                onPlay = { instance -> startInstance(instance) },
+                                onDelete = { instance -> instanceToDelete = instance },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "mods" -> ModsScreen('''
+s = once(s, versions_anchor, versions_replacement, "installed versions library route")
 write(rel, s)
 
 # --------------------------------------------------------------------------------------
@@ -430,7 +457,7 @@ s = once(s,
     }
     var gameTab by remember(initialPage) {
         mutableIntStateOf(when (initialPage) {
-            "graphics", "stretch", "fps" -> 1
+            "graphics", "stretch" -> 1
             "recording" -> 2
             else -> 0
         })

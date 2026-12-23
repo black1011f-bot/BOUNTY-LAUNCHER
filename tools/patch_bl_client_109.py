@@ -54,7 +54,7 @@ prefs = prefs.replace('coerceIn(3f, 28f)', 'coerceIn(3f, 64f)')
 write(prefs_rel, prefs)
 
 # C. Replace the existing Canvas-only crosshair renderer with the shared overlay renderer.
-game_rel = "GameActivity.kt"
+game_rel = JAVA + "/GameActivity.kt"
 game = read(game_rel)
 overlay_import = "import com.israadev.nuxlauncher.ui.components.BLCrosshairOverlay"
 if overlay_import not in game:

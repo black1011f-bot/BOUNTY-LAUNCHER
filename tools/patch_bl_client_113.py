@@ -162,91 +162,40 @@ parallel_menu = APP / JAVA / "BLClientBMenu.kt"
 if parallel_menu.exists():
     parallel_menu.unlink()
 
-# C. Restyle the existing GameMenuSheet rather than inserting another menu.
+# C. Restyle the current modular BL menu, keeping its real actions and callbacks.
 menu_rel = JAVA + "/ui/dialogs/GameMenuSheet.kt"
 menu = read(menu_rel)
 menu = once(
     menu,
-    """private enum class MenuPage(val label: String, val icon: String) {
-    HOME("Utama", "home"),
-    DISPLAY("Tampilan", "eye"),
-    CONTROLS("Kontrol", "sliders"),
-    GYRO("Gyro", "target"),
-    RECORD("Rekam", "record")
-}""",
-    """private enum class MenuPage(val label: String, val icon: String) {
-    HOME("Home", "home"),
-    DISPLAY("Display", "eye"),
-    CONTROLS("Controls", "sliders"),
-    GYRO("Gyroscope", "target"),
-    RECORD("Recording", "record")
-}""",
-    "use shared RU/EN labels for the native menu tabs"
-)
-menu = once(
-    menu,
-    "val panelShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)",
-    "val panelShape = RoundedCornerShape(24.dp)",
-    "use a centered rounded BL dashboard panel"
-)
-root_box = """        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures { dismiss() } },
-            contentAlignment = Alignment.CenterEnd
-        ) {"""
-root_box_new = root_box.replace(
-    "contentAlignment = Alignment.CenterEnd",
-    "contentAlignment = if (hasLeft) Alignment.CenterEnd else Alignment.Center"
-)
-menu = once(menu, root_box, root_box_new, "center the native menu when no streamer side panel is open")
-old_surface = """                modifier = Modifier
-                    .fillMaxHeight()
-                    // fractionWidthCapped: pecahan lebar layar tetapi paling lebar 380dp (lihat penjelasannya).
-                    .fractionWidthCapped(0.56f, 380.dp)
-                    .clip(panelShape)
-                    // Opak: tidak ikut slider transparansi panel, dan tidak perlu memadukan warna dengan game.
-                    .background(c.surface)
-                    .border(1.dp, AmberUi.Outline, panelShape)"""
-new_surface = """                modifier = Modifier
-                    .fillMaxWidth(if (hasLeft) 0.70f else 0.92f)
-                    .fillMaxHeight(0.90f)
-                    .clip(panelShape)
-                    .background(Color(0xF20B0E13))
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), panelShape)"""
-menu = once(menu, old_surface, new_surface, "replace the narrow legacy sidebar with the wide BL dashboard")
-
-menu = once(menu, 'text = "Menu",', 'text = "BOUNTY CLIENT",', "replace the generic Menu heading with the client name")
-menu = once(
-    menu,
-    "fontSize = 16.sp,\n                            fontWeight = FontWeight.SemiBold",
-    "fontSize = 18.sp,\n                            fontWeight = FontWeight.Bold,\n                            letterSpacing = 0.8.sp",
-    "strengthen the BL dashboard header"
-)
-menu = once(
-    menu,
-    """                            MenuPage.HOME -> {
-                                Row(""",
-    """                            MenuPage.HOME -> {
-                                MenuSubheader("Quick actions")
-                                Row(""",
-    "add the quick-actions section to the actual home menu"
+    'MenuModulePanel("КЛИЕНТ", Modifier.width(moduleWidth).height(moduleHeight))',
+    'MenuModulePanel("БЫСТРЫЕ ДЕЙСТВИЯ", Modifier.width(moduleWidth).height(moduleHeight))',
+    "rename the current action module"
 )
 
-# The screenshot-inspired grid contains the real functions from the existing menu.
+# Add a short explanation under every existing action. No action is replaced with a fake shortcut.
 for old, new, label in (
-    ('label = "Keyboard",', 'label = "Keyboard",\n                                        description = "Open the on-screen keyboard",', "keyboard action"),
-    ('label = "Tombol",', 'label = "Touch controls",\n                                        description = "Show or hide on-screen controls",', "toggle-controls action"),
-    ('label = "Atur tombol",', 'label = "Control editor",\n                                        description = "Change the position and size of controls",', "control editor action"),
-    ('label = "Log",', 'label = "Game log",\n                                        description = "Open Minecraft logs and FPS details",', "game log action"),
-    ('MenuSubheader("Pintasan tombol")', 'MenuSubheader("Quick keys")', "quick keys heading")
+    ('label = "Клавиатура",', 'label = "Клавиатура",\n                                                    description = "Открыть экранную клавиатуру",', "keyboard"),
+    ('label = "Кнопки",', 'label = "Кнопки",\n                                                    description = "Показать или скрыть экранные кнопки",', "touch controls"),
+    ('label = "Настроить",', 'label = "Настроить",\n                                                    description = "Изменить расположение и размер управления",', "control editor"),
+    ('label = "Логи",', 'label = "Логи",\n                                                    description = "Открыть журнал Minecraft и данные FPS",', "game log")
 ):
-    menu = once(menu, old, new, "translate native BL menu " + label)
+    menu = once(menu, old, new, "add description to " + label + " action")
 
+# Remove the generic drawer title; the actual current in-game menu is branded as BL-Client.
+menu = re.sub(
+    r'text = "(?:ИГРОВОЕ МЕНЮ|МЕНЮ BL-CLIENT|Menu)",',
+    'text = "BOUNTY CLIENT",',
+    menu,
+    count=1
+)
+if 'text = "BOUNTY CLIENT",' not in menu:
+    raise SystemExit("The current menu header could not be branded as BOUNTY CLIENT.")
+
+# Enlarge the existing ActionTile component into an app-like action card.
 action_start = menu.find("@Composable\nprivate fun ActionTile(")
-action_end = menu.find("\n@Composable\nprivate fun KeyGrid", action_start)
+action_end = menu.find("\n/** Pintasan tombol keyboard", action_start)
 if action_start < 0 or action_end < 0:
-    raise SystemExit("Could not locate the native ActionTile component.")
+    raise SystemExit("Could not locate the current ActionTile component.")
 new_action_tile = r'''@Composable
 private fun ActionTile(
     modifier: Modifier,
@@ -257,29 +206,35 @@ private fun ActionTile(
     slash: Boolean = false,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val c = rememberMenuPalette()
+    val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
-            .height(96.dp)
+            .height(84.dp)
             .clip(shape)
-            .background(if (active) Color(0xFF242B35) else Color(0xFF171C23))
-            .border(1.dp, Color.White.copy(alpha = if (active) 0.28f else 0.13f), shape)
+            .background(if (active) Color(0xFF252D37) else Color(0xFF171C23))
+            .border(1.dp, Color.White.copy(alpha = if (active) 0.26f else 0.13f), shape)
             .amberTap(onClick)
-            .padding(horizontal = 11.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = if (active) 0.14f else 0.07f)),
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Color.White.copy(alpha = if (active) 0.14f else 0.075f)),
                 contentAlignment = Alignment.Center
             ) {
-                AmberIcon(icon, 18.dp, Color.White.copy(alpha = 0.96f), slash = slash)
+                AmberIcon(
+                    icon,
+                    17.dp,
+                    if (active) Color.White else Color(0xFFE6EAF0),
+                    slash = slash
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -294,7 +249,7 @@ private fun ActionTile(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = description,
-                        color = Color(0xFFA6AFBB),
+                        color = Color(0xFFA8B1BD),
                         fontSize = 10.sp,
                         lineHeight = 13.sp,
                         maxLines = 2,

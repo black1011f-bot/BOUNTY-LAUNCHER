@@ -7,7 +7,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.res.painterResource
 import com.israadev.nuxlauncher.core.models.Instance
 import com.israadev.nuxlauncher.core.models.UserAccount
@@ -457,7 +455,7 @@ private fun BLGlassPanel(
     Surface(
         modifier = modifier,
         shape = shape,
-        color = BLGlassFill.copy(alpha = 0.055f * intensity / 0.055f),
+        color = Color.White.copy(alpha = 0.055f * intensity),
         contentColor = BLGlassWhite,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
@@ -524,12 +522,14 @@ private fun BLGlassButton(
         shape = shape,
         color = if (primary) Color.White else Color.White.copy(alpha = if (enabled) 0.065f else 0.025f),
         contentColor = foreground,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (primary) Color.White else Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.10f))
+        border = if (primary) {
+            androidx.compose.foundation.BorderStroke(1.dp, Color.White)
+        } else {
+            androidx.compose.foundation.BorderStroke(
+                1.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.10f)))
             )
-        ),
+        },
         shadowElevation = if (primary) 8.dp else 1.dp
     ) {
         Row(

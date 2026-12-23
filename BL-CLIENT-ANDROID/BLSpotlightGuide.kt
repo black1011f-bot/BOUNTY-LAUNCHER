@@ -124,7 +124,6 @@ internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        var hole: Rect? by remember(controller.index, target) { mutableStateOf(null) }
         val targetCenterY = target?.center?.y
         val targetIsLow = targetCenterY?.let { it > with(density) { maxHeight.toPx() * 0.52f } }
         val panelAlignment = when {
@@ -148,12 +147,11 @@ internal fun BLSpotlightGuideOverlay(controller: BLGuideController) {
                     bottom = (it.bottom + padding).coerceAtMost(size.height - 5.dp.toPx())
                 )
             }
+            val targetOnScreen = target != null && target.right > 0f &&
+                target.left < size.width && target.bottom > 0f && target.top < size.height
             val visibleHole = raw?.takeIf {
-                it.width > 8.dp.toPx() && it.height > 8.dp.toPx() &&
-                    target?.right!! > 0f && target.left < size.width &&
-                    target.bottom > 0f && target.top < size.height
+                it.width > 8.dp.toPx() && it.height > 8.dp.toPx() && targetOnScreen
             }
-            hole = visibleHole
 
             val full = Path().apply { addRect(Rect(0f, 0f, size.width, size.height)) }
             val cutout = Path().apply {

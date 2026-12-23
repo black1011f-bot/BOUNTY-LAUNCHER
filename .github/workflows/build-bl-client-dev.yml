@@ -15,6 +15,8 @@ on:
       - 'tools/patch_bl_client_093.py'
       - 'tools/patch_bl_client_094.py'
       - 'tools/patch_bl_client_095.py'
+      - 'tools/patch_bl_client_096.py'
+      - 'tools/bl-stretch-fabric/**'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'
@@ -89,6 +91,17 @@ jobs:
       - name: Apply BL-Client 0.9.5 complete landscape redesign
         run: python3 tools/patch_bl_client_095.py
 
+      - name: Build BOUNTY world-only Stretch module (Fabric 1.21)
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x third_party/AmberLauncher/gradlew
+          third_party/AmberLauncher/gradlew --no-daemon -p tools/bl-stretch-fabric clean build
+          test -s tools/bl-stretch-fabric/build/libs/bl-client-stretch-fabric-1.0.0.jar
+
+      - name: Apply BL-Client 0.9.6 complete landscape and gameplay redesign
+        run: python3 tools/patch_bl_client_096.py
+
       - name: Verify development version
         shell: bash
         run: |
@@ -144,6 +157,8 @@ jobs:
             exit 1
           fi
           unzip -tq "$APK"
+          unzip -l "$APK" | grep -F 'assets/bl_loading_background.jpg'
+          unzip -l "$APK" | grep -F 'assets/bl_client_stretch_fabric_1.21.jar'
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$AAPT"

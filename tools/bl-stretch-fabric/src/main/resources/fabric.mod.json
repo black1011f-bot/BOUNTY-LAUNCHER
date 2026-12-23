@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "bl_client_stretch",
+  "version": "${version}",
+  "name": "BOUNTY CLIENT Stretch",
+  "description": "World-only projection aspect ratio adjustment. HUD, menus and inventory keep their normal projection.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.bountygaming.blstretch.BLStretchClient"]
+  },
+  "mixins": ["bl_client_stretch.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21",
+    "java": ">=21"
+  }
+}

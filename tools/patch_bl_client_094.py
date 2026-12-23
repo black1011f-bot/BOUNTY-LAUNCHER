@@ -320,10 +320,12 @@ s = s.replace(
 )
 if 'modifier = Modifier.align(Alignment.CenterStart).padding(start = leftInset),' not in s:
     raise SystemExit("restore left navigation alignment failed")
-s = once(s,
-    '.padding(start = leftInset, end = rightInset, bottom = 76.dp)',
-    '.padding(start = leftInset + blRailWidth, end = rightInset)',
-    "restore content space for left rail"
+content_inset = '.padding(start = leftInset, end = rightInset, bottom = 76.dp)'
+if content_inset not in s:
+    raise SystemExit("restore content space for left rail: no mobile inset anchor")
+s = s.replace(
+    content_inset,
+    '.padding(start = leftInset + blRailWidth, end = rightInset)'
 )
 s = once(s,
     'modifier = Modifier.fillMaxSize().padding(bottom = 76.dp)',

@@ -291,7 +291,7 @@ s = read(recorder)
 for old, new, label in [
     ('"AmberRecord"', '"BOUNTY_CLIENT_RECORD"', "virtual display name"),
     ('"Amber_$stamp.mp4"', '"BOUNTY_CLIENT_$stamp.mp4"', "recording filename"),
-    ('"Movies/AmberLauncher"', '"Movies/BOUNTY CLIENT"', "saved recording folder toast"),
+    ('toast("Rekaman disimpan di Movies/AmberLauncher")', 'toast("Rekaman disimpan di Movies/BOUNTY CLIENT")', "saved recording folder toast"),
     ('Environment.DIRECTORY_MOVIES + "/AmberLauncher"', 'Environment.DIRECTORY_MOVIES + "/BOUNTY CLIENT"', "MediaStore recording folder"),
     ('File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "AmberLauncher")',
      'File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "BOUNTY CLIENT")',

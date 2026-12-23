@@ -464,7 +464,7 @@ s = once(s,
 s = replace_region(
     s,
     '                                SettingFrame("Aksen warna",',
-    '                                SettingDivider()\n                                SettingChoiceRow(',
+    '                                SettingDivider()\n                                SettingRowText(',
     '''                                SettingFrame("Оформление BOUNTY CLIENT", "Единый чёрно-белый Liquid Glass: размытые полупрозрачные панели, светлые границы и стеклянные кнопки.") {
                                     SettingRowText(
                                         title = "LIQUID GLASS",
@@ -473,26 +473,7 @@ s = replace_region(
                                 }''',
     "replace legacy colour accent picker"
 )
-# The style selector becomes a fixed, explanatory row instead of a toggle back to Default.
-s = once(s,
-    '''                                SettingChoiceRow(
-                                    title = "Gaya tampilan",''',
-    '''                                SettingChoiceRow(
-                                    title = "Gaya tampilan",''',
-    "appearance style selector anchor"
-)
-# Keep its source structure and callbacks, but expose only one choice.
-s = s.replace("options = AmberStyle.entries.map { it.id to it.label },", "options = listOf(\"liquid\" to \"Liquid Glass\"),", 1)
-s = s.replace('selected = AmberStyle.fromId(uiStyleId).id,', 'selected = "liquid",', 1)
-s = s.replace('''                                    onSelect = {
-                                        uiStyleId = it
-                                        AmberUi.setStyle(it)
-                                        commitSettings()
-                                    }''', '''                                    onSelect = {
-                                        uiStyleId = "liquid"
-                                        AmberUi.setStyle("liquid")
-                                        commitSettings()
-                                    }''', 1)
+# The legacy style selector is already reduced by the branding patcher.
 # Replace custom colour swatches in the same appearance page.
 s = replace_region(
     s,

@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish the BL-Client Android DEV APK as a downloadable Actions artifact.
+# Build, verify, and publish BL-Client 0.9.7 with its persistent update signing identity.
 
 on:
   push:

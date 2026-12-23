@@ -137,7 +137,16 @@ if 'import com.israadev.nuxlauncher.core.settings.BLSoundPrefs' not in settings:
     )
 
 if 'Tr.RU to "Русский"' not in settings:
-    language_anchor = re.search(r'^\s*Tr\.EN\s+to\s+"[^"]+",\s*
+    language_anchor = re.search(r'^\s*Tr\.EN.*$', settings, re.MULTILINE)
+    if language_anchor is None:
+        language_anchor = re.search(r'^\s*Tr\.ID.*$', settings, re.MULTILINE)
+    if language_anchor is None:
+        raise SystemExit("Could not locate a stable language selector anchor.")
+    existing_line = language_anchor.group(0).rstrip()
+    if not existing_line.endswith(","):
+        existing_line += ","
+    settings = settings[:language_anchor.start()] + existing_line + "\n        Tr.RU to "Русский"," + settings[language_anchor.end():]
+
 sound_category = '        Triple(5, "Звук", Icons.Outlined.VolumeUp)'
 if sound_category not in settings:
     category_anchors = (

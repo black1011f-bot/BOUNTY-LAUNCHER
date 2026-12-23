@@ -674,7 +674,7 @@ close_anchor = """                    }
             )
         }
 
-        // Panel Kembali"""
+        // Panel Kembali, bar atas, dan pilihan tampilan: disembunyikan oleh tombol UI."""
 resize_child = """                    }
             ) {
                 if (isSelected && !previewing) {

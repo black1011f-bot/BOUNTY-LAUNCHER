@@ -488,3 +488,48 @@ MipMap: 	MipMap:
 Дальность сущностей: 	Entity distance: 
 Смешивание биомов: 	Biome blend: 
 Настройки сохраняются автоматически и применяются к выбранной сборке перед следующим запуском Minecraft. Отдельные параметры могут отсутствовать в старых версиях игры.	Settings are saved automatically and applied to the selected instance before the next Minecraft launch. Some options may not exist in older game versions.
+Русский	Russian
+Звук	Sound
+Игра	Game
+Управление	Controls
+Внешний вид	Appearance
+Запись и стрим	Game recording & streaming
+Дополнительно	Advanced
+Общая громкость	Master volume
+Уровень всех звуков Minecraft. Ноль полностью отключает звук игры.	Controls all Minecraft audio. Zero mutes the game.
+Музыка и окружение	Music & environment
+Музыка	Music
+Фоновая музыка Minecraft.	Minecraft background music.
+Погода	Weather
+Дождь, гроза и другие погодные звуки.	Rain, thunder and other weather sounds.
+Окружение	Environment
+Пещеры, ветер, вода и звуки окружающей среды.	Caves, wind, water and ambient sounds.
+Звуки игры	Game sounds
+Блоки и предметы	Blocks & items
+Шаги, разрушение, установка и использование предметов.	Footsteps, breaking, placing and using items.
+Враждебные существа	Hostile creatures
+Звуки зомби, скелетов и других враждебных мобов.	Zombies, skeletons and other hostile mobs.
+Мирные существа	Passive creatures
+Животные, жители и другие нейтральные существа.	Animals, villagers and other neutral creatures.
+Игроки	Players
+Звуки действий других игроков.	Sounds made by other players.
+Голос	Voice
+Голосовые и разговорные звуки, если их поддерживает установленный контент.	Voice and speech sounds when supported by installed content.
+Музыкальные блоки	Note blocks & records
+Нотные блоки и проигрыватели пластинок.	Note blocks and jukebox records.
+Сбросить уровни звука	Reset sound levels
+Вернуть стандартные значения всех каналов.	Restore the default levels for every channel.
+Сбросить	Reset
+Погода	Weather
+Окружение	Environment
+Быстрые настройки управления	Quick control settings
+Сенсорное управление	Touch controls
+Клавиатура и мышь	Keyboard & mouse
+Геймпад	Gamepad
+Цвет и стиль	Color & style
+Фон и эффекты	Background & effects
+Обводка панелей	Panel outlines
+Непрозрачность панелей	Panel opacity
+Масштаб интерфейса	Interface scale
+Анимация интерфейса	Interface animations
+Эффекты на главном экране	Home screen effects

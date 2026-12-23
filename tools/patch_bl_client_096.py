@@ -323,12 +323,22 @@ new_func = r"""    fun getDefaultButtons(): List<CustomControlButton> {
 
 """
 layout = layout[:a] + new_func + old_func + layout[b:]
-layout = once(
-    layout,
-    "    private fun isUntouchedDefault(list: List<CustomControlButton>): Boolean =\n        list == legacyDefaultButtons() || list == previousDefaultButtons()",
-    "    private fun isUntouchedDefault(list: List<CustomControlButton>): Boolean =\n        list == legacyDefaultButtons() || list == previousDefaultButtons() || list == oldJoystickDefaultButtons()",
-    "old HUD layout migration"
-)
+# Extend the existing migration predicate without dropping older 0.8.9/0.9.0 checks.
+migration_start = layout.find("private fun isUntouchedDefault")
+migration_end = layout.find("private fun previousDefaultButtons", migration_start)
+if migration_start < 0 or migration_end < 0:
+    raise SystemExit("HUD migration predicate boundaries not found")
+migration = layout[migration_start:migration_end]
+if "oldJoystickDefaultButtons()" not in migration:
+    needle = "list == previousDefaultButtons()"
+    if needle not in migration:
+        raise SystemExit("HUD migration predicate does not contain previousDefaultButtons()")
+    migration = migration.replace(
+        needle,
+        "list == previousDefaultButtons() || list == oldJoystickDefaultButtons()",
+        1
+    )
+layout = layout[:migration_start] + migration + layout[migration_end:]
 write("src/main/java/com/israadev/nuxlauncher/core/controls/ControlLayoutManager.kt", layout)
 
 # Restrict quick button colours to the monochrome palette.

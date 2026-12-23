@@ -19,11 +19,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val BLManrope = FontFamily(Font(com.israadev.nuxlauncher.R.font.bl_manrope))
+private val BLOnest = FontFamily(Font(com.israadev.nuxlauncher.R.font.bl_onest))
 
 @Composable
 fun BLBrandFont(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = BLManrope)) {
+    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = BLOnest)) {
         content()
     }
 }

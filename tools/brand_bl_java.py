@@ -432,9 +432,12 @@ bl_resources = APP / "src/main/res"
 bl_ui.mkdir(parents=True, exist_ok=True)
 bl_components.mkdir(parents=True, exist_ok=True)
 
-font_target = bl_resources / "font/bl_manrope.ttf"
+font_target = bl_resources / "font/bl_onest.ttf"
 font_target.parent.mkdir(parents=True, exist_ok=True)
-shutil.copy2(bl_assets / "bl_manrope.ttf", font_target)
+font_payload = (bl_assets / "bl_onest.ttf.b64").read_text(encoding="ascii").strip()
+font_target.write_bytes(base64.b64decode(font_payload, validate=True))
+if font_target.stat().st_size < 100_000:
+    raise SystemExit("Onest font asset is missing or unexpectedly small.")
 art_target = bl_resources / "drawable-nodpi/bl_minecraft_world.webp"
 if art_target.exists():
     art_target.unlink()

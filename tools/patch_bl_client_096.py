@@ -668,6 +668,8 @@ editor = read("src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditor
 if "import com.israadev.nuxlauncher.core.controls.ControlLimits" not in editor:
     editor = editor.replace("import com.israadev.nuxlauncher.core.controls.ControlLayoutManager\n",
                             "import com.israadev.nuxlauncher.core.controls.ControlLayoutManager\nimport com.israadev.nuxlauncher.core.controls.ControlLimits\n", 1)
+if "import kotlin.math.roundToInt" not in editor:
+    editor = editor.replace("import java.util.UUID\\n", "import java.util.UUID\\nimport kotlin.math.roundToInt\\n", 1)
 close_anchor = """                    }
             )
         }

@@ -59,6 +59,13 @@ ru_target = APP / "src/main/assets/lang/ru/01_bl_client_settings.tsv"
 ru_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(ru_source, ru_target)
 
+en_source = ROOT / "BL-CLIENT-ANDROID/assets/lang/en/02_bl_client_settings.tsv"
+if not en_source.is_file() or en_source.stat().st_size < 1000:
+    raise SystemExit("English BOUNTY settings dictionary is missing or incomplete.")
+en_target = APP / "src/main/assets/lang/en/02_bl_client_settings.tsv"
+en_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(en_source, en_target)
+
 # Keep the Russian-to-English BOUNTY dictionary in sync for BL-owned UI strings.
 en_ui_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_en_ui.tsv"
 if not en_ui_source.is_file():

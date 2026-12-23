@@ -333,7 +333,7 @@ theme = APP / "src/main/java/com/israadev/nuxlauncher/ui/theme/AmberUi.kt"
 s = read(theme)
 s, n = re.subn(
     r"fun setStyle\(id: String\?\) \{\s*style = AmberStyle\.fromId\(id\)\s*\}",
-    "fun setStyle(id: String?) {\\n        style = AmberStyle.DEFAULT\\n    }",
+    "fun setStyle(id: String?) {\n        style = AmberStyle.DEFAULT\n    }",
     s, count=1
 )
 if n != 1 and "style = AmberStyle.DEFAULT" not in s:

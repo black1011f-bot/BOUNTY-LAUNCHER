@@ -111,6 +111,17 @@ legacy_start = layout.find("private fun isUntouchedDefault", default_start)
 if default_start < 0 or legacy_start < 0:
     raise SystemExit("Could not isolate the active default control layout.")
 active_default = layout[default_start:legacy_start]
+active_default, removed_menu_defaults = re.subn(
+    r'CustomControlButton\\(\\s*id\\s*=\\s*"[^"]+"\\s*,\\s*name\\s*=\\s*"(?:MENU|CLOSE)"'
+    r'[\\s\\S]*?isSystem\\s*=\\s*true\\s*,\\s*systemAction\\s*=\\s*"(?:MENU|CLOSE)"\\s*\\)\\s*,?',
+    '',
+    active_default
+)
+if removed_menu_defaults:
+    layout = layout[:default_start] + active_default + layout[legacy_start:]
+    write(JAVA + "/core/controls/ControlLayoutManager.kt", layout)
+    legacy_start = layout.find("private fun isUntouchedDefault", default_start)
+    active_default = layout[default_start:legacy_start]
 if 'systemAction = "MENU"' in active_default or 'systemAction = "CLOSE"' in active_default:
     raise SystemExit("The old MENU/CLOSE control returned to the active default layout.")
 if "withoutMenuButton(imported)" not in layout or "withoutMenuButton(newButtons)" not in layout:

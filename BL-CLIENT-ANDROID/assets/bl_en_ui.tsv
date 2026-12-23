@@ -450,3 +450,41 @@ Minecraft завершил работу. Журнал сохранён.	Minecraf
 НАСТРОИТЬ СБОРКУ	CONFIGURE INSTANCE
 MINECRAFT JAVA ДЛЯ ANDROID	MINECRAFT JAVA FOR ANDROID
 Сборки, моды, управление и запуск — в одном приложении.	Instances, mods, controls and launching — all in one app.
+ГРАФИКА	GRAPHICS
+Качество изображения и дальность мира	Image quality and world distance
+ПРОФИЛИ ГРАФИКИ	GRAPHICS PROFILES
+Авто	Auto
+Баланс	Balanced
+Качество	Quality
+Профиль подобран по объёму оперативной памяти устройства.	Profile selected based on the device's RAM.
+Минимум тяжёлых эффектов и короткая дальность для более ровного FPS.	Fewer heavy effects and shorter view distance for steadier FPS.
+Средние настройки для баланса чёткости и производительности.	Balanced image quality and performance.
+Больше деталей и дальность обзора. Нагрузка на устройство выше.	More detail and a longer view distance. Higher device load.
+Пользовательские параметры. Измени их под свою сборку и версию Minecraft.	Custom settings. Adjust them for your instance and Minecraft version.
+ДАЛЬНОСТЬ МИРА	WORLD DISTANCE
+Прорисовка: 	Render distance: 
+ чанков	 chunks
+Сколько чанков видно вокруг игрока. Большое значение сильнее нагружает процессор и видеоядро.	How many chunks are visible around the player. Higher values put more load on the CPU and GPU.
+Симуляция: 	Simulation distance: 
+Дальность работы мобов, механизмов и обновления мира. Доступна в Minecraft Java 1.18 и новее.	Distance for mob AI, mechanisms and world updates. Available in Minecraft Java 1.18 and newer.
+КАЧЕСТВО ИЗОБРАЖЕНИЯ	IMAGE QUALITY
+Быстрая	Fast
+Детальная	Fancy
+Облака	Clouds
+Быстрые	Fast
+Детальные	Fancy
+Частицы	Particles
+Меньше	Decreased
+Минимум	Minimal
+ЭФФЕКТЫ	EFFECTS
+Мягкое освещение	Smooth lighting
+Сглаживает освещение блоков. Отключение может немного повысить FPS.	Smooths block lighting. Turning it off may slightly improve FPS.
+Тени сущностей	Entity shadows
+Показывать тени мобов и других существ.	Show shadows beneath mobs and other entities.
+Вертикальная синхронизация	Vertical sync
+Снижает разрывы изображения. На некоторых устройствах может увеличить задержку.	Reduces screen tearing. May increase input latency on some devices.
+ДОПОЛНИТЕЛЬНО	ADVANCED
+MipMap: 	MipMap: 
+Дальность сущностей: 	Entity distance: 
+Смешивание биомов: 	Biome blend: 
+Настройки сохраняются автоматически и применяются к выбранной сборке перед следующим запуском Minecraft. Отдельные параметры могут отсутствовать в старых версиях игры.	Settings are saved automatically and applied to the selected instance before the next Minecraft launch. Some options may not exist in older game versions.

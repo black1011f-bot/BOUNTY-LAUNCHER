@@ -269,6 +269,10 @@ fun BLHomeScene(
                     menuExpanded = false
                     onNavigate("fps")
                 }
+                HomeMenuRow("Графика") {
+                    menuExpanded = false
+                    onNavigate("graphics")
+                }
                 HomeMenuRow("Моды и текстурпаки") {
                     menuExpanded = false
                     onNavigate("mods")

@@ -26,8 +26,7 @@ def once(source: str, old: str, new: str, label: str) -> str:
         raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
     return source.replace(old, new, 1)
 
-# A. Render About at the end of DashboardScreen, above the selected page.
-# The previous patch placed NuxAboutDialog before the page stack, so the selected page covered it.
+# A. Render About after the page stack so it is always on top.
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
 current_tab_anchor = '    var currentTab by remember { mutableStateOf("home") }\n'
@@ -38,8 +37,15 @@ if "var showBLQuickAbout by remember { mutableStateOf(false) }" not in dashboard
         current_tab_anchor + "    var showBLQuickAbout by remember { mutableStateOf(false) }\n",
         "add the global About state"
     )
+# Remove the 1.0.15 duplicate that was rendered before the page stack.
 dashboard = re.sub(
     r'(?ms)^[ \t]*if \(showBLQuickAbout\) \{\n[ \t]*NuxAboutDialog\(onDismissRequest = \{ showBLQuickAbout = false \}\)\n[ \t]*\}\n\n?',
+    "",
+    dashboard
+)
+# Remove any older About renderer, then install one overlay after the final import dialog.
+dashboard = re.sub(
+    r'(?ms)^[ \t]*if \(showAboutDialog\) \{\n[ \t]*NuxAboutDialog\(\n[ \t]*onDismissRequest = \{ showAboutDialog = false \}\n[ \t]*\)\n[ \t]*\}\n?',
     "",
     dashboard
 )
@@ -50,14 +56,21 @@ if '"about" -> showBLQuickAbout = true' not in dashboard:
         '"about" -> showBLQuickAbout = true',
         "route About to the global About page"
     )
-about_footer = re.search(r'(?m)^}\n\n/\*\*\n \* Layar Home\.', dashboard)
-if about_footer is None:
-    raise SystemExit("Could not locate the end of DashboardScreen for the About overlay.")
-dashboard = (
-    dashboard[:about_footer.start()]
-    + "    if (showBLQuickAbout) {\n        NuxAboutDialog(onDismissRequest = { showBLQuickAbout = false })\n    }\n"
-    + dashboard[about_footer.start():]
+pending_block = re.search(
+    r'(?ms)^        pendingImport\?\.let \{ importItem ->\n[\s\S]*?^        \}\n',
+    dashboard
 )
+if pending_block is None:
+    raise SystemExit("Could not locate the final Dashboard import dialog for the About overlay.")
+dashboard = (
+    dashboard[:pending_block.end()]
+    + "\n        if (showBLQuickAbout) {\n"
+    + "            NuxAboutDialog(onDismissRequest = { showBLQuickAbout = false })\n"
+    + "        }\n"
+    + dashboard[pending_block.end():]
+)
+if dashboard.count("if (showBLQuickAbout)") != 1:
+    raise SystemExit("The About overlay must be rendered exactly once.")
 if dashboard.count('"about" -> showBLQuickAbout = true') != 1:
     raise SystemExit("The global About route is not uniquely connected.")
 

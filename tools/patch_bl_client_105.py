@@ -86,3 +86,41 @@ if "BASE +" in src or '"$BASE' in src:
     raise SystemExit("1.0.4 left an unresolved CurseForge BASE reference")
 write(rel,src)
 print("BOUNTY CLIENT 1.0.4: CurseForge catalog uses the public read-only API mirror when no official key is configured; personal official key is used only with api.curseforge.com. Direct CDN downloads may still require a personal key.")
+
+# Downloads from CurseForge's CDN have required API-key authentication since July 2026.
+# Send a personal key only to forgecdn.net, never to the public metadata mirror.
+manager_rel = JAVA + "/core/mods/NuxModManager.kt"
+manager = read(manager_rel)
+manager = once(manager,
+'''        val request = Request.Builder()
+            .url(url.trim())
+            .header("User-Agent", USER_AGENT)
+            .build()''',
+'''        val requestBuilder = Request.Builder()
+            .url(url.trim())
+            .header("User-Agent", USER_AGENT)
+        if (url.contains("forgecdn.net", ignoreCase = true)) {
+            val cfKey = CurseForgeApi.apiKey()
+            if (cfKey.isNotEmpty()) requestBuilder.header("x-api-key", cfKey)
+        }
+        val request = requestBuilder.build()''',
+"authenticate CurseForge CDN downloads with user key")
+
+manager = once(manager,
+'''                if (!response.isSuccessful) {
+                    throw Exception("Gagal mengunduh file: HTTP ${response.code}")
+                }''',
+'''                if (!response.isSuccessful) {
+                    if ((response.code == 401 || response.code == 403) &&
+                        url.contains("forgecdn.net", ignoreCase = true) &&
+                        CurseForgeApi.apiKey().isBlank()
+                    ) {
+                        throw CurseForgeApi.KeyException(
+                            "Каталог CurseForge доступен через публичное зеркало, но для скачивания этого файла нужен личный API-ключ CurseForge."
+                        )
+                    }
+                    throw Exception("Gagal mengunduh file: HTTP ${response.code}")
+                }''',
+"explain official key requirement on CDN denial")
+write(manager_rel, manager)
+print("BOUNTY CLIENT 1.0.4: public metadata fallback plus optional personal API-key authentication for official CurseForge CDN downloads.")

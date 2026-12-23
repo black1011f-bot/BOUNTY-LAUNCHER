@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 1.0.5 with its persistent update signing identity.
+# Build, verify, and publish BL-Client 1.0.6 with its persistent update signing identity.
 
 on:
   push:
@@ -26,6 +26,9 @@ on:
       - 'tools/patch_bl_client_104.py'
       - 'tools/patch_bl_client_105.py'
       - 'tools/patch_bl_client_106.py'
+      - 'tools/patch_bl_client_107.py'
+      - 'BL-CLIENT-ANDROID/BLFpsSettingsScreen.kt'
+      - 'BL-CLIENT-ANDROID/BLGraphicsPrefs.kt'
       - 'BL_CLIENT_VERSION'
       - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'
@@ -132,6 +135,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.5 native Vanilla Stretch
         run: python3 tools/patch_bl_client_106.py
+
+      - name: Apply BL-Client 1.0.6 unified FPS and Graphics section
+        run: python3 tools/patch_bl_client_107.py
 
       - name: Verify development version
         shell: bash

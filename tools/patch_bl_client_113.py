@@ -453,6 +453,21 @@ old_default_menu = """            CustomControlButton(
             ),
 """
 layout = once(layout, old_default_menu, "", "remove MENU from the default control layout")
+
+# Verify and sanitize the new default list itself, independent of how earlier patches formatted it.
+default_start = layout.find("fun getDefaultButtons()")
+default_end = layout.find("private fun isUntouchedDefault", default_start)
+if default_start < 0 or default_end < 0:
+    raise SystemExit("Could not isolate the new default control layout.")
+default_block = layout[default_start:default_end]
+default_block, removed_defaults = re.subn(
+    r'\n\s*CustomControlButton\(\s*id\s*=\s*"[^"]+"\s*,\s*name\s*=\s*"(?:MENU|CLOSE)"'
+    r'[\s\S]*?isSystem\s*=\s*true\s*,\s*systemAction\s*=\s*"(?:MENU|CLOSE)"\s*\)\s*,?',
+    '',
+    default_block,
+    count=0
+)
+layout = layout[:default_start] + default_block + layout[default_end:]
 write(layout_rel, layout)
 
 # F. Complete the Russian phrase dictionary for the native dashboard.

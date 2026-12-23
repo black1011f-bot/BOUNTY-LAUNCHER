@@ -106,8 +106,15 @@ game = read(JAVA + "/GameActivity.kt")
 for token in ('id = "key_sneak"', "withoutMenuButton", "saveButtons"):
     if token not in layout:
         raise SystemExit("Two-thumb control layout or menu migration is missing: " + token)
-if 'systemAction = "MENU"' in layout or 'systemAction = "CLOSE"' in layout:
-    raise SystemExit("The old MENU/CLOSE control returned to the layout.")
+default_start = layout.find("fun getDefaultButtons()")
+legacy_start = layout.find("private fun isUntouchedDefault", default_start)
+if default_start < 0 or legacy_start < 0:
+    raise SystemExit("Could not isolate the active default control layout.")
+active_default = layout[default_start:legacy_start]
+if 'systemAction = "MENU"' in active_default or 'systemAction = "CLOSE"' in active_default:
+    raise SystemExit("The old MENU/CLOSE control returned to the active default layout.")
+if "withoutMenuButton(imported)" not in layout or "withoutMenuButton(newButtons)" not in layout:
+    raise SystemExit("Imported and saved control layouts do not filter the obsolete menu action.")
 stretch = read(JAVA + "/ui/screens/BLStretchSettingsScreen.kt")
 stretch_prefs = read(JAVA + "/core/settings/BLStretchPrefs.kt")
 for token in ("widthPercent", "heightPercent", "mode", "Slider"):

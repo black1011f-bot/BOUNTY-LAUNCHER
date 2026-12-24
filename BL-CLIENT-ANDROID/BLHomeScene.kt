@@ -201,7 +201,8 @@ fun BLHomeScene(
             BLNavigationMenu(
                 currentTab = "home",
                 modifier = Modifier.onGloballyPositioned { guideController?.capture("menu", it.boundsInRoot()) },
-                onNavigate = onNavigate
+                onNavigate = onNavigate,
+                onOpenAbout = onOpenAbout
             )
             Surface(
                 modifier = Modifier

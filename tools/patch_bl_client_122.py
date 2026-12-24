@@ -574,12 +574,13 @@ g = read(gradle_build)
 debug_signing = '''signingConfigs.getByName("debug")'''
 debug_signing_fixed = '''signingConfigs.getByName("debug").apply {
                     val bountyKeyHome = System.getenv("HOME") ?: System.getProperty("user.home")
-                    storeFile = File(bountyKeyHome, ".android/debug.keystore")
+                    val bountyDebugKeystore = File(bountyKeyHome, ".android/debug.keystore")
+                    storeFile = bountyDebugKeystore
                     storeType = "jks"
                     storePassword = "android"
                     keyAlias = "androiddebugkey"
                     keyPassword = "android"
-                    println("BOUNTY signing: debug keystore=" + storeFile.absolutePath + ", exists=" + storeFile.isFile)
+                    println("BOUNTY signing: debug keystore=" + bountyDebugKeystore.absolutePath + ", exists=" + bountyDebugKeystore.isFile)
                 }'''
 if debug_signing in g:
     g = once(g, debug_signing, debug_signing_fixed, "pin debug signing keystore path")

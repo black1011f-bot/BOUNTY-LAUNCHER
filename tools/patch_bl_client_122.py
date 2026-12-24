@@ -566,6 +566,27 @@ editor = once(
 )
 write(editor_rel, editor)
 
+# Pin the fallback Android debug signing config to the exact keystore restored by GitHub Actions.
+# AGP may resolve its implicit debug key from a different Java user.home on hosted runners;
+# this explicit path keeps release signing tied to ~/.android/debug.keystore.
+gradle_build = APP / "build.gradle.kts"
+g = read(gradle_build)
+debug_signing = '''signingConfigs.getByName("debug")'''
+debug_signing_fixed = '''signingConfigs.getByName("debug").apply {
+                    val bountyKeyHome = System.getenv("HOME") ?: System.getProperty("user.home")
+                    storeFile = File(bountyKeyHome, ".android/debug.keystore")
+                    storeType = "jks"
+                    storePassword = "android"
+                    keyAlias = "androiddebugkey"
+                    keyPassword = "android"
+                    println("BOUNTY signing: debug keystore=" + storeFile.absolutePath + ", exists=" + storeFile.isFile)
+                }'''
+if debug_signing in g:
+    g = once(g, debug_signing, debug_signing_fixed, "pin debug signing keystore path")
+elif "BOUNTY signing: debug keystore=" not in g:
+    raise SystemExit("Could not locate the release fallback debug signing config.")
+write(gradle_build, g)
+
 # 13) Ask Android to offer "Keep app data" when the user uninstalls from system Settings.
 manifest = APP / "src/main/AndroidManifest.xml"
 m = read(manifest)

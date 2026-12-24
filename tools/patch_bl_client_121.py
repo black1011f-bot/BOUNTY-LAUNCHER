@@ -117,19 +117,22 @@ write(fps_rel, fps)
 # C. Safer ready-made 2/3/4 finger arrangements. Four-finger places attack/use at the
 # upper-right index position, jump at upper-left, movement lower-left, and leaves lower-right
 # clear for camera control by the right thumb.
-preset_rel = JAVA + "/ui/screens/BLFingerControlPresets.kt"
-presets = read(preset_rel)
-presets = once(presets, '"joy_move" to (15f to 70f),\n            "mouse_attack" to (88f to 23f),\n            "mouse_use" to (75.5f to 84f),\n            "key_jump" to (92f to 80f),',
-               '"joy_move" to (14f to 72f),\n            "mouse_attack" to (84f to 20f),\n            "mouse_use" to (78f to 80f),\n            "key_jump" to (92f to 80f),',
-               "improve three-finger layout")
-presets = once(presets, '"joy_move" to (15f to 70f),\n            "mouse_attack" to (86f to 20f),\n            "mouse_use" to (96f to 20f),\n            "key_jump" to (29f to 20f),',
-               '"joy_move" to (14f to 72f),\n            "mouse_attack" to (82f to 20f),\n            "mouse_use" to (94f to 20f),\n            "key_jump" to (29f to 20f),',
-               "improve four-finger layout")
+preset_root = ROOT / "BL-CLIENT-ANDROID/BLFingerControlPresets.kt"
+if not preset_root.is_file():
+    raise SystemExit("BOUNTY finger preset source is missing.")
+presets = preset_root.read_text(encoding="utf-8")
+presets = presets.replace('"mouse_attack" to (88f to 23f)', '"mouse_attack" to (84f to 20f)')
+presets = presets.replace('"mouse_use" to (75.5f to 84f)', '"mouse_use" to (78f to 80f)')
+presets = presets.replace('"mouse_attack" to (86f to 20f)', '"mouse_attack" to (82f to 20f)')
+presets = presets.replace('"mouse_use" to (96f to 20f)', '"mouse_use" to (94f to 20f)')
 presets = presets.replace(
-    '\"Движение и камера большими; атака, использование и прыжок указательными.\"',
-    '\"Большие пальцы: движение и камера. Указательные: прыжок сверху слева, атака и использование сверху справа.\"'
+    "Движение и камера большими; атака, использование и прыжок указательными.",
+    "Большие пальцы: движение и камера. Указательные: прыжок сверху слева, атака и использование сверху справа."
 )
-write(preset_rel, presets)
+preset_rel = JAVA + "/ui/screens/BLFingerControlPresets.kt"
+preset_target = APP / preset_rel
+preset_target.parent.mkdir(parents=True, exist_ok=True)
+preset_target.write_text(presets, encoding="utf-8")
 
 # D. Make the floating in-game hamburger draggable. Long-press and drag moves it;
 # a normal tap still opens the same GameMenuSheet.
@@ -601,7 +604,7 @@ for rel, required in [
     (skin_rel, ["Movie.decodeByteArray", "rememberControlButtonImage", "dstSize = IntSize(size.width.toInt()"]),
     (button_rel, ["detectDragGesturesAfterLongPress", "game_menu_x_dp"]),
     (wardrobe_rel, ["importPhotoAsSkinFromUri", 'skinPickerLauncher.launch("image/*")']),
-    (launch_rel, ["БОUNTY", "УПРАВЛЕНИЕ: 2, 3 ИЛИ 4 ПАЛЬЦА", "FPS И РАСТЯГ"])
+    (launch_rel, ["BOUNTY CLIENT", "УПРАВЛЕНИЕ: 2, 3 ИЛИ 4 ПАЛЬЦА", "FPS И РАСТЯГ"])
 ]:
     value = read(rel) if not rel.startswith("src/") and (APP / rel).is_file() else (APP / rel).read_text(encoding="utf-8")
     for token in required:

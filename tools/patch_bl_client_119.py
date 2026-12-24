@@ -415,9 +415,16 @@ dash = one(dash, old_result, new_result, "launch after Play install")
 # launch flag when its download call is present; some pinned engine variants use a different helper.
 if "downloadStarlingFiles(inst)" in dash:
     dash = dash.replace("downloadStarlingFiles(inst)", "downloadStarlingFiles(inst, launchWhenReady = true)", 1)
-dash = one(dash, '            installInstance(inst)\n        } else {\n            val targetRuntime',
-    '            installInstance(inst, launchWhenReady = true)\n        } else {\n            val targetRuntime',
-    "set Play installation auto launch")
+# Find the Play handler by its function boundary instead of relying on its indentation.
+play_start = dash.find("fun startInstance(inst: Instance) {")
+play_end = dash.find('\n    if (currentTab == "gui_editor")', play_start)
+if play_start < 0 or play_end < 0:
+    raise SystemExit("Could not locate the full Play handler.")
+play_block = dash[play_start:play_end]
+if "installInstance(inst, launchWhenReady = true)" not in play_block:
+    play_block = one(play_block, "installInstance(inst)", "installInstance(inst, launchWhenReady = true)",
+        "mark Play-triggered installation for auto-launch")
+dash = dash[:play_start] + play_block + dash[play_end:]
 dash = one(dash, '    fun downloadStarlingFiles(inst: Instance) {',
     '    fun downloadStarlingFiles(inst: Instance, launchWhenReady: Boolean = false) {',
     "add Starling auto-launch option")

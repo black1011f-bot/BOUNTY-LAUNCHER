@@ -56,8 +56,8 @@ extra_imports = [
 for item in extra_imports:
     if item not in src:
         src = src.replace(
-            "import androidx.compose.foundation.layout.fillMaxSize\\n",
-            "import androidx.compose.foundation.layout.fillMaxSize\\n" + item + "\\n", 1
+            "import androidx.compose.foundation.layout.fillMaxSize\n",
+            "import androidx.compose.foundation.layout.fillMaxSize\n" + item + "\\n", 1
         )
 start = src.find("@Composable\nfun NuxDownloadProgressDialog(")
 end = src.find("\n@Composable\nfun DownloadMiniBar", start)

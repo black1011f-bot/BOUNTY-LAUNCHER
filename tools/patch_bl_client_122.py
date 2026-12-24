@@ -251,18 +251,20 @@ s = read(game_activity)
 # Force the Activity application Context regardless of nested ComposeView receivers.
 s, archive_count = re.subn(
     r"GameLogArchive\.archiveIfNeeded\([^)]*\)",
-    "GameLogArchive.archiveIfNeeded(this@GameActivity.applicationContext)",
+    "GameLogArchive.archiveIfNeeded(applicationContext)",
     s
 )
 s, session_count = re.subn(
     r"GameLogArchive\.beginSession\([^,]+,",
-    "GameLogArchive.beginSession(this@GameActivity.applicationContext,",
+    "GameLogArchive.beginSession(applicationContext,",
     s
 )
 if archive_count < 1 or session_count < 1:
     raise SystemExit(
         f"GameLogArchive Context rewrite missed calls: archive={archive_count}, session={session_count}"
     )
+if "GameLogArchive.archiveIfNeeded(applicationContext)" not in s or "GameLogArchive.beginSession(applicationContext," not in s:
+    raise SystemExit("GameLogArchive calls do not use the Activity application Context.")
 if "GameLogArchive.archiveIfNeeded(this)" in s or "GameLogArchive.beginSession(this," in s:
     raise SystemExit("GameLogArchive still contains an unqualified receiver.")
 write(game_activity, s)

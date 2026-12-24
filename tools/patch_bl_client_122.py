@@ -252,18 +252,21 @@ for imp in (
     "import com.israadev.nuxlauncher.R"
 ):
     s = add_import(s, imp)
-old = '''        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val compact = maxHeight < 330.dp'''
-new = '''        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(R.drawable.bg_download),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)))
-            val compact = maxHeight < 330.dp'''
-s = once(s, old, new, "download dialog background")
+if "R.drawable.bg_download" not in s:
+    root = re.search(r"(?m)^([ \t]*)BoxWithConstraints\(modifier = Modifier\.fillMaxSize\(\)\) \{\s*$", s)
+    if root is None:
+        raise SystemExit("Download dialog full-screen container was not found.")
+    indent = root.group(1) + "    "
+    insertion = """
+{0}Image(
+{0}    painter = painterResource(R.drawable.bg_download),
+{0}    contentDescription = null,
+{0}    contentScale = ContentScale.Crop,
+{0}    modifier = Modifier.fillMaxSize()
+{0})
+{0}Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)))
+""".format(indent)
+    s = s[:root.end()] + insertion + s[root.end():]
 write(download, s)
 
 # 5) Section backdrops: they cover the display without stretching and keep text readable.

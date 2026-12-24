@@ -368,12 +368,10 @@ if "recordingStandalone: Boolean = false" not in signature:
         1
     )
     s = s[:signature_start] + signature + s[signature_end:]
-s = once(
-    s,
-    '    var section by remember { mutableIntStateOf(0) }',
-    '    var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }',
-    "settings default category"
-)
+section_match = re.search(r"(?m)^([ \t]*)var section by remember(?:\([^)]*\))? \{ mutableIntStateOf\(\d+\) \}$", s)
+if section_match is None:
+    raise SystemExit("SettingsScreen section state declaration was not found.")
+s = s[:section_match.start()] + section_match.group(1) + "var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }" + s[section_match.end():]
 old = '''    val categories = listOf(
         Triple(0, "Game", Icons.Outlined.ViewInAr),
         Triple(4, "Rust", Icons.Outlined.Memory),

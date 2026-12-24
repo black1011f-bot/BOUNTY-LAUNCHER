@@ -93,12 +93,17 @@ shutil.copy2(en_source, en_target)
 
 # F. Guard that the user-facing menu and the actual Java options path are connected.
 home = read(JAVA + "/ui/screens/BLHomeScene.kt")
+chrome = read(JAVA + "/ui/screens/BLLauncherChrome.kt")
+# The current BOUNTY home uses the shared animated hamburger menu, not the legacy
+# HomeMenuRow list. Validate the real route in the dashboard and the shared nav API.
 for required in (
-    'HomeMenuRow("Графика")',
-    'onNavigate("graphics")',
+    "BLNavigationMenu(",
+    "onNavigate = onNavigate",
 ):
     if required not in home:
-        raise SystemExit("Home menu is missing Graphics entry: " + required)
+        raise SystemExit("Shared BOUNTY home navigation is incomplete: " + required)
+if "BLQuickNavItem(\"FPS\", \"fps\"" not in chrome and "BLQuickNavItem(\"Графика\", \"graphics\"" not in chrome:
+    raise SystemExit("Shared hamburger menu has no FPS/Graphics destination.")
 for required in (
     '"graphics" -> BLGraphicsSettingsScreen(',
     "BLGraphicsPrefs.applyToOptions(this@GameActivity)",

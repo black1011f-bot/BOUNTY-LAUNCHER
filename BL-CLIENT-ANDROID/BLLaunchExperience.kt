@@ -12,6 +12,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.platform.LocalContext
@@ -85,35 +88,153 @@ private fun BLIntroSplash() {
         animationSpec = tween(2150, delayMillis = 120, easing = FastOutSlowInEasing),
         label = "bl-intro-progress"
     )
+    val atmosphere = rememberInfiniteTransition(label = "bl-intro-atmosphere")
+    val drift by atmosphere.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(9000, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "bl-intro-drift"
+    )
     LaunchedEffect(Unit) { delay(180); titleVisible = true }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Column(Modifier.align(Alignment.Center).fillMaxWidth(0.84f).widthIn(max = 440.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedVisibility(visible = titleVisible,
-                enter = fadeIn(tween(520)) + slideInHorizontally(tween(520)) { it / 14 }) {
+
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.linearGradient(
+                listOf(Color(0xFF050609), Color(0xFF111722), Color(0xFF080A0F))
+            )
+        )
+    ) {
+        // Procedural background: no drawable, WEBP or painterResource dependency.
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val shift = drift * w * 0.12f
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF101A27), Color(0xFF080A0F), Color(0xFF171D28)),
+                    start = Offset(0f, 0f),
+                    end = Offset(w, h)
+                )
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.15f), Color(0xFF8DA5C4).copy(alpha = 0.045f), Color.Transparent),
+                    center = Offset(w * 0.78f - shift, h * 0.28f),
+                    radius = w * 0.72f
+                ),
+                radius = w * 0.72f,
+                center = Offset(w * 0.78f - shift, h * 0.28f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFB8C7D9).copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(w * 0.12f + shift, h * 0.82f),
+                    radius = w * 0.62f
+                ),
+                radius = w * 0.62f,
+                center = Offset(w * 0.12f + shift, h * 0.82f)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.055f),
+                radius = w * 0.34f,
+                center = Offset(w * 0.82f - shift * 0.35f, h * 0.28f),
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.035f),
+                radius = w * 0.43f,
+                center = Offset(w * 0.82f - shift * 0.35f, h * 0.28f),
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+
+        Column(
+            Modifier.align(Alignment.Center)
+                .fillMaxWidth(0.84f)
+                .widthIn(max = 440.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .background(Color.White.copy(alpha = 0.055f))
+                .padding(horizontal = 24.dp, vertical = 34.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AnimatedVisibility(
+                visible = titleVisible,
+                enter = fadeIn(tween(520)) + slideInHorizontally(tween(520)) { it / 14 }
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("BL", color = BLIntroWhite, fontSize = 100.sp, lineHeight = 100.sp,
-                        fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, letterSpacing = (-8).sp)
+                    Text(
+                        "BL",
+                        color = BLIntroWhite,
+                        fontSize = 100.sp,
+                        lineHeight = 100.sp,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = FontStyle.Italic,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                        letterSpacing = (-8).sp
+                    )
                     Spacer(Modifier.height(3.dp))
-                    Box(Modifier.width(124.dp).height(3.dp).clip(CircleShape).background(Color.White))
+                    Box(
+                        Modifier.width(124.dp).height(3.dp).clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White, Color.Transparent)))
+                    )
                     Spacer(Modifier.height(14.dp))
-                    Text("BL-Client", color = BLIntroWhite, fontSize = 25.sp,
-                        fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, letterSpacing = 1.2.sp)
+                    Text(
+                        "BL-CLIENT",
+                        color = BLIntroWhite,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = FontStyle.Italic,
+                        letterSpacing = 2.0.sp
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    Text(
+                        "MINECRAFT JAVA EDITION",
+                        color = BLIntroMuted.copy(alpha = 0.85f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.1.sp
+                    )
                 }
             }
-            Spacer(Modifier.height(42.dp))
-            Text("ЗАГРУЗКА BL-CLIENT", color = Color.White, fontSize = 11.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-            Spacer(Modifier.height(11.dp))
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.20f))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(lineProgress.coerceIn(0f,1f)).background(BLIntroWhite, CircleShape))
+            Spacer(Modifier.height(38.dp))
+            Text(
+                "ЗАПУСК КЛИЕНТА",
+                color = Color.White.copy(alpha = 0.92f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.0.sp
+            )
+            Spacer(Modifier.height(13.dp))
+            Box(
+                Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
+            ) {
+                Box(
+                    Modifier.fillMaxHeight()
+                        .fillMaxWidth(lineProgress.coerceIn(0f, 1f))
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFB9C7D8), Color.White)))
+                )
             }
-            Spacer(Modifier.height(9.dp))
-            Text((lineProgress * 100f).toInt().coerceIn(0,100).toString() + "%",
-                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                (lineProgress * 100f).toInt().coerceIn(0, 100).toString() + "%",
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
+        Text(
+            "BL-CLIENT  •  ANDROID",
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
+            color = Color.White.copy(alpha = 0.34f),
+            fontSize = 8.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.8.sp
+        )
     }
 }
 

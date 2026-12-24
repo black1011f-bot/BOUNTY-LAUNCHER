@@ -129,7 +129,7 @@ if "recordingStandalone:" not in signature:
     anchor="    modifier: Modifier = Modifier"
     if signature.count(anchor) != 1:
         raise SystemExit("SettingsScreen modifier parameter anchor missing or ambiguous")
-    signature=signature.replace(anchor,"    recordingStandalone: Boolean = false,\\n"+anchor,1)
+    signature=signature.replace(anchor,"    recordingStandalone: Boolean = false,\n"+anchor,1)
     s=s[:signature_start]+signature+s[signature_end:]
 s=once(s,"    var section by remember { mutableIntStateOf(0) }",
       "    var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }",

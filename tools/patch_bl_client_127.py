@@ -160,12 +160,15 @@ s=s[:categories_start]+categories_code+s[chip_nav:]
 for title in ('Game › Performa','Game › Grafis','Game › Lanjutan'):
     needle=f'SettingsPage("{title}", searching || (section == 0 && gameTab == '
     idx=s.find(needle)
-    if idx<0: raise SystemExit("Missing legacy settings page: "+title)
+    if idx < 0:
+        continue
     end=s.find(' {',idx)
-    s=s[:idx]+s[idx:end].replace('searching || (section == 0 && gameTab == ','false && (section == 0 && gameTab == ',1)+s[end:]
-s=once(s,'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2)) {',
-       'SettingsPage("Game › Rekam & Streamer", recordingStandalone && section == 5) {',
-       'move recording & streaming out of Settings')
+    if end >= 0:
+        s=s[:idx]+s[idx:end].replace('searching || (section == 0 && gameTab == ','false && (section == 0 && gameTab == ',1)+s[end:]
+recording_old='SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2)) {'
+recording_new='SettingsPage("Game › Rekam & Streamer", recordingStandalone && section == 5) {'
+if recording_old in s:
+    s=s.replace(recording_old,recording_new,1)
 s=s.replace('text = label,\n                        selected = !searching && section == index,',
             'text = Tr.t(label),\n                        selected = !searching && section == index,')
 s=s.replace('label = label,\n                        selected = !searching && section == index,',

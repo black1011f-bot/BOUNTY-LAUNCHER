@@ -122,6 +122,7 @@ loading = JAVA / "ui/components/GameLoadingOverlay.kt"
 s = read(loading)
 for imp in (
     "import androidx.compose.ui.res.painterResource",
+    "import androidx.compose.foundation.layout.heightIn",
     "import com.israadev.nuxlauncher.R"
 ):
     s = add_import(s, imp)
@@ -254,9 +255,9 @@ insert = '''            val bountySectionBackground = when (currentTab) {
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.Black.copy(alpha = 0.36f),
-                                Color.Black.copy(alpha = 0.22f),
-                                Color.Black.copy(alpha = 0.48f)
+                                Color.Black.copy(alpha = 0.20f),
+                                Color.Black.copy(alpha = 0.14f),
+                                Color.Black.copy(alpha = 0.30f)
                             )
                         )
                     )
@@ -266,7 +267,7 @@ insert = '''            val bountySectionBackground = when (currentTab) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(scrim.copy(alpha = 0.38f))
+                        .background(scrim)
                 )
             }'''
 s = once(s, anchor, insert, "section backgrounds layer")
@@ -323,22 +324,22 @@ old = '''    val categories = listOf(
         Triple(3, "Tentang", Icons.Outlined.Info)
     )'''
 new = '''    val categories = if (recordingStandalone) {
-        listOf(Triple(5, "Запись и стрим", Icons.Outlined.Videocam))
+        listOf(Triple(5, Tr.t("Rekam & Streamer"), Icons.Outlined.Videocam))
     } else {
         listOf(
-            Triple(1, "Управление", Icons.Outlined.SportsEsports),
-            Triple(2, "Внешний вид", Icons.Outlined.Image),
-            Triple(4, "Starling", Icons.Outlined.Memory),
-            Triple(3, "Обновление клиента", Icons.Outlined.SystemUpdate)
+            Triple(1, Tr.t("Kontrol"), Icons.Outlined.SportsEsports),
+            Triple(2, Tr.t("Tampilan"), Icons.Outlined.Image),
+            Triple(4, Tr.t("Engine"), Icons.Outlined.Memory),
+            Triple(3, Tr.t("Pembaruan"), Icons.Outlined.SystemUpdate)
         )
     }'''
 s = once(s, old, new, "settings categories")
 s = once(s, 'SettingsPage("Game › Performa", searching || (section == 0 && gameTab == 0)) {', 'SettingsPage("Game › Performa", false) {', "hide game performance page")
 s = once(s, 'SettingsPage("Game › Grafis", searching || (section == 0 && gameTab == 1)) {', 'SettingsPage("Game › Grafis", false) {', "hide settings graphics page")
-s = once(s, 'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2)) {', 'SettingsPage("Запись и стрим", recordingStandalone && (searching || section == 5)) {', "move recording page")
+s = once(s, 'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2)) {', 'SettingsPage(Tr.t("Rekam & Streamer"), recordingStandalone && (searching || section == 5)) {', "move recording page")
 s = once(s, 'SettingsPage("Game › Lanjutan", searching || (section == 0 && gameTab == 3)) {', 'SettingsPage("Game › Lanjutan", false) {', "hide advanced page")
 s = once(s, 'if (searching || section == 4) {', 'if (!recordingStandalone && (searching || section == 4)) {', "hide rust category while in recording screen")
-s = once(s, 'SettingsPage("Tentang", searching || section == 3) {', 'SettingsPage("Обновление клиента", !recordingStandalone && (searching || section == 3)) {', "rename client page")
+s = once(s, 'SettingsPage("Tentang", searching || section == 3) {', 'SettingsPage(Tr.t("Pembaruan"), !recordingStandalone && (searching || section == 3)) {', "rename client page")
 write(settings, s)
 
 # 7) Make the old per-row stagger disappear. The full glass panel still fades in smoothly.

@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import com.israadev.nuxlauncher.core.models.Instance
-import com.israadev.nuxlauncher.core.InstanceManager
+import com.israadev.nuxlauncher.core.instance.InstanceManager
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle

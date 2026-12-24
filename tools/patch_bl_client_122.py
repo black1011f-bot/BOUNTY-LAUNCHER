@@ -513,6 +513,7 @@ t = once(
 )
 write(toolbar, t)
 
+editor_rel = JAVA / "ui/screens/CustomGuiEditorScreen.kt"
 editor = read(editor_rel)
 # Remove the separate floating 2/3/4-finger shortcut added by 1.0.21.
 pill_pattern = re.compile(

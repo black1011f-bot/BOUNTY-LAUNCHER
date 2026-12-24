@@ -314,7 +314,7 @@ helper = '''\nprivate suspend fun AwaitPointerEventScope.awaitSpecificPointerRel
 }
 \n'''
 if "awaitSpecificPointerRelease(pointerId: PointerId)" not in overlay:
-    overlay = once(overlay, "fun GameControlsLayer(\n", helper + "fun GameControlsLayer(\n", "pointer-specific release helper")
+    overlay = once(overlay, "@Composable\nfun GameControlsLayer(\n", helper + "@Composable\nfun GameControlsLayer(\n", "pointer-specific release helper")
 fn_start = overlay.index("fun CustomVirtualButton(")
 fn_end = overlay.find("\n/**", fn_start + 10)
 if fn_end < 0:
@@ -426,8 +426,27 @@ import_pairs = [
     ("import kotlin.math.sin\n", "import kotlin.math.sin\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.delay\nimport kotlinx.coroutines.isActive\nimport kotlinx.coroutines.withContext\nimport java.io.File\n"),
 ]
 for old, new in import_pairs:
-    if new not in skin:
-        skin = once(skin, old, new, "GIF rendering imports")
+    for import_line in new.splitlines():
+        if import_line.startswith("import ") and import_line not in skin:
+            anchor = old.splitlines()[0]
+            if anchor not in skin:
+                raise SystemExit("ControlSkin import anchor missing: " + anchor)
+            skin = skin.replace(anchor, import_line + "\n" + anchor, 1)
+# The 0.9.3 patch already introduced several of these imports. Remove duplicate
+# import declarations instead of duplicating an entire partially-present import block.
+seen_imports = set()
+deduped_lines = []
+for line in skin.splitlines():
+    if line.startswith("import "):
+        if line in seen_imports:
+            continue
+        seen_imports.add(line)
+    deduped_lines.append(line)
+skin = "\n".join(deduped_lines) + "\n"
+helper_start = skin.find("private val CONTROL_IMAGE_FILE")
+helper_end = skin.find("private fun Color.faded", helper_start)
+if helper_start < 0 or helper_end < 0:
+    raise SystemExit("ControlSkin helper boundaries changed during import normalization.")
 skin = skin[:helper_start] + helper_code + "\n" + skin[helper_end:]
 
 # Change the custom image renderer from contain/letterbox to full button fill, clipped to its rounded bounds.

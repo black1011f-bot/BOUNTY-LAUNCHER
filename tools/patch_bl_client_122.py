@@ -151,6 +151,8 @@ for imp in (
     "import androidx.compose.runtime.LaunchedEffect",
     "import androidx.compose.runtime.remember",
     "import androidx.compose.runtime.mutableStateOf",
+    "import androidx.compose.runtime.getValue",
+    "import androidx.compose.runtime.setValue",
     "import androidx.compose.foundation.layout.heightIn",
     "import com.israadev.nuxlauncher.R"
 ):
@@ -217,7 +219,7 @@ logo = '''        Image(
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = edge * 1.35f)
+                .padding(top = 24.dp)
                 .fillMaxWidth(0.72f)
                 .heightIn(max = 128.dp)
         )
@@ -241,6 +243,14 @@ if "R.drawable.bl_game_entry" not in s:
             pos += 1
     s = s[:pos] + logo + s[pos:]
 write(loading, s)
+
+# GameLogArchive requires the Activity context; keep the receiver explicit when these
+# calls are compiled inside Compose/view-scoped setup code.
+game_activity = JAVA / "GameActivity.kt"
+s = read(game_activity)
+s = s.replace("GameLogArchive.archiveIfNeeded(this)", "GameLogArchive.archiveIfNeeded(this@GameActivity)")
+s = s.replace("GameLogArchive.beginSession(this,", "GameLogArchive.beginSession(this@GameActivity,")
+write(game_activity, s)
 
 # 4) The Minecraft download window uses the supplied room background, cropped to fill.
 download = JAVA / "ui/dialogs/NuxDownloadProgressDialog.kt"
@@ -355,9 +365,34 @@ write(dashboard, s)
 settings = JAVA / "ui/screens/SettingsScreen.kt"
 s = read(settings)
 signature_start = s.find("fun SettingsScreen(")
-signature_end = s.find(") {", signature_start)
-if signature_start < 0 or signature_end < 0:
+if signature_start < 0:
     raise SystemExit("SettingsScreen function signature was not found.")
+open_paren = s.find("(", signature_start)
+depth = 0
+quote = None
+escaped = False
+signature_end = -1
+for i in range(open_paren, len(s)):
+    ch = s[i]
+    if quote:
+        if escaped:
+            escaped = False
+        elif ch == "\\\\":
+            escaped = True
+        elif ch == quote:
+            quote = None
+        continue
+    if ch in ('"', "'"):
+        quote = ch
+    elif ch == "(":
+        depth += 1
+    elif ch == ")":
+        depth -= 1
+        if depth == 0:
+            signature_end = i
+            break
+if signature_end < 0 or s[signature_end + 1:signature_end + 3] != " {":
+    raise SystemExit("SettingsScreen balanced signature boundary was not found.")
 signature = s[signature_start:signature_end]
 if "recordingStandalone: Boolean = false" not in signature:
     if "modifier: Modifier = Modifier" not in signature:

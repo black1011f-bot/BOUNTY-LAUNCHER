@@ -267,6 +267,9 @@ if "GameLogArchive.archiveIfNeeded(applicationContext)" not in s or "GameLogArch
     raise SystemExit("GameLogArchive calls do not use the Activity application Context.")
 if "GameLogArchive.archiveIfNeeded(this)" in s or "GameLogArchive.beginSession(this," in s:
     raise SystemExit("GameLogArchive still contains an unqualified receiver.")
+for line_no, line in enumerate(s.splitlines(), 1):
+    if "GameLogArchive.archiveIfNeeded" in line or "GameLogArchive.beginSession" in line:
+        print(f"BOUNTY GameActivity verification {line_no}: {line.strip()}")
 write(game_activity, s)
 
 # 4) The Minecraft download window uses the supplied room background, cropped to fill.

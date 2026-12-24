@@ -282,6 +282,8 @@ if "GameLogArchive.archiveIfNeeded(this)" in s or "GameLogArchive.beginSession(t
 for line_no, line in enumerate(s.splitlines(), 1):
     if "GameLogArchive." in line or "CrashManager.onGameSessionEnded" in line:
         print(f"BOUNTY GameActivity verification {line_no}: {line.strip()}")
+    if 834 <= line_no <= 846:
+        print(f"BOUNTY GameActivity source {line_no}: {line}")
 write(game_activity, s)
 
 # 4) The Minecraft download window uses the supplied room background, cropped to fill.

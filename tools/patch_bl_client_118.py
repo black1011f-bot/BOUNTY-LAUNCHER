@@ -29,17 +29,36 @@ if "const val DEFAULT_CHOICE = EN" not in tr or "var effective: String = EN" not
 write(tr_rel, tr)
 
 # Edge-to-edge landscape download screen with user-selected wallpaper.
-rel = JAVA + "/ui/dialogs/BLDownloadProgressDialog.kt"
+rel = JAVA + "/ui/dialogs/NuxDownloadProgressDialog.kt"
 src = read(rel)
 start = src.find("@Composable\nfun NuxDownloadProgressDialog(")
 end = src.find("\n@Composable\nfun DownloadMiniBar", start)
 if start < 0 or end < 0:
     raise SystemExit("Download composable anchors not found.")
-if "import androidx.compose.ui.graphics.asImageBitmap" not in src:
-    src = src.replace(
-        "import androidx.compose.ui.graphics.Brush\n",
-        "import androidx.compose.ui.graphics.Brush\nimport androidx.compose.ui.graphics.asImageBitmap\n", 1
-    )
+extra_imports = [
+    "import androidx.activity.compose.BackHandler",
+    "import androidx.compose.foundation.Image",
+    "import androidx.compose.foundation.layout.height",
+    "import androidx.compose.material3.Button",
+    "import androidx.compose.material3.ButtonDefaults",
+    "import androidx.compose.material3.LinearProgressIndicator",
+    "import androidx.compose.material3.OutlinedButton",
+    "import androidx.compose.ui.graphics.asImageBitmap",
+    "import androidx.compose.ui.graphics.FilterQuality",
+    "import androidx.compose.ui.layout.ContentScale",
+    "import androidx.compose.ui.platform.LocalContext",
+    "import androidx.compose.runtime.getValue",
+    "import androidx.compose.runtime.produceState",
+    "import kotlinx.coroutines.Dispatchers",
+    "import kotlinx.coroutines.withContext",
+    "import java.io.File",
+]
+for item in extra_imports:
+    if item not in src:
+        src = src.replace(
+            "import androidx.compose.foundation.layout.fillMaxSize\\n",
+            "import androidx.compose.foundation.layout.fillMaxSize\\n" + item + "\\n", 1
+        )
 start = src.find("@Composable\nfun NuxDownloadProgressDialog(")
 end = src.find("\n@Composable\nfun DownloadMiniBar", start)
 replacement = r'''@Composable

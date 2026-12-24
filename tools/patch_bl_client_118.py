@@ -39,6 +39,7 @@ extra_imports = [
     "import androidx.activity.compose.BackHandler",
     "import androidx.compose.foundation.Image",
     "import androidx.compose.foundation.layout.height",
+    "import androidx.compose.foundation.layout.width",
     "import androidx.compose.foundation.layout.fillMaxWidth",
     "import androidx.compose.material3.Button",
     "import androidx.compose.material3.ButtonDefaults",

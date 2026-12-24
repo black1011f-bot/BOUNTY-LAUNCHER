@@ -1,0 +1,620 @@
+#!/usr/bin/env python3
+"""BOUNTY CLIENT 1.0.18 functional download lifecycle and dismissible notices."""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "third_party/AmberLauncher/app"
+JAVA = "src/main/java/com/israadev/nuxlauncher"
+
+def read(rel):
+    p = APP / rel
+    if not p.is_file():
+        raise SystemExit("Missing source: " + rel)
+    return p.read_text(encoding="utf-8")
+
+def write(rel, data):
+    p = APP / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(data, encoding="utf-8")
+
+def one(src, old, new, label):
+    n = src.count(old)
+    if n == 0 and new in src:
+        return src
+    if n != 1:
+        raise SystemExit(label + ": expected one anchor, found " + str(n))
+    return src.replace(old, new, 1)
+
+# A. Shared pause gate: close network calls during pause; wait off the UI thread on resume.
+write(JAVA + "/core/download/DownloadControl.kt", r'''package com.israadev.nuxlauncher.core.download
+
+import okhttp3.Call
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+object DownloadControl {
+    private val lock = ReentrantLock()
+    private val resumed = lock.newCondition()
+    private val activeCalls = ConcurrentHashMap.newKeySet<Call>()
+    @Volatile private var paused = false
+    @Volatile private var cancelled = false
+
+    val isPaused: Boolean get() = paused
+    val isCancelled: Boolean get() = cancelled
+
+    fun reset() = lock.withLock {
+        cancelled = false
+        paused = false
+        resumed.signalAll()
+    }
+
+    fun pause(): Boolean {
+        if (cancelled || paused) return false
+        lock.withLock { paused = true }
+        activeCalls.forEach { it.cancel() }
+        return true
+    }
+
+    fun resume(): Boolean {
+        if (cancelled || !paused) return false
+        lock.withLock {
+            paused = false
+            resumed.signalAll()
+        }
+        return true
+    }
+
+    fun cancel() {
+        lock.withLock {
+            cancelled = true
+            paused = false
+            resumed.signalAll()
+        }
+        activeCalls.forEach { it.cancel() }
+    }
+
+    fun register(call: Call) {
+        activeCalls.add(call)
+        if (paused || cancelled) call.cancel()
+    }
+
+    fun unregister(call: Call) { activeCalls.remove(call) }
+
+    fun awaitReady() {
+        lock.withLock {
+            while (paused && !cancelled) resumed.await()
+        }
+        if (cancelled) throw CancellationException("Download cancelled by user")
+    }
+}
+''')
+
+# B. Expose paused state and connect user controls to the shared gate.
+session_rel = JAVA + "/core/download/InstallSession.kt"
+session = read(session_rel)
+session = one(session,
+    '    var active by mutableStateOf(false)\n        private set\n',
+    '    var active by mutableStateOf(false)\n        private set\n\n    var paused by mutableStateOf(false)\n        private set\n',
+    "add paused state")
+session = one(session, '        failure = null\n        active = true\n',
+    '        failure = null\n        DownloadControl.reset()\n        paused = false\n        active = true\n', "reset pause state")
+session = one(session, '                job = null\n                active = false\n',
+    '                job = null\n                active = false\n                paused = false\n', "clear pause on finish")
+session = one(session,
+'''    /** Membatalkan pemasangan berjalan. Berkas yang sudah selesai tetap dipakai pada UNDUH berikutnya. */
+    fun cancel(): Boolean {
+        val running = job ?: return false
+        job = null
+        active = false
+        running.cancel()
+        return true
+    }
+''',
+'''    fun pause(): Boolean {
+        if (!active || paused) return false
+        paused = DownloadControl.pause()
+        return paused
+    }
+
+    fun resume(): Boolean {
+        if (!active || !paused) return false
+        val resumedNow = DownloadControl.resume()
+        if (resumedNow) paused = false
+        return resumedNow
+    }
+
+    fun togglePause(): Boolean = if (paused) resume() else pause()
+
+    /** Cancels the session and every active HTTP call. */
+    fun cancel(): Boolean {
+        val running = job ?: return false
+        job = null
+        active = false
+        paused = false
+        DownloadControl.cancel()
+        running.cancel()
+        return true
+    }
+''', "wire pause/resume/cancel")
+write(session_rel, session)
+
+# C. Replace the single-file transfer with stable partials + Range resume + checksum of the whole file.
+down_rel = JAVA + "/core/download/MinecraftDownloader.kt"
+down = read(down_rel)
+start = down.find("    internal fun downloadFile(")
+end = down.find("\n    }\n}", start)
+if start < 0 or end < 0:
+    raise SystemExit("MinecraftDownloader.downloadFile anchors missing")
+end += len("\n    }")
+new_fun = r'''    internal fun downloadFile(
+        url: String,
+        targetFile: File,
+        expectedSize: Long = 0L,
+        onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
+        retries: Int = 3,
+        expectedSha1: String? = null
+    ) {
+        val candidates = getMirrorUrls(url).filter { it.startsWith("https://", ignoreCase = true) }
+        if (candidates.isEmpty()) throw IOException("Download URL must use HTTPS: " + url)
+        val wantedSha1 = expectedSha1?.trim()?.lowercase()
+            ?.takeIf { it.length == 40 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+        targetFile.parentFile?.mkdirs()
+        val part = File(targetFile.parentFile, targetFile.name + ".part")
+        var lastError: Exception? = null
+        var useHttp1 = false
+
+        for (candidate in candidates) {
+            var attempt = 0
+            while (attempt < retries) {
+                var call: okhttp3.Call? = null
+                try {
+                    DownloadControl.awaitReady()
+                    attempt++
+                    var offset = if (part.isFile) part.length() else 0L
+                    val builder = Request.Builder()
+                        .url(candidate)
+                        .header("User-Agent", "BOUNTY-CLIENT/1.0 (Android)")
+                    if (offset > 0L) builder.header("Range", "bytes=" + offset + "-")
+                    call = (if (useHttp1) http1Client else client).newCall(builder.build())
+                    DownloadControl.register(call)
+
+                    call.execute().use { response ->
+                        if (response.code == 416 && offset > 0L) {
+                            part.delete()
+                            throw IOException("Resume range rejected; restarting from zero.")
+                        }
+                        if (!response.isSuccessful) throw IOException("Download failed: " + response.code)
+                        val append = offset > 0L && response.code == 206
+                        // A server that ignores Range returns 200; overwrite the partial rather than append.
+                        if (offset > 0L && !append) {
+                            part.delete()
+                            offset = 0L
+                        }
+                        val body = response.body ?: throw IOException("Empty response body")
+                        val responseLength = body.contentLength().coerceAtLeast(0L)
+                        val total = expectedSize.takeIf { it > 0L }
+                            ?: if (append) offset + responseLength else responseLength
+                        val digest = if (wantedSha1 != null) MessageDigest.getInstance("SHA-1") else null
+                        if (append && digest != null && part.exists()) {
+                            part.inputStream().use { input ->
+                                val prefix = ByteArray(64 * 1024)
+                                while (true) {
+                                    val n = input.read(prefix)
+                                    if (n < 0) break
+                                    digest.update(prefix, 0, n)
+                                }
+                            }
+                        }
+                        var copied = offset
+                        var lastReport = 0L
+                        FileOutputStream(part, append).use { output ->
+                            body.byteStream().use { input ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    DownloadControl.awaitReady()
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    output.write(buffer, 0, n)
+                                    digest?.update(buffer, 0, n)
+                                    copied += n
+                                    val now = System.currentTimeMillis()
+                                    if (onProgress != null && now - lastReport >= 100L) {
+                                        lastReport = now
+                                        onProgress(copied, total)
+                                    }
+                                }
+                                output.flush()
+                            }
+                        }
+                        DownloadControl.awaitReady()
+                        onProgress?.invoke(copied, total)
+                        if (wantedSha1 != null) {
+                            val actual = digest!!.digest().joinToString("") { "%02x".format(it) }
+                            if (actual != wantedSha1) {
+                                part.delete()
+                                throw HashMismatchException("Downloaded file hash mismatch: " + candidate)
+                            }
+                        }
+                        if (!part.isFile || part.length() <= 0L) throw IOException("Downloaded file is empty")
+                        if (targetFile.exists() && !targetFile.delete()) {
+                            throw IOException("Cannot replace existing file: " + targetFile.name)
+                        }
+                        if (!part.renameTo(targetFile)) {
+                            part.copyTo(targetFile, overwrite = true)
+                            part.delete()
+                        }
+                        return
+                    }
+                } catch (e: Exception) {
+                    lastError = e
+                    if (DownloadControl.isCancelled) {
+                        part.delete()
+                        throw CancellationException("Download cancelled by user")
+                    }
+                    if (DownloadControl.isPaused) {
+                        // Pausing is not a failed retry. Wait, then ask the server only for missing bytes.
+                        DownloadControl.awaitReady()
+                        attempt--
+                        continue
+                    }
+                    if (e is HashMismatchException) {
+                        part.delete()
+                        break
+                    }
+                    // Keep the valid prefix after transient failures and retry with HTTP/1.1 + Range.
+                    useHttp1 = true
+                    if (attempt < retries) Thread.sleep(100L * attempt)
+                } finally {
+                    if (call != null) DownloadControl.unregister(call)
+                }
+            }
+        }
+        throw lastError ?: IOException("Failed to download " + url)
+    }'''
+down = down[:start] + new_fun + down[end:]
+if "import java.util.concurrent.CancellationException" not in down:
+    down = down.replace("import java.util.concurrent.TimeUnit\n",
+                        "import java.util.concurrent.TimeUnit\nimport java.util.concurrent.CancellationException\n", 1)
+old_clean = '.filter { it.isFile && it.name.contains(".part_") && it.lastModified() < cutoff }'
+if old_clean in down:
+    down = one(down, old_clean,
+        '.filter { it.isFile && (it.name.contains(".part_") || it.name.endsWith(".part")) && it.lastModified() < cutoff }',
+        "clean stale partials")
+write(down_rel, down)
+
+# D. Pause runtime archive extraction too; the gate only blocks a worker thread.
+runtime_rel = JAVA + "/core/runtime/JavaRuntimeManager.kt"
+runtime = read(runtime_rel)
+if "DownloadControl.awaitReady()" not in runtime:
+    runtime = one(runtime,
+        '            while (true) {\n                val entry = tarIn.nextTarEntry ?: break\n',
+        '            while (true) {\n                com.israadev.nuxlauncher.core.download.DownloadControl.awaitReady()\n                val entry = tarIn.nextTarEntry ?: break\n',
+        "pause runtime archive extraction")
+write(runtime_rel, runtime)
+
+# E. Connect paused state to the full-screen dialog.
+dash_rel = JAVA + "/ui/screens/DashboardScreen.kt"
+dash = read(dash_rel)
+old_host = '''@Composable
+private fun DownloadDialogHost(name: String, state: InstallSession.Progress, onCancel: () -> Unit) {
+    NuxDownloadProgressDialog(
+        instanceName = name,
+        progress = state.progress,
+        message = state.message,
+        onCancel = onCancel
+    )
+}'''
+new_host = '''@Composable
+private fun DownloadDialogHost(
+    name: String,
+    state: InstallSession.Progress,
+    paused: Boolean,
+    onPauseResume: () -> Unit,
+    onCancel: () -> Unit
+) {
+    NuxDownloadProgressDialog(
+        instanceName = name,
+        progress = state.progress,
+        message = state.message,
+        paused = paused,
+        onDismissRequest = {},
+        onPauseResume = onPauseResume,
+        onCancel = onCancel
+    )
+}'''
+dash = one(dash, old_host, new_host, "full-screen download dialog host")
+dash = one(dash,
+    'DownloadDialogHost(name = InstallSession.targetName, state = dl, onCancel = { cancelInstall() })',
+    'DownloadDialogHost(name = InstallSession.targetName, state = dl, paused = InstallSession.paused, onPauseResume = { InstallSession.togglePause() }, onCancel = { cancelInstall() })',
+    "pass pause state to dialog")
+
+# F. Replace create callback via block regex: creating normal or Starling instance never downloads.
+pattern = r'(?ms)^(\s*)onInstanceCreated = \{ newInst ->.*?^\1\},\n(\s*)onModpackImport ='
+m = re.search(pattern, dash)
+if not m:
+    raise SystemExit("Could not locate create-instance callback.")
+indent = m.group(1)
+new_block = (
+    indent + 'onInstanceCreated = { newInst ->\n'
+    + indent + '    InstanceManager.createInstance(context, newInst)\n'
+    + indent + '    currentTab = "home"\n'
+    + indent + '    val readyNow = if (StarlingEngine.isEngine(newInst.loader)) {\n'
+    + indent + '        !StarlingFiles.needsDownload(context)\n'
+    + indent + '    } else {\n'
+    + indent + '        newInst.isDownloaded\n'
+    + indent + '    }\n'
+    + indent + '    val message = if (readyNow) "Instance created. Press PLAY."\n'
+    + indent + '        else "Instance created. Press PLAY to download Minecraft."\n'
+    + indent + '    Toast.makeText(context, message, Toast.LENGTH_LONG).show()\n'
+    + indent + '},\n'
+)
+dash = dash[:m.start()] + new_block + m.group(2) + 'onModpackImport =' + dash[m.end():]
+
+# Stage imported modpack locally now, but defer the Minecraft download and modpack install until Play.
+pattern = r'(?ms)^(\s*)onModpackImport = \{ newInst, packFile, archiveName ->.*?^\1\},\n(\s*)modifier = Modifier\.fillMaxSize\(\)'
+m = re.search(pattern, dash)
+if not m:
+    raise SystemExit("Could not locate modpack import callback.")
+i = m.group(1)
+modpack_block = (
+    i + 'onModpackImport = { newInst, packFile, archiveName ->\n'
+    + i + '    InstanceManager.createInstance(context, newInst)\n'
+    + i + '    currentTab = "home"\n'
+    + i + '    scope.launch {\n'
+    + i + '        val result = withContext(Dispatchers.IO) {\n'
+    + i + '            runCatching { ModpackStaging.stage(InstanceManager.getInstanceDir(context.applicationContext, newInst), packFile, archiveName) }\n'
+    + i + '        }\n'
+    + i + '        val message = if (result.isSuccess) "Modpack saved. Press PLAY to download and install."\n'
+    + i + '            else "Could not save modpack: " + (result.exceptionOrNull()?.localizedMessage ?: "unknown error")\n'
+    + i + '        Toast.makeText(context, message, Toast.LENGTH_LONG).show()\n'
+    + i + '    }\n'
+    + i + '},\n'
+)
+dash = dash[:m.start()] + modpack_block + m.group(2) + 'modifier = Modifier.fillMaxSize()' + dash[m.end():]
+
+# G. When Play itself caused installation, start the game when installation and pending modpack succeed.
+dash = one(dash,
+    '    fun installInstance(inst: Instance, packFile: File? = null, packName: String = "") {',
+    '    fun installInstance(inst: Instance, packFile: File? = null, packName: String = "", launchWhenReady: Boolean = false) {',
+    "add Play auto-launch flag")
+old_result = '''                else -> Toast.makeText(
+                    appContext, "Instalasi selesai! Modpack terpasang. Tekan PLAY untuk bermain.", Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }'''
+new_result = '''                else -> Toast.makeText(
+                    appContext, "Installation complete.", Toast.LENGTH_LONG
+                ).show()
+            }
+
+            val readyToLaunch = res.isSuccess && (packRes == null || (packRes.isSuccess && packReport?.failed == 0))
+            if (launchWhenReady && readyToLaunch && isActive) {
+                val launchAccount = AccountManager.currentAccount.value
+                if (launchAccount != null) {
+                    val renderer = NuxRendererRegistry.findRendererById(
+                        inst.overrideRenderer?.takeIf { it.isNotBlank() } ?: SettingsManager.settings.value.selectedRenderer
+                    )
+                    if (!NuxRendererRegistry.isSupportedForVersion(renderer, inst.mcVersion)) {
+                        unsupportedRendererInfo = renderer
+                        pendingLaunchInstance = inst
+                    } else {
+                        Toast.makeText(appContext, "Launching " + inst.name + "...", Toast.LENGTH_SHORT).show()
+                        GameLauncher.launch(appContext, inst, launchAccount)
+                    }
+                }
+            }
+        }
+    }'''
+dash = one(dash, old_result, new_result, "launch after Play install")
+dash = one(dash,
+    '''        if (StarlingEngine.isEngine(inst.loader)) {
+            if (StarlingFiles.needsDownload(context)) {
+                downloadStarlingFiles(inst)
+            } else {''',
+    '''        if (StarlingEngine.isEngine(inst.loader)) {
+            if (StarlingFiles.needsDownload(context)) {
+                downloadStarlingFiles(inst, launchWhenReady = true)
+            } else {''',
+    "Starling install only after Play")
+dash = one(dash, '            installInstance(inst)\n        } else {\n            val targetRuntime',
+    '            installInstance(inst, launchWhenReady = true)\n        } else {\n            val targetRuntime',
+    "set Play installation auto launch")
+dash = one(dash, '    fun downloadStarlingFiles(inst: Instance) {',
+    '    fun downloadStarlingFiles(inst: Instance, launchWhenReady: Boolean = false) {',
+    "add Starling auto-launch option")
+old_starling = '''            if (res.isSuccess) {
+                Toast.makeText(
+                    appContext,
+                    "Unduhan Rust selesai. Tekan PLAY; pertama kali, Rust menyiapkan game di HP sekali saja.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {'''
+new_starling = '''            if (res.isSuccess) {
+                Toast.makeText(appContext, "Download complete. Starting game setup...", Toast.LENGTH_LONG).show()
+                val launchAccount = AccountManager.currentAccount.value
+                if (launchWhenReady && launchAccount != null) {
+                    StarlingEngine.launch(appContext, inst, launchAccount)
+                }
+            } else {'''
+dash = one(dash, old_starling, new_starling, "launch Starling after user Play")
+write(dash_rel, dash)
+
+# H. All existing Toast.makeText(...).show() calls become an animated in-app notice.
+# Tapping the notice closes it; otherwise it auto-dismisses after 2.6 / 4.2 seconds.
+toast_rel = JAVA + "/ui/i18n/Toast.kt"
+toast = r'''package com.israadev.nuxlauncher.ui.i18n
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.israadev.nuxlauncher.core.crash.LauncherLog
+import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicLong
+
+private data class BountyToastNotice(val id: Long, val text: String, val durationMs: Long)
+
+class BountyToastHandle internal constructor(private val text: String, private val duration: Int) {
+    fun show() = Toast.enqueue(text, duration)
+}
+
+object Toast {
+    const val LENGTH_SHORT = 0
+    const val LENGTH_LONG = 1
+
+    private val ids = AtomicLong(0L)
+    private val main = Handler(Looper.getMainLooper())
+    private var current by mutableStateOf<BountyToastNotice?>(null)
+
+    fun makeText(context: Context, text: CharSequence?, duration: Int): BountyToastHandle {
+        val original = text?.toString().orEmpty()
+        if (original.isNotBlank()) LauncherLog.event("Toast", original)
+        return BountyToastHandle(if (text == null) "" else Tr.t(original), duration)
+    }
+
+    fun makeText(context: Context, resId: Int, duration: Int): BountyToastHandle {
+        val original = runCatching { context.getString(resId) }.getOrDefault("")
+        if (original.isNotBlank()) LauncherLog.event("Toast", original)
+        return BountyToastHandle(Tr.t(original), duration)
+    }
+
+    internal fun enqueue(text: String, duration: Int) {
+        if (text.isBlank()) return
+        val notice = BountyToastNotice(
+            ids.incrementAndGet(), text,
+            if (duration == LENGTH_LONG) 4200L else 2600L
+        )
+        main.post { current = notice }
+    }
+
+    internal fun dismiss(id: Long) {
+        main.post { if (current?.id == id) current = null }
+    }
+
+    @Composable
+    fun Overlay(modifier: Modifier = Modifier) {
+        val notice = current
+        LaunchedEffect(notice?.id) {
+            if (notice != null) {
+                delay(notice.durationMs)
+                dismiss(notice.id)
+            }
+        }
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            AnimatedVisibility(
+                visible = notice != null,
+                enter = fadeIn() + slideInVertically { -it / 2 },
+                exit = fadeOut() + slideOutVertically { -it / 2 }
+            ) {
+                notice?.let { item ->
+                    Surface(
+                        modifier = Modifier
+                            .padding(top = 18.dp, start = 22.dp, end = 22.dp)
+                            .clickable { dismiss(item.id) },
+                        shape = RoundedCornerShape(15.dp),
+                        color = Color(0xF0181B20),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.26f)),
+                        shadowElevation = 12.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                item.text,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                Tr.t("Tap to dismiss"),
+                                color = Color.White.copy(alpha = 0.62f),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.7.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+'''
+write(toast_rel, toast)
+
+# Put a single notice host above the whole app UI.
+main_rel = JAVA + "/MainActivity.kt"
+main = read(main_rel)
+if "import com.israadev.nuxlauncher.ui.i18n.Toast" not in main:
+    main = main.replace(
+        "import com.israadev.nuxlauncher.ui.dialogs.AmberWhatsNewPrompt\n",
+        "import com.israadev.nuxlauncher.ui.dialogs.AmberWhatsNewPrompt\nimport com.israadev.nuxlauncher.ui.i18n.Toast\n",
+        1
+    )
+main = one(main,
+    '''                            com.israadev.nuxlauncher.ui.components.ChristmasWelcome(
+                                enabled = introDone && migrationIdle,
+                                onFinished = { welcomeDone = true }
+                            )''',
+    '''                            com.israadev.nuxlauncher.ui.components.ChristmasWelcome(
+                                enabled = introDone && migrationIdle,
+                                onFinished = { welcomeDone = true }
+                            )
+                            Toast.Overlay(Modifier.fillMaxSize())''',
+    "mount dismissible notice overlay")
+write(main_rel, main)
+
+# I. Confirm that existing manifest and game overlay preserve the landscape + selected background requirements.
+manifest = (APP / "src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+if 'android:screenOrientation="sensorLandscape"' not in manifest:
+    raise SystemExit("Activity landscape orientation is missing.")
+overlay = read(JAVA + "/ui/components/GameLoadingOverlay.kt")
+if 'File(context.filesDir, "home_bg")' not in overlay or "FilterQuality.High" not in overlay:
+    raise SystemExit("Game startup does not use the user's wallpaper.")
+
+cstart = dash.find("onInstanceCreated = { newInst ->")
+cend = dash.find("onModpackImport =", cstart)
+if "installInstance(" in dash[cstart:cend] or "downloadStarlingFiles(" in dash[cstart:cend]:
+    raise SystemExit("New instance creation still starts a download.")
+mstart = dash.find("onModpackImport =")
+mend = dash.find("modifier = Modifier.fillMaxSize()", mstart)
+if "installInstance(" in dash[mstart:mend]:
+    raise SystemExit("Modpack import still starts the game download.")
+if "DownloadControl.register(call)" not in down or 'builder.header("Range", "bytes=" + offset + "-")' not in down:
+    raise SystemExit("HTTP Range resume support is missing.")
+if "paused = InstallSession.paused" not in dash or "InstallSession.togglePause()" not in dash:
+    raise SystemExit("Fullscreen pause button is not connected.")
+print("BOUNTY CLIENT 1.0.18: resumable network pause, cancellation, Play-only downloads, auto-launch and tappable notices.")

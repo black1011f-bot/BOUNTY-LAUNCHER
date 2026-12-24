@@ -83,7 +83,8 @@ private val BLQuickNavItems = listOf(
 fun BLNavigationMenu(
     currentTab: String,
     modifier: Modifier = Modifier,
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    onOpenAbout: (() -> Unit)? = null
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val selectedRoute = when (currentTab) {
@@ -190,7 +191,8 @@ fun BLNavigationMenu(
                                 delayMillis = index * 24,
                                 onClick = {
                                     expanded = false
-                                    onNavigate(item.route)
+                                    if (item.route == "about" && onOpenAbout != null) onOpenAbout()
+                                    else onNavigate(item.route)
                                 }
                             )
                         }

@@ -383,8 +383,8 @@ dash = one(
     '    fun installInstance(inst: Instance, packFile: File? = null, packName: String = "", launchWhenReady: Boolean = false) {',
     "add Play auto-launch flag"
 )
-install_start = dash.find("fun installInstance(inst: Instance")
-install_end = dash.find("\n    // Starling:", install_start)
+install_start = dash.find("fun installInstance(")
+install_end = dash.find("fun downloadStarlingFiles(", install_start)
 if install_start < 0 or install_end < 0:
     raise SystemExit("Could not locate installInstance function boundaries.")
 install_block = dash[install_start:install_end]

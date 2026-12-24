@@ -370,3 +370,5 @@ jobs:
 # Revalidate the actual Box-based fullscreen download overlay and shared storage changes.
 
 # Revalidate the standalone recording settings route against the current SettingsScreen signature.
+
+# Revalidate the settings category matcher against the current upstream Compose source.

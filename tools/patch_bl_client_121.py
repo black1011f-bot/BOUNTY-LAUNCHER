@@ -32,17 +32,13 @@ def once(source: str, old: str, new: str, label: str) -> str:
 # shared BOUNTY hamburger and opens the global NuxAboutDialog.
 settings_rel = JAVA + "/ui/screens/SettingsScreen.kt"
 settings = read(settings_rel)
-about_pattern = re.compile(
-    r'\n[ \t]*SettingActionRow\(\n'
-    r'[ \t]*title = "Tentang & lisensi",\n'
-    r'[ \t]*desc = "Informasi aplikasi, lisensi GPL-3\.0, dan kredit\.",\n'
-    r'[ \t]*actionLabel = "Buka",\n'
-    r'[ \t]*onClick = \{ showAboutDialog = true \}\n'
-    r'[ \t]*\)\n[ \t]*SettingDivider\(\)\n'
-)
-settings, about_removed = about_pattern.subn("\n", settings, count=1)
-if about_removed != 1:
-    raise SystemExit("Could not remove the duplicate Settings > About & license row.")
+about_title = 'title = "Tentang & lisensi"'
+about_at = settings.find(about_title)
+if about_at >= 0:
+    about_start = settings.rfind("SettingActionRow(", 0, about_at)
+    about_end = settings.find("SettingDivider()", about_at)
+    if about_start >= 0 and about_end >= 0:
+        settings = settings[:about_start] + settings[about_end + len("SettingDivider()"):]
 write(settings_rel, settings)
 
 # B. Actually apply the selected BOUNTY graphics profile to Minecraft options.txt at launch,

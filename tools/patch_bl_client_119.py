@@ -579,26 +579,45 @@ object Toast {
 '''
 write(toast_rel, toast)
 
-# Put a single notice host above the whole app UI.
+# Put one notice host above launcher screens and system dialogs.
 main_rel = JAVA + "/MainActivity.kt"
 main = read(main_rel)
-if "import com.israadev.nuxlauncher.ui.i18n.Toast" not in main:
-    main = main.replace(
-        "import com.israadev.nuxlauncher.ui.dialogs.AmberWhatsNewPrompt\n",
-        "import com.israadev.nuxlauncher.ui.dialogs.AmberWhatsNewPrompt\nimport com.israadev.nuxlauncher.ui.i18n.Toast\n",
-        1
+toast_import = "import com.israadev.nuxlauncher.ui.i18n.Toast"
+if toast_import not in main:
+    if "import com.israadev.nuxlauncher.ui.i18n.AmberLanguageHost\n" in main:
+        main = main.replace(
+            "import com.israadev.nuxlauncher.ui.i18n.AmberLanguageHost\n",
+            toast_import + "\nimport com.israadev.nuxlauncher.ui.i18n.AmberLanguageHost\n",
+            1
+        )
+    else:
+        raise SystemExit("Could not add the tappable notification import to MainActivity.")
+
+if "Toast.Overlay(Modifier.fillMaxSize())" not in main:
+    inserted = False
+    # Prefer the last welcome layer so notices render above Home, update prompts and migration UI.
+    welcome = re.search(
+        r'(?m)^([ \t]*)com\.israadev\.nuxlauncher\.ui\.components\.ChristmasWelcome\(',
+        main
     )
-main = one(main,
-    '''                            com.israadev.nuxlauncher.ui.components.ChristmasWelcome(
-                                enabled = introDone && migrationIdle,
-                                onFinished = { welcomeDone = true }
-                            )''',
-    '''                            com.israadev.nuxlauncher.ui.components.ChristmasWelcome(
-                                enabled = introDone && migrationIdle,
-                                onFinished = { welcomeDone = true }
-                            )
-                            Toast.Overlay(Modifier.fillMaxSize())''',
-    "mount dismissible notice overlay")
+    if welcome:
+        indent = welcome.group(1)
+        close = re.search(r'(?m)^' + re.escape(indent) + r'\)\s*$', main[welcome.start():])
+        if close:
+            at = welcome.start() + close.end()
+            main = main[:at] + "\n" + indent + "Toast.Overlay(Modifier.fillMaxSize())" + main[at:]
+            inserted = True
+    if not inserted:
+        prompt = re.search(r'(?m)^([ \t]*)AmberWhatsNewPrompt\(', main)
+        if prompt:
+            indent = prompt.group(1)
+            close = re.search(r'(?m)^' + re.escape(indent) + r'\)\s*$', main[prompt.start():])
+            if close:
+                at = prompt.start() + close.end()
+                main = main[:at] + "\n" + indent + "Toast.Overlay(Modifier.fillMaxSize())" + main[at:]
+                inserted = True
+    if not inserted:
+        raise SystemExit("Could not locate a safe root position for tappable notifications.")
 write(main_rel, main)
 
 # I. Enforce horizontal orientation and verify the user's startup wallpaper.

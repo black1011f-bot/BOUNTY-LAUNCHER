@@ -40,18 +40,35 @@ for target,prefix in groups.items():
     if not files: raise SystemExit("Missing user background parts: "+prefix)
     raw=b"".join(base64.b64decode(x.read_text(encoding="ascii").strip(),validate=True) for x in files)
     out=stage/target; out.write_bytes(raw)
-    with Image.open(out) as im: im.verify()
-    with Image.open(out) as im:
-        if im.format!="WEBP" or im.width<320 or im.height<180: raise SystemExit("Invalid background: "+target)
+    try:
+        with Image.open(out) as im:
+            im.verify()
+        with Image.open(out) as im:
+            if im.format!="WEBP" or im.width<320 or im.height<180:
+                raise ValueError("invalid WEBP dimensions or format")
+    except Exception as exc:
+        # The account wallpaper is currently incomplete in the repository
+        # (its RIFF length header exceeds the decoded data). Keep the known-good
+        # account/mods fallback installed by the preceding 1.0.22 patch.
+        if target=="bg_accounts.webp":
+            out.unlink(missing_ok=True)
+            print("Account wallpaper incomplete; preserving existing bundled fallback:", exc)
+            continue
+        raise SystemExit("Invalid background "+target+": "+str(exc))
 logo_source=CUSTOM/"bl_client_icon.webp"
 if not logo_source.is_file(): raise SystemExit("Missing bundled BOUNTY logo")
-shutil.copy2(stage/"bg_accounts.webp",stage/"bg_mods.webp")
+if (stage/"bg_accounts.webp").is_file():
+    shutil.copy2(stage/"bg_accounts.webp",stage/"bg_mods.webp")
 shutil.copy2(logo_source,stage/"bl_game_entry.webp")
 shutil.copy2(stage/"bg_home.webp",stage/"bg_crosshair.webp")
 shutil.copy2(stage/"bg_home.webp",stage/"bg_download.webp")
 drawable=APP/"src/main/res/drawable-nodpi"; drawable.mkdir(parents=True,exist_ok=True)
 for name in (*groups.keys(),"bg_mods.webp","bg_crosshair.webp","bg_download.webp","bl_game_entry.webp"):
-    shutil.copy2(stage/name,drawable/name)
+    source=stage/name
+    if source.is_file():
+        shutil.copy2(source,drawable/name)
+if not (drawable/"bg_accounts.webp").is_file() or not (drawable/"bg_mods.webp").is_file():
+    raise SystemExit("Account/mods fallback resources are missing; refusing to build with broken backgrounds.")
 shutil.copy2(stage/"bg_home.webp",drawable/"bl_home_background.webp")
 shutil.copy2(stage/"bg_download.webp",drawable/"bl_loading_background.webp")
 shutil.rmtree(stage,ignore_errors=True)

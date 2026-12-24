@@ -520,4 +520,19 @@ editor = once(
 )
 write(editor_rel, editor)
 
+# 13) Ask Android to offer "Keep app data" when the user uninstalls from system Settings.
+manifest = APP / "src/main/AndroidManifest.xml"
+m = read(manifest)
+if 'android:hasFragileUserData="true"' not in m:
+    if 'android:hasFragileUserData="false"' in m:
+        m = m.replace('android:hasFragileUserData="false"', 'android:hasFragileUserData="true"', 1)
+    else:
+        m = once(
+            m,
+            "<application",
+            '<application android:hasFragileUserData="true"',
+            "enable Android keep-app-data uninstall prompt"
+        )
+write(manifest, m)
+
 print("BOUNTY CLIENT 1.0.22 backgrounds, menu, recording route, settings and mobile defaults applied.")

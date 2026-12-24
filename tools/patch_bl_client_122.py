@@ -248,8 +248,8 @@ write(loading, s)
 # calls are compiled inside Compose/view-scoped setup code.
 game_activity = JAVA / "GameActivity.kt"
 s = read(game_activity)
-s = s.replace("GameLogArchive.archiveIfNeeded(this)", "GameLogArchive.archiveIfNeeded(this@GameActivity)")
-s = s.replace("GameLogArchive.beginSession(this,", "GameLogArchive.beginSession(this@GameActivity,")
+s = s.replace("GameLogArchive.archiveIfNeeded(this)", "GameLogArchive.archiveIfNeeded(this@GameActivity.applicationContext)")
+s = s.replace("GameLogArchive.beginSession(this,", "GameLogArchive.beginSession(this@GameActivity.applicationContext,")
 write(game_activity, s)
 
 # 4) The Minecraft download window uses the supplied room background, cropped to fill.

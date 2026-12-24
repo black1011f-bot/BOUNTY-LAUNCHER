@@ -362,3 +362,5 @@ jobs:
             gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BL-Client $VERSION" --notes "$NOTES"
           fi
           echo "Published: $APK"
+
+# Revalidate the corrected loading overlay and persistent BL-Client storage integration.

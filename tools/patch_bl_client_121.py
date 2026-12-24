@@ -418,7 +418,9 @@ fun rememberControlButtonImage(fileName: String): ImageBitmap? {
     return remember(image, tick) { image }
 }
 '''
-# Add missing imports idempotently.
+# Add missing imports idempotently. Compare complete import lines, not substrings:
+# "import android.graphics.BitmapFactory" must not suppress "import android.graphics.Bitmap".
+existing_imports = {line.strip() for line in skin.splitlines() if line.startswith("import ")}
 import_pairs = [
     ("import android.graphics.Paint\n", "import android.graphics.Bitmap\nimport android.graphics.BitmapFactory\nimport android.graphics.Canvas as AndroidCanvas\nimport android.graphics.Movie\nimport android.graphics.Paint\nimport android.graphics.PorterDuff\nimport android.graphics.Color as AndroidColor\nimport android.os.SystemClock\n"),
     ("import androidx.compose.runtime.Immutable\n", "import androidx.compose.runtime.Composable\nimport androidx.compose.runtime.Immutable\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue\nimport androidx.compose.runtime.mutableIntStateOf\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.setValue\n"),
@@ -427,11 +429,12 @@ import_pairs = [
 ]
 for old, new in import_pairs:
     for import_line in new.splitlines():
-        if import_line.startswith("import ") and import_line not in skin:
+        if import_line.startswith("import ") and import_line not in existing_imports:
             anchor = old.splitlines()[0]
             if anchor not in skin:
                 raise SystemExit("ControlSkin import anchor missing: " + anchor)
             skin = skin.replace(anchor, import_line + "\n" + anchor, 1)
+            existing_imports.add(import_line)
 # The 0.9.3 patch already introduced several of these imports. Remove duplicate
 # import declarations instead of duplicating an entire partially-present import block.
 seen_imports = set()

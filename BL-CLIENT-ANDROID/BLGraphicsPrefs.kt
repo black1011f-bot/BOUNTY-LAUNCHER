@@ -1,6 +1,7 @@
 package com.israadev.nuxlauncher.core.settings
 
 import android.content.Context
+import java.io.File
 import java.util.Locale
 
 data class BLGraphicsConfig(
@@ -138,4 +139,56 @@ object BLGraphicsPrefs {
         setOption("biomeBlendRadius", c.biomeBlendRadius.coerceIn(0, 7).toString())
         setOption("enableVsync", c.vsync.toString())
     }
+    /**
+     * Reads the Minecraft options file after a play session and mirrors the real in-game
+     * settings back into the BOUNTY profile. Missing keys retain the last client value.
+     */
+    fun readOptions(context: Context, gameDir: File): BLGraphicsConfig? {
+        val file = File(gameDir, "options.txt")
+        if (!file.isFile || file.length() <= 0L) return null
+        val values = runCatching {
+            file.readLines().mapNotNull { line ->
+                val split = line.indexOf(':')
+                if (split <= 0) null
+                else line.substring(0, split).trim() to line.substring(split + 1).trim().trim('"')
+            }.toMap()
+        }.getOrNull() ?: return null
+        val keys = setOf(
+            "maxFps", "renderDistance", "simulationDistance", "graphicsMode", "graphicsPreset",
+            "fancyGraphics", "renderClouds", "clouds", "particles", "entityShadows", "ao",
+            "mipmapLevels", "entityDistanceScaling", "biomeBlendRadius", "enableVsync"
+        )
+        if (values.keys.none { it in keys }) return null
+        val old = load(context)
+        val fancy = values["graphicsPreset"]?.equals("fancy", true) == true ||
+            values["graphicsMode"] == "1" ||
+            values["fancyGraphics"]?.equals("true", true) == true
+        val cloudValue = values["renderClouds"] ?: values["clouds"]
+        val clouds = when {
+            cloudValue == null -> old.clouds
+            cloudValue.equals("false", true) || cloudValue.equals("off", true) -> "off"
+            cloudValue.equals("fast", true) -> "fast"
+            else -> "fancy"
+        }
+        val entityScale = values["entityDistanceScaling"]?.toFloatOrNull()
+        return old.copy(
+            preset = "custom",
+            renderDistance = values["renderDistance"]?.toIntOrNull()?.coerceIn(2, 32) ?: old.renderDistance,
+            simulationDistance = values["simulationDistance"]?.toIntOrNull()?.coerceIn(5, 32) ?: old.simulationDistance,
+            fpsLimit = values["maxFps"]?.toIntOrNull()?.coerceIn(30, 260) ?: old.fpsLimit,
+            graphicsPreset = if (values["graphicsMode"] == null &&
+                values["graphicsPreset"] == null && values["fancyGraphics"] == null
+            ) old.graphicsPreset else if (fancy) "fancy" else "fast",
+            clouds = clouds,
+            particles = values["particles"]?.toIntOrNull()?.coerceIn(0, 2) ?: old.particles,
+            smoothLighting = values["ao"]?.toBooleanStrictOrNull() ?: old.smoothLighting,
+            entityShadows = values["entityShadows"]?.toBooleanStrictOrNull() ?: old.entityShadows,
+            mipmapLevels = values["mipmapLevels"]?.toIntOrNull()?.coerceIn(0, 4) ?: old.mipmapLevels,
+            entityDistancePercent = entityScale?.let { (it * 100f).toInt().coerceIn(50, 200) }
+                ?: old.entityDistancePercent,
+            biomeBlendRadius = values["biomeBlendRadius"]?.toIntOrNull()?.coerceIn(0, 7) ?: old.biomeBlendRadius,
+            vsync = values["enableVsync"]?.toBooleanStrictOrNull() ?: old.vsync
+        )
+    }
+
 }

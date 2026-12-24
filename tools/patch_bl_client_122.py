@@ -223,17 +223,22 @@ logo = '''        Image(
         )
 '''
 if "R.drawable.bl_game_entry" not in s:
-    marker = "        // Kiri atas: titik aksen + label kecil"
-    pos = s.find(marker)
-    if pos < 0:
-        marker = "        val closeSize = "
-        pos = s.find(marker)
-        if pos < 0:
-            raise SystemExit("Loading screen logo insertion point was not found.")
-        pos = s.find("\n", pos)
-        if pos < 0:
-            raise SystemExit("Loading screen sizing block was not found.")
-        pos += 1
+    # The 1.0.16 loading overlay is a custom Box, not the upstream Amber layout.
+    # Put the logo after the video layer so it stays visible above the moving background.
+    if video_layer in s:
+        pos = s.find(video_layer) + len(video_layer)
+    else:
+        container_match = re.search(r"\b(?:BoxWithConstraints|Box)\s*\(", s)
+        if container_match is None:
+            raise SystemExit("Loading screen root container for logo was not found.")
+        opening = re.search(r"(?m)^[ \t]*\)[ \t]*\{[ \t]*\r?$", s[container_match.start():])
+        if opening is None:
+            raise SystemExit("Loading screen root opening brace for logo was not found.")
+        pos = container_match.start() + opening.end()
+        if s[pos:pos + 2] == "\r\n":
+            pos += 2
+        elif s[pos:pos + 1] == "\n":
+            pos += 1
     s = s[:pos] + logo + s[pos:]
 write(loading, s)
 

@@ -14,6 +14,16 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.*
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import com.israadev.nuxlauncher.core.models.Instance
+import com.israadev.nuxlauncher.core.InstanceManager
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,10 +38,32 @@ import com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs
 import com.israadev.nuxlauncher.core.settings.SettingsManager
 
 @Composable
-fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier) {
+fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier, instance: Instance? = null) {
     val context = LocalContext.current
     val settings by SettingsManager.settings.collectAsState()
     var config by remember(context) { mutableStateOf(BLGraphicsPrefs.load(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    DisposableEffect(lifecycleOwner, instance?.id) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && instance != null) {
+                scope.launch {
+                    val synced = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val gameDir = InstanceManager.getInstanceGameDir(context, instance)
+                            BLGraphicsPrefs.readOptions(context, gameDir)
+                        }.getOrNull()
+                    }
+                    if (synced != null) {
+                        config = synced
+                        BLGraphicsPrefs.save(context, synced)
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val shape = RoundedCornerShape(16.dp)
     fun update(next: BLGraphicsConfig) {
         config = next.copy(preset = "custom")
@@ -211,7 +243,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
             BLToggleRow("Энергосбережение", "Использовать более лёгкие параметры.", settings.powerSaverMode) { updateSystem(settings.copy(powerSaverMode = it)) }
         }
 
-        Text("Изменения сохраняются автоматически. Графические параметры и лимит FPS записываются в настройки Minecraft перед запуском; часть эффектов требует перезапуска игры.",
+        Text("Профиль записывается в Minecraft перед запуском. После возврата из игры текущие параметры читаются обратно из options.txt; часть эффектов применяется после перезапуска.",
             color = Color(0xFF89929E), fontSize = 10.sp, lineHeight = 14.sp)
     }
 }

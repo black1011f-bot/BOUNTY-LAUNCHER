@@ -372,3 +372,5 @@ jobs:
 # Revalidate the standalone recording settings route against the current SettingsScreen signature.
 
 # Revalidate the settings category matcher against the current upstream Compose source.
+
+# Revalidate 1.0.22 after matching the complete SettingsScreen section declaration line.

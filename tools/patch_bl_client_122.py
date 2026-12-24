@@ -354,12 +354,20 @@ write(dashboard, s)
 # 6) Settings: remove the old Game/Graphics/Advanced categories; expose recording separately.
 settings = JAVA / "ui/screens/SettingsScreen.kt"
 s = read(settings)
-s = once(
-    s,
-    '    compactNav: Boolean = false,\n    modifier: Modifier = Modifier',
-    '    compactNav: Boolean = false,\n    recordingStandalone: Boolean = false,\n    modifier: Modifier = Modifier',
-    "standalone recording parameter"
-)
+signature_start = s.find("fun SettingsScreen(")
+signature_end = s.find(") {", signature_start)
+if signature_start < 0 or signature_end < 0:
+    raise SystemExit("SettingsScreen function signature was not found.")
+signature = s[signature_start:signature_end]
+if "recordingStandalone: Boolean = false" not in signature:
+    if "modifier: Modifier = Modifier" not in signature:
+        raise SystemExit("SettingsScreen modifier parameter was not found.")
+    signature = signature.replace(
+        "modifier: Modifier = Modifier",
+        "recordingStandalone: Boolean = false,\n    modifier: Modifier = Modifier",
+        1
+    )
+    s = s[:signature_start] + signature + s[signature_end:]
 s = once(
     s,
     '    var section by remember { mutableIntStateOf(0) }',

@@ -24,24 +24,27 @@ def copy_ui(name, destination):
 copy_ui("BLDownloadProgressDialog.kt", "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxDownloadProgressDialog.kt")
 copy_ui("NuxCrashDialog.kt", "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxCrashDialog.kt")
 
-# Splash must not load a JPG/drawable. This prevents the TY.jpg painterResource crash.
+# The old crash came from invalid legacy image references (including TY.jpg / 5i.webp).
+# Bundled Android drawable resources are valid and are required for the supplied BOUNTY
+# wallpapers. Do not ban painterResource globally: that also blocks safe compiled resources
+# such as R.drawable.bl_home_background and R.drawable.bl_loading_background.
 splash = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLLaunchExperience.kt"
 s = splash.read_text(encoding="utf-8")
-if any(x in s for x in ("painterResource", "bl_loading_background", "TY.jpg")):
-    raise SystemExit("Unsafe splash image reference remains.")
+if any(x in s for x in ("TY.jpg", "5i.webp")):
+    raise SystemExit("Legacy broken splash image reference remains.")
 
-# The startup/splash composables must never depend on an external image resource.
-# Scan the assembled app sources too, so another intro implementation cannot reintroduce TY.jpg.
+# Scan all Kotlin sources for the exact broken legacy paths only. Bundled drawables are
+# allowed; later media integration steps verify that each referenced resource is packaged.
 unsafe_splash_refs = []
 for source in APP.rglob("*.kt"):
     try:
         source_text = source.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         continue
-    if "TY.jpg" in source_text or "bl_loading_background" in source_text:
+    if "TY.jpg" in source_text or "5i.webp" in source_text:
         unsafe_splash_refs.append(str(source.relative_to(APP)))
 if unsafe_splash_refs:
-    raise SystemExit("Unsafe startup image references found: " + ", ".join(unsafe_splash_refs))
+    raise SystemExit("Broken legacy image references found: " + ", ".join(unsafe_splash_refs))
 
 # Pause and resume the existing InstallSession. It remains alive if the dialog is hidden.
 session = APP / "src/main/java/com/israadev/nuxlauncher/core/download/InstallSession.kt"

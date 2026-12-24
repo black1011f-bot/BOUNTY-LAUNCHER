@@ -479,4 +479,45 @@ if update_ui.is_file():
 # 11) Leave updater failure strings in their source language so Tr/Text can
 # localize them consistently instead of hard-coding Russian into every locale.
 
+# 12) Put 2/3/4-finger layouts in the toolbar's three-dot handle/menu.
+toolbar = JAVA / "ui/screens/ControlEditorToolbar.kt"
+t = read(toolbar)
+t = add_import(t, "import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress")
+t = once(
+    t,
+    "    onDragEnd: () -> Unit,\n    onAddButton: () -> Unit,",
+    "    onDragEnd: () -> Unit,\n    onFingerPresets: () -> Unit,\n    onAddButton: () -> Unit,",
+    "toolbar finger preset callback"
+)
+t = once(
+    t,
+    "    val currentOnDragEnd by rememberUpdatedState(onDragEnd)\n",
+    "    val currentOnDragEnd by rememberUpdatedState(onDragEnd)\n    val currentOnFingerPresets by rememberUpdatedState(onFingerPresets)\n",
+    "toolbar current finger preset callback"
+)
+t = once(
+    t,
+    "                .pointerInput(Unit) {\n                    detectDragGestures(\n",
+    "                .clickable { currentOnFingerPresets() }\n                .pointerInput(Unit) {\n                    detectDragGesturesAfterLongPress(\n",
+    "toolbar three-dot tap and long-press drag"
+)
+write(toolbar, t)
+
+editor = read(editor_rel)
+# Remove the separate floating 2/3/4-finger shortcut added by 1.0.21.
+pill_pattern = re.compile(
+    r"\\n\\s*Box\\(\\s*modifier\\s*=\\s*Modifier\\s*\\.align\\(Alignment\\.TopEnd\\).*?Text\\(\\\"2 / 3 / 4 ПАЛЬЦА\\\".*?\\n\\s*}\\s*\\n\\s*}",
+    re.S
+)
+editor, removed = pill_pattern.subn("", editor, count=1)
+if removed != 1 and "2 / 3 / 4 ПАЛЬЦА" in editor:
+    raise SystemExit("Could not remove the separate 2/3/4-finger shortcut safely.")
+editor = once(
+    editor,
+    "onDragEnd = { barPosition?.let { ControlEditorPrefs.saveBarPosition(context, it) } },\n                onAddButton = {",
+    "onDragEnd = { barPosition?.let { ControlEditorPrefs.saveBarPosition(context, it) } },\n                onFingerPresets = { showFingerPresets = true },\n                onAddButton = {",
+    "connect three-dot menu to finger presets"
+)
+write(editor_rel, editor)
+
 print("BOUNTY CLIENT 1.0.22 backgrounds, menu, recording route, settings and mobile defaults applied.")

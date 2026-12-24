@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish the current BOUNTY CLIENT Android development release.
+# Build, verify, and publish the current BOUNTY CLIENT Android development release (including the resumable downloader).
 
 on:
   push:

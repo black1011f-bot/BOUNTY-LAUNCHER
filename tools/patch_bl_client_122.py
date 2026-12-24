@@ -122,6 +122,9 @@ loading = JAVA / "ui/components/GameLoadingOverlay.kt"
 s = read(loading)
 for imp in (
     "import androidx.compose.ui.res.painterResource",
+    "import androidx.compose.runtime.LaunchedEffect",
+    "import androidx.compose.runtime.remember",
+    "import androidx.compose.runtime.mutableStateOf",
     "import androidx.compose.foundation.layout.heightIn",
     "import com.israadev.nuxlauncher.R"
 ):

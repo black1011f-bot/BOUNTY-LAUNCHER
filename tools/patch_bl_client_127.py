@@ -38,7 +38,7 @@ groups={
 for target,prefix in groups.items():
     files=sorted(CUSTOM.glob(prefix+"*.b64"))
     if not files: raise SystemExit("Missing user background parts: "+prefix)
-    raw=base64.b64decode("".join(x.read_text(encoding="ascii").strip() for x in files),validate=True)
+    raw=b"".join(base64.b64decode(x.read_text(encoding="ascii").strip(),validate=True) for x in files)
     out=stage/target; out.write_bytes(raw)
     with Image.open(out) as im: im.verify()
     with Image.open(out) as im:

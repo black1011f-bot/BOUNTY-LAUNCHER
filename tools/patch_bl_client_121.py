@@ -52,7 +52,7 @@ if "import com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs" not in game:
         "import com.israadev.nuxlauncher.core.settings.SettingsManager\nimport com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs\n",
         "Minecraft graphics profile import"
     )
-exit_anchor = "        terminateGameProcess()\\n"
+exit_anchor = "        terminateGameProcess()\n"
 exit_at = game.rfind(exit_anchor)
 if exit_at < 0:
     raise SystemExit("Minecraft exit handler anchor is missing.")

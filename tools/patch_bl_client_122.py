@@ -381,7 +381,7 @@ categories_end = s.find("    val chipNav", categories_start)
 if categories_start < 0 or categories_end < 0:
     raise SystemExit("SettingsScreen categories declaration boundaries were not found.")
 new_categories = '''    val categories = if (recordingStandalone) {
-        listOf(Triple(5, Tr.t("Рекorder & Stream"), Icons.Outlined.Videocam))
+        listOf(Triple(5, Tr.t("Запись и стрим"), Icons.Outlined.Videocam))
     } else {
         listOf(
             Triple(1, Tr.t("Управление"), Icons.Outlined.SportsEsports),

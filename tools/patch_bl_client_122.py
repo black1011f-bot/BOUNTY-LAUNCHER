@@ -441,44 +441,13 @@ if graphics.is_file():
 update_ui = JAVA / "ui/components/UpdateSettingsSection.kt"
 if update_ui.is_file():
     s = read(update_ui)
-    replacements = {
-        '"Versi klien"':'"Версия клиента"',
-        '"Pembaruan"':'"Обновление"',
-        '"Memeriksa..."':'"Проверяем..."',
-        '"Lihat pembaruan"':'"Посмотреть обновление"',
-        '"Buka"':'"Открыть"',
-        '"Periksa pembaruan"':'"Проверить обновления"',
-        '"Belum diperiksa. Ketuk Periksa pembaruan."':'"Обновление ещё не проверялось. Нажми «Проверить обновления»."',
-        '"Memeriksa pembaruan..."':'"Проверяем наличие новой версии..."',
-        '"Sudah versi terbaru. Diperiksa pukul ${clock(state.checkedAt)}."':'"Установлена последняя версия. Проверено в " + clock(state.checkedAt) + "."',
-        '"Versi ${state.tag.removePrefix("v")} sudah terbit, tetapi APK untuk HP ini ($bits) belum tersedia. Coba lagi nanti."':'"Версия " + state.tag.removePrefix("v") + " уже опубликована, но APK для этого устройства (" + bits + ") пока недоступен."',
-        '"Pemeriksaan pembaruan gagal."':'"Не удалось проверить обновления."',
-        '"Versi ${state.update.versionName} tersedia."':'"Доступна версия " + state.update.versionName + "."',
-        '"Mengunduh versi ${state.update.versionName}... ${percent}%"':'"Скачиваем версию " + state.update.versionName + "... " + percent + "%"',
-        '"Versi ${state.update.versionName} siap dipasang."':'"Версия " + state.update.versionName + " готова к установке."',
-        '"Butuh izin memasang aplikasi dari Android."':'"Разреши установку обновлений в настройках Android."',
-        '"Menunggu konfirmasi pemasangan dari Android..."':'"Ожидаем подтверждение установки Android..."',
-        '"Tindakan pembaruan gagal."':'"Не удалось выполнить обновление."'
-    }
-    for old, new in replacements.items():
-        s = s.replace(old, new)
+    # Keep upstream Indonesian source strings intact: the shared Tr/Text layer
+    # translates them consistently to Russian and English at runtime.
     s = s.replace('backgroundColor = AmberUi.Accent,', 'backgroundColor = Color(0xFF252B33),')
     s = s.replace('borderColor = AmberUi.AccentEdge,', 'borderColor = Color.White.copy(alpha = 0.28f),')
     write(update_ui, s)
 
-# 11) Correct user-facing updater errors.
-installer = JAVA / "core/update/UpdateInstaller.kt"
-if installer.is_file():
-    s = read(installer)
-    s = s.replace("Berkas ini bukan APK AmberLauncher.", "Этот файл не является APK BOUNTY CLIENT.")
-    s = s.replace(
-        "Tanda tangan APK berbeda dari aplikasi yang terpasang, jadi Android akan menolak pembaruan ini.",
-        "Подпись APK отличается от установленного клиента. Android не сможет установить это обновление."
-    )
-    s = s.replace(
-        "Berkas pembaruan tidak bisa dibaca sebagai APK. Ketuk Coba lagi untuk mengunduh ulang.",
-        "Не удалось прочитать APK обновления. Нажми «Повторить», чтобы скачать его заново."
-    )
-    write(installer, s)
+# 11) Leave updater failure strings in their source language so Tr/Text can
+# localize them consistently instead of hard-coding Russian into every locale.
 
 print("BOUNTY CLIENT 1.0.22 backgrounds, menu, recording route, settings and mobile defaults applied.")

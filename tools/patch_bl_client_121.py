@@ -57,9 +57,10 @@ exit_at = game.rfind(exit_anchor)
 if exit_at < 0:
     raise SystemExit("Minecraft exit handler anchor is missing.")
 sync_block = """        // Read back Minecraft options after the game closes.
+        // This callback runs inside ComposeView, so always use the enclosing Activity Context.
         runCatching {
-            BLGraphicsPrefs.readOptions(this, File(gameDirPath))?.let {
-                BLGraphicsPrefs.save(this, it)
+            BLGraphicsPrefs.readOptions(this@GameActivity.applicationContext, File(gameDirPath))?.let {
+                BLGraphicsPrefs.save(this@GameActivity.applicationContext, it)
             }
         }
 """

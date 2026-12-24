@@ -253,7 +253,9 @@ for imp in (
 ):
     s = add_import(s, imp)
 if "R.drawable.bg_download" not in s:
-    root = re.search(r"(?m)^([ \t]*)BoxWithConstraints\(modifier = Modifier\.fillMaxSize\(\)\) \{\s*$", s)
+    root = re.search(r"(?m)^([ \t]*)Box\(Modifier\.fillMaxSize\(\)\.background\(Color\(0xFF050609\)\)\) \{\s*$", s)
+    if root is None:
+        root = re.search(r"(?m)^([ \t]*)BoxWithConstraints\(modifier = Modifier\.fillMaxSize\(\)\) \{\s*$", s)
     if root is None:
         raise SystemExit("Download dialog full-screen container was not found.")
     indent = root.group(1) + "    "
@@ -692,7 +694,7 @@ new_else = '''    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !
             onClick = {
                 try {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                        data = Uri.parse("package:\${context.packageName}")
+                    data = Uri.parse("package:${context.packageName}")
                     })
                 } catch (_: Throwable) {
                     try { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } catch (_: Throwable) {}

@@ -37,6 +37,7 @@ on:
       - 'tools/patch_bl_client_115.py'
       - 'tools/patch_bl_client_116.py'
       - 'tools/patch_bl_client_117.py'
+      - 'tools/patch_bl_client_118.py'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt'
@@ -182,6 +183,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.16 interface and loading fixes
         run: python3 tools/patch_bl_client_117.py
+
+      - name: Apply BL-Client 1.0.17 English default and fullscreen download screen
+        run: python3 tools/patch_bl_client_118.py
 
       - name: Verify development version
         shell: bash

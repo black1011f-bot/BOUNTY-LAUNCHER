@@ -12,6 +12,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -72,15 +75,7 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
         }
         AnimatedVisibility(
             visible = splashVisible,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(420))
-        ) {
-            BLIntroSplash()
-        }
-    }
-}
-
-@Composable
+   @Composable
 private fun BLIntroSplash() {
     var titleVisible by remember { mutableStateOf(false) }
     val lineProgress by animateFloatAsState(
@@ -88,75 +83,31 @@ private fun BLIntroSplash() {
         animationSpec = tween(2150, delayMillis = 120, easing = FastOutSlowInEasing),
         label = "bl-intro-progress"
     )
-    val atmosphere = rememberInfiniteTransition(label = "bl-intro-atmosphere")
-    val drift by atmosphere.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = tween(9000, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-        ),
-        label = "bl-intro-drift"
-    )
     LaunchedEffect(Unit) { delay(180); titleVisible = true }
 
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.linearGradient(
-                listOf(Color(0xFF050609), Color(0xFF111722), Color(0xFF080A0F))
-            )
+    Box(Modifier.fillMaxSize()) {
+        // Original user-supplied BOUNTY CLIENT home wallpaper, bundled by patch 1.0.27.
+        Image(
+            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
+            contentDescription = "Фон BOUNTY CLIENT",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
         )
-    ) {
-        // Procedural background: no drawable, WEBP or painterResource dependency.
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val shift = drift * w * 0.12f
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF101A27), Color(0xFF080A0F), Color(0xFF171D28)),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h)
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x6604080D),
+                    0.48f to Color(0x9904080D),
+                    1f to Color(0xCC04080D)
                 )
             )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.15f), Color(0xFF8DA5C4).copy(alpha = 0.045f), Color.Transparent),
-                    center = Offset(w * 0.78f - shift, h * 0.28f),
-                    radius = w * 0.72f
-                ),
-                radius = w * 0.72f,
-                center = Offset(w * 0.78f - shift, h * 0.28f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFB8C7D9).copy(alpha = 0.10f), Color.Transparent),
-                    center = Offset(w * 0.12f + shift, h * 0.82f),
-                    radius = w * 0.62f
-                ),
-                radius = w * 0.62f,
-                center = Offset(w * 0.12f + shift, h * 0.82f)
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.055f),
-                radius = w * 0.34f,
-                center = Offset(w * 0.82f - shift * 0.35f, h * 0.28f),
-                style = Stroke(width = 1.2.dp.toPx())
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.035f),
-                radius = w * 0.43f,
-                center = Offset(w * 0.82f - shift * 0.35f, h * 0.28f),
-                style = Stroke(width = 1.dp.toPx())
-            )
-        }
-
+        )
         Column(
             Modifier.align(Alignment.Center)
                 .fillMaxWidth(0.84f)
                 .widthIn(max = 440.dp)
                 .clip(RoundedCornerShape(30.dp))
-                .background(Color.White.copy(alpha = 0.055f))
+                .background(Color.Black.copy(alpha = 0.34f))
                 .padding(horizontal = 24.dp, vertical = 34.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -192,7 +143,7 @@ private fun BLIntroSplash() {
                     Spacer(Modifier.height(7.dp))
                     Text(
                         "MINECRAFT JAVA EDITION",
-                        color = BLIntroMuted.copy(alpha = 0.85f),
+                        color = BLIntroMuted.copy(alpha = 0.95f),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.1.sp
@@ -202,7 +153,7 @@ private fun BLIntroSplash() {
             Spacer(Modifier.height(38.dp))
             Text(
                 "ЗАПУСК КЛИЕНТА",
-                color = Color.White.copy(alpha = 0.92f),
+                color = Color.White.copy(alpha = 0.96f),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.0.sp
@@ -210,7 +161,7 @@ private fun BLIntroSplash() {
             Spacer(Modifier.height(13.dp))
             Box(
                 Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
+                    .background(Color.White.copy(alpha = 0.22f))
             ) {
                 Box(
                     Modifier.fillMaxHeight()
@@ -222,7 +173,7 @@ private fun BLIntroSplash() {
             Spacer(Modifier.height(10.dp))
             Text(
                 (lineProgress * 100f).toInt().coerceIn(0, 100).toString() + "%",
-                color = Color.White.copy(alpha = 0.9f),
+                color = Color.White.copy(alpha = 0.96f),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -230,7 +181,14 @@ private fun BLIntroSplash() {
         Text(
             "BL-CLIENT  •  ANDROID",
             Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
-            color = Color.White.copy(alpha = 0.34f),
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 8.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.8.sp
+        )
+    }
+}
+.34f),
             fontSize = 8.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.8.sp

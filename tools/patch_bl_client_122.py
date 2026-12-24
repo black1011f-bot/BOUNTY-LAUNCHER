@@ -398,7 +398,7 @@ s = s[:categories_start] + new_categories + s[categories_end:]
 def set_page_visibility(title_fragment: str, visibility: str, label: str) -> None:
     global s
     pattern = re.compile(
-        r'(SettingsPage\\(\\s*(?:"[^"]*"|Tr\\.t\\("[^"]*"[^)]*\\))\\s*,\\s*)([^)]*)(\\)\\s*\\{)',
+        r'(SettingsPage\(\s*(?:"[^"]*"|Tr\.t\("[^"]*"[^)]*\))\s*,\s*)([^)]*)(\)\s*\{)',
         re.S
     )
     matches = list(pattern.finditer(s))
@@ -415,7 +415,7 @@ set_page_visibility("Rekam", "recordingStandalone && (searching || section == 5)
 set_page_visibility("Lanjutan", "false", "hide advanced page")
 set_page_visibility("Tentang", "!recordingStandalone && (searching || section == 3)", "rename client page")
 s = re.sub(
-    r'if\\s*\\(searching\\s*\\|\\|\\s*section\\s*==\\s*4\\s*\\)\\s*\\{',
+    r'if\s*\(searching\s*\|\|\s*section\s*==\s*4\s*\)\s*\{',
     'if (!recordingStandalone && (searching || section == 4)) {',
     s,
     count=1

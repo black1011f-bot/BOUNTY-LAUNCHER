@@ -218,7 +218,7 @@ if "R.drawable.bl_game_entry" not in s:
         pos = s.find(marker)
         if pos < 0:
             raise SystemExit("Loading screen logo insertion point was not found.")
-        pos = s.find("\\n", pos)
+        pos = s.find("\n", pos)
         if pos < 0:
             raise SystemExit("Loading screen sizing block was not found.")
         pos += 1

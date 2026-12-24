@@ -694,7 +694,7 @@ write(launch_rel, launch)
 for rel, required in [
     (game_rel, ["BLGraphicsPrefs.applyToOptions", "BLGraphicsPrefs.readOptions"]),
     (fps_rel, ["LaunchedEffect(instance?.id)", "BLGraphicsPrefs.readOptions"]),
-    (overlay_rel, ["awaitSpecificPointerRelease(down.id)", "awaitEachGesture"]),
+    (overlay_rel, ["val releaseEvent = awaitPointerEvent()", "releaseChange.pressed", "awaitEachGesture"]),
     (skin_rel, ["Movie.decodeByteArray", "rememberControlButtonImage", "dstSize = IntSize(size.width.toInt()"]),
     (button_rel, ["detectDragGesturesAfterLongPress", "game_menu_x_dp"]),
     (wardrobe_rel, ["importPhotoAsSkinFromUri", 'skinPickerLauncher.launch("image/*")']),

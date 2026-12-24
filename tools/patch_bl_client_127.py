@@ -118,9 +118,19 @@ write(dash,s)
 
 # General Settings no longer exposes legacy Game, Graphics or Advanced categories.
 settings=JAVA/"ui/screens/SettingsScreen.kt"; s=read(settings)
-s=once(s,"    compactNav: Boolean = false,\n    modifier: Modifier = Modifier",
-      "    compactNav: Boolean = false,\n    recordingStandalone: Boolean = false,\n    modifier: Modifier = Modifier",
-      "standalone recorder parameter")
+# Upstream SettingsScreen has gained optional parameters since this patch was authored.
+# Insert our flag inside this composable signature without relying on unrelated params.
+signature_start=s.find("fun SettingsScreen(")
+if signature_start < 0: raise SystemExit("SettingsScreen declaration missing")
+signature_end=s.find(") {", signature_start)
+if signature_end < 0: raise SystemExit("SettingsScreen signature end missing")
+signature=s[signature_start:signature_end]
+if "recordingStandalone:" not in signature:
+    anchor="    modifier: Modifier = Modifier"
+    if signature.count(anchor) != 1:
+        raise SystemExit("SettingsScreen modifier parameter anchor missing or ambiguous")
+    signature=signature.replace(anchor,"    recordingStandalone: Boolean = false,\\n"+anchor,1)
+    s=s[:signature_start]+signature+s[signature_end:]
 s=once(s,"    var section by remember { mutableIntStateOf(0) }",
       "    var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }",
       "settings initial category")

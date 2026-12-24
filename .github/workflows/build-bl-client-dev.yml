@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BL-Client 1.0.14 with hamburger-only animated section navigation.
+# Build, verify, and publish the current BOUNTY CLIENT Android development release.
 
 on:
   push:
@@ -38,6 +38,7 @@ on:
       - 'tools/patch_bl_client_116.py'
       - 'tools/patch_bl_client_117.py'
       - 'tools/patch_bl_client_118.py'
+      - 'tools/patch_bl_client_119.py'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt'
@@ -186,6 +187,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.17 English default and fullscreen download screen
         run: python3 tools/patch_bl_client_118.py
+
+      - name: Apply BL-Client 1.0.18 resumable downloads and Play-only install
+        run: python3 tools/patch_bl_client_119.py
 
       - name: Verify development version
         shell: bash

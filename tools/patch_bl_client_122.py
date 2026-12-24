@@ -707,7 +707,24 @@ new_else = '''    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !
     }'''
 if old_else in storage_ui:
     storage_ui = once(storage_ui, old_else, new_else, "persistent BL-Client storage settings")
+storage_ui = storage_ui.replace(r"package:\${context.packageName}", "package:" + "$" + "{context.packageName}")
 write(storage_ui_rel, storage_ui)
+
+intro_rel = JAVA / "ui/dialogs/AmberStorageIntro.kt"
+intro = read(intro_rel)
+intro = intro.replace(
+    "Data AmberLauncher kamu masih di folder lama pada penyimpanan HP, dan membacanya butuh izin akses " +
+        "ke semua file. Kamu juga bisa memindahkannya ke folder AmberLauncher sendiri, tanpa izin, lewat " +
+        "Pengaturan, bagian Penyimpanan data.",
+    "Чтобы хранить версии Minecraft, миры, моды и ресурспаки в общей папке BL-Client, которая останется после удаления приложения, разреши доступ ко всем файлам. Старые данные будут безопасно перенесены в BL-Client."
+).replace(
+    "Nyalakan izin akses ke semua file untuk AmberLauncher, lalu kembali ke sini.",
+    "Включи доступ ко всем файлам для BOUNTY CLIENT, затем вернись сюда."
+).replace(
+    "Kalau memilih Nanti, game tetap bisa dipakai. Datanya disimpan di folder privat aplikasi yang tidak mudah dibuka lewat pengelola file.",
+    "Если выбрать «Позже», клиент продолжит работать, но данные останутся во временной папке приложения и могут удалиться вместе с ним."
+)
+write(intro_rel, intro)
 
 migration_dialog_rel = JAVA / "ui/dialogs/AmberStorageMigration.kt"
 migration_dialog = read(migration_dialog_rel)

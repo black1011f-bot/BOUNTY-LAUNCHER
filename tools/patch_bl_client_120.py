@@ -193,15 +193,12 @@ stretch_menu_block = '''                                MenuSubheader("Раст�
                                 )
                                 SectionGap()
 '''
-display_anchor = '                                MenuSubheader("Di layar")'
-if display_anchor not in menu:
-    display_anchor = '                                MenuSubheader("Di layar")'
-# The pinned GameMenuSheet uses Indonesian text for the display-page subheading.
+display_anchor = "                            MenuPage.DISPLAY -> {"
 menu = once(
     menu,
     display_anchor,
-    stretch_menu_block.replace("MenuSubheader(\"Растяг Minecraft + HUD\")", "MenuSubheader(\"Stretch Minecraft + HUD\")")
-        + display_anchor,
+    display_anchor + "\n" +
+        stretch_menu_block.replace("MenuSubheader(\"Растяг Minecraft + HUD\")", "MenuSubheader(\"Stretch Minecraft + HUD\")"),
     "add live Stretch controls to the in-game Display menu"
 )
 write(menu_rel, menu)

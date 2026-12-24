@@ -78,7 +78,6 @@ fun BLHomeScene(
         instances.filter { it.isDownloaded }.sortedByDescending { it.createdTime }
     }
 
-    var menuExpanded by remember { mutableStateOf(false) }
     var profileHead by remember(account?.id, account?.customSkinPath, account?.skinUrl) {
         mutableStateOf<ImageBitmap?>(null)
     }
@@ -199,7 +198,11 @@ fun BLHomeScene(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HomeHamburgerButton(onClick = { menuExpanded = !menuExpanded })
+            BLNavigationMenu(
+                currentTab = "home",
+                modifier = Modifier.onGloballyPositioned { guideController?.capture("menu", it.boundsInRoot()) },
+                onNavigate = onNavigate
+            )
             Surface(
                 modifier = Modifier
                     .size(43.dp)
@@ -207,7 +210,7 @@ fun BLHomeScene(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
-                    ) { menuExpanded = false; onNavigate("accounts") }
+                    ) { onNavigate("accounts") }
                     .onGloballyPositioned { guideController?.capture("profile", it.boundsInRoot()) },
                 shape = RoundedCornerShape(12.dp),
                 color = Color.Black.copy(alpha = 0.28f),
@@ -233,65 +236,6 @@ fun BLHomeScene(
                             modifier = Modifier.size(23.dp)
                         )
                     }
-                }
-            }
-        }
-
-        // Небольшое выдвижное меню; его размер не меняет остальную раскладку.
-        AnimatedVisibility(
-            visible = menuExpanded,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 18.dp).zIndex(20f),
-            enter = fadeIn(tween(160)) + slideInVertically(tween(180)) { -it / 7 },
-            exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { -it / 9 }
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(220.dp)
-                    .heightIn(max = maxHeight * 0.73f)
-                    .blLiquidGlass(RoundedCornerShape(17.dp), selected = true)
-                    .padding(8.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                HomeMenuRow("Версии") {
-                    menuExpanded = false
-                    onNavigate("versions")
-                }
-                HomeMenuRow("Управление") {
-                    menuExpanded = false
-                    onNavigate("gui_editor")
-                }
-                HomeMenuRow("Растяг") {
-                    menuExpanded = false
-                    onNavigate("stretch")
-                }
-                HomeMenuRow("FPS") {
-                    menuExpanded = false
-                    onNavigate("fps")
-                }
-                HomeMenuRow("Графика") {
-                    menuExpanded = false
-                    onNavigate("graphics")
-                }
-                HomeMenuRow("Моды и текстурпаки") {
-                    menuExpanded = false
-                    onNavigate("mods")
-                }
-                HomeMenuRow("Аккаунты") {
-                    menuExpanded = false
-                    onNavigate("accounts")
-                }
-                HomeMenuRow("Прицел") {
-                    menuExpanded = false
-                    onNavigate("crosshair")
-                }
-                HomeMenuRow("Настройки") {
-                    menuExpanded = false
-                    onNavigate("settings")
-                }
-                HomeMenuRow("О клиенте") {
-                    menuExpanded = false
-                    onOpenAbout()
                 }
             }
         }

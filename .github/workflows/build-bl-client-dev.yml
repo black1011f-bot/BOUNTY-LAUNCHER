@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish the current BOUNTY CLIENT Android development release (including the resumable downloader).
+# Build, verify, and publish the current BOUNTY CLIENT Android development release (Minecraft Stretch, HUD, game menu and downloader).
 
 on:
   push:
@@ -39,6 +39,7 @@ on:
       - 'tools/patch_bl_client_117.py'
       - 'tools/patch_bl_client_118.py'
       - 'tools/patch_bl_client_119.py'
+      - 'tools/patch_bl_client_120.py'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt'
@@ -190,6 +191,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.18 resumable downloads and Play-only install
         run: python3 tools/patch_bl_client_119.py
+
+      - name: Apply BL-Client 1.0.19 Minecraft Stretch, HUD and menu icon fixes
+        run: python3 tools/patch_bl_client_120.py
 
       - name: Verify development version
         shell: bash

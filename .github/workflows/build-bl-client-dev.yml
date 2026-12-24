@@ -376,3 +376,5 @@ jobs:
 # Revalidate 1.0.22 after matching the complete SettingsScreen section declaration line.
 
 # Retry after making settings visibility patch tolerant of upstream/localized titles.
+
+# Retry with corrected regex escaping in settings patch.

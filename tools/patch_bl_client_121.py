@@ -292,58 +292,12 @@ fun BLClientMenuButton(
 '''
 write(button_rel, button)
 
-# E. Keep each finger's press independent. detectTapGestures/onPress cancels a held macro or
-# toggle when another pointer enters; this waits for the exact pointer id that began the press.
+# E. Keep the upstream PressGestureScope recognizer for reliable hold/release semantics.
+# The experimental AwaitPointerEventScope conversion caused restricted-suspension compile errors.
 overlay_rel = JAVA + "/ui/control/ControlOverlay.kt"
 overlay = read(overlay_rel)
-for old, new in [
-    ("import androidx.compose.ui.input.pointer.PointerEventPass\n",
-     "import androidx.compose.ui.input.pointer.PointerEventPass\nimport androidx.compose.ui.input.pointer.AwaitPointerEventScope\nimport androidx.compose.ui.input.pointer.PointerId\n"),
-    ("import kotlin.math.roundToInt\n",
-     "import kotlin.math.roundToInt\n"),
-]:
-    if new not in overlay:
-        overlay = once(overlay, old, new, "multi-touch imports")
-helper = '''\nprivate suspend fun AwaitPointerEventScope.awaitSpecificPointerRelease(pointerId: PointerId) {
-    while (true) {
-        val event = awaitPointerEvent()
-        val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
-        change.consume()
-        if (!change.pressed) return
-    }
-}
-\n'''
-if "awaitSpecificPointerRelease(pointerId: PointerId)" not in overlay:
-    overlay = once(overlay, "@Composable\nfun GameControlsLayer(\n", helper + "@Composable\nfun GameControlsLayer(\n", "pointer-specific release helper")
-fn_start = overlay.index("fun CustomVirtualButton(")
-fn_end = overlay.find("\n/**", fn_start + 10)
-if fn_end < 0:
-    fn_end = len(overlay)
-fn = overlay[fn_start:fn_end]
-fn = once(
-    fn,
-    "detectTapGestures(\n                    onPress = {",
-    "awaitEachGesture {\n                    val down = awaitFirstDown(requireUnconsumed = false)\n                    down.consume()",
-    "allow a second finger during held macro/toggle input"
-)
-if "tryAwaitRelease()" not in fn:
-    raise SystemExit("CustomVirtualButton did not contain the expected press-release handlers.")
-fn = fn.replace(
-    "tryAwaitRelease()",
-    """while (true) {
-                                            val releaseEvent = awaitPointerEvent()
-                                            val releaseChange = releaseEvent.changes.firstOrNull { it.id == down.id } ?: continue
-                                            releaseChange.consume()
-                                            if (!releaseChange.pressed) break
-                                        }"""
-)
-fn = once(
-    fn,
-    "\n                )\n            }\n        }\n    )\n}",
-    "\n            }\n        }\n    )\n}",
-    "close pointer-specific awaitEachGesture block"
-)
-overlay = overlay[:fn_start] + fn + overlay[fn_end:]
+if "detectTapGestures(" not in overlay or "tryAwaitRelease()" not in overlay:
+    raise SystemExit("Upstream touch gesture recognizer is missing.")
 write(overlay_rel, overlay)
 
 # F. Fill the complete touch button with the selected image (crop/stretch to the button bounds),
@@ -694,7 +648,7 @@ write(launch_rel, launch)
 for rel, required in [
     (game_rel, ["BLGraphicsPrefs.applyToOptions", "BLGraphicsPrefs.readOptions"]),
     (fps_rel, ["LaunchedEffect(instance?.id)", "BLGraphicsPrefs.readOptions"]),
-    (overlay_rel, ["val releaseEvent = awaitPointerEvent()", "releaseChange.pressed", "awaitEachGesture"]),
+    (overlay_rel, ["detectTapGestures(", "tryAwaitRelease()"]),
     (skin_rel, ["Movie.decodeByteArray", "rememberControlButtonImage", "dstSize = IntSize(size.width.toInt()"]),
     (button_rel, ["detectDragGesturesAfterLongPress", "game_menu_x_dp"]),
     (wardrobe_rel, ["importPhotoAsSkinFromUri", 'skinPickerLauncher.launch("image/*")']),

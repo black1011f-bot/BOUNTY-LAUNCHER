@@ -290,9 +290,13 @@ runtime_rel = JAVA + "/core/runtime/JavaRuntimeManager.kt"
 runtime = read(runtime_rel)
 if "DownloadControl.awaitReady()" not in runtime:
     runtime = one(runtime,
-        '            while (true) {\n                val entry = tarIn.nextTarEntry ?: break\n',
-        '            while (true) {\n                com.israadev.nuxlauncher.core.download.DownloadControl.awaitReady()\n                val entry = tarIn.nextTarEntry ?: break\n',
+        '            while (entry != null) {\n                val cleanName = entry.name.removePrefix("./").removePrefix("/")\n',
+        '            while (entry != null) {\n                com.israadev.nuxlauncher.core.download.DownloadControl.awaitReady()\n                val cleanName = entry.name.removePrefix("./").removePrefix("/")\n',
         "pause runtime archive extraction")
+    runtime = one(runtime,
+        '                            while (tarIn.read(buffer).also { len = it } != -1) {\n                                out.write(buffer, 0, len)\n                            }',
+        '                            while (tarIn.read(buffer).also { len = it } != -1) {\n                                com.israadev.nuxlauncher.core.download.DownloadControl.awaitReady()\n                                out.write(buffer, 0, len)\n                            }',
+        "pause within large runtime archive files")
 write(runtime_rel, runtime)
 
 # E. Connect paused state to the full-screen dialog.

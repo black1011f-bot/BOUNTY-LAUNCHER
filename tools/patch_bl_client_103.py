@@ -102,7 +102,12 @@ for required in (
 ):
     if required not in home:
         raise SystemExit("Shared BOUNTY home navigation is incomplete: " + required)
-if "BLQuickNavItem(\"FPS\", \"fps\"" not in chrome and "BLQuickNavItem(\"Графика\", \"graphics\"" not in chrome:
+if not any(token in chrome for token in (
+    'MobileNavItem("FPS", "fps"',
+    'MobileNavItem("Графика", "graphics"',
+    'BLQuickNavItem("FPS", "fps"',
+    'BLQuickNavItem("Графика", "graphics"',
+)):
     raise SystemExit("Shared hamburger menu has no FPS/Graphics destination.")
 for required in (
     '"graphics" -> BLGraphicsSettingsScreen(',

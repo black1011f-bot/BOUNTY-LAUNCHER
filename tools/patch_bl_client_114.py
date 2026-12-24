@@ -54,20 +54,18 @@ home, removed_graphics = re.subn(
 )
 if removed_graphics not in (0, 1):
     raise SystemExit("Could not safely remove the duplicate Graphics menu row.")
+# The current home uses the shared BOUNTY hamburger. Section entries are
+# owned by BLNavigationMenu in BLLauncherChrome and are validated after the copy.
+chrome_source = read(JAVA + "/ui/screens/BLLauncherChrome.kt")
 for token in (
-    'HomeHamburgerButton(onClick = { menuExpanded = !menuExpanded })',
-    'onNavigate("accounts")',
-    'HomeMenuRow("Версии")',
-    'HomeMenuRow("Моды и текстурпаки")',
-    'HomeMenuRow("FPS")',
-    'HomeMenuRow("Прицел")',
-    'HomeMenuRow("Настройки")',
-    'HomeMenuRow("О клиенте")'
+    "BLNavigationMenu(",
+    'BLQuickNavItem("FPS", "fps"',
+    'BLQuickNavItem("О клиенте", "about"',
 ):
-    if token not in home:
-        raise SystemExit("Home menu is missing required control: " + token)
-if 'HomeMenuRow("Графика")' in home or 'HomeMenuRow("Текстуры")' in home:
-    raise SystemExit("A duplicate Graphics or standalone Textures item remains in the home menu.")
+    if token not in chrome_source:
+        raise SystemExit("Shared BOUNTY hamburger is missing: " + token)
+if 'BLQuickNavItem("Главная", "home"' not in chrome_source:
+    raise SystemExit("Shared BOUNTY hamburger lost the Home destination.")
 write(home_rel, home)
 
 # 2. Keep the requested Versions experience as the active page, not the pre-patch template.

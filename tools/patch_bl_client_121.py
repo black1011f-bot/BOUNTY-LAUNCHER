@@ -533,7 +533,15 @@ if "val isGif = context.contentResolver.getType(uri)" not in editor:
                         }
                     }.getOrDefault(false)
                 }'''
-    editor = editor[:nonce_at] + editor[nonce_at: saved_at] + new_block + editor[saved_end:]
+    prefix = editor[nonce_at:saved_at]
+    # The upstream gallery already declares fileName between imageNonce and saved.
+    # Remove that declaration because the GIF-aware block below chooses the extension.
+    prefix = re.sub(
+        r'(?m)^[ \\t]*val fileName = "btn_" \\+ safeId \\+ "_" \\+ imageNonce[^\\r\\n]*\\r?\\n',
+        "",
+        prefix
+    )
+    editor = editor[:nonce_at] + prefix + new_block + editor[saved_end:]
 # Clean old PNG/GIF image files only when no other button references them.
 editor = editor.replace(r'btn_[A-Za-z0-9_-]{1,48}\\.png', r'btn_[A-Za-z0-9_-]{1,48}\\.(?:png|gif)')
 write(editor_rel, editor)

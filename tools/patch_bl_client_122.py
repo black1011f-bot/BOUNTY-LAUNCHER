@@ -191,11 +191,22 @@ video_layer = '''        if (launchVideoReady) {
 # Insert the video as the first child of the full-screen loading container. This is
 # independent of translated comments or whether the panorama fallback is present.
 if "HomeVideoLayer(" not in s:
-    box_start = s.find("    BoxWithConstraints(")
-    box_open = s.find("    ) {\n", box_start)
-    if box_start < 0 or box_open < 0:
-        raise SystemExit("Full-screen Minecraft loading container was not found.")
-    insert_at = box_open + len("    ) {\n")
+    box_start = s.find("BoxWithConstraints(")
+    if box_start < 0:
+        raise SystemExit("Minecraft loading BoxWithConstraints declaration was not found.")
+    # Earlier patches can change indentation or line endings. Find the end of the
+    # BoxWithConstraints call by matching the first closing parenthesis + brace line.
+    closing = re.search(r"(?m)^[ \t]*\)[ \t]*\{[ \t]*\r?$", s[box_start:])
+    if closing is None:
+        raise SystemExit("Minecraft loading container closing line was not found after BoxWithConstraints.")
+    box_open = box_start + closing.start()
+    insert_at = box_start + closing.end()
+    if s[insert_at:insert_at + 2] == "\r\n":
+        insert_at += 2
+    elif s[insert_at:insert_at + 1] == "\n":
+        insert_at += 1
+    else:
+        raise SystemExit("Minecraft loading container opening brace has no line ending.")
     s = s[:insert_at] + video_layer + s[insert_at:]
 
 # Place the BOUNTY logo above the progress information without replacing the loading layout.

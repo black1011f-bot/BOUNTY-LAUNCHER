@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BOUNTY CLIENT 1.0.22 (custom UI/background hooks, loading media, Minecraft controls and signer gate).
+# Build, verify, and publish BOUNTY CLIENT 1.0.27 (new clean-install signing baseline).
 # Rebuild after the loading-container matcher compatibility fix.
 
 on:
@@ -43,6 +43,8 @@ on:
       - 'tools/patch_bl_client_120.py'
       - 'tools/patch_bl_client_121.py'
       - 'tools/patch_bl_client_122.py'
+      - 'tools/patch_bl_client_127.py'
+      - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
       - 'BL-CLIENT-ANDROID/assets/bounty-bg-part-*.b64'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
@@ -204,6 +206,8 @@ jobs:
 
       - name: Apply BOUNTY CLIENT 1.0.22 media, navigation, settings and mobile fixes
         run: python3 tools/patch_bl_client_122.py
+      - name: Apply BOUNTY CLIENT 1.0.27 backgrounds, navigation and settings integration
+        run: python3 tools/patch_bl_client_127.py
 
       - name: Verify development version
         shell: bash
@@ -323,12 +327,12 @@ jobs:
           SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
           printf "%s\\n" "$SIGNATURE_REPORT"
           APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
-          EXPECTED_SIGNER="85e756b927e395719d67d6d164b45699553d48f9b6a0eb60bfd66f22dfff5441"
+          EXPECTED_SIGNER="a352be20e7cfbde8f26aca0848c84757ad3a139c25de7ff687426b3d51100c69"
           if [ "$APK_SIGNER" != "$EXPECTED_SIGNER" ]; then
-            echo "::error::This APK is not signed with the same certificate as installed BL-Client 1.0.20."
+            echo "::error::This APK is not signed with the locked BOUNTY CLIENT 1.0.27 clean-install certificate."
             echo "::error::Release blocked: Android would reject this in-place update."
             echo "Actual APK signer: $APK_SIGNER"
-            echo "Expected signer: $EXPECTED_SIGNER"
+            echo "Expected 1.0.27 signer: $EXPECTED_SIGNER"
             exit 1
           fi
           echo "Verified update-compatible APK signer: $APK_SIGNER"

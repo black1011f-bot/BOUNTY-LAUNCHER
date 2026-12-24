@@ -75,7 +75,15 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
         }
         AnimatedVisibility(
             visible = splashVisible,
-   @Composable
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(420))
+        ) {
+            BLIntroSplash()
+        }
+    }
+}
+
+@Composable
 private fun BLIntroSplash() {
     var titleVisible by remember { mutableStateOf(false) }
     val lineProgress by animateFloatAsState(
@@ -182,13 +190,6 @@ private fun BLIntroSplash() {
             "BL-CLIENT  •  ANDROID",
             Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
             color = Color.White.copy(alpha = 0.72f),
-            fontSize = 8.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.8.sp
-        )
-    }
-}
-.34f),
             fontSize = 8.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.8.sp

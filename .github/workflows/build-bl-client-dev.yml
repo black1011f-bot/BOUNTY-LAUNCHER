@@ -40,6 +40,7 @@ on:
       - 'tools/patch_bl_client_118.py'
       - 'tools/patch_bl_client_119.py'
       - 'tools/patch_bl_client_120.py'
+      - 'tools/patch_bl_client_121.py'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt'
@@ -195,6 +196,9 @@ jobs:
       - name: Apply BL-Client 1.0.19 Minecraft Stretch, HUD and menu icon fixes
         run: python3 tools/patch_bl_client_120.py
 
+      - name: Apply BOUNTY CLIENT 1.0.21 controls, FPS sync, skin and tutorial fixes
+        run: python3 tools/patch_bl_client_121.py
+
       - name: Verify development version
         shell: bash
         run: |
@@ -208,6 +212,22 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: bl-client-dev-debug-signing-v1
+
+      - name: Verify development signing key continuity
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEY="$HOME/.android/debug.keystore"
+          if [ -f "$KEY" ]; then
+            CERT="$(keytool -exportcert -keystore "$KEY" -storepass android -alias androiddebugkey | sha256sum | awk '{print $1}')"
+            echo "Existing development signing certificate: $CERT"
+            if [ "$CERT" != "85e756b927e395719d67d6d164b45699553d48f9b6a0eb60bfd66f22dfff5441" ]; then
+              echo "::error::Development signing key differs from the certificate used by 1.0.20. Android will reject an in-place update."
+              exit 1
+            fi
+          else
+            echo "No cached development key yet; the build step will create it."
+          fi
 
       - name: Prepare development test signing key
         shell: bash

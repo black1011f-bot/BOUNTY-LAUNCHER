@@ -575,6 +575,40 @@ object Toast {
 '''
 write(toast_rel, toast)
 
+# Translate every new install/notification phrase in both UI dictionaries.
+def merge_dictionary(path, entries):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for key, value in entries:
+        row = key + "\t" + value
+        found = [i for i, line in enumerate(lines) if line.partition("\t")[0] == key]
+        if found:
+            for index in found:
+                lines[index] = row
+        else:
+            lines.append(row)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+en_dict = ROOT / "BL-CLIENT-ANDROID/assets/bl_en_ui.tsv"
+ru_dict = ROOT / "BL-CLIENT-ANDROID/assets/bl_ru_ui.tsv"
+phrases = [
+    ("Tap to dismiss", "Tap to dismiss", "Нажмите, чтобы закрыть"),
+    ("Instance created. Press PLAY.", "Instance created. Press PLAY.", "Экземпляр создан. Нажмите PLAY."),
+    ("Instance created. Press PLAY to download Minecraft.", "Instance created. Press PLAY to download Minecraft.", "Экземпляр создан. Нажмите PLAY, чтобы скачать Minecraft."),
+    ("Modpack saved. Press PLAY to download and install.", "Modpack saved. Press PLAY to download and install.", "Модпак сохранён. Нажмите PLAY, чтобы скачать игру и установить его."),
+    ("Could not save modpack: {0}", "Could not save modpack: {0}", "Не удалось сохранить модпак: {0}"),
+    ("Installation complete.", "Installation complete.", "Установка завершена."),
+    ("Launching {0}...", "Launching {0}...", "Запуск {0}..."),
+    ("Download complete. Starting game setup...", "Download complete. Starting game setup...", "Загрузка завершена. Подготовка к запуску игры...")
+]
+merge_dictionary(en_dict, [(key, en) for key, en, ru in phrases])
+merge_dictionary(ru_dict, [(key, ru) for key, en, ru in phrases])
+for source, target in [
+    (en_dict, APP / "src/main/assets/bl_en_ui.tsv"),
+    (ru_dict, APP / "src/main/assets/lang/ru/bl-client.tsv")
+]:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+
 # Mount a single tappable notification layer at the end of DashboardScreen,
 # so it remains above all launcher sections and their dialogs.
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"

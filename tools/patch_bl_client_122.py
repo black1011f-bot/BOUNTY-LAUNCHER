@@ -382,10 +382,10 @@ private fun blQuickNavRoute(label: String): String = when (label) {
 }
 '''
 if "private fun blQuickNavRoute(" not in s:
-    data_end = s.find("\\n\\nprivate val BLQuickNavItems")
+    data_end = s.find("\n\nprivate val BLQuickNavItems")
     if data_end < 0:
         raise SystemExit("Quick navigation model anchor not found")
-    s = s[:data_end] + "\\n" + route_helper + s[data_end:]
+    s = s[:data_end] + "\n" + route_helper + s[data_end:]
 s = s.replace('it.route != "home"', 'blQuickNavRoute(it.label) != "home"')
 s = s.replace('selectedRoute == item.route', 'selectedRoute == blQuickNavRoute(item.label)')
 s = s.replace('if (item.route == "about" && onOpenAbout != null)', 'if (blQuickNavRoute(item.label) == "about" && onOpenAbout != null)')

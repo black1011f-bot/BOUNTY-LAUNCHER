@@ -99,8 +99,10 @@ session = one(session,
     '    var active by mutableStateOf(false)\n        private set\n',
     '    var active by mutableStateOf(false)\n        private set\n\n    var paused by mutableStateOf(false)\n        private set\n',
     "add paused state")
-session = one(session, '        failure = null\n        active = true\n',
-    '        failure = null\n        DownloadControl.reset()\n        paused = false\n        active = true\n', "reset pause state")
+if "DownloadControl.reset()" not in session:
+    session = one(session, '        active = true\n',
+        '        DownloadControl.reset()\n        paused = false\n        active = true\n',
+        "reset pause state")
 session = one(session, '                job = null\n                active = false\n',
     '                job = null\n                active = false\n                paused = false\n', "clear pause on finish")
 session = one(session,
@@ -193,8 +195,11 @@ new_fun = r'''    internal fun downloadFile(
                         }
                         val body = response.body ?: throw IOException("Empty response body")
                         val responseLength = body.contentLength().coerceAtLeast(0L)
-                        val total = expectedSize.takeIf { it > 0L }
-                            ?: if (append) offset + responseLength else responseLength
+                        val total = when {
+                            expectedSize > 0L -> expectedSize
+                            responseLength > 0L -> if (append) offset + responseLength else responseLength
+                            else -> 0L
+                        }
                         val digest = if (wantedSha1 != null) MessageDigest.getInstance("SHA-1") else null
                         if (append && digest != null && part.exists()) {
                             part.inputStream().use { input ->

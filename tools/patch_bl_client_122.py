@@ -373,24 +373,25 @@ if section_match is None:
     raise SystemExit("SettingsScreen section state declaration was not found.")
 s = s[:section_match.start()] + section_match.group(1) + "var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }" + s[section_match.end():]
 
-old = '''    val categories = listOf(
-        Triple(0, "Game", Icons.Outlined.ViewInAr),
-        Triple(4, "Rust", Icons.Outlined.Memory),
-        Triple(1, "Kontrol", Icons.Outlined.SportsEsports),
-        Triple(2, "Tampilan", Icons.Outlined.Image),
-        Triple(3, "Tentang", Icons.Outlined.Info)
-    )'''
-new = '''    val categories = if (recordingStandalone) {
-        listOf(Triple(5, Tr.t("Rekam & Streamer"), Icons.Outlined.Videocam))
+# Replace the complete categories declaration by its stable boundaries. Earlier
+# localization patches can alter labels/icons inside the list, so matching its
+# original Indonesian text is brittle and causes CI to stop before compilation.
+categories_start = s.find("    val categories =")
+categories_end = s.find("    val chipNav", categories_start)
+if categories_start < 0 or categories_end < 0:
+    raise SystemExit("SettingsScreen categories declaration boundaries were not found.")
+new_categories = '''    val categories = if (recordingStandalone) {
+        listOf(Triple(5, Tr.t("Рекorder & Stream"), Icons.Outlined.Videocam))
     } else {
         listOf(
-            Triple(1, Tr.t("Kontrol"), Icons.Outlined.SportsEsports),
-            Triple(2, Tr.t("Tampilan"), Icons.Outlined.Image),
-            Triple(4, Tr.t("Engine"), Icons.Outlined.Memory),
-            Triple(3, Tr.t("Pembaruan"), Icons.Outlined.SystemUpdate)
+            Triple(1, Tr.t("Управление"), Icons.Outlined.SportsEsports),
+            Triple(2, Tr.t("Внешний вид"), Icons.Outlined.Image),
+            Triple(4, Tr.t("Движок"), Icons.Outlined.Memory),
+            Triple(3, Tr.t("Обновление"), Icons.Outlined.SystemUpdate)
         )
-    }'''
-s = once(s, old, new, "settings categories")
+    }
+'''
+s = s[:categories_start] + new_categories + s[categories_end:]
 s = once(s, 'SettingsPage("Game › Performa", searching || (section == 0 && gameTab == 0)) {', 'SettingsPage("Game › Performa", false) {', "hide game performance page")
 s = once(s, 'SettingsPage("Game › Grafis", searching || (section == 0 && gameTab == 1)) {', 'SettingsPage("Game › Grafis", false) {', "hide settings graphics page")
 s = once(s, 'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2)) {', 'SettingsPage(Tr.t("Rekam & Streamer"), recordingStandalone && (searching || section == 5)) {', "move recording page")

@@ -328,7 +328,15 @@ fn = once(
 )
 if "tryAwaitRelease()" not in fn:
     raise SystemExit("CustomVirtualButton did not contain the expected press-release handlers.")
-fn = fn.replace("tryAwaitRelease()", "awaitSpecificPointerRelease(down.id)")
+fn = fn.replace(
+    "tryAwaitRelease()",
+    """while (true) {
+                                            val releaseEvent = awaitPointerEvent()
+                                            val releaseChange = releaseEvent.changes.firstOrNull { it.id == down.id } ?: continue
+                                            releaseChange.consume()
+                                            if (!releaseChange.pressed) break
+                                        }"""
+)
 fn = once(
     fn,
     "\n                )\n            }\n        }\n    )\n}",

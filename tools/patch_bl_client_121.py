@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import textwrap
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -55,29 +56,22 @@ if "import com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs" not in game:
         "import com.israadev.nuxlauncher.core.settings.SettingsManager\nimport com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs\n",
         "Minecraft graphics profile import"
     )
-game = once(
-    game,
-    '                    set("overrideHeight", "$targetHeight")\n                    save()',
-    '                    set("overrideHeight", "$targetHeight")\n'
-    '                    BLGraphicsPrefs.applyToOptions(this@GameActivity) { key, value -> set(key, value) }\n'
-    '                    save()',
-    "apply FPS/HD graphics profile to Minecraft options"
-)
-game = once(
-    game,
-    "        terminateGameProcess()\n",
-    """        // Minecraft has written its latest options by the time the game session exits.
-        // Pull the values back into BOUNTY so the FPS page always reflects the real game.
+exit_anchor = "        terminateGameProcess()\\n"
+exit_at = game.rfind(exit_anchor)
+if exit_at < 0:
+    raise SystemExit("Minecraft exit handler anchor is missing.")
+sync_block = """        // Read back Minecraft options after the game closes.
         runCatching {
             BLGraphicsPrefs.readOptions(this, File(gameDirPath))?.let {
                 BLGraphicsPrefs.save(this, it)
             }
         }
-        terminateGameProcess()
-""",
-    "sync actual Minecraft options back to BOUNTY"
-)
+"""
+if "BLGraphicsPrefs.readOptions(this, File(gameDirPath))" not in game:
+    game = game[:exit_at] + sync_block + game[exit_at:]
 write(game_rel, game)
+if "BLGraphicsPrefs.applyToOptions(this@GameActivity)" not in game:
+    raise SystemExit("The Minecraft graphics profile is not applied during game launch.")
 
 # Pass the selected instance to FPS settings so it can inspect that instance's options.txt.
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"

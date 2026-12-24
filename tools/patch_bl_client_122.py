@@ -408,13 +408,74 @@ if section_match is None:
     raise SystemExit("SettingsScreen section state declaration was not found.")
 s = s[:section_match.start()] + section_match.group(1) + "var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }" + s[section_match.end():]
 
-# Replace the complete categories declaration by its stable boundaries. Earlier
-# localization patches can alter labels/icons inside the list, so matching its
-# original Indonesian text is brittle and causes CI to stop before compilation.
-categories_start = s.find("    val categories =")
-categories_end = s.find("    val chipNav", categories_start)
-if categories_start < 0 or categories_end < 0:
-    raise SystemExit("SettingsScreen categories declaration boundaries were not found.")
+# Replace only the Kotlin initializer for categories. Keep every following
+# declaration and composable block intact; broad slicing broke SettingsScreen scope.
+categories_match = re.search(r"(?m)^([ \t]*)val categories\s*=", s)
+if categories_match is None:
+    raise SystemExit("SettingsScreen categories declaration was not found.")
+categories_start = categories_match.start()
+i = s.find("=", categories_match.start()) + 1
+stack = []
+quote = None
+triple_quote = False
+line_comment = False
+block_comment = False
+escaped = False
+categories_end = None
+while i < len(s):
+    ch = s[i]
+    nxt = s[i + 1] if i + 1 < len(s) else ""
+    if line_comment:
+        if ch == "\n":
+            line_comment = False
+    elif block_comment:
+        if ch == "*" and nxt == "/":
+            block_comment = False
+            i += 1
+    elif quote:
+        if triple_quote:
+            if s.startswith('"""', i):
+                quote = None
+                triple_quote = False
+                i += 2
+        elif escaped:
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == quote:
+            quote = None
+    elif ch == "/" and nxt == "/":
+        line_comment = True
+        i += 1
+    elif ch == "/" and nxt == "*":
+        block_comment = True
+        i += 1
+    elif ch == '"':
+        if s.startswith('"""', i):
+            quote = '"'
+            triple_quote = True
+            i += 2
+        else:
+            quote = '"'
+    elif ch == "'":
+        quote = "'"
+    elif ch in "([{":
+        stack.append(ch)
+    elif ch in ")]}":
+        if stack:
+            stack.pop()
+        if not stack:
+            j = i + 1
+            while j < len(s) and s[j] in " \t":
+                j += 1
+            if s.startswith("else", j) or (j < len(s) and s[j] == "."):
+                pass
+            else:
+                categories_end = i + 1
+                break
+    i += 1
+if categories_end is None:
+    raise SystemExit("Could not find the end of SettingsScreen categories initializer.")
 new_categories = '''    val categories = if (recordingStandalone) {
         listOf(Triple(5, Tr.t("Запись и стрим"), Icons.Outlined.Videocam))
     } else {
@@ -422,10 +483,9 @@ new_categories = '''    val categories = if (recordingStandalone) {
             Triple(1, Tr.t("Управление"), Icons.Outlined.SportsEsports),
             Triple(2, Tr.t("Внешний вид"), Icons.Outlined.Image),
             Triple(4, Tr.t("Движок"), Icons.Outlined.Memory),
-            Triple(3, Tr.t("Обновление"), Icons.Outlined.SystemUpdate)
+            Triple(3, Tr.t("О программе"), Icons.Outlined.Info)
         )
-    }
-'''
+    }'''
 s = s[:categories_start] + new_categories + s[categories_end:]
 # The upstream settings labels have changed between launcher revisions and
 # localization passes. Match each page by its stable visible title fragment;
@@ -462,7 +522,7 @@ chrome = JAVA / "ui/screens/BLLauncherChrome.kt"
 s = read(chrome)
 s = once(
     s,
-    '    BLQuickNavItem("Настройки", "settings", Icons.Outlined.Settings),\n    BLQuickNavItem("О клиенте", "about", Icons.Outlined.Info)',
+    '    BLQuickNavItem("Настройки", "settings", Icons.Outlined.Settings),\n',
     '    BLQuickNavItem("Запись и стрим", "recording_stream", Icons.Outlined.Videocam),\n    BLQuickNavItem("Настройки", "settings", Icons.Outlined.Settings),\n    BLQuickNavItem("О клиенте", "about", Icons.Outlined.Info)',
     "add standalone recording menu item"
 )

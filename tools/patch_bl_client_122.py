@@ -248,8 +248,23 @@ write(loading, s)
 # calls are compiled inside Compose/view-scoped setup code.
 game_activity = JAVA / "GameActivity.kt"
 s = read(game_activity)
-s = s.replace("GameLogArchive.archiveIfNeeded(this)", "GameLogArchive.archiveIfNeeded(this@GameActivity.applicationContext)")
-s = s.replace("GameLogArchive.beginSession(this,", "GameLogArchive.beginSession(this@GameActivity.applicationContext,")
+# Force the Activity application Context regardless of nested ComposeView receivers.
+s, archive_count = re.subn(
+    r"GameLogArchive\\.archiveIfNeeded\\([^)]*\\)",
+    "GameLogArchive.archiveIfNeeded(this@GameActivity.applicationContext)",
+    s
+)
+s, session_count = re.subn(
+    r"GameLogArchive\\.beginSession\\([^,]+,",
+    "GameLogArchive.beginSession(this@GameActivity.applicationContext,",
+    s
+)
+if archive_count < 1 or session_count < 1:
+    raise SystemExit(
+        f"GameLogArchive Context rewrite missed calls: archive={archive_count}, session={session_count}"
+    )
+if "GameLogArchive.archiveIfNeeded(this)" in s or "GameLogArchive.beginSession(this," in s:
+    raise SystemExit("GameLogArchive still contains an unqualified receiver.")
 write(game_activity, s)
 
 # 4) The Minecraft download window uses the supplied room background, cropped to fill.

@@ -250,12 +250,12 @@ game_activity = JAVA / "GameActivity.kt"
 s = read(game_activity)
 # Force the Activity application Context regardless of nested ComposeView receivers.
 s, archive_count = re.subn(
-    r"GameLogArchive\\.archiveIfNeeded\\([^)]*\\)",
+    r"GameLogArchive\.archiveIfNeeded\([^)]*\)",
     "GameLogArchive.archiveIfNeeded(this@GameActivity.applicationContext)",
     s
 )
 s, session_count = re.subn(
-    r"GameLogArchive\\.beginSession\\([^,]+,",
+    r"GameLogArchive\.beginSession\([^,]+,",
     "GameLogArchive.beginSession(this@GameActivity.applicationContext,",
     s
 )

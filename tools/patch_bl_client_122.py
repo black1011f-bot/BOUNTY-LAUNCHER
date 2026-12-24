@@ -193,11 +193,11 @@ video_layer = '''        if (launchVideoReady) {
 if "HomeVideoLayer(" not in s:
     # Accept either the normal BoxWithConstraints root or a plain Box introduced
     # by an earlier loading-screen patch.
-    container_match = re.search(r"\\b(?:BoxWithConstraints|Box)\\s*\\(", s)
+    container_match = re.search(r"\b(?:BoxWithConstraints|Box)\s*\(", s)
     if container_match is None:
         raise SystemExit("Minecraft loading root container was not found.")
     box_start = container_match.start()
-    closing = re.search(r"(?m)^[ \\t]*\\)[ \\t]*\\{[ \\t]*\\r?$", s[box_start:])
+    closing = re.search(r"(?m)^[ \t]*\)[ \t]*\{[ \t]*\r?$", s[box_start:])
     if closing is None:
         raise SystemExit("Minecraft loading container closing line was not found after BoxWithConstraints.")
     box_open = box_start + closing.start()

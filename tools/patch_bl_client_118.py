@@ -39,26 +39,20 @@ extra_imports = [
     "import androidx.activity.compose.BackHandler",
     "import androidx.compose.foundation.Image",
     "import androidx.compose.foundation.layout.height",
+    "import androidx.compose.foundation.layout.fillMaxWidth",
     "import androidx.compose.material3.Button",
     "import androidx.compose.material3.ButtonDefaults",
     "import androidx.compose.material3.LinearProgressIndicator",
     "import androidx.compose.material3.OutlinedButton",
     "import androidx.compose.ui.graphics.asImageBitmap",
-    "import androidx.compose.ui.graphics.FilterQuality",
-    "import androidx.compose.ui.layout.ContentScale",
-    "import androidx.compose.ui.platform.LocalContext",
     "import androidx.compose.runtime.getValue",
-    "import androidx.compose.runtime.produceState",
-    "import kotlinx.coroutines.Dispatchers",
-    "import kotlinx.coroutines.withContext",
-    "import java.io.File",
 ]
-for item in extra_imports:
-    if item not in src:
-        src = src.replace(
-            "import androidx.compose.foundation.layout.fillMaxSize\n",
-            "import androidx.compose.foundation.layout.fillMaxSize\n" + item + "\\n", 1
-        )
+missing = [item for item in extra_imports if item not in src]
+if missing:
+    package_line = "package com.israadev.nuxlauncher.ui.dialogs\\n"
+    if package_line not in src:
+        raise SystemExit("Cannot find package line while adding download dialog imports.")
+    src = src.replace(package_line, package_line + "\\n".join(missing) + "\\n", 1)
 start = src.find("@Composable\nfun NuxDownloadProgressDialog(")
 end = src.find("\n@Composable\nfun DownloadMiniBar", start)
 replacement = r'''@Composable

@@ -134,6 +134,62 @@ preset_target = APP / preset_rel
 preset_target.parent.mkdir(parents=True, exist_ok=True)
 preset_target.write_text(presets, encoding="utf-8")
 
+
+# Add working 2/3/4-finger preset selection inside the actual BOUNTY control editor.
+editor_rel = JAVA + "/ui/screens/CustomGuiEditorScreen.kt"
+editor = read(editor_rel)
+editor = once(
+    editor,
+    "    var showResetConfirmDialog by remember { mutableStateOf(false) }\n",
+    "    var showResetConfirmDialog by remember { mutableStateOf(false) }\n    var showFingerPresets by remember { mutableStateOf(false) }\n",
+    "finger preset dialog state"
+)
+editor = once(
+    editor,
+    "            )\n        }\n\n        // 4. Dialog pengaturan tombol (bertab), dibuka dengan mengetuk tombol.\n",
+    """            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 14.dp, end = 16.dp)
+                    .background(Color(0xFF171717), RoundedCornerShape(10.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
+                    .clickable { showFingerPresets = true }
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ) {
+                Text("2 / 3 / 4 ПАЛЬЦА", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+            }
+        }
+
+        // 4. Dialog pengaturan tombol (bertab), dibuka dengan mengetuk tombol.
+""",
+    "finger preset launcher button"
+)
+editor = once(
+    editor,
+    "    // Reset Confirmation Dialog\n    if (showResetConfirmDialog) {\n",
+    """    if (showFingerPresets) {
+        BLFingerControlPresetDialog(
+            onDismiss = { showFingerPresets = false },
+            onApply = { fingers ->
+                val updated = bountyFingerPreset(buttonsList, fingers)
+                buttonsList = updated
+                ControlLayoutManager.saveButtons(context, updated)
+                showFingerPresets = false
+                Toast.makeText(context, "Раскладка для $fingers пальцев применена", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    // Reset Confirmation Dialog
+    if (showResetConfirmDialog) {
+""",
+    "finger preset dialog renderer"
+)
+editor = editor.replace("Color(0xFFFFD60A)", "Color.White")
+editor = editor.replace("Color(0xFFE9E4CC)", "Color(0xFFDCE2EA)")
+write(editor_rel, editor)
+
 # D. Make the floating in-game hamburger draggable. Long-press and drag moves it;
 # a normal tap still opens the same GameMenuSheet.
 button_rel = JAVA + "/BLClientMenuButton.kt"

@@ -92,85 +92,32 @@ object DownloadControl {
 }
 ''')
 
-# B. Replace the polling pause logic from 0.8.7 with the shared network-call controller.
+# B. Replace the older polling pause implementation with the shared network-call controller.
 session_rel = JAVA + "/core/download/InstallSession.kt"
 session = read(session_rel)
+
+# 0.8.7 already added the paused state. Remove its old thread-polling flags.
 session = session.replace(
     "    @Volatile private var pauseRequested = false\n    @Volatile private var cancelRequested = false\n",
     ""
 )
-session = one(
-    session,
-    '''        failure = null
-        pauseRequested = false
-        cancelRequested = false
-        paused = false
-        active = true
-        targetName = name''',
-    '''        failure = null
-        DownloadControl.reset()
-        paused = false
-        active = true
-        targetName = name''',
-    "reset network pause controller"
+session = session.replace(
+    "        pauseRequested = false\n        cancelRequested = false\n        paused = false\n",
+    "        DownloadControl.reset()\n        paused = false\n",
+    1
 )
-session = one(
-    session,
-    '''            if (job === started) {
-                job = null
-                active = false
-                pauseRequested = false
-                cancelRequested = false
-                paused = false
-            }''',
-    '''            if (job === started) {
-                job = null
-                active = false
-                paused = false
-            }''',
-    "clear controller state on completion"
+session = session.replace(
+    "                pauseRequested = false\n                cancelRequested = false\n",
+    "",
+    1
 )
-old_legacy = '''    fun pause(): Boolean {
-        if (!active || paused || cancelRequested) return false
-        pauseRequested = true
-        paused = true
-        return true
-    }
 
-    fun resume(): Boolean {
-        if (!active || !paused || cancelRequested) return false
-        pauseRequested = false
-        paused = false
-        return true
-    }
-
-    fun isCancellationRequested(): Boolean = cancelRequested
-
-    fun checkpointBlocking() {
-        if (cancelRequested) throw CancellationException("Download cancelled")
-        while (pauseRequested) {
-            if (cancelRequested) throw CancellationException("Download cancelled")
-            try { Thread.sleep(100L) } catch (e: InterruptedException) {
-                Thread.currentThread().interrupt()
-                throw CancellationException("Download cancelled")
-            }
-        }
-        if (cancelRequested) throw CancellationException("Download cancelled")
-    }
-
-    /** Membatalkan pemasangan berjalan. Berkas yang sudah selesai tetap dipakai pada UNDUH berikutnya. */
-    fun cancel(): Boolean {
-        val running = job ?: return false
-        cancelRequested = true
-        pauseRequested = false
-        paused = false
-        job = null
-        active = false
-        running.cancel()
-        return true
-    }
-'''
-new_controller = '''    fun pause(): Boolean {
+# Replace the entire tail of pause/resume/checkpoint/cancel methods, avoiding fragile source anchors.
+method_start = session.find("    fun pause(): Boolean {")
+object_end = session.rfind("\n}")
+if method_start < 0 or object_end < method_start:
+    raise SystemExit("InstallSession pause/cancel methods could not be located.")
+new_methods = '''    fun pause(): Boolean {
         if (!active || paused) return false
         paused = DownloadControl.pause()
         return paused
@@ -185,7 +132,7 @@ new_controller = '''    fun pause(): Boolean {
 
     fun togglePause(): Boolean = if (paused) resume() else pause()
 
-    /** Cancels active HTTP calls; the session remains active until cleanup finishes. */
+    /** Cancels active HTTP calls; keep the session visible until cleanup completes. */
     fun cancel(): Boolean {
         val running = job ?: return false
         paused = false
@@ -194,7 +141,11 @@ new_controller = '''    fun pause(): Boolean {
         return true
     }
 '''
-session = one(session, old_legacy, new_controller, "replace polling pause/cancel methods")
+session = session[:method_start] + new_methods + session[object_end:]
+if "DownloadControl.reset()" not in session or "DownloadControl.cancel()" not in session:
+    raise SystemExit("InstallSession is not connected to DownloadControl.")
+if "pauseRequested" in session or "cancelRequested" in session or "checkpointBlocking" in session:
+    raise SystemExit("Legacy polling pause code remains in InstallSession.")
 write(session_rel, session)
 
 # C. Replace the single-file transfer with stable partials + Range resume + checksum of the whole file.

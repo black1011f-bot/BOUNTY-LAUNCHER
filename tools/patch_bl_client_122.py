@@ -191,12 +191,13 @@ video_layer = '''        if (launchVideoReady) {
 # Insert the video as the first child of the full-screen loading container. This is
 # independent of translated comments or whether the panorama fallback is present.
 if "HomeVideoLayer(" not in s:
-    box_start = s.find("BoxWithConstraints(")
-    if box_start < 0:
-        raise SystemExit("Minecraft loading BoxWithConstraints declaration was not found.")
-    # Earlier patches can change indentation or line endings. Find the end of the
-    # BoxWithConstraints call by matching the first closing parenthesis + brace line.
-    closing = re.search(r"(?m)^[ \t]*\)[ \t]*\{[ \t]*\r?$", s[box_start:])
+    # Accept either the normal BoxWithConstraints root or a plain Box introduced
+    # by an earlier loading-screen patch.
+    container_match = re.search(r"\\b(?:BoxWithConstraints|Box)\\s*\\(", s)
+    if container_match is None:
+        raise SystemExit("Minecraft loading root container was not found.")
+    box_start = container_match.start()
+    closing = re.search(r"(?m)^[ \\t]*\\)[ \\t]*\\{[ \\t]*\\r?$", s[box_start:])
     if closing is None:
         raise SystemExit("Minecraft loading container closing line was not found after BoxWithConstraints.")
     box_open = box_start + closing.start()

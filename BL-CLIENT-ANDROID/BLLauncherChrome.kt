@@ -182,7 +182,8 @@ fun BLNavigationMenu(
                             )
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(BLNavLine))
-                        BLQuickNavItems.forEachIndexed { index, item ->
+                        val visibleItems = BLQuickNavItems.filter { currentTab != "home" || it.route != "home" }
+                        visibleItems.forEachIndexed { index, item ->
                             BLQuickNavRow(
                                 item = item,
                                 selected = selectedRoute == item.route,

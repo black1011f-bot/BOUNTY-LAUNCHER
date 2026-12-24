@@ -366,36 +366,7 @@ insert = '''            val bountySectionBackground = when (currentTab) {
             }'''
 s = once(s, anchor, insert, "section backgrounds layer")
 
-# Move recording/streamer settings into a separate menu route.
-anchor = '''                            "accounts" -> AccountsScreen(
-                                onNavigateBack = { currentTab = "home" },
-                                onOpenMods = openMods,
-                                onOpenSettings = { currentTab = "settings" },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            else -> SettingsScreen('''
-route = '''                            "accounts" -> AccountsScreen(
-                                onNavigateBack = { currentTab = "home" },
-                                onOpenMods = openMods,
-                                onOpenSettings = { currentTab = "settings" },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            "recording_stream" -> SettingsScreen(
-                                onNavigateBack = { currentTab = "home" },
-                                onOpenMods = openMods,
-                                onOpenAccounts = { currentTab = "accounts" },
-                                onOpenGuiEditor = { currentTab = "gui_editor" },
-                                onChangeBackground = { showBgDialog = true },
-                                embedded = true,
-                                compactNav = true,
-                                recordingStandalone = true,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            else -> SettingsScreen('''
-# Keep recording controls inside the existing Settings section until the standalone page is rebuilt safely.
-write(dashboard, s)
-
-# 6) Keep the upstream SettingsScreen structure intact; its About/Program category remains available.
+# Keep recording/streamer controls in the existing settings category; avoid a second SettingsScreen entrypoint.
 
 # 7) Make the old per-row stagger disappear. The full glass panel still fades in smoothly.
 chrome = JAVA / "ui/screens/BLLauncherChrome.kt"

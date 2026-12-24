@@ -209,6 +209,8 @@ for p,line in [
  (APP/"src/main/assets/bl_ru_ui.tsv","Recording & streaming\tЗапись и стрим"),
  (APP/"src/main/assets/lang/ru/01_bl_client_settings.tsv","Recording & streaming\tЗапись и стрим"),
  (APP/"src/main/assets/lang/en/02_bl_client_settings.tsv","Запись и стрим\tRecording & streaming")]:
+    if not p.is_file():
+        continue
     data=read(p)
     if line not in data.splitlines(): write(p,data.rstrip("\n")+"\n"+line+"\n")
 

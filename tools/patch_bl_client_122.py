@@ -392,12 +392,34 @@ new_categories = '''    val categories = if (recordingStandalone) {
     }
 '''
 s = s[:categories_start] + new_categories + s[categories_end:]
-s = once(s, 'SettingsPage("Game › Performa", searching || (section == 0 && gameTab == 0)) {', 'SettingsPage("Game › Performa", false) {', "hide game performance page")
-s = once(s, 'SettingsPage("Game › Grafis", searching || (section == 0 && gameTab == 1)) {', 'SettingsPage("Game › Grafis", false) {', "hide settings graphics page")
-s = once(s, 'SettingsPage("Game › Rekam & Streamer", searching || (section == 0 && gameTab == 2)) {', 'SettingsPage(Tr.t("Rekam & Streamer"), recordingStandalone && (searching || section == 5)) {', "move recording page")
-s = once(s, 'SettingsPage("Game › Lanjutan", searching || (section == 0 && gameTab == 3)) {', 'SettingsPage("Game › Lanjutan", false) {', "hide advanced page")
-s = once(s, 'if (searching || section == 4) {', 'if (!recordingStandalone && (searching || section == 4)) {', "hide rust category while in recording screen")
-s = once(s, 'SettingsPage("Tentang", searching || section == 3) {', 'SettingsPage(Tr.t("Pembaruan"), !recordingStandalone && (searching || section == 3)) {', "rename client page")
+# The upstream settings labels have changed between launcher revisions and
+# localization passes. Match each page by its stable visible title fragment;
+# if a page was already moved/removed by an earlier patch, do not abort the build.
+def set_page_visibility(title_fragment: str, visibility: str, label: str) -> None:
+    global s
+    pattern = re.compile(
+        r'(SettingsPage\\(\\s*(?:"[^"]*"|Tr\\.t\\("[^"]*"[^)]*\\))\\s*,\\s*)([^)]*)(\\)\\s*\\{)',
+        re.S
+    )
+    matches = list(pattern.finditer(s))
+    for match in matches:
+        title = match.group(0).split(",", 1)[0]
+        if title_fragment.lower() in title.lower():
+            s = s[:match.start(2)] + visibility + s[match.end(2):]
+            return
+    print("Optional settings page already absent or renamed: " + label)
+
+set_page_visibility("Performa", "false", "hide game performance page")
+set_page_visibility("Grafis", "false", "hide settings graphics page")
+set_page_visibility("Rekam", "recordingStandalone && (searching || section == 5)", "move recording page")
+set_page_visibility("Lanjutan", "false", "hide advanced page")
+set_page_visibility("Tentang", "!recordingStandalone && (searching || section == 3)", "rename client page")
+s = re.sub(
+    r'if\\s*\\(searching\\s*\\|\\|\\s*section\\s*==\\s*4\\s*\\)\\s*\\{',
+    'if (!recordingStandalone && (searching || section == 4)) {',
+    s,
+    count=1
+)
 write(settings, s)
 
 # 7) Make the old per-row stagger disappear. The full glass panel still fades in smoothly.

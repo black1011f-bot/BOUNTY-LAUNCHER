@@ -139,14 +139,13 @@ if len(section_lines) != 1:
 section_target="    var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }"
 if section_lines[0] != section_target:
     s=s.replace(section_lines[0],section_target,1)
-a='''    val categories = listOf(
-        Triple(0, "Game", Icons.Outlined.ViewInAr),
-        Triple(4, "Rust", Icons.Outlined.Memory),
-        Triple(1, "Kontrol", Icons.Outlined.SportsEsports),
-        Triple(2, "Tampilan", Icons.Outlined.Image),
-        Triple(3, "Tentang", Icons.Outlined.Info)
-    )'''
-b='''    val categories = if (recordingStandalone) {
+# Category declarations vary slightly between upstream revisions. Replace only
+# the categories expression, preserving the surrounding navigation implementation.
+categories_start=s.find("    val categories =", signature_start)
+chip_nav=s.find("    val chipNav =", categories_start)
+if categories_start < 0 or chip_nav < 0:
+    raise SystemExit("SettingsScreen category/navigation declarations missing")
+categories_code='''    val categories = if (recordingStandalone) {
         listOf(Triple(5, "Запись и стрим", Icons.Outlined.Videocam))
     } else {
         listOf(
@@ -155,8 +154,9 @@ b='''    val categories = if (recordingStandalone) {
             Triple(2, "Tampilan", Icons.Outlined.Image),
             Triple(3, "Tentang", Icons.Outlined.Info)
         )
-    }'''
-s=once(s,a,b,"remove legacy Game category")
+    }
+'''
+s=s[:categories_start]+categories_code+s[chip_nav:]
 for title in ('Game › Performa','Game › Grafis','Game › Lanjutan'):
     needle=f'SettingsPage("{title}", searching || (section == 0 && gameTab == '
     idx=s.find(needle)

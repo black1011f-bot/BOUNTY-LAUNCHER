@@ -48,7 +48,8 @@ extra_imports = [
     "import androidx.compose.ui.graphics.asImageBitmap",
     "import androidx.compose.runtime.getValue",
 ]
-missing = [item for item in extra_imports if item not in src]
+existing_imports = set(src.splitlines())
+missing = [item for item in extra_imports if item not in existing_imports]
 if missing:
     package_line = "package com.israadev.nuxlauncher.ui.dialogs\n"
     if package_line not in src:

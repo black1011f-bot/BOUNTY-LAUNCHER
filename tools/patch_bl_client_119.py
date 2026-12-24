@@ -579,44 +579,34 @@ object Toast {
 '''
 write(toast_rel, toast)
 
-# Put one notice host above launcher screens and system dialogs.
-main_rel = JAVA + "/MainActivity.kt"
-main = read(main_rel)
+# Mount a single tappable notification layer at the end of DashboardScreen,
+# so it remains above all launcher sections and their dialogs.
+dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
+dashboard_for_toast = read(dashboard_rel)
 toast_import = "import com.israadev.nuxlauncher.ui.i18n.Toast"
-if toast_import not in main:
-    if "import com.israadev.nuxlauncher.ui.i18n.AmberLanguageHost\n" in main:
-        main = main.replace(
-            "import com.israadev.nuxlauncher.ui.i18n.AmberLanguageHost\n",
-            toast_import + "\nimport com.israadev.nuxlauncher.ui.i18n.AmberLanguageHost\n",
-            1
-        )
-    else:
-        raise SystemExit("Could not add the tappable notification import to MainActivity.")
-
-if "Toast.Overlay(Modifier.fillMaxSize())" not in main:
-    lines = main.splitlines(keepends=True)
-    screen_index = next((i for i, line in enumerate(lines) if line.strip() == "DashboardScreen()"), -1)
-    if screen_index < 0:
-        raise SystemExit("Could not locate DashboardScreen in MainActivity.")
-    base_indent = len(lines[screen_index]) - len(lines[screen_index].lstrip(" "))
-    provider_close = -1
-    key_close = -1
-    for i in range(screen_index + 1, len(lines)):
-        if lines[i].strip() != "}":
-            continue
-        indent = len(lines[i]) - len(lines[i].lstrip(" "))
-        if indent == max(0, base_indent - 4) and provider_close < 0:
-            provider_close = i
-        elif indent == max(0, base_indent - 8) and provider_close >= 0:
-            key_close = i
-            break
-    insert_at = key_close if key_close >= 0 else provider_close
-    if insert_at < 0:
-        raise SystemExit("Could not locate the end of DashboardScreen's root container.")
-    host_indent = " " * max(0, base_indent - (8 if key_close >= 0 else 4))
-    lines.insert(insert_at + 1, host_indent + "Toast.Overlay(Modifier.fillMaxSize())\n")
-    main = "".join(lines)
-write(main_rel, main)
+if toast_import not in dashboard_for_toast:
+    dashboard_for_toast = dashboard_for_toast.replace(
+        "import com.israadev.nuxlauncher.ui.i18n.Text\n",
+        "import com.israadev.nuxlauncher.ui.i18n.Text\n" + toast_import + "\n",
+        1
+    )
+if "Toast.Overlay(Modifier.fillMaxSize())" not in dashboard_for_toast:
+    start = dashboard_for_toast.find("fun DashboardScreen()")
+    if start < 0:
+        raise SystemExit("Could not locate DashboardScreen composable.")
+    next_top = re.search(r'(?m)^(?:private\s+)?fun\s+[A-Za-z0-9_]+\s*\(', dashboard_for_toast[start + 1:])
+    if next_top is None:
+        raise SystemExit("Could not locate the end of DashboardScreen.")
+    next_index = start + 1 + next_top.start()
+    close = dashboard_for_toast.rfind("\n}", start, next_index)
+    if close < 0:
+        raise SystemExit("Could not locate DashboardScreen closing brace.")
+    dashboard_for_toast = (
+        dashboard_for_toast[:close]
+        + "\n    Toast.Overlay(Modifier.fillMaxSize())\n"
+        + dashboard_for_toast[close:]
+    )
+write(dashboard_rel, dashboard_for_toast)
 
 # I. Enforce horizontal orientation and verify the user's startup wallpaper.
 manifest_path = APP / "src/main/AndroidManifest.xml"

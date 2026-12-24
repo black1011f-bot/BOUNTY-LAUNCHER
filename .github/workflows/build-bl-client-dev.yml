@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish the current BOUNTY CLIENT Android development release (Minecraft Stretch, HUD, game menu and downloader).
+# Build, verify, and publish BOUNTY CLIENT 1.0.22 (custom UI/background hooks, Minecraft controls and final update-signature gate).
 
 on:
   push:

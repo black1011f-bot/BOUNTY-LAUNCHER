@@ -131,8 +131,6 @@ session = one(session,
     /** Cancels the session and every active HTTP call. */
     fun cancel(): Boolean {
         val running = job ?: return false
-        job = null
-        active = false
         paused = false
         DownloadControl.cancel()
         running.cancel()
@@ -229,7 +227,14 @@ new_fun = r'''    internal fun downloadFile(
                                 output.flush()
                             }
                         }
+                        if (DownloadControl.isPaused) throw IOException("Download paused by user")
                         DownloadControl.awaitReady()
+                        if (expectedSize > 0L && part.length() != expectedSize) {
+                            throw IOException("Incomplete file: expected " + expectedSize + " bytes, got " + part.length())
+                        }
+                        if (total > 0L && part.length() != total) {
+                            throw IOException("Connection ended early: expected " + total + " bytes, got " + part.length())
+                        }
                         onProgress?.invoke(copied, total)
                         if (wantedSha1 != null) {
                             val actual = digest!!.digest().joinToString("") { "%02x".format(it) }
@@ -256,7 +261,12 @@ new_fun = r'''    internal fun downloadFile(
                     }
                     if (DownloadControl.isPaused) {
                         // Pausing is not a failed retry. Wait, then ask the server only for missing bytes.
-                        DownloadControl.awaitReady()
+                        try {
+                            DownloadControl.awaitReady()
+                        } catch (cancelled: CancellationException) {
+                            part.delete()
+                            throw cancelled
+                        }
                         attempt--
                         continue
                     }

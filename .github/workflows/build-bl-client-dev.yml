@@ -378,3 +378,5 @@ jobs:
 # Retry after making settings visibility patch tolerant of upstream/localized titles.
 
 # Retry with corrected regex escaping in settings patch.
+
+# Revalidate Kotlin integration after fixing the 1.0.21/1.0.22 patch anchors.

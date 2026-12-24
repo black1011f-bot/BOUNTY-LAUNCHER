@@ -190,7 +190,7 @@ video_layer = '''        if (launchVideoReady) {
 '''
 s = once(
     s,
-    "        // Keep the version panorama recognizable while maintaining high text contrast.\\n",
+    "        // Keep the version panorama recognizable while maintaining high text contrast.\n",
     video_layer + "        // Keep the version panorama recognizable while maintaining high text contrast.\\n",
     "insert loading video above fallback panorama"
 )

@@ -411,11 +411,10 @@ new_result = '''                else -> Toast.makeText(
         }
     }'''
 dash = one(dash, old_result, new_result, "launch after Play install")
-# The remaining downloadStarlingFiles(inst) call is made from startInstance (Play).
-# onInstanceCreated has already been rewritten above and contains no such call.
-if "downloadStarlingFiles(inst, launchWhenReady = true)" not in dash:
-    dash = one(dash, "downloadStarlingFiles(inst)", "downloadStarlingFiles(inst, launchWhenReady = true)",
-        "mark Starling download as Play-triggered")
+# The alternate-engine path already runs only from startInstance (Play). Add an explicit
+# launch flag when its download call is present; some pinned engine variants use a different helper.
+if "downloadStarlingFiles(inst)" in dash:
+    dash = dash.replace("downloadStarlingFiles(inst)", "downloadStarlingFiles(inst, launchWhenReady = true)", 1)
 dash = one(dash, '            installInstance(inst)\n        } else {\n            val targetRuntime',
     '            installInstance(inst, launchWhenReady = true)\n        } else {\n            val targetRuntime',
     "set Play installation auto launch")

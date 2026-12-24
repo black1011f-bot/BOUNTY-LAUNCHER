@@ -131,9 +131,14 @@ if "recordingStandalone:" not in signature:
         raise SystemExit("SettingsScreen modifier parameter anchor missing or ambiguous")
     signature=signature.replace(anchor,"    recordingStandalone: Boolean = false,\n"+anchor,1)
     s=s[:signature_start]+signature+s[signature_end:]
-s=once(s,"    var section by remember { mutableIntStateOf(0) }",
-      "    var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }",
-      "settings initial category")
+# The upstream settings state initializer has changed across source revisions.
+# Locate the unique section state declaration and adapt it without assuming its old initializer.
+section_lines=[line for line in s.splitlines() if line.strip().startswith("var section by remember")]
+if len(section_lines) != 1:
+    raise SystemExit(f"settings section state: expected 1 declaration, found {len(section_lines)}")
+section_target="    var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }"
+if section_lines[0] != section_target:
+    s=s.replace(section_lines[0],section_target,1)
 a='''    val categories = listOf(
         Triple(0, "Game", Icons.Outlined.ViewInAr),
         Triple(4, "Rust", Icons.Outlined.Memory),

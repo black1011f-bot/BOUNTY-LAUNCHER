@@ -376,23 +376,25 @@ modpack_block = (
 )
 dash = dash[:m.start()] + modpack_block + m.group(2) + 'modifier = Modifier.fillMaxSize()' + dash[m.end():]
 
-# G. When Play itself caused installation, start the game when installation and pending modpack succeed.
-dash = one(dash,
+# G. When Play itself caused installation, start the game after successful install.
+dash = one(
+    dash,
     '    fun installInstance(inst: Instance, packFile: File? = null, packName: String = "") {',
     '    fun installInstance(inst: Instance, packFile: File? = null, packName: String = "", launchWhenReady: Boolean = false) {',
-    "add Play auto-launch flag")
-old_result = '''                else -> Toast.makeText(
-                    appContext, "Instalasi selesai! Modpack terpasang. Tekan PLAY untuk bermain.", Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-    }'''
-new_result = '''                else -> Toast.makeText(
-                    appContext, "Installation complete.", Toast.LENGTH_LONG
-                ).show()
-            }
-
-            val readyToLaunch = res.isSuccess && (packRes == null || (packRes.isSuccess && packReport?.failed == 0))
+    "add Play auto-launch flag"
+)
+install_start = dash.find("fun installInstance(inst: Instance")
+install_end = dash.find("\n    // Starling:", install_start)
+if install_start < 0 or install_end < 0:
+    raise SystemExit("Could not locate installInstance function boundaries.")
+install_block = dash[install_start:install_end]
+if "val readyToLaunch = " not in install_block:
+    close_at = install_block.rfind("\n        }\n    }")
+    if close_at < 0:
+        raise SystemExit("Could not locate install completion boundary.")
+    launch_block = '''
+            val readyToLaunch = res.isSuccess &&
+                (packRes == null || (packRes.isSuccess && packReport?.failed == 0))
             if (launchWhenReady && readyToLaunch && isActive) {
                 val launchAccount = AccountManager.currentAccount.value
                 if (launchAccount != null) {
@@ -408,41 +410,35 @@ new_result = '''                else -> Toast.makeText(
                     }
                 }
             }
-        }
-    }'''
-dash = one(dash, old_result, new_result, "launch after Play install")
-# The alternate-engine path already runs only from startInstance (Play). Add an explicit
-# launch flag when its download call is present; some pinned engine variants use a different helper.
-if "downloadStarlingFiles(inst)" in dash:
-    dash = dash.replace("downloadStarlingFiles(inst)", "downloadStarlingFiles(inst, launchWhenReady = true)", 1)
-# Find the Play handler by its function boundary instead of relying on its indentation.
-play_start = dash.find("fun startInstance(inst: Instance) {")
-play_end = dash.find('\n    if (currentTab == "gui_editor")', play_start)
-if play_start < 0 or play_end < 0:
-    raise SystemExit("Could not locate the full Play handler.")
-play_block = dash[play_start:play_end]
-if "installInstance(inst, launchWhenReady = true)" not in play_block:
-    play_block = one(play_block, "installInstance(inst)", "installInstance(inst, launchWhenReady = true)",
-        "mark Play-triggered installation for auto-launch")
-dash = dash[:play_start] + play_block + dash[play_end:]
-dash = one(dash, '    fun downloadStarlingFiles(inst: Instance) {',
-    '    fun downloadStarlingFiles(inst: Instance, launchWhenReady: Boolean = false) {',
-    "add Starling auto-launch option")
-old_starling = '''            if (res.isSuccess) {
+'''
+    install_block = install_block[:close_at] + "\n" + launch_block + install_block[close_at:]
+    dash = dash[:install_start] + install_block + dash[install_end:]
+
+# The alternate engine varies between pinned source revisions. Patch it only when its path exists.
+if "fun downloadStarlingFiles(inst: Instance)" in dash:
+    dash = dash.replace(
+        "fun downloadStarlingFiles(inst: Instance)",
+        "fun downloadStarlingFiles(inst: Instance, launchWhenReady: Boolean = false)",
+        1
+    )
+    if "downloadStarlingFiles(inst, launchWhenReady = true)" not in dash and "downloadStarlingFiles(inst)" in dash:
+        dash = dash.replace("downloadStarlingFiles(inst)", "downloadStarlingFiles(inst, launchWhenReady = true)", 1)
+    old_starling = '''            if (res.isSuccess) {
                 Toast.makeText(
                     appContext,
                     "Unduhan Rust selesai. Tekan PLAY; pertama kali, Rust menyiapkan game di HP sekali saja.",
                     Toast.LENGTH_LONG
                 ).show()
             } else {'''
-new_starling = '''            if (res.isSuccess) {
+    new_starling = '''            if (res.isSuccess) {
                 Toast.makeText(appContext, "Download complete. Starting game setup...", Toast.LENGTH_LONG).show()
                 val launchAccount = AccountManager.currentAccount.value
                 if (launchWhenReady && launchAccount != null) {
                     StarlingEngine.launch(appContext, inst, launchAccount)
                 }
             } else {'''
-dash = one(dash, old_starling, new_starling, "launch Starling after user Play")
+    if old_starling in dash:
+        dash = dash.replace(old_starling, new_starling, 1)
 write(dash_rel, dash)
 
 # H. All existing Toast.makeText(...).show() calls become an animated in-app notice.

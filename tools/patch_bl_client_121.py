@@ -76,6 +76,25 @@ if "BLGraphicsPrefs.applyToOptions(this@GameActivity)" not in game:
 # Pass the selected instance to FPS settings so it can inspect that instance's options.txt.
 dashboard_rel = JAVA + "/ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
+
+# Remove the forced auto-install of the old mandatory texture pack.
+dashboard = dashboard.replace(
+    "import com.israadev.nuxlauncher.core.resourcepack.BLRequiredResourcePack\n",
+    ""
+)
+dashboard = dashboard.replace(
+    "    fun startInstance(inst: Instance, requiredPackVerified: Boolean = false) {",
+    "    fun startInstance(inst: Instance) {"
+)
+pack_start = dashboard.find("        if (!requiredPackVerified) {")
+if pack_start >= 0:
+    pack_end = dashboard.find(
+        "        val isFullyDownloaded = inst.isDownloaded && InstanceManager.isInstanceDownloaded(context, inst)",
+        pack_start
+    )
+    if pack_end < 0:
+        raise SystemExit("Legacy required texture-pack gate end was not found.")
+    dashboard = dashboard[:pack_start] + dashboard[pack_end:]
 old_fps_route = '''                            "fps", "graphics" -> BLFpsSettingsScreen(
                                 onNavigateBack = { currentTab = "home" },
                                 modifier = Modifier.fillMaxSize()
@@ -87,6 +106,12 @@ new_fps_route = '''                            "fps", "graphics" -> BLFpsSetting
                             )'''
 dashboard = once(dashboard, old_fps_route, new_fps_route, "pass selected Minecraft instance into FPS settings")
 write(dashboard_rel, dashboard)
+for obsolete in (
+    APP / "src/main/assets/bl_required_pack.zip",
+    APP / "src/main/java/com/israadev/nuxlauncher/core/resourcepack/BLRequiredResourcePack.kt"
+):
+    if obsolete.exists():
+        obsolete.unlink()
 
 fps_rel = JAVA + "/ui/screens/BLFpsSettingsScreen.kt"
 fps = read(fps_rel)
@@ -629,28 +654,7 @@ launch = launch[:guide_start] + guide_pages + launch[guide_end + len("\n        
 launch = launch.replace("Text(\"Настрой BL-Client под себя\"", "Text(\"Настрой BOUNTY CLIENT под себя\"")
 write(launch_rel, launch)
 
-# I. Keep obsolete bundled texture-pack installers inert. The user can add packs manually
-# from Mods; no background pack download/forced enabling should run on game start.
-for rel, marker, stub in [
-    ("../../../BL-CLIENT-ANDROID/BountyHudPackManager.kt", "ensureInstalled", None),
-]:
-    pass
-# The two old BOUNTY package-install helpers are not referenced by the current GameActivity.
-# Fail-safe no-op methods prevent a future legacy call from silently installing broken packs.
-root_hud = ROOT / "BL-CLIENT-ANDROID/BountyHudPackManager.kt"
-if root_hud.is_file():
-    text = root_hud.read_text(encoding="utf-8")
-    match = re.search(r'(?s)(fun ensureInstalled\([^)]*\)\s*:\s*Result<Unit>\s*\{).*?(\n    \})', text)
-    if match:
-        text = text[:match.start()] + match.group(1) + "\n        return Result.success(Unit)\n    }" + text[match.end():]
-        root_hud.write_text(text, encoding="utf-8")
-root_required = ROOT / "BL-CLIENT-ANDROID/BLRequiredResourcePack.kt"
-if root_required.is_file():
-    text = root_required.read_text(encoding="utf-8")
-    match = re.search(r'(?s)(fun ensureInstalled\([^)]*\)\s*:\s*Result<Boolean>\s*\{).*?(\n    \})', text)
-    if match:
-        text = text[:match.start()] + match.group(1) + "\n        return Result.success(false)\n    }" + text[match.end():]
-        root_required.write_text(text, encoding="utf-8")
+# I. Old forced texture-pack payload and launch gate are removed above.
 
 # J. Validate the main integration points before Gradle.
 for rel, required in [

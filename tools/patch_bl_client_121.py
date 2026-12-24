@@ -537,7 +537,7 @@ if "val isGif = context.contentResolver.getType(uri)" not in editor:
     # The upstream gallery already declares fileName between imageNonce and saved.
     # Remove that declaration because the GIF-aware block below chooses the extension.
     prefix = re.sub(
-        r'(?m)^[ \\t]*val fileName = "btn_" \\+ safeId \\+ "_" \\+ imageNonce[^\\r\\n]*\\r?\\n',
+        r'(?m)^[ \t]*val fileName = "btn_" \+ safeId \+ "_" \+ imageNonce[^\r\n]*\r?\n',
         "",
         prefix
     )

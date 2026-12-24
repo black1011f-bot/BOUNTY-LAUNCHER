@@ -384,9 +384,15 @@ dash = one(
     "add Play auto-launch flag"
 )
 install_start = dash.find("fun installInstance(")
-install_end = dash.find("fun downloadStarlingFiles(", install_start)
-if install_start < 0 or install_end < 0:
-    raise SystemExit("Could not locate installInstance function boundaries.")
+if install_start < 0:
+    raise SystemExit("Could not locate installInstance function.")
+next_function = re.search(r'\n    (?:private\s+)?fun\s+[A-Za-z0-9_]+\s*\(', dash[install_start + 1:])
+if next_function is not None:
+    install_end = install_start + 1 + next_function.start()
+else:
+    install_end = dash.find('\n    if (currentTab == "gui_editor")', install_start)
+if install_end < 0:
+    raise SystemExit("Could not locate the end of installInstance.")
 install_block = dash[install_start:install_end]
 if "val readyToLaunch = " not in install_block:
     close_at = install_block.rfind("\n        }\n    }")

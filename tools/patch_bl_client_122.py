@@ -188,12 +188,17 @@ video_layer = '''        if (launchVideoReady) {
             )
         }
 '''
-s = once(
-    s,
-    "        // Keep the version panorama recognizable while maintaining high text contrast.\n",
-    video_layer + "        // Keep the version panorama recognizable while maintaining high text contrast.\n",
-    "insert loading video above fallback panorama"
-)
+# Insert the video as the first child of the full-screen loading container. This is
+# independent of translated comments or whether the panorama fallback is present.
+if "HomeVideoLayer(" not in s:
+    box_start = s.find("    BoxWithConstraints(")
+    box_open = s.find("    ) {\n", box_start)
+    if box_start < 0 or box_open < 0:
+        raise SystemExit("Full-screen Minecraft loading container was not found.")
+    insert_at = box_open + len("    ) {\n")
+    s = s[:insert_at] + video_layer + s[insert_at:]
+
+# Place the BOUNTY logo above the progress information without replacing the loading layout.
 logo = '''        Image(
             painter = painterResource(R.drawable.bl_game_entry),
             contentDescription = "BOUNTY CLIENT",
@@ -204,13 +209,20 @@ logo = '''        Image(
                 .fillMaxWidth(0.72f)
                 .heightIn(max = 128.dp)
         )
-        // Kiri atas: titik aksen + label kecil'''
-s = once(
-    s,
-    "        // Kiri atas: titik aksen + label kecil",
-    logo,
-    "loading screen logo"
-)
+'''
+if "R.drawable.bl_game_entry" not in s:
+    marker = "        // Kiri atas: titik aksen + label kecil"
+    pos = s.find(marker)
+    if pos < 0:
+        marker = "        val closeSize = "
+        pos = s.find(marker)
+        if pos < 0:
+            raise SystemExit("Loading screen logo insertion point was not found.")
+        pos = s.find("\\n", pos)
+        if pos < 0:
+            raise SystemExit("Loading screen sizing block was not found.")
+        pos += 1
+    s = s[:pos] + logo + s[pos:]
 write(loading, s)
 
 # 4) The Minecraft download window uses the supplied room background, cropped to fill.

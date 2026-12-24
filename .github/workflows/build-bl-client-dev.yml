@@ -1,5 +1,6 @@
 name: Build BL-Client Android DEV
 # Build, verify, and publish BOUNTY CLIENT 1.0.22 (custom UI/background hooks, loading media, Minecraft controls and signer gate).
+# Rebuild after the loading-container matcher compatibility fix.
 
 on:
   push:

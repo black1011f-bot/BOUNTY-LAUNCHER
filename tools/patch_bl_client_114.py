@@ -56,7 +56,7 @@ if removed_graphics not in (0, 1):
     raise SystemExit("Could not safely remove the duplicate Graphics menu row.")
 # The current home uses the shared BOUNTY hamburger. Section entries are
 # owned by BLNavigationMenu in BLLauncherChrome and are validated after the copy.
-chrome_source = read(JAVA + "/ui/screens/BLLauncherChrome.kt")
+chrome_source = (ROOT / "BL-CLIENT-ANDROID/BLLauncherChrome.kt").read_text(encoding="utf-8")
 for token in (
     "BLNavigationMenu(",
     'BLQuickNavItem("FPS", "fps"',

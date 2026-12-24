@@ -176,15 +176,7 @@ block = '''    val context = LocalContext.current
     }
 '''
 s = once(s, anchor, block, "launch video setup")
-old = '''        panorama.value?.let { image ->
-            Image(
-                bitmap = image,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }'''
-new = '''        if (launchVideoReady) {
+video_layer = '''        if (launchVideoReady) {
             HomeVideoLayer(
                 file = launchVideoFile,
                 volume = 0f,
@@ -194,21 +186,14 @@ new = '''        if (launchVideoReady) {
                 onFailed = { launchVideoReady = false },
                 modifier = Modifier.fillMaxSize()
             )
-        } else {
-            panorama.value?.let { image ->
-                Image(
-                    bitmap = image,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }'''
-s = once(s, old, new, "loading video surface")
-anchor = '''        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .widthIn(max = 660.dp)'''
+        }
+'''
+s = once(
+    s,
+    "        // Keep the version panorama recognizable while maintaining high text contrast.\\n",
+    video_layer + "        // Keep the version panorama recognizable while maintaining high text contrast.\\n",
+    "insert loading video above fallback panorama"
+)
 logo = '''        Image(
             painter = painterResource(R.drawable.bl_game_entry),
             contentDescription = "BOUNTY CLIENT",
@@ -219,11 +204,13 @@ logo = '''        Image(
                 .fillMaxWidth(0.72f)
                 .heightIn(max = 128.dp)
         )
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .widthIn(max = 660.dp)'''
-s = once(s, anchor, logo, "loading screen logo")
+        // Kiri atas: titik aksen + label kecil'''
+s = once(
+    s,
+    "        // Kiri atas: titik aksen + label kecil",
+    logo,
+    "loading screen logo"
+)
 write(loading, s)
 
 # 4) The Minecraft download window uses the supplied room background, cropped to fill.

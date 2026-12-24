@@ -49,10 +49,10 @@ extra_imports = [
 ]
 missing = [item for item in extra_imports if item not in src]
 if missing:
-    package_line = "package com.israadev.nuxlauncher.ui.dialogs\\n"
+    package_line = "package com.israadev.nuxlauncher.ui.dialogs\n"
     if package_line not in src:
         raise SystemExit("Cannot find package line while adding download dialog imports.")
-    src = src.replace(package_line, package_line + "\\n".join(missing) + "\\n", 1)
+    src = src.replace(package_line, package_line + "\n".join(missing) + "\n", 1)
 start = src.find("@Composable\nfun NuxDownloadProgressDialog(")
 end = src.find("\n@Composable\nfun DownloadMiniBar", start)
 replacement = r'''@Composable

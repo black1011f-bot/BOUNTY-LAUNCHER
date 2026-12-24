@@ -3,6 +3,7 @@ from pathlib import Path
 import shutil
 import zipfile
 import re
+import base64
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -31,6 +32,12 @@ def write(path: Path, src: str):
 
 # 1) Install the supplied BOUNTY backgrounds into Android resources/assets.
 archive = CUSTOM / "assets/bounty-backgrounds.zip"
+if not archive.is_file():
+    parts = sorted((CUSTOM / "assets").glob("bounty-bg-part-*.b64"))
+    if parts:
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        encoded = "".join(part.read_text(encoding="ascii").strip() for part in parts)
+        archive.write_bytes(base64.b64decode(encoded, validate=True))
 if not archive.is_file():
     raise SystemExit("Bounty background archive was not committed to BL-CLIENT-ANDROID/assets.")
 temp = ROOT / ".bounty-backgrounds-stage"

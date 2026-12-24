@@ -259,6 +259,18 @@ s, session_count = re.subn(
     "GameLogArchive.beginSession(applicationContext,",
     s
 )
+# These exit callbacks can execute under ComposeView receiver scope; pass the Activity
+# application Context explicitly rather than the implicit receiver.
+s = s.replace(
+    "GameLogArchive.archiveSession(this)",
+    "GameLogArchive.archiveSession(applicationContext)"
+)
+s = s.replace(
+    "CrashManager.onGameSessionEnded(this)",
+    "CrashManager.onGameSessionEnded(applicationContext)"
+)
+if "GameLogArchive.archiveSession(this)" in s or "CrashManager.onGameSessionEnded(this)" in s:
+    raise SystemExit("Game exit handlers still contain an implicit receiver.")
 if archive_count < 1 or session_count < 1:
     raise SystemExit(
         f"GameLogArchive Context rewrite missed calls: archive={archive_count}, session={session_count}"
@@ -268,7 +280,7 @@ if "GameLogArchive.archiveIfNeeded(applicationContext)" not in s or "GameLogArch
 if "GameLogArchive.archiveIfNeeded(this)" in s or "GameLogArchive.beginSession(this," in s:
     raise SystemExit("GameLogArchive still contains an unqualified receiver.")
 for line_no, line in enumerate(s.splitlines(), 1):
-    if "GameLogArchive.archiveIfNeeded" in line or "GameLogArchive.beginSession" in line:
+    if "GameLogArchive." in line or "CrashManager.onGameSessionEnded" in line:
         print(f"BOUNTY GameActivity verification {line_no}: {line.strip()}")
 write(game_activity, s)
 

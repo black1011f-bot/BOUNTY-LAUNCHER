@@ -117,6 +117,7 @@ for p,line in [
 # Preserve the uninstall prompt, shared BL-Client storage and in-app updater already added in 1.0.22.
 manifest=read(APP/"src/main/AndroidManifest.xml")
 if 'android:hasFragileUserData="true"' not in manifest: raise SystemExit("Android keep-app-data option missing")
+s=read(JAVA/"ui/screens/SettingsScreen.kt")
 if "UpdateSettingsSection()" not in s: raise SystemExit("In-app updater missing")
 loc=read(JAVA/"core/storage/DataLocation.kt")
 if 'File(Environment.getExternalStorageDirectory(), "BL-Client")' not in loc: raise SystemExit("Persistent BL-Client folder missing")

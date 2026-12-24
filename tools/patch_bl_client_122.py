@@ -468,7 +468,7 @@ while i < len(s):
             j = i + 1
             while j < len(s) and s[j] in " \t":
                 j += 1
-            if s.startswith("else", j) or (j < len(s) and s[j] == "."):
+            if s.startswith("else", j) or (j < len(s) and s[j] in "{}."):
                 pass
             else:
                 categories_end = i + 1

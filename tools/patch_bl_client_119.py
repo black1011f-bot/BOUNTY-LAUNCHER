@@ -411,16 +411,11 @@ new_result = '''                else -> Toast.makeText(
         }
     }'''
 dash = one(dash, old_result, new_result, "launch after Play install")
-dash = one(dash,
-    '''        if (StarlingEngine.isEngine(inst.loader)) {
-            if (StarlingFiles.needsDownload(context)) {
-                downloadStarlingFiles(inst)
-            } else {''',
-    '''        if (StarlingEngine.isEngine(inst.loader)) {
-            if (StarlingFiles.needsDownload(context)) {
-                downloadStarlingFiles(inst, launchWhenReady = true)
-            } else {''',
-    "Starling install only after Play")
+# The remaining downloadStarlingFiles(inst) call is made from startInstance (Play).
+# onInstanceCreated has already been rewritten above and contains no such call.
+if "downloadStarlingFiles(inst, launchWhenReady = true)" not in dash:
+    dash = one(dash, "downloadStarlingFiles(inst)", "downloadStarlingFiles(inst, launchWhenReady = true)",
+        "mark Starling download as Play-triggered")
 dash = one(dash, '            installInstance(inst)\n        } else {\n            val targetRuntime',
     '            installInstance(inst, launchWhenReady = true)\n        } else {\n            val targetRuntime',
     "set Play installation auto launch")

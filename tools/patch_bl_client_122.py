@@ -358,174 +358,39 @@ route = '''                            "accounts" -> AccountsScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
                             else -> SettingsScreen('''
-s = once(s, anchor, route, "standalone recording route")
+# Keep recording controls inside the existing Settings section until the standalone page is rebuilt safely.
 write(dashboard, s)
 
-# 6) Settings: remove the old Game/Graphics/Advanced categories; expose recording separately.
-settings = JAVA / "ui/screens/SettingsScreen.kt"
-s = read(settings)
-signature_start = s.find("fun SettingsScreen(")
-if signature_start < 0:
-    raise SystemExit("SettingsScreen function signature was not found.")
-open_paren = s.find("(", signature_start)
-depth = 0
-quote = None
-escaped = False
-signature_end = -1
-for i in range(open_paren, len(s)):
-    ch = s[i]
-    if quote:
-        if escaped:
-            escaped = False
-        elif ch == "\\\\":
-            escaped = True
-        elif ch == quote:
-            quote = None
-        continue
-    if ch in ('"', "'"):
-        quote = ch
-    elif ch == "(":
-        depth += 1
-    elif ch == ")":
-        depth -= 1
-        if depth == 0:
-            signature_end = i
-            break
-if signature_end < 0 or s[signature_end + 1:signature_end + 3] != " {":
-    raise SystemExit("SettingsScreen balanced signature boundary was not found.")
-signature = s[signature_start:signature_end]
-if "recordingStandalone: Boolean = false" not in signature:
-    if "modifier: Modifier = Modifier" not in signature:
-        raise SystemExit("SettingsScreen modifier parameter was not found.")
-    signature = signature.replace(
-        "modifier: Modifier = Modifier",
-        "recordingStandalone: Boolean = false,\n    modifier: Modifier = Modifier",
-        1
-    )
-    s = s[:signature_start] + signature + s[signature_end:]
-section_match = re.search(r"(?m)^([ \t]*)var section by remember[^\r\n]*$", s)
-if section_match is None:
-    raise SystemExit("SettingsScreen section state declaration was not found.")
-s = s[:section_match.start()] + section_match.group(1) + "var section by remember(recordingStandalone) { mutableIntStateOf(if (recordingStandalone) 5 else 1) }" + s[section_match.end():]
-
-# Replace only the Kotlin initializer for categories. Keep every following
-# declaration and composable block intact; broad slicing broke SettingsScreen scope.
-categories_match = re.search(r"(?m)^([ \t]*)val categories\s*=", s)
-if categories_match is None:
-    raise SystemExit("SettingsScreen categories declaration was not found.")
-categories_start = categories_match.start()
-i = s.find("=", categories_match.start()) + 1
-stack = []
-quote = None
-triple_quote = False
-line_comment = False
-block_comment = False
-escaped = False
-categories_end = None
-while i < len(s):
-    ch = s[i]
-    nxt = s[i + 1] if i + 1 < len(s) else ""
-    if line_comment:
-        if ch == "\n":
-            line_comment = False
-    elif block_comment:
-        if ch == "*" and nxt == "/":
-            block_comment = False
-            i += 1
-    elif quote:
-        if triple_quote:
-            if s.startswith('"""', i):
-                quote = None
-                triple_quote = False
-                i += 2
-        elif escaped:
-            escaped = False
-        elif ch == "\\":
-            escaped = True
-        elif ch == quote:
-            quote = None
-    elif ch == "/" and nxt == "/":
-        line_comment = True
-        i += 1
-    elif ch == "/" and nxt == "*":
-        block_comment = True
-        i += 1
-    elif ch == '"':
-        if s.startswith('"""', i):
-            quote = '"'
-            triple_quote = True
-            i += 2
-        else:
-            quote = '"'
-    elif ch == "'":
-        quote = "'"
-    elif ch in "([{":
-        stack.append(ch)
-    elif ch in ")]}":
-        if stack:
-            stack.pop()
-        if not stack:
-            j = i + 1
-            while j < len(s) and s[j] in " \t":
-                j += 1
-            if s.startswith("else", j) or (j < len(s) and s[j] in "{}."):
-                pass
-            else:
-                categories_end = i + 1
-                break
-    i += 1
-if categories_end is None:
-    raise SystemExit("Could not find the end of SettingsScreen categories initializer.")
-new_categories = '''    val categories = if (recordingStandalone) {
-        listOf(Triple(5, Tr.t("Запись и стрим"), Icons.Outlined.Videocam))
-    } else {
-        listOf(
-            Triple(1, Tr.t("Управление"), Icons.Outlined.SportsEsports),
-            Triple(2, Tr.t("Внешний вид"), Icons.Outlined.Image),
-            Triple(4, Tr.t("Движок"), Icons.Outlined.Memory),
-            Triple(3, Tr.t("О программе"), Icons.Outlined.Info)
-        )
-    }'''
-s = s[:categories_start] + new_categories + s[categories_end:]
-# The upstream settings labels have changed between launcher revisions and
-# localization passes. Match each page by its stable visible title fragment;
-# if a page was already moved/removed by an earlier patch, do not abort the build.
-def set_page_visibility(title_fragment: str, visibility: str, label: str) -> None:
-    global s
-    pattern = re.compile(
-        r'(SettingsPage\(\s*(?:"[^"]*"|Tr\.t\("[^"]*"[^)]*\))\s*,\s*)([^)]*)(\)\s*\{)',
-        re.S
-    )
-    matches = list(pattern.finditer(s))
-    for match in matches:
-        title = match.group(0).split(",", 1)[0]
-        if title_fragment.lower() in title.lower():
-            s = s[:match.start(2)] + visibility + s[match.end(2):]
-            return
-    print("Optional settings page already absent or renamed: " + label)
-
-set_page_visibility("Performa", "false", "hide game performance page")
-set_page_visibility("Grafis", "false", "hide settings graphics page")
-set_page_visibility("Rekam", "recordingStandalone && (searching || section == 5)", "move recording page")
-set_page_visibility("Lanjutan", "false", "hide advanced page")
-set_page_visibility("Tentang", "!recordingStandalone && (searching || section == 3)", "rename client page")
-s = re.sub(
-    r'if\s*\(searching\s*\|\|\s*section\s*==\s*4\s*\)\s*\{',
-    'if (!recordingStandalone && (searching || section == 4)) {',
-    s,
-    count=1
-)
-write(settings, s)
+# 6) Keep the upstream SettingsScreen structure intact; its About/Program category remains available.
 
 # 7) Make the old per-row stagger disappear. The full glass panel still fades in smoothly.
 chrome = JAVA / "ui/screens/BLLauncherChrome.kt"
 s = read(chrome)
-s = once(
-    s,
-    '    BLQuickNavItem("Настройки", "settings", Icons.Outlined.Settings),\n',
-    '    BLQuickNavItem("Запись и стрим", "recording_stream", Icons.Outlined.Videocam),\n    BLQuickNavItem("Настройки", "settings", Icons.Outlined.Settings),\n    BLQuickNavItem("О клиенте", "about", Icons.Outlined.Info)',
-    "add standalone recording menu item"
-)
+route_helper = '''
+private fun blQuickNavRoute(label: String): String = when (label) {
+    "Главная" -> "home"
+    "Версии" -> "versions"
+    "Управление" -> "gui_editor"
+    "Растяг" -> "stretch"
+    "FPS" -> "fps"
+    "Моды и текстурпаки" -> "mods"
+    "Аккаунты" -> "accounts"
+    "Прицел" -> "crosshair"
+    "Настройки" -> "settings"
+    "О клиенте" -> "about"
+    else -> "home"
+}
+'''
+if "private fun blQuickNavRoute(" not in s:
+    data_end = s.find("\\n\\nprivate val BLQuickNavItems")
+    if data_end < 0:
+        raise SystemExit("Quick navigation model anchor not found")
+    s = s[:data_end] + "\\n" + route_helper + s[data_end:]
+s = s.replace('it.route != "home"', 'blQuickNavRoute(it.label) != "home"')
+s = s.replace('selectedRoute == item.route', 'selectedRoute == blQuickNavRoute(item.label)')
+s = s.replace('if (item.route == "about" && onOpenAbout != null)', 'if (blQuickNavRoute(item.label) == "about" && onOpenAbout != null)')
+s = s.replace('else onNavigate(item.route)', 'else onNavigate(blQuickNavRoute(item.label))')
+# About Client is already present in the hamburger menu; do not duplicate or move it.
 s = once(s, '                        visibleItems.forEachIndexed { index, item ->', '                        visibleItems.forEach { item ->', "remove indexed navigation animation")
 s = once(s, '                                delayMillis = index * 24,\n', '', "remove menu stagger delay")
 pattern = re.compile(r'@Composable\nprivate fun BLQuickNavRow\(.*?(?=\n@Composable|\Z)', re.S)

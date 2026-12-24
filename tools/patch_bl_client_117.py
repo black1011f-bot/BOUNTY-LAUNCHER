@@ -85,29 +85,37 @@ if moved_menus < 1:
     raise SystemExit("Could not find the global hamburger placement to move away from toolbar actions.")
 write(dashboard_rel, dashboard)
 
-# C. Smoothly animate the home hamburger menu too. The other screens already use amberEnter
-# as their keyed page transition; the shared menu itself already has fade/scale/slide staggering.
+# C. All BOUNTY tabs now use the same animated hamburger from BLLauncherChrome.
+# The home no longer contains the old HomeMenuRow AnimatedVisibility block.
 home_rel = JAVA + "/ui/screens/BLHomeScene.kt"
 home = read(home_rel)
-if "import androidx.compose.animation.scaleIn" not in home:
-    home = home.replace(
-        "import androidx.compose.animation.slideInVertically\n",
-        "import androidx.compose.animation.slideInVertically\nimport androidx.compose.animation.scaleIn\nimport androidx.compose.animation.scaleOut\n",
-        1
+chrome_rel = JAVA + "/ui/screens/BLLauncherChrome.kt"
+chrome = read(chrome_rel)
+if "BLNavigationMenu(" in home:
+    for token in ("AnimatedVisibility(", "fadeIn(", "scaleIn(", "slideInHorizontally("):
+        if token not in chrome:
+            raise SystemExit("The shared BOUNTY hamburger animation is missing: " + token)
+else:
+    # Compatibility path for an older home layout which still owns its own menu.
+    if "import androidx.compose.animation.scaleIn" not in home:
+        home = home.replace(
+            "import androidx.compose.animation.slideInVertically\\n",
+            "import androidx.compose.animation.slideInVertically\\nimport androidx.compose.animation.scaleIn\\nimport androidx.compose.animation.scaleOut\\n",
+            1
+        )
+    home = once(
+        home,
+        "enter = fadeIn(tween(160)) + slideInVertically(tween(180)) { -it / 7 },",
+        "enter = fadeIn(tween(180)) + scaleIn(tween(210), initialScale = 0.94f) + slideInVertically(tween(210)) { -it / 7 },",
+        "animate the home menu opening"
     )
-home = once(
-    home,
-    "enter = fadeIn(tween(160)) + slideInVertically(tween(180)) { -it / 7 },",
-    "enter = fadeIn(tween(180)) + scaleIn(tween(210), initialScale = 0.94f) + slideInVertically(tween(210)) { -it / 7 },",
-    "animate the home menu opening"
-)
-home = once(
-    home,
-    "exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { -it / 9 }",
-    "exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.97f) + slideOutVertically(tween(160)) { -it / 9 }",
-    "animate the home menu closing"
-)
-write(home_rel, home)
+    home = once(
+        home,
+        "exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { -it / 9 }",
+        "exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.97f) + slideOutVertically(tween(160)) { -it / 9 }",
+        "animate the home menu closing"
+    )
+    write(home_rel, home)
 
 # D. Keep imported source images at Full-HD resolution (and up to 2560 px on the long side).
 dashboard = read(dashboard_rel)
@@ -389,8 +397,6 @@ for token in (
 for token in (
     '"about" -> showBLQuickAbout = true',
     ".padding(top = 14.dp, end = 76.dp)",
-    "import androidx.compose.animation.scaleIn",
-    "scaleOut(tween(160), targetScale = 0.97f)",
     "private const val BG_MAX_SIDE = 2560",
 ):
     joined = "\n".join((dashboard, home))

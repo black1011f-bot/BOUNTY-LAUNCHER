@@ -236,17 +236,17 @@ for imp in (
     "import com.israadev.nuxlauncher.R"
 ):
     s = add_import(s, imp)
-old = '''        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.80f)), contentAlignment = Alignment.Center) {
-            Surface('''
-new = '''        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+old = '''        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val compact = maxHeight < 330.dp'''
+new = '''        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             Image(
                 painter = painterResource(R.drawable.bg_download),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f)))
-            Surface('''
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)))
+            val compact = maxHeight < 330.dp'''
 s = once(s, old, new, "download dialog background")
 write(download, s)
 

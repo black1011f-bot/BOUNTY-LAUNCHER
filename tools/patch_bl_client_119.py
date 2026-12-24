@@ -92,30 +92,85 @@ object DownloadControl {
 }
 ''')
 
-# B. Expose paused state and connect user controls to the shared gate.
+# B. Replace the polling pause logic from 0.8.7 with the shared network-call controller.
 session_rel = JAVA + "/core/download/InstallSession.kt"
 session = read(session_rel)
-session = one(session,
-    '    var active by mutableStateOf(false)\n        private set\n',
-    '    var active by mutableStateOf(false)\n        private set\n\n    var paused by mutableStateOf(false)\n        private set\n',
-    "add paused state")
-if "DownloadControl.reset()" not in session:
-    session = one(session, '        active = true\n',
-        '        DownloadControl.reset()\n        paused = false\n        active = true\n',
-        "reset pause state")
-session = one(session, '                job = null\n                active = false\n',
-    '                job = null\n                active = false\n                paused = false\n', "clear pause on finish")
-session = one(session,
-'''    /** Membatalkan pemasangan berjalan. Berkas yang sudah selesai tetap dipakai pada UNDUH berikutnya. */
+session = session.replace(
+    "    @Volatile private var pauseRequested = false\n    @Volatile private var cancelRequested = false\n",
+    ""
+)
+session = one(
+    session,
+    '''        failure = null
+        pauseRequested = false
+        cancelRequested = false
+        paused = false
+        active = true
+        targetName = name''',
+    '''        failure = null
+        DownloadControl.reset()
+        paused = false
+        active = true
+        targetName = name''',
+    "reset network pause controller"
+)
+session = one(
+    session,
+    '''            if (job === started) {
+                job = null
+                active = false
+                pauseRequested = false
+                cancelRequested = false
+                paused = false
+            }''',
+    '''            if (job === started) {
+                job = null
+                active = false
+                paused = false
+            }''',
+    "clear controller state on completion"
+)
+old_legacy = '''    fun pause(): Boolean {
+        if (!active || paused || cancelRequested) return false
+        pauseRequested = true
+        paused = true
+        return true
+    }
+
+    fun resume(): Boolean {
+        if (!active || !paused || cancelRequested) return false
+        pauseRequested = false
+        paused = false
+        return true
+    }
+
+    fun isCancellationRequested(): Boolean = cancelRequested
+
+    fun checkpointBlocking() {
+        if (cancelRequested) throw CancellationException("Download cancelled")
+        while (pauseRequested) {
+            if (cancelRequested) throw CancellationException("Download cancelled")
+            try { Thread.sleep(100L) } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw CancellationException("Download cancelled")
+            }
+        }
+        if (cancelRequested) throw CancellationException("Download cancelled")
+    }
+
+    /** Membatalkan pemasangan berjalan. Berkas yang sudah selesai tetap dipakai pada UNDUH berikutnya. */
     fun cancel(): Boolean {
         val running = job ?: return false
+        cancelRequested = true
+        pauseRequested = false
+        paused = false
         job = null
         active = false
         running.cancel()
         return true
     }
-''',
-'''    fun pause(): Boolean {
+'''
+new_controller = '''    fun pause(): Boolean {
         if (!active || paused) return false
         paused = DownloadControl.pause()
         return paused
@@ -130,7 +185,7 @@ session = one(session,
 
     fun togglePause(): Boolean = if (paused) resume() else pause()
 
-    /** Cancels the session and every active HTTP call. */
+    /** Cancels active HTTP calls; the session remains active until cleanup finishes. */
     fun cancel(): Boolean {
         val running = job ?: return false
         paused = false
@@ -138,7 +193,8 @@ session = one(session,
         running.cancel()
         return true
     }
-''', "wire pause/resume/cancel")
+'''
+session = one(session, old_legacy, new_controller, "replace polling pause/cancel methods")
 write(session_rel, session)
 
 # C. Replace the single-file transfer with stable partials + Range resume + checksum of the whole file.
@@ -314,41 +370,16 @@ if "DownloadControl.awaitReady()" not in runtime:
         "pause within large runtime archive files")
 write(runtime_rel, runtime)
 
-# E. Connect paused state to the full-screen dialog.
+# E. Connect the existing fullscreen dialog host to the real pause state.
 dash_rel = JAVA + "/ui/screens/DashboardScreen.kt"
 dash = read(dash_rel)
-old_host = '''@Composable
-private fun DownloadDialogHost(name: String, state: InstallSession.Progress, onCancel: () -> Unit) {
-    NuxDownloadProgressDialog(
-        instanceName = name,
-        progress = state.progress,
-        message = state.message,
-        onCancel = onCancel
-    )
-}'''
-new_host = '''@Composable
-private fun DownloadDialogHost(
-    name: String,
-    state: InstallSession.Progress,
-    paused: Boolean,
-    onPauseResume: () -> Unit,
-    onCancel: () -> Unit
-) {
-    NuxDownloadProgressDialog(
-        instanceName = name,
-        progress = state.progress,
-        message = state.message,
-        paused = paused,
-        onDismissRequest = {},
-        onPauseResume = onPauseResume,
-        onCancel = onCancel
-    )
-}'''
-dash = one(dash, old_host, new_host, "full-screen download dialog host")
-dash = one(dash,
-    'DownloadDialogHost(name = InstallSession.targetName, state = dl, onCancel = { cancelInstall() })',
-    'DownloadDialogHost(name = InstallSession.targetName, state = dl, paused = InstallSession.paused, onPauseResume = { InstallSession.togglePause() }, onCancel = { cancelInstall() })',
-    "pass pause state to dialog")
+dash = one(
+    dash,
+    'onPauseResume = { if (downloadPaused) InstallSession.resume() else InstallSession.pause() },',
+    'onPauseResume = { InstallSession.togglePause() },',
+    "connect full-screen pause/resume button"
+)
+write(dash_rel, dash)
 
 # F. Replace create callback via block regex: creating normal or Starling instance never downloads.
 pattern = r'(?ms)^(\s*)onInstanceCreated = \{ newInst ->.*?^\1\},\n(\s*)onModpackImport ='
@@ -616,10 +647,33 @@ main = one(main,
     "mount dismissible notice overlay")
 write(main_rel, main)
 
-# I. Confirm that existing manifest and game overlay preserve the landscape + selected background requirements.
-manifest = (APP / "src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-if 'android:screenOrientation="sensorLandscape"' not in manifest:
-    raise SystemExit("Activity landscape orientation is missing.")
+# I. Enforce horizontal orientation and verify the user's startup wallpaper.
+manifest_path = APP / "src/main/AndroidManifest.xml"
+manifest = manifest_path.read_text(encoding="utf-8")
+manifest, changed = re.subn(
+    r'(<activity\s+android:name="\.MainActivity"[\s\S]*?android:screenOrientation=")[^"]+(")',
+    r'\1sensorLandscape\2',
+    manifest,
+    count=1
+)
+if changed != 1:
+    raise SystemExit("Could not enforce landscape orientation in AndroidManifest.")
+manifest_path.write_text(manifest, encoding="utf-8")
+
+main_rel = JAVA + "/MainActivity.kt"
+main = read(main_rel)
+portrait_block = '''        requestedOrientation = if (resources.configuration.smallestScreenWidthDp >= 600) {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }'''
+landscape_line = '        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE'
+if portrait_block in main:
+    main = one(main, portrait_block, landscape_line, "force horizontal phone layout")
+elif landscape_line not in main:
+    raise SystemExit("Could not set MainActivity horizontal orientation.")
+write(main_rel, main)
+
 overlay = read(JAVA + "/ui/components/GameLoadingOverlay.kt")
 if 'File(context.filesDir, "home_bg")' not in overlay or "FilterQuality.High" not in overlay:
     raise SystemExit("Game startup does not use the user's wallpaper.")
@@ -634,6 +688,6 @@ if "installInstance(" in dash[mstart:mend]:
     raise SystemExit("Modpack import still starts the game download.")
 if "DownloadControl.register(call)" not in down or 'builder.header("Range", "bytes=" + offset + "-")' not in down:
     raise SystemExit("HTTP Range resume support is missing.")
-if "paused = InstallSession.paused" not in dash or "InstallSession.togglePause()" not in dash:
+if "paused = downloadPaused" not in dash or "InstallSession.togglePause()" not in dash:
     raise SystemExit("Fullscreen pause button is not connected.")
 print("BOUNTY CLIENT 1.0.18: resumable network pause, cancellation, Play-only downloads, auto-launch and tappable notices.")

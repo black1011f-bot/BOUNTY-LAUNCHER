@@ -322,7 +322,7 @@ jobs:
           fi
           SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
           printf "%s\\n" "$SIGNATURE_REPORT"
-          APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}')"
+          APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
           EXPECTED_SIGNER="85e756b927e395719d67d6d164b45699553d48f9b6a0eb60bfd66f22dfff5441"
           if [ "$APK_SIGNER" != "$EXPECTED_SIGNER" ]; then
             echo "::error::This APK is not signed with the same certificate as installed BL-Client 1.0.20."

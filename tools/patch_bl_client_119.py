@@ -594,30 +594,28 @@ if toast_import not in main:
         raise SystemExit("Could not add the tappable notification import to MainActivity.")
 
 if "Toast.Overlay(Modifier.fillMaxSize())" not in main:
-    inserted = False
-    # Prefer the last welcome layer so notices render above Home, update prompts and migration UI.
-    welcome = re.search(
-        r'(?m)^([ \t]*)com\.israadev\.nuxlauncher\.ui\.components\.ChristmasWelcome\(',
-        main
-    )
-    if welcome:
-        indent = welcome.group(1)
-        close = re.search(r'(?m)^' + re.escape(indent) + r'\)\s*$', main[welcome.start():])
-        if close:
-            at = welcome.start() + close.end()
-            main = main[:at] + "\n" + indent + "Toast.Overlay(Modifier.fillMaxSize())" + main[at:]
-            inserted = True
-    if not inserted:
-        prompt = re.search(r'(?m)^([ \t]*)AmberWhatsNewPrompt\(', main)
-        if prompt:
-            indent = prompt.group(1)
-            close = re.search(r'(?m)^' + re.escape(indent) + r'\)\s*$', main[prompt.start():])
-            if close:
-                at = prompt.start() + close.end()
-                main = main[:at] + "\n" + indent + "Toast.Overlay(Modifier.fillMaxSize())" + main[at:]
-                inserted = True
-    if not inserted:
-        raise SystemExit("Could not locate a safe root position for tappable notifications.")
+    lines = main.splitlines(keepends=True)
+    screen_index = next((i for i, line in enumerate(lines) if line.strip() == "DashboardScreen()"), -1)
+    if screen_index < 0:
+        raise SystemExit("Could not locate DashboardScreen in MainActivity.")
+    base_indent = len(lines[screen_index]) - len(lines[screen_index].lstrip(" "))
+    provider_close = -1
+    key_close = -1
+    for i in range(screen_index + 1, len(lines)):
+        if lines[i].strip() != "}":
+            continue
+        indent = len(lines[i]) - len(lines[i].lstrip(" "))
+        if indent == max(0, base_indent - 4) and provider_close < 0:
+            provider_close = i
+        elif indent == max(0, base_indent - 8) and provider_close >= 0:
+            key_close = i
+            break
+    insert_at = key_close if key_close >= 0 else provider_close
+    if insert_at < 0:
+        raise SystemExit("Could not locate the end of DashboardScreen's root container.")
+    host_indent = " " * max(0, base_indent - (8 if key_close >= 0 else 4))
+    lines.insert(insert_at + 1, host_indent + "Toast.Overlay(Modifier.fillMaxSize())\n")
+    main = "".join(lines)
 write(main_rel, main)
 
 # I. Enforce horizontal orientation and verify the user's startup wallpaper.

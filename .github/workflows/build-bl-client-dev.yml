@@ -374,3 +374,5 @@ jobs:
 # Revalidate the settings category matcher against the current upstream Compose source.
 
 # Revalidate 1.0.22 after matching the complete SettingsScreen section declaration line.
+
+# Retry after making settings visibility patch tolerant of upstream/localized titles.

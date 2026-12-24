@@ -555,4 +555,164 @@ if 'android:hasFragileUserData="true"' not in m:
         )
 write(manifest, m)
 
+
+# 14) Store Minecraft data in a visible, uninstall-persistent /BL-Client folder when
+# Android's all-files access is granted. Without it, keep a working app-specific fallback;
+# after permission is granted, migrate the fallback through the existing safe migration UI.
+data_logic_rel = JAVA / "core/storage/DataLocationLogic.kt"
+logic = read(data_logic_rel)
+logic = logic.replace('const val NEW_DIR_NAME = "amberlauncher"', 'const val NEW_DIR_NAME = "BL-Client"')
+if "val previousAppSpecific: List<File> = emptyList()" not in logic:
+    logic = once(
+        logic,
+        "        val legacyInternal: File\n    ) {\n",
+        "        val legacyInternal: File,\n        val previousAppSpecific: List<File> = emptyList()\n    ) {\n",
+        "persistent storage migration candidates"
+    )
+    logic = once(
+        logic,
+        "        val legacyList: List<File> get() = listOfNotNull(legacyPublic, legacyAppExternal, legacyInternal)\n",
+        "        val legacyList: List<File> get() = (listOfNotNull(legacyPublic, legacyAppExternal, legacyInternal) + previousAppSpecific).distinctBy { it.absolutePath }\n",
+        "include previous app-specific data in migration candidates"
+    )
+old_mode_new = '''            MODE_NEW -> return Decision(MODE_NEW, c.newDir, persist = false)'''
+new_mode_new = '''            MODE_NEW -> {
+                if (hasData(c.newDir)) return Decision(MODE_NEW, c.newDir, persist = false)
+                val previous = c.legacyList.firstOrNull { hasData(it) }
+                return if (previous != null) Decision(MODE_LEGACY, previous, persist = false)
+                    else Decision(MODE_NEW, c.newDir, persist = false)
+            }'''
+if old_mode_new in logic:
+    logic = once(logic, old_mode_new, new_mode_new, "recover old app-specific data after enabling shared storage")
+write(data_logic_rel, logic)
+
+data_loc_rel = JAVA / "core/storage/DataLocation.kt"
+data_loc = read(data_loc_rel)
+for imp in (
+    "import android.Manifest",
+    "import android.content.pm.PackageManager",
+    "import android.os.Build",
+    "import androidx.core.content.ContextCompat"
+):
+    data_loc = add_import(data_loc, imp)
+old_candidates = '''    private fun candidates(context: Context): DataLocationLogic.Candidates {
+        val ext = try {
+            context.getExternalFilesDir(null)
+        } catch (_: Throwable) {
+            null
+        }
+        val pub = try {
+            File(Environment.getExternalStorageDirectory(), DataLocationLogic.LEGACY_DIR_NAME)
+        } catch (_: Throwable) {
+            null
+        }
+        return DataLocationLogic.Candidates(
+            newDir = File(ext ?: context.filesDir, DataLocationLogic.NEW_DIR_NAME),
+            legacyPublic = pub,
+            legacyAppExternal = ext?.let { File(it, DataLocationLogic.LEGACY_DIR_NAME) },
+            legacyInternal = File(context.filesDir, DataLocationLogic.LEGACY_DIR_NAME)
+        )
+    }'''
+new_candidates = '''    private fun candidates(context: Context): DataLocationLogic.Candidates {
+        val ext = try { context.getExternalFilesDir(null) } catch (_: Throwable) { null }
+        val shared = try { File(Environment.getExternalStorageDirectory(), "BL-Client") } catch (_: Throwable) { null }
+        val oldPublic = try { File(Environment.getExternalStorageDirectory(), DataLocationLogic.LEGACY_DIR_NAME) } catch (_: Throwable) { null }
+        val hasSharedAccess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+        val appSpecific = File(ext ?: context.filesDir, DataLocationLogic.NEW_DIR_NAME)
+        return DataLocationLogic.Candidates(
+            newDir = if (hasSharedAccess && shared != null) shared else appSpecific,
+            legacyPublic = oldPublic,
+            legacyAppExternal = ext?.let { File(it, DataLocationLogic.LEGACY_DIR_NAME) },
+            legacyInternal = File(context.filesDir, DataLocationLogic.LEGACY_DIR_NAME),
+            previousAppSpecific = listOfNotNull(
+                ext?.let { File(it, "amberlauncher") },
+                appSpecific.takeIf { shared == null || it.absolutePath != shared.absolutePath }
+            )
+        )
+    }'''
+if old_candidates in data_loc:
+    data_loc = once(data_loc, old_candidates, new_candidates, "use shared BL-Client storage with safe fallback")
+else:
+    raise SystemExit("DataLocation candidates block did not match; storage patch stopped.")
+data_loc = data_loc.replace(
+    "Folder baru: Android/data/<id aplikasi>/files/amberlauncher (tanpa izin apa pun, dihapus Android bersama",
+    "Folder bersama: /storage/emulated/0/BL-Client (memerlukan izin akses semua file; tetap ada setelah aplikasi dihapus). Fallback: Android/data/<id aplikasi>/files/BL-Client"
+)
+write(data_loc_rel, data_loc)
+
+main_rel = JAVA / "MainActivity.kt"
+main = read(main_rel)
+main = main.replace(
+    "        if (legacyStorage) checkAndRequestStoragePermissions()",
+    "        if (legacyStorage || (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && !storageAccessGranted())) checkAndRequestStoragePermissions()"
+)
+main = main.replace(
+    "        val showStorageIntro = legacyStorage &&\n            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&",
+    "        val showStorageIntro =\n            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&"
+)
+main = main.replace(
+    "                try { InstanceManager.init(appCtx) } catch (_: Throwable) {}\n                // Izin baru diberikan: coba pulihkan layout kontrol dari cadangan (jika ada)",
+    "                try { InstanceManager.init(appCtx) } catch (_: Throwable) {}\n                if (granted) try { if (StorageMigrationRunner.shouldAutoOffer(appCtx)) StorageMigrationRunner.offer(appCtx) } catch (_: Throwable) {}\n                // Izin baru diberikan: coba pulihkan layout kontrol dari cadangan (jika ada)"
+)
+write(main_rel, main)
+
+storage_ui_rel = JAVA / "ui/components/StorageSettingsSection.kt"
+storage_ui = read(storage_ui_rel)
+for imp in (
+    "import android.content.Intent",
+    "import android.net.Uri",
+    "import android.os.Build",
+    "import android.os.Environment",
+    "import android.provider.Settings"
+):
+    storage_ui = add_import(storage_ui, imp)
+storage_ui = storage_ui.replace(
+    'title = "Pindahkan ke Android/data"',
+    'title = "Перенести в BL-Client"'
+).replace(
+    '"Pindahkan data ke folder AmberLauncher sendiri tanpa izin akses semua file. " +\n                "Untung-ruginya dijelaskan dulu sebelum dimulai, dan bisa dibatalkan."',
+    '"Перенести версии, миры, моды и настройки в общую папку BL-Client. " +\n                "Данные останутся в памяти телефона после удаления приложения."'
+)
+old_else = '''    } else {
+        SettingRowText(
+            title = "Penyimpanan aplikasi",
+            desc = "Data disimpan di folder AmberLauncher sendiri (Android/data). " +
+                "Data ikut terhapus bila aplikasi dihapus, jadi cadangkan dunia yang penting."
+        )
+    }'''
+new_else = '''    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+        SettingActionRow(
+            title = "Папка BL-Client",
+            desc = "Сейчас используется временная папка приложения. Разреши доступ ко всем файлам, чтобы хранить миры, версии и моды в общей папке BL-Client и сохранить их после удаления клиента.",
+            actionLabel = "Разрешить",
+            onClick = {
+                try {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                        data = Uri.parse("package:\${context.packageName}")
+                    })
+                } catch (_: Throwable) {
+                    try { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } catch (_: Throwable) {}
+                }
+            }
+        )
+    } else {
+        SettingRowText(
+            title = "Папка BL-Client",
+            desc = "Игровые версии, библиотеки, миры, моды, ресурспаки и другие данные хранятся в общей папке BL-Client. Она не удаляется вместе с приложением."
+        )
+    }'''
+if old_else in storage_ui:
+    storage_ui = once(storage_ui, old_else, new_else, "persistent BL-Client storage settings")
+write(storage_ui_rel, storage_ui)
+
+migration_dialog_rel = JAVA / "ui/dialogs/AmberStorageMigration.kt"
+migration_dialog = read(migration_dialog_rel)
+migration_dialog = migration_dialog.replace("Android/data", "BL-Client")
+migration_dialog = migration_dialog.replace("AmberLauncher", "BL-Client")
+write(migration_dialog_rel, migration_dialog)
+
 print("BOUNTY CLIENT 1.0.22 backgrounds, menu, recording route, settings and mobile defaults applied.")

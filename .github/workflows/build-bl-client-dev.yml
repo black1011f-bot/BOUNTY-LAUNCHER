@@ -41,6 +41,8 @@ on:
       - 'tools/patch_bl_client_119.py'
       - 'tools/patch_bl_client_120.py'
       - 'tools/patch_bl_client_121.py'
+      - 'tools/patch_bl_client_122.py'
+      - 'BL-CLIENT-ANDROID/assets/bounty-bg-part-*.b64'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLCrosshairSettingsScreen.kt'
@@ -199,6 +201,9 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.0.21 controls, FPS sync, skin and tutorial fixes
         run: python3 tools/patch_bl_client_121.py
 
+      - name: Apply BOUNTY CLIENT 1.0.22 media, navigation, settings and mobile fixes
+        run: python3 tools/patch_bl_client_122.py
+
       - name: Verify development version
         shell: bash
         run: |
@@ -213,20 +218,17 @@ jobs:
           path: ~/.android/debug.keystore
           key: bl-client-dev-debug-signing-v1
 
-      - name: Verify development signing key continuity
+      - name: Inspect development signing key (verify the final APK certificate after build)
         shell: bash
         run: |
           set -euo pipefail
           KEY="$HOME/.android/debug.keystore"
           if [ -f "$KEY" ]; then
             CERT="$(keytool -exportcert -keystore "$KEY" -storepass android -alias androiddebugkey | sha256sum | awk '{print $1}')"
-            echo "Existing development signing certificate: $CERT"
-            if [ "$CERT" != "85e756b927e395719d67d6d164b45699553d48f9b6a0eb60bfd66f22dfff5441" ]; then
-              echo "::error::Development signing key differs from the certificate used by 1.0.20. Android will reject an in-place update."
-              exit 1
-            fi
+            echo "Restored debug keystore certificate: $CERT"
+            echo "The actual APK signer is checked after Gradle signs the APK."
           else
-            echo "No cached development key yet; the build step will create it."
+            echo "No cached development key found."
           fi
 
       - name: Prepare development test signing key
@@ -317,7 +319,18 @@ jobs:
             echo "ERROR: APK is marked testOnly."
             exit 1
           fi
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf "%s\\n" "$SIGNATURE_REPORT"
+          APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}')"
+          EXPECTED_SIGNER="85e756b927e395719d67d6d164b45699553d48f9b6a0eb60bfd66f22dfff5441"
+          if [ "$APK_SIGNER" != "$EXPECTED_SIGNER" ]; then
+            echo "::error::This APK is not signed with the same certificate as installed BL-Client 1.0.20."
+            echo "::error::Release blocked: Android would reject this in-place update."
+            echo "Actual APK signer: $APK_SIGNER"
+            echo "Expected signer: $EXPECTED_SIGNER"
+            exit 1
+          fi
+          echo "Verified update-compatible APK signer: $APK_SIGNER"
           sha256sum "$APK"
 
       - name: Upload BL-Client Android DEV APK

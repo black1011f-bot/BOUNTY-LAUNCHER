@@ -212,9 +212,11 @@ if pill_end < 0:
     raise SystemExit("Could not locate the end of MenuPillButton.")
 pill = overlay[pill_start:pill_end]
 if "R.drawable.bl_client_icon" not in pill:
-    box_close = re.search(r"(?m)^([ \t]*)\)[ \t]*$", pill)
-    if box_close is None:
+    box_matches = list(re.finditer(r"(?m)^([ \t]*)\)[ \t]*$", pill))
+    if not box_matches:
         raise SystemExit("Could not locate the Box closing line in MenuPillButton.")
+    # detectTapGestures also closes with ')'; the final matching line closes the Box.
+    box_close = box_matches[-1]
     indent = box_close.group(1)
     child_indent = indent + "    "
     image_block = (

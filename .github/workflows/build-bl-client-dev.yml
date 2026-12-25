@@ -261,7 +261,7 @@ jobs:
       - name: Apply BL-Client 1.0.38 Dark Glass 5 Accounts and local photo capes
         run: python3 tools/patch_bl_client_139.py
 
-      - name: Apply BL-Client 1.0.39 Dark Glass 5 Crosshair and live game overlay
+      - name: Apply BL-Client 1.0.39 Dark Glass 5 Crosshair and live game overlay (validation path fix)
         run: python3 tools/patch_bl_client_140.py
 
       - name: Verify stable release version
@@ -291,7 +291,7 @@ jobs:
             echo "No cached update-compatible signing key found."
           fi
 
-      - name: Prepare signing key for the 1.0.38 test build
+      - name: Prepare signing key for the 1.0.39 test build
         shell: bash
         run: |
           set -euo pipefail

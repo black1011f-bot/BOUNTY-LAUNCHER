@@ -110,8 +110,12 @@ write(overlay_rel, overlay)
 skin_rel = JAVA + "/ui/control/ControlSkin.kt"
 skin = read(skin_rel)
 skin = once(skin, "val Ink = Color(0xFF111111)", "val Ink = Color(0xFF090B0E)", "control ink")
-skin = once(skin, "val Yellow = Color(0xFFFFD60A)", "val Yellow = Color(0xFFFFFFFF)", "remove yellow control accent")
-skin = once(skin, "val YellowSoft = Color(0xFFFFE566)", "val YellowSoft = Color(0xFFD8DEE7)", "silver control highlight")
+skin = skin.replace("val Yellow = Color(0xFFFFD60A)", "val Yellow = Color.White")
+if "val Yellow = Color.White" not in skin:
+    raise SystemExit("Could not normalize the existing control accent to Dark Glass white.")
+skin, soft_count = re.subn(r"val YellowSoft = Color\\([^)]*\\)", "val YellowSoft = Color(0xFFD8DEE7)", skin, count=1)
+if soft_count != 1:
+    raise SystemExit("Could not normalize the existing control highlight to silver.")
 write(skin_rel, skin)
 
 # 3. Enlarge the persisted FPS anchor; the same id/system action keeps old layouts compatible.

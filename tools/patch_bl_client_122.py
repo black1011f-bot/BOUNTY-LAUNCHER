@@ -179,7 +179,6 @@ elif "val homeBackgroundPainter = try {" in s:
     end = s.find(end_anchor, start)
     if start < 0 or end < 0:
         raise SystemExit("home video surface: safe painter section boundaries not found")
-    fallback = s[start:end]
     wrapped = """        if (homeVideoReady) {
             HomeVideoLayer(
                 file = homeVideoFile,
@@ -191,7 +190,13 @@ elif "val homeBackgroundPainter = try {" in s:
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-""" + fallback + """        }
+            Image(
+                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
+                contentDescription = "Фон BOUNTY CLIENT",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 """
     s = s[:start] + wrapped + s[end:]
 else:

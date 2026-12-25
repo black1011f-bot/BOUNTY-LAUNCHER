@@ -4679,20 +4679,6 @@ private fun MenuSideRail(
                     .padding(horizontal = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(if (active) c.primaryContainer else Color.Transparent),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AmberIcon(
-                        item.icon,
-                        19.dp,
-                        if (active) c.onPrimaryContainer else c.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = item.label,
                     color = if (active) c.onSurface else c.onSurfaceVariant,

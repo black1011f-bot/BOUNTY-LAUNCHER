@@ -11,6 +11,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -67,17 +68,17 @@ public final class BountyVisualsClient implements ClientModInitializer {
         }
     }
 
-    private static void renderHud(net.minecraft.client.gui.DrawContext drawContext) {
+    private static void renderHud(MatrixStack matrices) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!CONFIG.hud || client.player == null) return;
 
         int y = 8;
-        drawContext.drawTextWithShadow(client.textRenderer, "BOUNTY VISUALS", 8, y, 0xFFFFFFFF);
+        client.textRenderer.drawWithShadow(matrices, "BOUNTY VISUALS", 8, y, 0xFFFFFFFF);
         y += 12;
-        drawContext.drawTextWithShadow(client.textRenderer, "FPS: " + client.getCurrentFps(), 8, y, 0xFFFFFFFF);
+        client.textRenderer.drawWithShadow(matrices, "FPS: " + client.getCurrentFps(), 8, y, 0xFFFFFFFF);
         y += 12;
-        drawContext.drawTextWithShadow(
-                client.textRenderer,
+        client.textRenderer.drawWithShadow(
+                matrices,
                 String.format(java.util.Locale.ROOT, "XYZ: %.1f / %.1f / %.1f",
                         client.player.getX(), client.player.getY(), client.player.getZ()),
                 8, y, 0xFFFFFFFF

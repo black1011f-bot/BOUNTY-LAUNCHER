@@ -75,4 +75,193 @@ editor = read(editor_rel)
 if "detectDragGestures(" not in editor or "ControlLayoutManager.save(context, buttonsList)" not in editor:
     raise SystemExit("The control editor cannot move/save the menu button.")
 
-print("BL-CLIENT 1.0.30: direct-touch default and one-time migration verified; movable MENU control remains connected.")
+
+# Replace the independent floating BL button with one movable system control in the editor.
+game_rel = "GameActivity.kt"
+game = read(game_rel)
+fixed_button = r"""        if (controlsAllowed && !ghostControls && !showInGameSettingsDialog) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                BLClientMenuButton(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+                    onClick = { showInGameSettingsDialog = true }
+                )
+            }
+        }
+
+"""
+if fixed_button in game:
+    game = game.replace(fixed_button, "", 1)
+elif "BLClientMenuButton(" in game:
+    raise SystemExit("Found an unexpected fixed BL button block; refusing unsafe deletion.")
+write(game_rel, game)
+
+# Restore the built-in MENU pill: it is the control-editor item that carries the BL icon.
+manager_rel = "core/controls/ControlLayoutManager.kt"
+manager = read(manager_rel)
+helper_old = """    private fun withoutMenuButton(list: List<CustomControlButton>): List<CustomControlButton> =
+        list.filterNot { it.isSystem && (it.systemAction == "MENU" || it.systemAction == "CLOSE") }
+
+"""
+helper_new = """    // Keep exactly one editable BL menu control in every saved/imported layout.
+    private fun withoutMenuButton(list: List<CustomControlButton>): List<CustomControlButton> {
+        val existing = list.firstOrNull {
+            it.isSystem && (it.systemAction == "MENU" || it.systemAction == "CLOSE")
+        }
+        val menu = existing?.copy(
+            id = "sys_close",
+            name = "MENU",
+            widthDp = maxOf(existing.widthDp, 44),
+            heightDp = maxOf(existing.heightDp, 32),
+            isSystem = true,
+            systemAction = "MENU"
+        ) ?: CustomControlButton(
+            id = "sys_close", name = "MENU",
+            xPercent = 96f, yPercent = 9f, widthDp = 44, heightDp = 32,
+            opacity = 0.9f, cornerRadiusDp = 16,
+            isSystem = true, systemAction = "MENU"
+        )
+        return list.filterNot {
+            it.isSystem && (it.systemAction == "MENU" || it.systemAction == "CLOSE")
+        } + menu
+    }
+
+"""
+manager = replace_once(manager, helper_old, helper_new, "restore a single movable menu control")
+
+# New installs also start with the editable menu pill. Add it to the returned default list.
+default_start = manager.find("fun getDefaultButtons(): List<CustomControlButton>")
+if default_start < 0:
+    raise SystemExit("Could not locate the default touch-control list.")
+list_open = manager.find("listOf(", default_start)
+if list_open < 0:
+    raise SystemExit("Could not locate default controls listOf.")
+depth = 0
+list_close = -1
+for i in range(list_open + len("listOf"), len(manager)):
+    if manager[i] == "(":
+        depth += 1
+    elif manager[i] == ")":
+        if depth == 0:
+            list_close = i
+            break
+        depth -= 1
+if list_close < 0:
+    raise SystemExit("Could not safely locate end of default controls.")
+default_menu = """            CustomControlButton(
+                id = "sys_close", name = "MENU",
+                xPercent = 96f, yPercent = 9f, widthDp = 44, heightDp = 32,
+                opacity = 0.9f, cornerRadiusDp = 16,
+                isSystem = true, systemAction = "MENU"
+            ),
+"""
+before = manager[:list_close].rstrip()
+if 'id = "sys_close"' not in manager[list_open:list_close]:
+    if not before.endswith(","):
+        before += ","
+    manager = manager[:list_open] + manager[list_open:list_close].replace(manager[list_open:list_close], before + "\n" + default_menu.rstrip()) + manager[list_close:]
+write(manager_rel, manager)
+
+# Undo the old 1.0.12 "fixed button only" renderer override and display the MENU system item.
+overlay_rel = "ui/control/ControlOverlay.kt"
+overlay = read(overlay_rel)
+overlay = replace_once(
+    overlay,
+    "val hasPill = false",
+    "val hasPill = buttons.any { it.isMenuPill() }",
+    "let the editable menu pill own the menu and hide-GUI actions"
+)
+disabled_branch = '                    "MENU", "CLOSE" -> Unit'
+active_branch = """                    "MENU", "CLOSE" -> PlacedAt(buttonsAsWindows, left, top) { place ->
+                        MenuPillButton(
+                            btn = btn,
+                            modifier = place,
+                            uiHidden = !controlsVisible,
+                            onMenu = onOpenMenu,
+                            onToggleUi = onToggleControls
+                        )
+                    }"""
+overlay = replace_once(overlay, disabled_branch, active_branch, "restore the in-game editable menu pill")
+
+for import_line in (
+    "import androidx.compose.foundation.Image",
+    "import androidx.compose.ui.layout.ContentScale",
+    "import androidx.compose.ui.res.painterResource",
+):
+    if import_line not in overlay:
+        overlay = overlay.replace("package com.israadev.nuxlauncher.ui.control\n", "package com.israadev.nuxlauncher.ui.control\n\n" + import_line + "\n", 1)
+pill_anchor = """            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { at ->
+                        pressedSide = if (at.x < size.width / 2f) 1 else 2
+                        tryAwaitRelease()
+                        pressedSide = 0
+                    },
+                    onTap = { at -> if (at.x < size.width / 2f) openMenu() else toggleUi() }
+                )
+            }
+    )
+}"""
+pill_new = """            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { at ->
+                        pressedSide = if (at.x < size.width / 2f) 1 else 2
+                        tryAwaitRelease()
+                        pressedSide = 0
+                    },
+                    onTap = { at -> if (at.x < size.width / 2f) openMenu() else toggleUi() }
+                )
+            }
+    ) {
+        Image(
+            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
+            contentDescription = "BL-CLIENT",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(17.dp)
+        )
+    }
+}"""
+overlay = replace_once(overlay, pill_anchor, pill_new, "put the supplied BL icon inside the movable in-game menu pill")
+write(overlay_rel, overlay)
+
+# Match the editor preview to the actual in-game menu button so it can be positioned accurately.
+editor_rel = "ui/screens/CustomGuiEditorScreen.kt"
+editor = read(editor_rel)
+for import_line in (
+    "import androidx.compose.foundation.Image",
+    "import androidx.compose.ui.layout.ContentScale",
+    "import androidx.compose.ui.res.painterResource",
+):
+    if import_line not in editor:
+        editor = editor.replace("package com.israadev.nuxlauncher.ui.screens\n", "package com.israadev.nuxlauncher.ui.screens\n\n" + import_line + "\n", 1)
+editor_anchor = """                    }
+            )"""
+editor_replacement = """                    },
+                    contentAlignment = Alignment.CenterStart
+            ) {
+                if (btn.isMenuPill()) {
+                    Image(
+                        painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
+                        contentDescription = "BL-CLIENT",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.padding(start = 4.dp).size(17.dp)
+                    )
+                }
+            }"""
+if editor.count(editor_anchor) != 1:
+    raise SystemExit("Could not safely add the BL icon to the draggable control-editor preview.")
+editor = editor.replace(editor_anchor, editor_replacement, 1)
+write(editor_rel, editor)
+
+# Final checks for one editable menu item and no independent floating icon.
+manager = read(manager_rel)
+overlay = read(overlay_rel)
+game = read(game_rel)
+editor = read(editor_rel)
+if 'systemAction = "MENU"' not in manager or '"MENU", "CLOSE" -> PlacedAt' not in overlay:
+    raise SystemExit("The draggable MENU pill is not connected to the game overlay.")
+if "BLClientMenuButton(" in game:
+    raise SystemExit("The separate fixed BL menu button is still active.")
+if "btn.isMenuPill()" not in editor or "R.drawable.bl_client_icon" not in editor:
+    raise SystemExit("The control editor does not preview the movable BL menu icon.")
+
+print("BL-CLIENT 1.0.30: direct touch, editable BL icon menu and no duplicate fixed menu button.")

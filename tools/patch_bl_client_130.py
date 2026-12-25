@@ -206,39 +206,52 @@ for import_line in (
 ):
     if import_line not in overlay:
         overlay = overlay.replace("package com.israadev.nuxlauncher.ui.control\n", "package com.israadev.nuxlauncher.ui.control\n\n" + import_line + "\n", 1)
-# Add the supplied client icon inside the existing draggable menu pill. Locate the
-# end of that composable's Box call instead of matching its pointerInput implementation,
-# which differs between launcher revisions.
+# Replace the complete composable so the supplied BL icon is a real Box child,
+# not an accidental extra argument to detectTapGestures.
 pill_start = overlay.find("private fun MenuPillButton(")
 if pill_start < 0:
     raise SystemExit("The movable MenuPillButton composable is missing.")
 pill_end = overlay.find("\n/** Tombol sistem berbentuk ikon", pill_start)
 if pill_end < 0:
-    next_composable = re.search(r"(?m)^@Composable\s*$", overlay[pill_start + 1:])
-    if next_composable is None:
-        raise SystemExit("Could not locate the end of MenuPillButton.")
-    pill_end = pill_start + 1 + next_composable.start()
-pill = overlay[pill_start:pill_end]
-if "R.drawable.bl_client_icon" not in pill:
-    box_matches = list(re.finditer(r"(?m)^([ \t]*)\)[ \t]*$", pill))
-    if not box_matches:
-        raise SystemExit("Could not locate the Box closing line in MenuPillButton.")
-    # detectTapGestures also closes with ')'; the final matching line closes the Box.
-    box_close = box_matches[-1]
-    indent = box_close.group(1)
-    child_indent = indent + "    "
-    image_block = (
-        indent + ") {\n" +
-        child_indent + "Image(\n" +
-        child_indent + "    painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),\n" +
-        child_indent + '    contentDescription = "BL-CLIENT",\n' +
-        child_indent + "    contentScale = ContentScale.Fit,\n" +
-        child_indent + "    modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(17.dp)\n" +
-        child_indent + ")\n" +
-        indent + "}"
-    )
-    pill = pill[:box_close.start()] + image_block + pill[box_close.end():]
-    overlay = overlay[:pill_start] + pill + overlay[pill_end:]
+    raise SystemExit("Could not locate the end of MenuPillButton.")
+pill = """private fun MenuPillButton(
+    btn: CustomControlButton,
+    modifier: Modifier,
+    uiHidden: Boolean,
+    onMenu: () -> Unit,
+    onToggleUi: () -> Unit
+) {
+    var pressedSide by remember { mutableIntStateOf(0) }
+    val spec = remember(btn, uiHidden) { skinSpecFor(btn, slash = uiHidden) }
+    val openMenu by rememberUpdatedState(onMenu)
+    val toggleUi by rememberUpdatedState(onToggleUi)
+
+    Box(
+        modifier = modifier
+            .size(width = btn.shownWidthDp().dp, height = btn.heightDp.dp)
+            .drawBehind { drawControlButton(spec, false, pressedSide = pressedSide) }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { at ->
+                        pressedSide = if (at.x < size.width / 2f) 1 else 2
+                        tryAwaitRelease()
+                        pressedSide = 0
+                    },
+                    onTap = { at -> if (at.x < size.width / 2f) openMenu() else toggleUi() }
+                )
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Image(
+            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
+            contentDescription = "BL-CLIENT",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.padding(start = 4.dp).size(17.dp)
+        )
+    }
+}
+"""
+overlay = overlay[:pill_start] + pill + overlay[pill_end:]
 write(overlay_rel, overlay)
 
 # The editor keeps its native draggable control preview; the actual in-game MENU

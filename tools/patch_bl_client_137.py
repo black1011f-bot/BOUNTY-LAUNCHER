@@ -79,10 +79,17 @@ gradle = read("build.gradle.kts")
 gradle, count_code = re.subn(r"(?m)^(\s*versionCode\s*=\s*)\d+\s*$", r"\g<1>1000036", gradle)
 if count_code != 1:
     raise SystemExit("Could not set Gradle versionCode to 1000036.")
-gradle, count_name = re.subn(r'(\?:\s*")\d+\.\d+\.\d+(")', r'\g<1>1.0.36\1', gradle)
-if count_name != 1:
-    raise SystemExit("Could not set Gradle versionName to 1.0.36.")
-write("build.gradle.kts", gradle)
+gradle_lines = gradle.splitlines()
+version_line = next((i for i, line in enumerate(gradle_lines)
+                     if 'versionName = System.getenv("AMBER_VERSION_NAME")' in line), -1)
+if version_line < 0 or version_line + 1 >= len(gradle_lines):
+    raise SystemExit("Could not locate Gradle versionName declaration.")
+fallback_line = gradle_lines[version_line + 1]
+if not fallback_line.strip().startswith("?:"):
+    raise SystemExit("Gradle versionName fallback line changed unexpectedly: " + fallback_line.strip())
+indent = fallback_line[:len(fallback_line) - len(fallback_line.lstrip())]
+gradle_lines[version_line + 1] = indent + '?: "1.0.36"'
+write("build.gradle.kts", "\n".join(gradle_lines) + "\n")
 
 # Bundle Baloo 2 variable font with its SIL Open Font License.
 font_dir = APP / "src/main/res/font"

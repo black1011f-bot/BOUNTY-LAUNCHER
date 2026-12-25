@@ -580,34 +580,23 @@ filter_replacement = '''                            if (showRemoteCatalog && !sh
                                 // Kategori CurseForge berbeda dari Modrinth, jadi pilihan kategori hanya untuk Modrinth'''
 mods = once(mods, filter_anchor, filter_replacement, "hide native filters for embedded community catalogs")
 
-mods = once(
-    mods,
-    '''    Row(
-        modifier = Modifier
-            .height(48.dp)
-            .clip(CircleShape)
-            .amberGlass(CircleShape)
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ModsSourceChip(
-            selected = selectedSource == NuxModManager.SOURCE_MODRINTH,''',
-    '''    Row(
-        modifier = Modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(ModsDarkGlass.Surface)
-            .border(1.dp, ModsDarkGlass.Outline, RoundedCornerShape(14.dp))
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ModsSourceChip(
-            selected = selectedSource == NuxModManager.SOURCE_MODRINTH,''',
-    "Dark Glass source container"
-)
+source_pill_start = mods.find("private fun ModsSourcePill(")
+source_pill_end = mods.find("private fun RustSourcePill(", source_pill_start)
+if source_pill_start < 0 or source_pill_end < 0:
+    raise SystemExit("Could not locate the native source selector.")
+source_pill = mods[source_pill_start:source_pill_end]
+if ".amberGlass(CircleShape)" in source_pill:
+    source_pill = source_pill.replace(".clip(CircleShape)", ".clip(RoundedCornerShape(14.dp))", 1)
+    source_pill = source_pill.replace(
+        ".amberGlass(CircleShape)",
+        ".background(ModsDarkGlass.Surface)\n"
+        "            .border(1.dp, ModsDarkGlass.Outline, RoundedCornerShape(14.dp))\n"
+        "            .horizontalScroll(rememberScrollState())",
+        1
+    )
+elif "ModsDarkGlass.Surface" not in source_pill:
+    raise SystemExit("Unexpected Mods source selector container implementation.")
+mods = mods[:source_pill_start] + source_pill + mods[source_pill_end:]
 mods = once(
     mods,
     '''        ModsSourceChip(

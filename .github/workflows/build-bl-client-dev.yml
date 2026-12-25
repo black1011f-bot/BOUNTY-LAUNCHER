@@ -3,6 +3,7 @@ name: Build BL-CLIENT Android Release
 # All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
 on:
+  workflow_call:
   push:
     branches:
       - bounty-client-release
@@ -363,7 +364,7 @@ jobs:
           retention-days: 30
 
       - name: Publish permanent BL-CLIENT Android release
-        if: github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release'
+        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

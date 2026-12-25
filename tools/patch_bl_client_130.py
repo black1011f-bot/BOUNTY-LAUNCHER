@@ -201,38 +201,34 @@ for import_line in (
 ):
     if import_line not in overlay:
         overlay = overlay.replace("package com.israadev.nuxlauncher.ui.control\n", "package com.israadev.nuxlauncher.ui.control\n\n" + import_line + "\n", 1)
-pill_anchor = """            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = { at ->
-                        pressedSide = if (at.x < size.width / 2f) 1 else 2
-                        tryAwaitRelease()
-                        pressedSide = 0
-                    },
-                    onTap = { at -> if (at.x < size.width / 2f) openMenu() else toggleUi() }
-                )
-            }
+# Add the supplied client icon inside the existing draggable menu pill. Locate the
+# end of that composable's Box call instead of matching its pointerInput implementation,
+# which differs between launcher revisions.
+pill_start = overlay.find("private fun MenuPillButton(")
+if pill_start < 0:
+    raise SystemExit("The movable MenuPillButton composable is missing.")
+pill_end = overlay.find("\\n}\\n", pill_start)
+if pill_end < 0:
+    raise SystemExit("Could not locate the end of MenuPillButton.")
+pill = overlay[pill_start:pill_end]
+if "R.drawable.bl_client_icon" not in pill:
+    box_close = re.search(r"(?m)^(\\s*)\\)\\s*$", pill)
+    if box_close is None:
+        raise SystemExit("Could not locate the Box closing line in MenuPillButton.")
+    indent = box_close.group(1)
+    child_indent = indent + "    "
+    image_block = (
+        indent + ") {\\n" +
+        child_indent + "Image(\\n" +
+        child_indent + "    painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),\\n" +
+        child_indent + '    contentDescription = "BL-CLIENT",\\n' +
+        child_indent + "    contentScale = ContentScale.Fit,\\n" +
+        child_indent + "    modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(17.dp)\\n" +
+        child_indent + ")\\n" +
+        indent + "}"
     )
-}"""
-pill_new = """            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = { at ->
-                        pressedSide = if (at.x < size.width / 2f) 1 else 2
-                        tryAwaitRelease()
-                        pressedSide = 0
-                    },
-                    onTap = { at -> if (at.x < size.width / 2f) openMenu() else toggleUi() }
-                )
-            }
-    ) {
-        Image(
-            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
-            contentDescription = "BL-CLIENT",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(17.dp)
-        )
-    }
-}"""
-overlay = replace_once(overlay, pill_anchor, pill_new, "put the supplied BL icon inside the movable in-game menu pill")
+    pill = pill[:box_close.start()] + image_block + pill[box_close.end():]
+    overlay = overlay[:pill_start] + pill + overlay[pill_end:]
 write(overlay_rel, overlay)
 
 # Match the editor preview to the actual in-game menu button so it can be positioned accurately.

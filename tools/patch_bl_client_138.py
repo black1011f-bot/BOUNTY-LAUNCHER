@@ -46,13 +46,13 @@ font_asset = APP / "src/main/assets/fonts/Baloo2.ttf"
 if not font_asset.is_file() or font_asset.stat().st_size < 20000:
     raise SystemExit("Baloo 2 font asset from patch 1.0.36 is missing.")
 
-version_file.write_text("1.0.37\\n", encoding="utf-8")
+version_file.write_text("1.0.37\n", encoding="utf-8")
 
 gradle_path = APP / "build.gradle.kts"
 gradle = gradle_path.read_text(encoding="utf-8")
 gradle, changed = re.subn(
-    r"(?m)^(\\s*versionCode\\s*=\\s*)\\d+\\s*$",
-    r"\\g<1>1000037",
+    r"(?m)^(\s*versionCode\s*=\s*)\d+\s*$",
+    r"\g<1>1000037",
     gradle
 )
 if changed != 1:
@@ -71,7 +71,7 @@ if not fallback.strip().startswith("?:"):
     raise SystemExit("Unexpected Gradle versionName fallback: " + fallback.strip())
 indent = fallback[:len(fallback) - len(fallback.lstrip())]
 lines[version_line + 1] = indent + '?: "1.0.37"'
-gradle_path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+gradle_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 fps_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(fps_source, fps_target)

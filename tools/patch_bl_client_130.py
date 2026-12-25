@@ -73,7 +73,7 @@ if 'id = "sys_close"' not in controls or 'systemAction = "MENU"' not in controls
     raise SystemExit("The editable in-game MENU control is missing.")
 editor_rel = "ui/screens/CustomGuiEditorScreen.kt"
 editor = read(editor_rel)
-if "detectDragGestures(" not in editor or "ControlLayoutManager.save(context, buttonsList)" not in editor:
+if "detectDragGestures(" not in editor or "ControlLayoutManager.saveButtons(context, buttonsList)" not in editor:
     raise SystemExit("The control editor cannot move/save the menu button.")
 
 
@@ -156,7 +156,7 @@ before = manager[list_open:list_close].rstrip()
 if 'id = "sys_close"' not in manager[list_open:list_close]:
     if not before.endswith(","):
         before += ","
-    manager = manager[:list_open] + before + "\\n" + default_menu.rstrip() + manager[list_close:]
+    manager = manager[:list_open] + before + "\n" + default_menu.rstrip() + manager[list_close:]
 write(manager_rel, manager)
 
 # Undo the old 1.0.12 "fixed button only" renderer override and display the MENU system item.

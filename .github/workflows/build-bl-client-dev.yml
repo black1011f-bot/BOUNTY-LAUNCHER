@@ -69,6 +69,7 @@ on:
       - 'tools/patch_bl_client_141.py'
       - 'tools/patch_bl_client_142.py.gz.b64'
       - 'tools/patch_bl_client_143.py'
+      - 'tools/patch_bl_client_144.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -281,6 +282,9 @@ jobs:
       - name: Finalize Dark Glass 5 update buttons and fixed theme mode
         run: python3 tools/patch_bl_client_143.py
 
+      - name: Fix 1.0.41 root theme, adapt phones/tablets and avoid camera cutouts
+        run: python3 tools/patch_bl_client_144.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -449,7 +453,7 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.39-crosshair-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.40-settings-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.41-darkglass-global-test" ]; then
             TAG="v$VERSION-test"
             TITLE="BL-Client $VERSION TEST"
-            NOTES="TEST BUILD — BL-CLIENT $VERSION for Android (Minecraft Java Edition). Global Dark Glass 5 across launcher screens, buttons, cards, menus and dialogs; Baloo 2 typography; animated and responsive Minecraft download and self-update dialogs; Russian and English UI. Includes existing BL-CLIENT features. This test build uses a temporary signing certificate and may require uninstalling an older BL-CLIENT before installation. Back up worlds and client data before uninstalling. Not a stable release."
+            NOTES="TEST BUILD — BL-CLIENT $VERSION for Android (Minecraft Java Edition). Global Dark Glass 5 across launcher screens, buttons, cards, menus and dialogs; Baloo 2 typography; animated and responsive Minecraft download and self-update dialogs; adaptive landscape layouts for phones/tablets; camera-cutout safe areas; Russian and English UI. Includes existing BL-CLIENT features. This test build uses a temporary signing certificate and may require uninstalling an older BL-CLIENT before installation. Back up worlds and client data before uninstalling. Not a stable release."
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
               gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --prerelease

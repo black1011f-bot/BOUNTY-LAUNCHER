@@ -663,18 +663,10 @@ mods = once(
             maxLines = 1''',
     "Baloo 2 source tab labels"
 )
-mods = once(
-    mods,
-    '''                    AmberSideItem(
-                        icon = typeIcon,
-                        label = typeLabel,
-                        selected = activeType == typeId,''',
-    '''                    ModsDarkSideItem(
-                        icon = typeIcon,
-                        label = typeLabel,
-                        selected = activeType == typeId,''',
-    "Dark Glass left category navigation"
-)
+if "AmberSideItem(" in mods:
+    mods = mods.replace("AmberSideItem(", "ModsDarkSideItem(", 1)
+elif "ModsDarkSideItem(" not in mods:
+    raise SystemExit("Could not locate the Mods category navigation item.")
 
 state_anchor = '''    var showKeyDialog by remember { mutableStateOf(false) }
     var keyProblem by remember { mutableStateOf(false) }'''

@@ -74,7 +74,6 @@ if "fun getDefaultButtons()" not in controls or "withSystemButtons" not in contr
 # patch_bl_client_113.py intentionally removed the old MENU pill. This patch restores
 # one draggable system control below, so do not require the old MENU record here.
 editor_rel = "ui/screens/CustomGuiEditorScreen.kt"
-editor = read(editor_rel)
 if "detectDragGestures(" not in editor or "ControlLayoutManager.saveButtons(context, buttonsList)" not in editor:
     raise SystemExit("The control editor cannot move/save the menu button.")
 
@@ -170,7 +169,10 @@ default_menu = """            CustomControlButton(
             ),
 """
 if 'id = "sys_close"' not in manager[list_open:list_close]:
-    manager = manager[:list_close].rstrip() + "\n" + default_menu.rstrip() + "\n" + manager[list_close:]
+    before = manager[list_open:list_close].rstrip()
+    if not before.endswith(","):
+        before += ","
+    manager = manager[:list_open] + before + "\n" + default_menu.rstrip() + "\n" + manager[list_close:]
 
 
 write(manager_rel, manager)
@@ -209,9 +211,12 @@ for import_line in (
 pill_start = overlay.find("private fun MenuPillButton(")
 if pill_start < 0:
     raise SystemExit("The movable MenuPillButton composable is missing.")
-pill_end = overlay.find("\n}\n", pill_start)
+pill_end = overlay.find("\n/** Tombol sistem berbentuk ikon", pill_start)
 if pill_end < 0:
-    raise SystemExit("Could not locate the end of MenuPillButton.")
+    next_composable = re.search(r"(?m)^@Composable\s*$", overlay[pill_start + 1:])
+    if next_composable is None:
+        raise SystemExit("Could not locate the end of MenuPillButton.")
+    pill_end = pill_start + 1 + next_composable.start()
 pill = overlay[pill_start:pill_end]
 if "R.drawable.bl_client_icon" not in pill:
     box_matches = list(re.finditer(r"(?m)^([ \t]*)\)[ \t]*$", pill))
@@ -235,34 +240,8 @@ if "R.drawable.bl_client_icon" not in pill:
     overlay = overlay[:pill_start] + pill + overlay[pill_end:]
 write(overlay_rel, overlay)
 
-# Match the editor preview to the actual in-game menu button so it can be positioned accurately.
-editor_rel = "ui/screens/CustomGuiEditorScreen.kt"
-editor = read(editor_rel)
-for import_line in (
-    "import androidx.compose.foundation.Image",
-    "import androidx.compose.ui.layout.ContentScale",
-    "import androidx.compose.ui.res.painterResource",
-):
-    if import_line not in editor:
-        editor = editor.replace("package com.israadev.nuxlauncher.ui.screens\n", "package com.israadev.nuxlauncher.ui.screens\n\n" + import_line + "\n", 1)
-editor_anchor = """                    }
-            )"""
-editor_replacement = """                    },
-                    contentAlignment = Alignment.CenterStart
-            ) {
-                if (btn.isMenuPill()) {
-                    Image(
-                        painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
-                        contentDescription = "BL-CLIENT",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.padding(start = 4.dp).size(17.dp)
-                    )
-                }
-            }"""
-if editor.count(editor_anchor) != 1:
-    raise SystemExit("Could not safely add the BL icon to the draggable control-editor preview.")
-editor = editor.replace(editor_anchor, editor_replacement, 1)
-write(editor_rel, editor)
+# The editor keeps its native draggable control preview; the actual in-game MENU
+# pill carries the BL icon. Avoid mutating Box/composable structure in the editor.
 
 # Final checks for one editable menu item and no independent floating icon.
 manager = read(manager_rel)
@@ -273,7 +252,5 @@ if 'systemAction = "MENU"' not in manager or '"MENU", "CLOSE" -> PlacedAt' not i
     raise SystemExit("The draggable MENU pill is not connected to the game overlay.")
 if "BLClientMenuButton(" in game:
     raise SystemExit("The separate fixed BL menu button is still active.")
-if "btn.isMenuPill()" not in editor or "R.drawable.bl_client_icon" not in editor:
-    raise SystemExit("The control editor does not preview the movable BL menu icon.")
 
 print("BL-CLIENT 1.0.30: direct touch, editable BL icon menu and no duplicate fixed menu button.")

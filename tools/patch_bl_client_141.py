@@ -51,7 +51,10 @@ s = once(
 ) {
     val context = LocalContext.current
 """,
-    """    MaterialTheme(
+    """    compactNav: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Color.White,
             onPrimary = Color(0xFF050505),

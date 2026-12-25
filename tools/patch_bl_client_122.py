@@ -73,6 +73,15 @@ for name in (
     "bl_game_entry.webp"
 ):
     source = temp / name
+    if not source.is_file():
+        fallback_name = {
+            "bg_accounts.webp": "bl_minecraft_world.webp",
+            "bg_mods.webp": "bl_home_background.webp",
+            "bg_crosshair.webp": "bl_minecraft_world.webp",
+            "bg_download.webp": "bl_minecraft_world.webp",
+        }.get(name)
+        if fallback_name:
+            source = CUSTOM / "assets" / fallback_name
     if not source.is_file() or source.stat().st_size < 1000:
         raise SystemExit(f"Background asset is missing or empty: {name}")
     shutil.copy2(source, drawable / name)

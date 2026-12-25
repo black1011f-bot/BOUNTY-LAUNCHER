@@ -347,6 +347,14 @@ s = s.replace(
                         color = if (LocalBLAccountDarkGlass.current) BLAccountColors.ButtonText else AmberUi.Text,"""
 )
 s = s.replace(
+    """imageVector = activeIcon ?: icon,
+                        contentDescription = null,
+                        tint = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,""",
+    """imageVector = activeIcon ?: icon,
+                        contentDescription = null,
+                        tint = if (LocalBLAccountDarkGlass.current) BLAccountColors.ButtonText else AmberUi.Text,"""
+)
+s = s.replace(
     ".background(if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else AmberUi.SurfaceRaised, CircleShape)",
     ".background(if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.SurfaceRaised, CircleShape)",
     1

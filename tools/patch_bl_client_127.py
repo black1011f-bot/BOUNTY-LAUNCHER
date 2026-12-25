@@ -86,6 +86,29 @@ def write_png(source, resource_name):
                 raise ValueError("empty decoded PNG")
     except Exception as exc:
         destination.unlink(missing_ok=True)
+        # Some user wallpaper payloads in the current branch are structurally
+        # complete WebP files but contain an undecodable VP8 bitstream. Keep the
+        # app buildable by using the already bundled BOUNTY wallpaper fallback;
+        # never ship the broken bytes into Android resources.
+        if resource_name in ("bg_home", "bl_home_background", "bg_crosshair", "bg_download"):
+            fallback_candidates = (
+                CUSTOM / "bl_home_background.webp",
+                CUSTOM / "bl_minecraft_world.webp",
+            )
+            for fallback in fallback_candidates:
+                if not fallback.is_file() or fallback.resolve() == source.resolve():
+                    continue
+                try:
+                    with Image.open(fallback) as image:
+                        image.load()
+                        image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+                        image.save(destination, format="PNG", optimize=True)
+                    with Image.open(destination) as check:
+                        check.load()
+                    print("Main wallpaper decode failed; retained bundled BOUNTY fallback for " + resource_name + ": " + str(exc))
+                    return
+                except Exception:
+                    destination.unlink(missing_ok=True)
         raise SystemExit("Could not decode/re-encode " + str(source) + ": " + str(exc))
 
 source_map = {

@@ -93,14 +93,11 @@ s = s.replace('val colorOptions = listOf(\n        "white" to "Белый", "bla
         "red" to "Красный", "cyan" to "Голубой", "yellow" to "Жёлтый",
         "green" to "Зелёный", "pink" to "Розовый"
     )''')
-# If the original color list is formatted differently, use a strict local fallback.
-if '"red" to "Красный"' not in s:
-    s = once(
-        s,
-        '        "white" to "Белый", "black" to "Чёрный", "graphite" to "Графит"\n',
-        '        "white" to "Белый", "black" to "Чёрный", "graphite" to "Графит",\n        "red" to "Красный", "cyan" to "Голубой", "yellow" to "Жёлтый", "green" to "Зелёный", "pink" to "Розовый"\n',
-        "Crosshair color palette"
-    )
+s = s.replace(
+    'listOf("white" to "Белый", "black" to "Чёрный", "graphite" to "Графит")',
+    'listOf("white" to "Белый", "black" to "Чёрный", "graphite" to "Графит", "red" to "Красный", "cyan" to "Голубой", "yellow" to "Жёлтый", "green" to "Зелёный", "pink" to "Розовый")'
+)
+
 # Add practical one-tap presets above the shape selector.
 anchor = '''        Column(Modifier.fillMaxWidth().clip(panel).background(BLAccountColors.Card).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -126,14 +123,6 @@ if "Быстрые пресеты" not in s:
     if anchor not in s:
         raise SystemExit("Could not locate Crosshair shape card for preset insertion.")
     s = s.replace(anchor, preset, 1)
-
-# Replace the old Material buttons with the shared Dark Glass buttons.
-s = s.replace('Button(onClick = { imagePicker.launch("image/png") }) { Text("Загрузить PNG") }',
-              'BLAccountButton("Загрузить PNG", onClick = { imagePicker.launch("image/png") }, primary = true)')
-s = s.replace('OutlinedButton(onClick = {', 'BLAccountButton("Удалить", onClick = {')
-s = s.replace('''                            }
-                        }) { Text("Удалить") }''', '''                            }
-                        }, compact = true)''')
 
 # Add the shared palette's text colors to the remaining descriptive labels.
 s = s.replace('color = Color.White.copy(alpha = 0.60f)', 'color = BLAccountColors.Secondary')

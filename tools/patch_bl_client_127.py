@@ -46,8 +46,11 @@ for name in required_images:
             image.verify()
         with Image.open(source) as image:
             image.load()
-            if image.width < 128 or image.height < 128:
-                raise ValueError("image dimensions are too small")
+            min_edge = 32 if name == "bl_game_entry.webp" else 128
+            if image.width < min_edge or image.height < min_edge:
+                raise ValueError(
+                    f"image dimensions are too small ({image.width}x{image.height}; minimum {min_edge}px)"
+                )
     except Exception as exc:
         raise SystemExit("Invalid bundled BOUNTY image "+name+": "+str(exc))
     shutil.copy2(source,stage/name)

@@ -1,6 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BL-CLIENT 1.0.32 native animated-eyes home-screen test.
-# Non-home section backgrounds remain images; the home eye scene is drawn natively by Compose.
+# Build BL-CLIENT 1.0.34 Dark Glass gameplay controls and live performance monitor.
 
 on:
   workflow_call:
@@ -12,6 +11,7 @@ on:
       - bl-client-1.0.31-home-test
       - bl-client-1.0.32-eyes-test
       - bl-client-1.0.33-versions-winter-test
+      - bl-client-1.0.34-darkglass-controls-test
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
@@ -55,6 +55,9 @@ on:
       - 'tools/patch_bl_client_132.py'
       - 'tools/patch_bl_client_133.py'
       - 'tools/patch_bl_client_134.py'
+      - 'tools/patch_bl_client_135.py'
+      - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
+      - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
       - 'BL-CLIENT-ANDROID/assets/bounty-bg-part-*.b64'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
@@ -235,6 +238,9 @@ jobs:
       - name: Apply BL-Client 1.0.33 winter animated Versions screen
         run: python3 tools/patch_bl_client_134.py
 
+      - name: Apply BL-Client 1.0.34 Dark Glass controls, BL-menu skins and CPU monitor
+        run: python3 tools/patch_bl_client_135.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -262,7 +268,7 @@ jobs:
             echo "No cached update-compatible signing key found."
           fi
 
-      - name: Prepare signing key for the 1.0.33 test build
+      - name: Prepare signing key for the 1.0.34 test build
         shell: bash
         run: |
           set -euo pipefail
@@ -364,7 +370,7 @@ jobs:
           SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
           printf "%s\\n" "$SIGNATURE_REPORT"
           APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
-          if [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.31-home-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.32-eyes-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.33-versions-winter-test" ]; then
+          if [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.31-home-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.32-eyes-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.33-versions-winter-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.34-darkglass-controls-test" ]; then
             echo "::warning::Test APK uses a temporary debug certificate; it is not intended to update an installed release."
             echo "Verified test APK signer: $APK_SIGNER"
           else
@@ -389,7 +395,7 @@ jobs:
           retention-days: 30
 
       - name: Publish BL-CLIENT Android test or stable release
-        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release' || github.ref_name == 'bl-client-1.0.31-home-test' || github.ref_name == 'bl-client-1.0.32-eyes-test' || github.ref_name == 'bl-client-1.0.33-versions-winter-test')
+        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release' || github.ref_name == 'bl-client-1.0.31-home-test' || github.ref_name == 'bl-client-1.0.32-eyes-test' || github.ref_name == 'bl-client-1.0.33-versions-winter-test' || github.ref_name == 'bl-client-1.0.34-darkglass-controls-test')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -400,10 +406,10 @@ jobs:
           mkdir -p dist
           APK="dist/BL-CLIENT-Android-$VERSION.apk"
           cp "$APK_SOURCE" "$APK"
-          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ]; then
+          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.34-darkglass-controls-test" ]; then
             TAG="v$VERSION-test"
             TITLE="BL-Client $VERSION TEST"
-            NOTES="TEST BUILD — BL-Client $VERSION for Android (Minecraft Java Edition). Directly installable ARM64 APK with the native animated-eye home screen and animated winter scene in the Versions section. This test build uses a temporary signing certificate and may require uninstalling an older BL-Client before installation. It is not a stable release."
+            NOTES="TEST BUILD — BL-Client $VERSION for Android (Minecraft Java Edition). Includes Dark Glass touch controls and editor, three persistent BL-menu skins, and a live CPU/performance monitor. This test build uses a temporary signing certificate and may require uninstalling an older BL-Client before installation. It is not a stable release."
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
               gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --prerelease

@@ -34,8 +34,8 @@ def main() -> None:
     )
 
     version = VERSION_FILE.read_text(encoding="utf-8").strip()
-    if version not in {"1.0.32", "1.0.33"}:
-        raise SystemExit("Expected BL_CLIENT_VERSION 1.0.32 or 1.0.33, found " + repr(version))
+    if version not in {"1.0.32", "1.0.33", "1.0.34"}:
+        raise SystemExit("Expected BL_CLIENT_VERSION 1.0.32, 1.0.33 or 1.0.34, found " + repr(version))
     VERSION_FILE.write_text("1.0.33\n", encoding="utf-8")
 
     print("BL-Client 1.0.33 TEST: full Versions UI, category filters, build management and animated winter scene installed.")

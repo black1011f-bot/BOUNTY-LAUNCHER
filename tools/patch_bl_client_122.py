@@ -46,24 +46,11 @@ if archive.is_file():
     with zipfile.ZipFile(archive) as zf:
         zf.extractall(temp)
 else:
-    # CI can still compile the functional UI when custom media has not been uploaded yet.
-    # These are neutral legacy-image fallbacks, not the user's supplied backgrounds.
-    assets = CUSTOM / "assets"
-    temp.mkdir(parents=True, exist_ok=True)
-    fallbacks = {
-        "bg_fps.webp": "bl_home_background.webp",
-        "bg_accounts.webp": "bl_minecraft_world.webp",
-        "bg_mods.webp": "bl_home_background.webp",
-        "bg_settings.webp": "bl_home_background.webp",
-        "bg_crosshair.webp": "bl_minecraft_world.webp",
-        "bg_download.webp": "bl_minecraft_world.webp",
-        "bl_game_entry.webp": "bl_client_icon.webp"
-    }
-    for target, source_name in fallbacks.items():
-        source = assets / source_name
-        if not source.is_file():
-            raise SystemExit(f"Fallback image is missing: {source}")
-        shutil.copy2(source, temp / target)
+    raise SystemExit(
+        "The original user-supplied static background pack is missing. "
+        "Restore BL-CLIENT-ANDROID/assets/bounty-bg-part-*.b64; "
+        "the build will not substitute unrelated images."
+    )
 
 drawable = APP / "src/main/res/drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
@@ -73,17 +60,11 @@ for name in (
     "bl_game_entry.webp"
 ):
     source = temp / name
-    if not source.is_file():
-        fallback_name = {
-            "bg_accounts.webp": "bl_minecraft_world.webp",
-            "bg_mods.webp": "bl_home_background.webp",
-            "bg_crosshair.webp": "bl_minecraft_world.webp",
-            "bg_download.webp": "bl_minecraft_world.webp",
-        }.get(name)
-        if fallback_name:
-            source = CUSTOM / "assets" / fallback_name
     if not source.is_file() or source.stat().st_size < 1000:
-        raise SystemExit(f"Background asset is missing or empty: {name}")
+        raise SystemExit(
+            f"User-supplied background is missing or empty: {name}. "
+            "Unrelated legacy artwork is not used as a fallback."
+        )
     shutil.copy2(source, drawable / name)
 
 # Stable image aliases used by Compose painterResource calls.
@@ -164,7 +145,7 @@ for imp in (
 
 loading_image = '''        Image(
             painter = painterResource(R.drawable.bl_loading_background),
-            contentDescription = "Фон загрузки BOUNTY CLIENT",
+            contentDescription = "Фон загрузки BL-CLIENT",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
@@ -186,35 +167,8 @@ if "R.drawable.bl_loading_background" not in s:
         raise SystemExit("Minecraft loading container opening brace has no line ending.")
     s = s[:insert_at] + loading_image + s[insert_at:]
 
-# Place the BOUNTY logo above the progress information without replacing the loading layout.
-logo = '''        Image(
-            painter = painterResource(R.drawable.bl_game_entry),
-            contentDescription = "BOUNTY CLIENT",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 24.dp)
-                .fillMaxWidth(0.72f)
-                .heightIn(max = 128.dp)
-        )
-'''
-if "R.drawable.bl_game_entry" not in s:
-    pos = s.find(loading_image)
-    if pos >= 0:
-        pos += len(loading_image)
-    else:
-        container_match = re.search(r"\b(?:BoxWithConstraints|Box)\s*\(", s)
-        if container_match is None:
-            raise SystemExit("Loading screen root container for logo was not found.")
-        opening = re.search(r"(?m)^[ \t]*\)[ \t]*\{[ \t]*\r?$", s[container_match.start():])
-        if opening is None:
-            raise SystemExit("Loading screen root opening brace for logo was not found.")
-        pos = container_match.start() + opening.end()
-        if s[pos:pos + 2] == "\r\n":
-            pos += 2
-        elif s[pos:pos + 1] == "\n":
-            pos += 1
-    s = s[:pos] + logo + s[pos:]
+# The supplied background is the whole loading screen; do not layer a small logo
+# over a separate photo.
 if "HomeVideoLayer(" in s or "launchVideoReady" in s:
     raise SystemExit("video code remains in GameLoadingOverlay.kt")
 write(loading, s)

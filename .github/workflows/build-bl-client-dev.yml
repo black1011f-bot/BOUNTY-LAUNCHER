@@ -252,17 +252,23 @@ jobs:
             echo "No cached update-compatible signing key found."
           fi
 
-      - name: Prepare BOUNTY CLIENT update-compatible signing key
+      - name: Prepare signing key for the 1.0.31 test build
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
-          if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            echo "ERROR: the previously used BL-Client signing key was not restored from cache."
-            echo "Refusing to generate a new key because it would prevent in-place updates."
-            exit 1
+          KEY="$HOME/.android/debug.keystore"
+          if [ ! -s "$KEY" ]; then
+            echo "No cached debug key found; generating a temporary key for this test APK."
+            keytool -genkeypair -v \
+              -keystore "$KEY" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=BL-Client Test,O=BOUNTY,C=NL" \
+              -keyalg RSA -keysize 2048 -validity 10000
           fi
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          keytool -list -keystore "$KEY" -storepass android -alias androiddebugkey >/dev/null
 
       - name: Build signed BOUNTY CLIENT Android release APK
         shell: bash
@@ -349,15 +355,20 @@ jobs:
           SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
           printf "%s\\n" "$SIGNATURE_REPORT"
           APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
-          EXPECTED_SIGNER="a352be20e7cfbde8f26aca0848c84757ad3a139c25de7ff687426b3d51100c69"
-          if [ "$APK_SIGNER" != "$EXPECTED_SIGNER" ]; then
-            echo "::error::This APK is not signed with the locked BOUNTY CLIENT 1.0.27 clean-install certificate."
-            echo "::error::Release blocked: Android would reject this in-place update."
-            echo "Actual APK signer: $APK_SIGNER"
-            echo "Expected 1.0.27 signer: $EXPECTED_SIGNER"
-            exit 1
+          if [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.31-home-test" ]; then
+            echo "::warning::Test APK uses a temporary debug certificate; it is not intended to update an installed release."
+            echo "Verified test APK signer: $APK_SIGNER"
+          else
+            EXPECTED_SIGNER="a352be20e7cfbde8f26aca0848c84757ad3a139c25de7ff687426b3d51100c69"
+            if [ "$APK_SIGNER" != "$EXPECTED_SIGNER" ]; then
+              echo "::error::This APK is not signed with the locked BOUNTY CLIENT 1.0.27 clean-install certificate."
+              echo "::error::Release blocked: Android would reject this in-place update."
+              echo "Actual APK signer: $APK_SIGNER"
+              echo "Expected 1.0.27 signer: $EXPECTED_SIGNER"
+              exit 1
+            fi
+            echo "Verified update-compatible APK signer: $APK_SIGNER"
           fi
-          echo "Verified update-compatible APK signer: $APK_SIGNER"
           sha256sum "$APK"
 
       - name: Upload BOUNTY CLIENT Android release APK

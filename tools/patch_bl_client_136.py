@@ -310,6 +310,10 @@ appearance = appearance.replace('.getString(KEY_SKIN, "dark_glass")', '.getStrin
 appearance = appearance.replace('setOf("dark_glass", "obsidian", "frost")',
                                 'setOf("dark_class", "dark_glass", "obsidian", "frost")')
 appearance = appearance.replace('?: "dark_glass"', '?: "dark_class"')
+appearance = appearance.replace(
+    '.getString(KEY_SKIN, "dark_class")\n            ?.takeIf',
+    '.getString(KEY_SKIN, "dark_class")\n            ?.let { if (it == "dark_glass") "dark_class" else it }\n            ?.takeIf'
+)
 if 'mutableStateOf("dark_class")' not in appearance:
     raise SystemExit("Dark Class default was not installed.")
 write(appearance_rel, appearance)
@@ -438,12 +442,13 @@ exact_menu = r'''                                MenuSubheader("Точный р�
                                 SectionGap()
 '''
 exact_menu = exact_menu.replace("${", "$" + "{")
-marker = 'MenuSubheader("Di layar")'
-if marker not in menu:
-    raise SystemExit("Could not locate the in-game Display options section.")
-insert_at = menu.find(marker)
-line_start = menu.rfind("\n", 0, insert_at) + 1
-menu = menu[:line_start] + exact_menu + menu[line_start:]
+display_marker = "MenuPage.DISPLAY -> {"
+display_start = menu.find(display_marker)
+if display_start < 0:
+    raise SystemExit("Could not locate the in-game Display page.")
+display_open = menu.find("{", display_start)
+display_close = matching_brace(menu, display_open)
+menu = menu[:display_close] + "\n" + exact_menu + menu[display_close:]
 
 # Slider operation returns to percentage mode but keeps all former slider limits and steps.
 menu = menu.replace(

@@ -1,5 +1,5 @@
 name: Build BOUNTY CLIENT Android Release
-# Build, verify, and publish stable BOUNTY CLIENT 1.0.29 with QHD-class static PNG backgrounds.
+# Build stable BOUNTY CLIENT 1.0.29 on the branch that retains its update-signing cache; QHD static PNG backgrounds.
 # All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
 on:

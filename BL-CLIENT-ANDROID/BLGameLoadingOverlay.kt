@@ -1,21 +1,11 @@
 package com.israadev.nuxlauncher.ui.components
 
-import android.content.Context
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import com.israadev.nuxlauncher.core.instance.InstanceManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.zip.ZipFile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.israadev.nuxlauncher.R
 import com.israadev.nuxlauncher.ui.i18n.Text
 import com.israadev.nuxlauncher.ui.i18n.Tr
 import com.israadev.nuxlauncher.ui.theme.AmberUi
@@ -86,15 +77,6 @@ fun GameLoadingOverlay(
 ) {
     if (!visible) return
 
-    val context = LocalContext.current
-    // Each Minecraft version carries its own title-screen panorama in its client JAR.
-    // Extract the first face once and cache it; no extra image pack or per-version download is needed.
-    val panorama = produceState<ImageBitmap?>(initialValue = null, key1 = visible, key2 = mcVersion) {
-        value = if (visible && mcVersion.isNotBlank()) {
-            loadVersionPanorama(context, mcVersion)
-        } else null
-    }
-
     val accent = AmberUi.Accent
     val accentSoft = AmberUi.AccentSoft
 
@@ -122,22 +104,20 @@ fun GameLoadingOverlay(
                 )
             }
     ) {
-        panorama.value?.let { image ->
-            Image(
-                bitmap = image,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.bl_loading_background),
+            contentDescription = "Фон загрузки BOUNTY CLIENT",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
         // Keep the version panorama recognizable while maintaining high text contrast.
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0x7605080C),
-                        Color(0xA605080C),
-                        Color(0xD9080A0E)
+                        Color(0x4205080C),
+                        Color(0x5C05080C),
+                        Color(0x70080A0E)
                     )
                 )
             )
@@ -293,64 +273,6 @@ fun GameLoadingOverlay(
     }
 }
 
-
-private suspend fun loadVersionPanorama(context: Context, version: String): ImageBitmap? =
-    withContext(Dispatchers.IO) {
-        val safeVersion = version.takeIf { it.matches(Regex("[A-Za-z0-9._-]{1,48}")) }
-            ?: return@withContext null
-        val jar = File(
-            File(InstanceManager.getVersionsDir(context), safeVersion),
-            "$safeVersion.jar"
-        )
-        if (!jar.isFile || jar.length() <= 0L) return@withContext null
-
-        val cacheDir = File(context.cacheDir, "bl-version-panoramas")
-        if (!cacheDir.exists()) cacheDir.mkdirs()
-        val cached = File(cacheDir, "$safeVersion-panorama.png")
-        if (cached.isFile && cached.length() > 0L) {
-            BitmapFactory.decodeFile(cached.absolutePath)?.let {
-                return@withContext it.asImageBitmap()
-            }
-            cached.delete()
-        }
-
-        runCatching {
-            ZipFile(jar).use { zip ->
-                val candidateNames = listOf(
-                    "assets/minecraft/textures/gui/title/background/panorama_0.png",
-                    "assets/minecraft/textures/gui/title/background/panorama0.png",
-                    "assets/minecraft/textures/gui/title/panorama_0.png",
-                    "assets/minecraft/textures/gui/title/panorama0.png"
-                )
-                var selected = candidateNames.firstNotNullOfOrNull { zip.getEntry(it) }
-                if (selected == null) {
-                    val entries = zip.entries()
-                    while (entries.hasMoreElements()) {
-                        val entry = entries.nextElement()
-                        val name = entry.name.lowercase()
-                        val isTitlePanorama = name.contains("gui/title") &&
-                            name.contains("panorama") &&
-                            (name.endsWith("_0.png") || name.endsWith("0.png"))
-                        if (isTitlePanorama && !entry.isDirectory) {
-                            selected = entry
-                            break
-                        }
-                    }
-                }
-                val entry = selected ?: return@use null
-                val temporary = File(cacheDir, "$safeVersion-panorama.tmp")
-                zip.getInputStream(entry).use { input ->
-                    temporary.outputStream().use { output -> input.copyTo(output) }
-                }
-                if (cached.exists()) cached.delete()
-                if (!temporary.renameTo(cached)) {
-                    temporary.copyTo(cached, overwrite = true)
-                    temporary.delete()
-                }
-                BitmapFactory.decodeFile(cached.absolutePath)?.asImageBitmap()
-            }
-        }.getOrNull()
-    }
 
 /** Pil kecil berwarna aksen untuk versi Minecraft dan loader. */
 @Composable

@@ -391,8 +391,8 @@ private fun Modifier.accountGlass(shape: androidx.compose.ui.graphics.Shape): Mo
         raise SystemExit("AmberPage helper anchor missing")
     s = s[:pos] + helper + s[pos:]
 s = s.replace(".amberGlass(", ".accountGlass(")
-s = re.sub(r"\\bAmberUi\\.TextDim\\b", "accountColor(AmberUi.TextDim, BLAccountColors.Secondary)", s)
-s = re.sub(r"\\bAmberUi\\.Text\\b", "accountColor(AmberUi.Text, BLAccountColors.Primary)", s)
+s = re.sub(r"\bAmberUi\.TextDim\b", "accountColor(AmberUi.TextDim, BLAccountColors.Secondary)", s)
+s = re.sub(r"\bAmberUi\.Text\b", "accountColor(AmberUi.Text, BLAccountColors.Primary)", s)
 for a, b in (
     ("AmberUi.SurfaceRaised", "accountColor(AmberUi.SurfaceRaised, BLAccountColors.Card)"),
     ("AmberUi.OutlineStrong", "accountColor(AmberUi.OutlineStrong, BLAccountColors.Border.copy(alpha = 0.30f))"),

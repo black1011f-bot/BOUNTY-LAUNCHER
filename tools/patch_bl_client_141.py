@@ -445,7 +445,7 @@ buttons = read("ui/components/NuxComponents.kt")
 screen_parts = read("ui/screens/AmberScreenParts.kt")
 for token in ("BLAccountTheme {", "BLAccountColors.Background", "darkColorScheme"):
     if token not in settings: raise SystemExit("Settings screen check failed: " + token)
-for token in ("LocalBLAccountDarkGlass", "BLAccountColors.Button", "SettingSliderRow", "SettingSwitchRow"):
+for token in ("LocalBLAccountDarkGlass", "BLAccountColors.Primary", "SettingSliderRow", "SettingSwitchRow"):
     if token not in parts: raise SystemExit("Settings controls check failed: " + token)
 for token in ("accountDarkGlass", "BLAccountColors.ButtonText", "blAccountGlass"):
     if token not in buttons: raise SystemExit("Button style check failed: " + token)

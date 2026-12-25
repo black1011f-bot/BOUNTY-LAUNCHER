@@ -118,8 +118,8 @@ if "import com.israadev.nuxlauncher.ui.screens.BLAccountColors" not in s:
     raise SystemExit("Account color imports from 1.0.38 are missing in NuxComponents.")
 if "import com.israadev.nuxlauncher.ui.screens.blAccountGlass" not in s:
     s = s.replace(
-        "import com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass\\n",
-        "import com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass\\nimport com.israadev.nuxlauncher.ui.screens.blAccountGlass\\n",
+        "import com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass\n",
+        "import com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass\nimport com.israadev.nuxlauncher.ui.screens.blAccountGlass\n",
         1
     )
 # NuxCard is account-scoped: opaque #141414 glass with a translucent silver border.
@@ -196,12 +196,12 @@ s = once(
 )
 # NuxBadge and NuxTextField are also used by settings dialogs and editable values.
 badge_start = s.find("fun NuxBadge(")
-badge_end = s.find("\\n}\\n", badge_start)
+badge_end = s.find("\n}\n", badge_start)
 if badge_start < 0 or badge_end < 0:
     raise SystemExit("NuxBadge block not found.")
 badge = s[badge_start:badge_end]
 badge = badge.replace(
-    "    val shape = RoundedCornerShape((8.dp).resp())\\n    val effectiveBorderColor = borderColor ?: NuxColors.CardBorder",
+    "    val shape = RoundedCornerShape((8.dp).resp())\n    val effectiveBorderColor = borderColor ?: NuxColors.CardBorder",
     """    val accountDarkGlass = LocalBLAccountDarkGlass.current
     val shape = RoundedCornerShape((8.dp).resp())
     val effectiveBackground = if (accountDarkGlass) BLAccountColors.Nested else backgroundColor
@@ -214,7 +214,7 @@ badge = badge.replace("color = textColor,", "color = effectiveTextColor,")
 s = s[:badge_start] + badge + s[badge_end:]
 
 field_start = s.find("fun NuxTextField(")
-field_end = s.find("\\n}\\n", field_start)
+field_end = s.find("\n}\n", field_start)
 if field_start < 0 or field_end < 0:
     raise SystemExit("NuxTextField block not found.")
 field = s[field_start:field_end]

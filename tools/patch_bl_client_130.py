@@ -141,23 +141,25 @@ elif "private fun withoutMenuButton(" not in manager:
     manager = manager.replace(layout_file_block, layout_file_block + helper_new, 1)
 
 
-# New installs also start with the editable menu pill. Add it to the returned default list.
+# New installs also start with the editable menu pill. Insert before the closing
+# parenthesis of the getDefaultButtons() list; use the following method boundary rather
+# than counting characters inside Kotlin comments and string literals.
 default_start = manager.find("fun getDefaultButtons(): List<CustomControlButton>")
 if default_start < 0:
     raise SystemExit("Could not locate the default touch-control list.")
-list_open = manager.find("listOf(", default_start)
+list_open = manager.find("return listOf(", default_start)
 if list_open < 0:
-    raise SystemExit("Could not locate default controls listOf.")
-depth = 0
-list_close = -1
-for i in range(list_open + len("listOf"), len(manager)):
-    if manager[i] == "(":
-        depth += 1
-    elif manager[i] == ")":
-        if depth == 0:
-            list_close = i
-            break
-        depth -= 1
+    raise SystemExit("Could not locate the default controls listOf.")
+list_open += len("return listOf")
+next_method = re.search(
+    r"(?m)^    (?:private )?fun [A-Za-z0-9_]+\\(",
+    manager[list_open:]
+)
+if next_method is None:
+    method_end = len(manager)
+else:
+    method_end = list_open + next_method.start()
+list_close = manager.rfind(")", list_open, method_end)
 if list_close < 0:
     raise SystemExit("Could not safely locate end of default controls.")
 default_menu = """            CustomControlButton(
@@ -167,12 +169,9 @@ default_menu = """            CustomControlButton(
                 isSystem = true, systemAction = "MENU"
             ),
 """
-before = manager[list_open:list_close].rstrip()
 if 'id = "sys_close"' not in manager[list_open:list_close]:
-    if not before.endswith(","):
-        before += ","
-    manager = manager[:list_open] + before + "\n" + default_menu.rstrip() + manager[list_close:]
-write(manager_rel, manager)
+    manager = manager[:list_close].rstrip() + "\\n" + default_menu.rstrip() + "\\n" + manager[list_close:]
+
 
 # Undo the old 1.0.12 "fixed button only" renderer override and display the MENU system item.
 overlay_rel = "ui/control/ControlOverlay.kt"

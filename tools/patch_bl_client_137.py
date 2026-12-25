@@ -542,11 +542,12 @@ mods = once(mods, source_anchor, source_replacement, "community catalog source s
 mods = once(
     mods,
     '''    fun performSearch(page: Int = 1) {
+        if (ownContentMode) return
         val inst = selectedInstance ?: return''',
     '''    fun performSearch(page: Int = 1) {
-        if (showCommunityWebSource) return
+        if (ownContentMode || showCommunityWebSource) return
         val inst = selectedInstance ?: return''',
-    "prevent API searches while website is selected"
+    "prevent API searches while personal or community catalog is selected"
 )
 mods = once(
     mods,

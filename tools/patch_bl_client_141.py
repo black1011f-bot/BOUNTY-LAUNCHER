@@ -67,28 +67,11 @@ theme_open = """
     BLAccountTheme {
 """
 s = s[:body_start + 3] + theme_open + s[body_start + 3:]
-s = once(
-    s,
-    """    if (showAboutDialog) {
-        NuxAboutDialog(
-            onDismissRequest = { showAboutDialog = false }
-        )
-    }
-}
-
-/** Keterangan baris info mouse""",
-    """    if (showAboutDialog) {
-        NuxAboutDialog(
-            onDismissRequest = { showAboutDialog = false }
-        )
-    }
-    }
-    }
-}
-
-/** Keterangan baris info mouse""",
-    "Settings Dark Glass theme end"
-)
+settings_constant = s.find("private const val KEYBOARD_MOUSE_DESC", settings_fn)
+function_close = s.rfind("\\n}", settings_fn, settings_constant)
+if settings_constant < 0 or function_close < 0:
+    raise SystemExit("SettingsScreen end boundary not found.")
+s = s[:function_close] + "\\n    }\\n    }\\n" + s[function_close:]
 s = once(
     s,
     """    Column(

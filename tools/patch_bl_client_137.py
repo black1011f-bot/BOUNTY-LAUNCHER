@@ -603,22 +603,13 @@ mods = once(
 mods = once(
     mods,
     '''        ModsSourceChip(
-            selected = selectedSource == NuxModManager.SOURCE_CURSEFORGE,
-            iconRes = com.israadev.nuxlauncher.R.drawable.ic_source_curseforge,
-            iconSize = 18.dp,
-            label = "CurseForge",
-            onClick = { onSelect(NuxModManager.SOURCE_CURSEFORGE) }
-        )
-    }
-}''',
+            selected = localSelected,
+            iconRes = null,
+            iconSize = 0.dp,
+            label = "Свой контент",
+            onClick = onOwnContent
+        )''',
     '''        ModsSourceChip(
-            selected = selectedSource == NuxModManager.SOURCE_CURSEFORGE,
-            iconRes = com.israadev.nuxlauncher.R.drawable.ic_source_curseforge,
-            iconSize = 18.dp,
-            label = "CurseForge",
-            onClick = { onSelect(NuxModManager.SOURCE_CURSEFORGE) }
-        )
-        ModsSourceChip(
             selected = selectedSource == SOURCE_PLANET_MINECRAFT,
             iconRes = null,
             iconSize = 0.dp,
@@ -632,8 +623,13 @@ mods = once(
             label = "Minecraft Inside",
             onClick = { onSelect(SOURCE_MINECRAFT_INSIDE) }
         )
-    }
-}''',
+        ModsSourceChip(
+            selected = localSelected,
+            iconRes = null,
+            iconSize = 0.dp,
+            label = "Свой контент",
+            onClick = onOwnContent
+        )''',
     "Planet Minecraft and Minecraft Inside source chips"
 )
 mods = once(

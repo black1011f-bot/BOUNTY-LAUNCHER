@@ -289,7 +289,10 @@ jobs:
 
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
-          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-Client'"
+          printf '%s\n' "$BADGING" | grep -F "application-label:'BOUNTY CLIENT'"
+          IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$VERSION"
+          EXPECTED_VERSION_CODE=$((VERSION_MAJOR * 1000000 + VERSION_MINOR * 1000 + VERSION_PATCH))
+          printf '%s\n' "$BADGING" | grep -F "versionCode='$EXPECTED_VERSION_CODE'"
           ICON_BADGING="$(printf '%s\n' "$BADGING" | grep -E '^application-icon(-[0-9]+)?:' || true)"
           if [ -z "$ICON_BADGING" ]; then
             echo "ERROR: Android cannot resolve an application launcher icon from the APK."

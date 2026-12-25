@@ -707,7 +707,10 @@ if "import androidx.compose.ui.res.painterResource" not in s:
         "import androidx.compose.ui.layout.ContentScale\nimport androidx.compose.ui.res.painterResource\n",
         "shared background painter import"
     )
-old_state = """    val context = LocalContext.current
+# The branded loading source may already contain the static image. In that case,
+# keep it untouched; otherwise migrate the upstream per-version panorama safely.
+if "painter = painterResource(R.drawable.bl_loading_background)" not in s:
+    old_state = """    val context = LocalContext.current
     // Each Minecraft version carries its own title-screen panorama in its client JAR.
     // Extract the first face once and cache it; no extra image pack or per-version download is needed.
     val panorama = produceState<ImageBitmap?>(initialValue = null, key1 = visible, key2 = mcVersion) {
@@ -716,10 +719,12 @@ old_state = """    val context = LocalContext.current
         } else null
     }
 """
-s = once(s, old_state,
-         '    // The same BOUNTY CLIENT background is shown for every Minecraft version.\n    val sharedBackground = painterResource(com.israadev.nuxlauncher.R.drawable.bl_loading_background)\n',
-         "use shared loading background")
-old_image = """        panorama.value?.let { image ->
+    s = once(
+        s, old_state,
+        '    // The same BOUNTY CLIENT background is shown for every Minecraft version.\\n    val sharedBackground = painterResource(com.israadev.nuxlauncher.R.drawable.bl_loading_background)\\n',
+        "use shared loading background"
+    )
+    old_image = """        panorama.value?.let { image ->
             Image(
                 bitmap = image,
                 contentDescription = null,
@@ -728,28 +733,32 @@ old_image = """        panorama.value?.let { image ->
             )
         }
 """
-s = once(
-    s, old_image,
-    """        Image(
+    s = once(
+        s, old_image,
+        """        Image(
             painter = sharedBackground,
             contentDescription = "Фон BOUNTY CLIENT",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
 """,
-    "draw one shared Minecraft launch background"
-)
+        "draw one shared Minecraft launch background"
+    )
+elif "R.drawable.bl_loading_background" not in s:
+    raise SystemExit("static loading background marker is incomplete")
+
 s = s.replace('text = Tr.t("Memuat game").uppercase(),',
               'text = "BOUNTY CLIENT · ЗАПУСК MINECRAFT",', 1)
 s = s.replace('text = "СООБЩЕНИЕ ЗАГРУЗКИ",',
               'text = "СТАТУС ЗАПУСКА",', 1)
-s = region(
-    s,
-    "private suspend fun loadVersionPanorama(",
-    "/** Pil kecil berwarna aksen untuk versi Minecraft dan loader. */",
-    "",
-    "remove version-specific panorama extraction"
-)
+if "private suspend fun loadVersionPanorama(" in s:
+    s = region(
+        s,
+        "private suspend fun loadVersionPanorama(",
+        "/** Pil kecil berwarna aksen untuk versi Minecraft dan loader. */",
+        "",
+        "remove version-specific panorama extraction"
+    )
 write(rel, s)
 
 # CI safety assertions.

@@ -83,7 +83,6 @@ jobs:
       - name: Checkout BL-Client source and pinned Java launcher
         uses: actions/checkout@v7
         with:
-          ref: bl-client-1.0.30-fixpack
           submodules: recursive
 
       - name: Set up Java
@@ -364,7 +363,7 @@ jobs:
           retention-days: 30
 
       - name: Publish permanent BOUNTY CLIENT Android release
-        if: false # temporary candidate validation only; never publish from this run
+        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

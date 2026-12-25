@@ -138,7 +138,14 @@ safe_old = '''        val homeBackgroundPainter = try {
 if safe_old in s:
     s = once(s, safe_old, old, "static home background replacement")
 elif old not in s:
-    raise SystemExit("static home background: supported image/painter section not found")
+    # Some earlier home-scene revisions include an explanatory comment in the
+    # fallback Box. Replace the whole painter block using stable outer anchors.
+    start = s.find("        val homeBackgroundPainter = try {")
+    end_anchor = "        Box(\n            Modifier.fillMaxSize().background(\n                Brush.horizontalGradient("
+    end = s.find(end_anchor, start)
+    if start < 0 or end < 0:
+        raise SystemExit("static home background: safe painter section boundaries not found")
+    s = s[:start] + old + "\n" + s[end:]
 if "homeVideoReady" in s or "HomeVideoLayer(" in s:
     raise SystemExit("video code remains in BLHomeScene.kt")
 write(home, s)

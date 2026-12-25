@@ -16,6 +16,8 @@ import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.*
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import com.israadev.nuxlauncher.core.models.Instance
 import com.israadev.nuxlauncher.core.instance.InstanceManager
@@ -44,6 +46,23 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
     var config by remember(context) { mutableStateOf(BLGraphicsPrefs.load(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    var optionsWriteJob by remember(instance?.id) { mutableStateOf<Job?>(null) }
+    fun writeSelectedInstance(next: BLGraphicsConfig) {
+        val target = instance ?: return
+        optionsWriteJob?.cancel()
+        optionsWriteJob = scope.launch {
+            delay(180)
+            val success = withContext(Dispatchers.IO) {
+                runCatching {
+                    val gameDir = InstanceManager.getInstanceGameDir(context, target)
+                    BLGraphicsPrefs.writeOptions(gameDir, next)
+                }.getOrDefault(false)
+            }
+            if (!success) {
+                android.util.Log.w("BL-CLIENT-FPS", "Не удалось записать профиль Minecraft в options.txt")
+            }
+        }
+    }
     DisposableEffect(lifecycleOwner, instance?.id) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && instance != null) {
@@ -66,12 +85,16 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
     }
     val shape = RoundedCornerShape(16.dp)
     fun update(next: BLGraphicsConfig) {
-        config = next.copy(preset = "custom")
-        BLGraphicsPrefs.save(context, config)
+        val updated = next.copy(preset = "custom")
+        config = updated
+        BLGraphicsPrefs.save(context, updated)
+        writeSelectedInstance(updated)
     }
     fun profile(id: String) {
-        config = BLGraphicsPrefs.profile(context, id)
-        BLGraphicsPrefs.save(context, config)
+        val updated = BLGraphicsPrefs.profile(context, id)
+        config = updated
+        BLGraphicsPrefs.save(context, updated)
+        writeSelectedInstance(updated)
     }
     fun updateSystem(next: com.israadev.nuxlauncher.core.models.LauncherSettings) =
         SettingsManager.updateSettings(context, next)

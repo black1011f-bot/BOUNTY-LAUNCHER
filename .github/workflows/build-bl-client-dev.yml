@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BL-CLIENT 1.0.30 on the update-compatible signing branch; supplied image backgrounds are bundled as PNG.
+# Build BL-CLIENT 1.0.31 home-screen test on the update-compatible signing branch; supplied image backgrounds are bundled as PNG.
 # All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
 on:
@@ -9,6 +9,7 @@ on:
       - bounty-client-release
       - bl-client-dev
       - bl-client-1.0.30-fixpack
+      - bl-client-1.0.31-home-test
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
@@ -49,6 +50,7 @@ on:
       - 'tools/patch_bl_client_127.py'
       - 'tools/patch_bl_client_130.py'
       - 'tools/patch_bl_client_131.py'
+      - 'tools/patch_bl_client_132.py'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
       - 'BL-CLIENT-ANDROID/assets/bounty-bg-part-*.b64'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
@@ -219,6 +221,9 @@ jobs:
 
       - name: Add community websites and local skin library
         run: python3 tools/patch_bl_client_131.py
+
+      - name: Apply BL-Client 1.0.31 Dark Glass home screen
+        run: python3 tools/patch_bl_client_132.py
 
       - name: Verify stable release version
         shell: bash

@@ -207,24 +207,24 @@ for import_line in (
 pill_start = overlay.find("private fun MenuPillButton(")
 if pill_start < 0:
     raise SystemExit("The movable MenuPillButton composable is missing.")
-pill_end = overlay.find("\\n}\\n", pill_start)
+pill_end = overlay.find("\n}\n", pill_start)
 if pill_end < 0:
     raise SystemExit("Could not locate the end of MenuPillButton.")
 pill = overlay[pill_start:pill_end]
 if "R.drawable.bl_client_icon" not in pill:
-    box_close = re.search(r"(?m)^(\\s*)\\)\\s*$", pill)
+    box_close = re.search(r"(?m)^(\s*)\)\s*$", pill)
     if box_close is None:
         raise SystemExit("Could not locate the Box closing line in MenuPillButton.")
     indent = box_close.group(1)
     child_indent = indent + "    "
     image_block = (
-        indent + ") {\\n" +
-        child_indent + "Image(\\n" +
-        child_indent + "    painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),\\n" +
-        child_indent + '    contentDescription = "BL-CLIENT",\\n' +
-        child_indent + "    contentScale = ContentScale.Fit,\\n" +
-        child_indent + "    modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(17.dp)\\n" +
-        child_indent + ")\\n" +
+        indent + ") {\n" +
+        child_indent + "Image(\n" +
+        child_indent + "    painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),\n" +
+        child_indent + '    contentDescription = "BL-CLIENT",\n' +
+        child_indent + "    contentScale = ContentScale.Fit,\n" +
+        child_indent + "    modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(17.dp)\n" +
+        child_indent + ")\n" +
         indent + "}"
     )
     pill = pill[:box_close.start()] + image_block + pill[box_close.end():]

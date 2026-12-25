@@ -259,6 +259,50 @@ for line_no, line in enumerate(s.splitlines(), 1):
         print(f"BOUNTY GameActivity verification {line_no}: {line.strip()}")
     if 834 <= line_no <= 846:
         print(f"BOUNTY GameActivity source {line_no}: {line}")
+
+# 2b) Draw the full-screen loading layer last, above game controls and other overlays.
+loading_call = '''        // 2b. Full-screen BOUNTY CLIENT loading overlay.
+        GameLoadingOverlay(
+            visible = showLoadingOverlay,
+            instanceName = instanceName,
+            mcVersion = mcVersion,
+            loaderLabel = loaderLabel,
+            latestLog = if (showLoadingOverlay) (liveLogs.lastOrNull() ?: "") else "",
+            onClose = onExit,
+            modifier = Modifier.fillMaxSize(),
+            showClose = !controlsAllowed
+        )
+'''
+if loading_call in s:
+    s = s.replace(loading_call, "", 1)
+elif s.count("GameLoadingOverlay(") > 0:
+    start = s.find("        // 2b. Game Loading Screen Overlay")
+    end = s.find("        )", start)
+    if start < 0 or end < 0:
+        raise SystemExit("Existing loading overlay call could not be located.")
+    end = s.find("\\n", end) + 1
+    s = s[:start] + s[end:]
+
+closing_anchor = """        )
+        }
+    }
+}
+
+/**
+ * Kursor menu game"""
+replacement = """        )
+        }
+""" + loading_call + """    }
+}
+
+/**
+ * Kursor menu game"""
+if closing_anchor in s:
+    s = once(s, closing_anchor, replacement, "place full-screen loading overlay last")
+elif s.rfind("GameLoadingOverlay(") <= s.find("GameMenuSheet("):
+    raise SystemExit("Final loading overlay anchor changed; refusing to leave it behind other panels.")
+if s.rfind("GameLoadingOverlay(") <= s.find("GameMenuSheet("):
+    raise SystemExit("Full-screen loading overlay is not the final GameActivity layer.")
 write(game_activity, s)
 
 # 4) The Minecraft download window uses the supplied room background, cropped to fill.

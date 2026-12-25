@@ -123,25 +123,24 @@ if "import com.israadev.nuxlauncher.ui.screens.blAccountGlass" not in s:
         1
     )
 # NuxCard is account-scoped: opaque #141414 glass with a translucent silver border.
-# Match the pinned AmberLauncher implementation, which builds its edge separately.
+# Earlier 0.9.4 transforms NuxCard to amberGlass(shape), so match the post-pipeline source.
 s = once(
     s,
     """    Box(
         modifier = cardModifier
-            .background(backgroundColor, shape)
-            .then(edge)
+            .amberGlass(shape)
             .clip(shape)
     ) {""",
     """    val accountDarkGlass = LocalBLAccountDarkGlass.current
     Box(
         modifier = cardModifier
-            .then(if (accountDarkGlass) Modifier.blAccountGlass(shape) else Modifier.background(backgroundColor, shape).then(edge))
+            .then(if (accountDarkGlass) Modifier.blAccountGlass(shape) else Modifier.amberGlass(shape))
             .clip(shape)
     ) {""",
     "NuxCard account Dark Glass surface"
 )
-# NuxButton keeps the original implementation outside SettingsScreen and switches only
-# while LocalBLAccountDarkGlass is provided by the Settings theme.
+# NuxButton is also transformed by 0.9.4 to use a glassOrFill modifier.
+# Preserve that structure and scope the alternate fill to SettingsScreen only.
 s = once(
     s,
     """    val filled = backgroundColor.alpha >= 0.9f && backgroundColor.luminance() > 0.45f
@@ -160,7 +159,11 @@ s = once(
     }
     val shape = RoundedCornerShape(cornerRadius)
     val pressTint = if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
-    val edge = if (filled && enabled) Modifier else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
+    val glassOrFill = if (filled && enabled) {
+        Modifier.background(Color.White, shape)
+    } else {
+        Modifier.amberGlass(shape)
+    }
 """,
     """    val accountDarkGlass = LocalBLAccountDarkGlass.current
     val filled = backgroundColor.alpha >= 0.9f && backgroundColor.luminance() > 0.45f
@@ -183,22 +186,16 @@ s = once(
     val shape = RoundedCornerShape(cornerRadius)
     val pressTint = if (accountDarkGlass) Color.White.copy(alpha = 0.12f)
         else if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
-    val edge = if (accountDarkGlass) {
-        if (filled && enabled) Modifier else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
-    } else if (filled && enabled) Modifier else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
+    val glassOrFill = if (accountDarkGlass) {
+        if (filled && enabled) Modifier.background(BLAccountColors.Button, shape)
+        else Modifier.blAccountGlass(shape)
+    } else if (filled && enabled) {
+        Modifier.background(Color.White, shape)
+    } else {
+        Modifier.amberGlass(shape)
+    }
 """,
     "NuxButton scoped Dark Glass colors"
-)
-s = once(
-    s,
-    """.background(if (enabled) backgroundColor else NuxColors.SurfaceWhite, shape)""",
-    """.background(
-                if (accountDarkGlass) {
-                    if (enabled && filled) BLAccountColors.Button else BLAccountColors.Nested
-                } else if (enabled) backgroundColor else NuxColors.SurfaceWhite,
-                shape
-            )""",
-    "NuxButton scoped Dark Glass fill"
 )
 # NuxBadge and NuxTextField are also used by settings dialogs and editable values.
 badge_start = s.find("fun NuxBadge(")

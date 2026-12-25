@@ -139,64 +139,67 @@ s = once(
     ) {""",
     "NuxCard account Dark Glass surface"
 )
-# NuxButton is also transformed by 0.9.4 to use a glassOrFill modifier.
-# Preserve that structure and scope the alternate fill to SettingsScreen only.
-s = once(
-    s,
-    """    val filled = backgroundColor.alpha >= 0.9f && backgroundColor.luminance() > 0.45f
-    val edgeColor = when {
-        !enabled -> NuxColors.CardBorder
-        borderColor != Color.Unspecified -> borderColor
-        else -> NuxColors.CardBorder
-    }
-    val textColor = when {
-        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
-        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
-        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
-            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
-        contentColor == Color.Unspecified -> NuxColors.DarkGray
-        else -> contentColor
-    }
-    val shape = RoundedCornerShape(cornerRadius)
-    val pressTint = if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
-    val glassOrFill = if (filled && enabled) {
-        Modifier.background(Color.White, shape)
-    } else {
-        Modifier.amberGlass(shape)
-    }
-""",
-    """    val accountDarkGlass = LocalBLAccountDarkGlass.current
-    val filled = backgroundColor.alpha >= 0.9f && backgroundColor.luminance() > 0.45f
-    val edgeColor = if (accountDarkGlass) BLAccountColors.Border.copy(alpha = 0.28f) else when {
-        !enabled -> NuxColors.CardBorder
-        borderColor != Color.Unspecified -> borderColor
-        else -> NuxColors.CardBorder
-    }
-    val textColor = if (accountDarkGlass) {
+# NuxButton has been transformed by earlier patches. Patch it by function structure,
+# not a brittle full-block snapshot, and leave all non-settings calls unchanged.
+button_start = s.find("fun NuxButton(")
+button_end = s.find("\n}\n", button_start)
+if button_start < 0 or button_end < 0:
+    raise SystemExit("NuxButton function boundary not found.")
+button = s[button_start:button_end]
+if "LocalBLAccountDarkGlass.current" not in button:
+    interaction_anchor = "    val focusedState = interactionSource.collectIsFocusedAsState()"
+    if interaction_anchor not in button:
+        raise SystemExit("NuxButton interaction state anchor not found.")
+    button = button.replace(
+        interaction_anchor,
+        interaction_anchor + "\n    val accountDarkGlass = LocalBLAccountDarkGlass.current",
+        1
+    )
+else:
+    raise SystemExit("NuxButton unexpectedly already contains the scoped theme.")
+# Keep the existing non-settings text-color calculation; override it only inside SettingsScreen.
+shape_anchor = "    val shape = RoundedCornerShape(cornerRadius)"
+if shape_anchor not in button:
+    raise SystemExit("NuxButton shape anchor not found.")
+resolved_text = """    val resolvedTextColor = if (accountDarkGlass) {
         if (!enabled) BLAccountColors.Secondary.copy(alpha = 0.6f)
         else if (filled) BLAccountColors.ButtonText else BLAccountColors.Primary
-    } else when {
-        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
-        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
-        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
-            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
-        contentColor == Color.Unspecified -> NuxColors.DarkGray
-        else -> contentColor
-    }
-    val shape = RoundedCornerShape(cornerRadius)
-    val pressTint = if (accountDarkGlass) Color.White.copy(alpha = 0.12f)
-        else if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
-    val glassOrFill = if (accountDarkGlass) {
+    } else textColor
+"""
+button = button.replace(shape_anchor, resolved_text + shape_anchor, 1)
+button = button.replace(
+    "LocalContentColor provides textColor",
+    "LocalContentColor provides resolvedTextColor",
+    1
+)
+if "LocalContentColor provides resolvedTextColor" not in button:
+    raise SystemExit("NuxButton content-color provider anchor not found.")
+# The pinned source uses glassOrFill after the 0.9.4 patch.
+glass_start = button.find("    val glassOrFill =")
+if glass_start >= 0:
+    glass_end = re.search(r"(?m)^    \}$", button[glass_start:])
+    if glass_end is None:
+        raise SystemExit("NuxButton glassOrFill block end not found.")
+    glass_end = glass_start + glass_end.end()
+    glass_replacement = """    val glassOrFill = if (accountDarkGlass) {
         if (filled && enabled) Modifier.background(BLAccountColors.Button, shape)
         else Modifier.blAccountGlass(shape)
     } else if (filled && enabled) {
         Modifier.background(Color.White, shape)
     } else {
         Modifier.amberGlass(shape)
-    }
-""",
-    "NuxButton scoped Dark Glass colors"
+    }"""
+    button = button[:glass_start] + glass_replacement + button[glass_end:]
+else:
+    raise SystemExit("NuxButton glassOrFill block not found in pinned source.")
+# Monochrome press feedback is also scoped to SettingsScreen.
+button = re.sub(
+    r"(?m)^    val pressTint = if \(filled\).*?$",
+    "    val pressTint = if (accountDarkGlass) Color.White.copy(alpha = 0.12f) else if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)",
+    button,
+    count=1
 )
+s = s[:button_start] + button + s[button_end:]
 # NuxBadge and NuxTextField are also used by settings dialogs and editable values.
 badge_start = s.find("fun NuxBadge(")
 badge_end = s.find("\n}\n", badge_start)

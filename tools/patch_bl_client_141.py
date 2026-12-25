@@ -261,10 +261,19 @@ write(rel, s)
 # C. Restyle setting rows, tabs, switches and sliders without changing their callbacks.
 rel = "ui/components/NuxSettingParts.kt"
 s = read(rel)
+package_line = "package com.israadev.nuxlauncher.ui.components\n"
 if "import com.israadev.nuxlauncher.ui.screens.BLAccountColors" not in s:
+    if package_line not in s:
+        raise SystemExit("NuxSettingParts package declaration not found for theme imports.")
     s = s.replace(
-        "import com.israadev.nuxlauncher.ui.theme.NuxSizes\n",
-        "import com.israadev.nuxlauncher.ui.theme.NuxSizes\nimport com.israadev.nuxlauncher.ui.screens.BLAccountColors\nimport com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass\n",
+        package_line,
+        package_line + "\nimport com.israadev.nuxlauncher.ui.screens.BLAccountColors\n",
+        1
+    )
+if "import com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass" not in s:
+    s = s.replace(
+        "import com.israadev.nuxlauncher.ui.screens.BLAccountColors\n",
+        "import com.israadev.nuxlauncher.ui.screens.BLAccountColors\nimport com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass\n",
         1
     )
 setting_map = {
@@ -316,8 +325,8 @@ s = s.replace(
     "inactiveTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.20f) else AmberUi.BorderStrong,",
     "inactiveTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else AmberUi.BorderStrong,"
 )
-if "LocalBLAccountDarkGlass" not in s or "BLAccountColors.Button" not in s:
-    raise SystemExit("Settings row controls did not receive Dark Glass colors.")
+if "LocalBLAccountDarkGlass.current" not in s or "BLAccountColors." not in s:
+    raise SystemExit("Settings row controls did not receive scoped Dark Glass colors.")
 write(rel, s)
 
 # D. Restyle shared settings navigation, cards, search and action pills.

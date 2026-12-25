@@ -55,11 +55,24 @@ for target,prefix in groups.items():
             print("Account wallpaper incomplete; preserving existing bundled fallback:", exc)
             continue
         raise SystemExit("Invalid background "+target+": "+str(exc))
-logo_source=CUSTOM/"bl_client_icon.webp"
-if not logo_source.is_file(): raise SystemExit("Missing bundled BOUNTY logo")
+# Use the exact user-provided BOUNTY CLIENT logo, restored from verified base64 parts.
+logo_parts=sorted(CUSTOM.glob("user-bg-logo-*.b64"))
+if not logo_parts:
+    raise SystemExit("Missing user-provided BOUNTY CLIENT logo parts.")
+logo_bytes=b"".join(base64.b64decode(x.read_text(encoding="ascii").strip(),validate=True) for x in logo_parts)
+logo_source=stage/"bl_game_entry.webp"
+logo_source.write_bytes(logo_bytes)
+try:
+    with Image.open(logo_source) as image:
+        if image.format!="WEBP" or image.width<320 or image.height<180:
+            raise ValueError("invalid BOUNTY logo format or dimensions")
+        image.verify()
+    with Image.open(logo_source) as image:
+        image.load()
+except Exception as exc:
+    raise SystemExit("Invalid user-provided BOUNTY CLIENT logo: "+str(exc))
 if (stage/"bg_accounts.webp").is_file():
     shutil.copy2(stage/"bg_accounts.webp",stage/"bg_mods.webp")
-shutil.copy2(logo_source,stage/"bl_game_entry.webp")
 shutil.copy2(stage/"bg_home.webp",stage/"bg_crosshair.webp")
 shutil.copy2(stage/"bg_home.webp",stage/"bg_download.webp")
 drawable=APP/"src/main/res/drawable-nodpi"; drawable.mkdir(parents=True,exist_ok=True)
@@ -86,29 +99,6 @@ def write_png(source, resource_name):
                 raise ValueError("empty decoded PNG")
     except Exception as exc:
         destination.unlink(missing_ok=True)
-        # Some user wallpaper payloads in the current branch are structurally
-        # complete WebP files but contain an undecodable VP8 bitstream. Keep the
-        # app buildable by using the already bundled BOUNTY wallpaper fallback;
-        # never ship the broken bytes into Android resources.
-        if resource_name in ("bg_home", "bl_home_background", "bg_crosshair", "bg_download"):
-            fallback_candidates = (
-                CUSTOM / "bl_home_background.webp",
-                CUSTOM / "bl_minecraft_world.webp",
-            )
-            for fallback in fallback_candidates:
-                if not fallback.is_file() or fallback.resolve() == source.resolve():
-                    continue
-                try:
-                    with Image.open(fallback) as image:
-                        image.load()
-                        image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
-                        image.save(destination, format="PNG", optimize=True)
-                    with Image.open(destination) as check:
-                        check.load()
-                    print("Main wallpaper decode failed; retained bundled BOUNTY fallback for " + resource_name + ": " + str(exc))
-                    return
-                except Exception:
-                    destination.unlink(missing_ok=True)
         raise SystemExit("Could not decode/re-encode " + str(source) + ": " + str(exc))
 
 source_map = {

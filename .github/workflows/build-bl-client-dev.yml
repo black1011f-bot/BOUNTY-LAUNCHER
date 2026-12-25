@@ -102,7 +102,7 @@ jobs:
       - name: Install icon image conversion dependency
         run: python -m pip install --disable-pip-version-check Pillow
 
-      - name: Apply BL-Client branding and development patches
+      - name: Apply BOUNTY CLIENT branding and stable release patches
         run: python3 tools/brand_bl_java.py
 
       - name: Apply BL-Client B-Menu
@@ -233,7 +233,7 @@ jobs:
             echo "Restored debug keystore certificate: $CERT"
             echo "The actual APK signer is checked after Gradle signs the APK."
           else
-            echo "No cached development key found."
+            echo "No cached update-compatible signing key found."
           fi
 
       - name: Prepare BOUNTY CLIENT update-compatible signing key

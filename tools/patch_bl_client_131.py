@@ -378,8 +378,8 @@ if "private object BLSystemCpuMeter" not in game_activity:
 old_ram_text = 'val text = String.format(java.util.Locale.ROOT, "RAM %.1f/%.1f GB", usedGb, totalGb)'
 new_ram_text = r'''val cpuPercent = BLSystemCpuMeter.samplePercent()
             val cpuText = cpuPercent?.let {
-                "CPU $it% · \${BLSystemCpuMeter.onlineCoreCount()} ядер"
-            } ?: "CPU — · \${BLSystemCpuMeter.onlineCoreCount()} ядер"
+                "CPU $it% · ${BLSystemCpuMeter.onlineCoreCount()} ядер"
+            } ?: "CPU — · ${BLSystemCpuMeter.onlineCoreCount()} ядер"
             val ramText = String.format(java.util.Locale.ROOT, "RAM %.1f/%.1f GB", usedGb, totalGb)
             val text = "$cpuText  |  $ramText"'''
 if old_ram_text in game_activity:
@@ -421,7 +421,7 @@ mods_call = mods_anchor + r'''
         val quarantinedModJars = quarantineCorruptBlModJars(java.io.File(gameDirPath))
         if (quarantinedModJars.isNotEmpty()) {
             installedMods = CrashManager.getInstalledMods(gameDirPath)
-            LoggerBridge.append("▷ [Mods] Повреждённые JAR временно отключены: \${quarantinedModJars.joinToString(", ")}")
+            LoggerBridge.append("▷ [Mods] Повреждённые JAR временно отключены: ${quarantinedModJars.joinToString(", ")}")
         }
         val activeModJarCount = java.io.File(gameDirPath, "mods")
             .listFiles { file -> file.isFile && file.name.endsWith(".jar", ignoreCase = true) }

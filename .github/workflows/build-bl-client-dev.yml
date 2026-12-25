@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BL-CLIENT 1.0.38 Dark Glass 5 Accounts and local photo capes.
+# Build BL-CLIENT 1.0.41 TEST — global Dark Glass 5, Baloo 2, animated dialogs and RU/EN.
 
 on:
   workflow_call:
@@ -16,6 +16,7 @@ on:
       - bl-client-1.0.36-mods-darkglass-test
       - bl-client-1.0.39-crosshair-darkglass-test
       - bl-client-1.0.40-settings-darkglass-test
+      - bl-client-1.0.41-darkglass-global-test
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
@@ -66,6 +67,7 @@ on:
       - 'tools/patch_bl_client_139.py'
       - 'tools/patch_bl_client_140.py'
       - 'tools/patch_bl_client_141.py'
+      - 'tools/patch_bl_client_142.py.gz.b64'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -269,6 +271,12 @@ jobs:
       - name: Apply BL-Client 1.0.40 Dark Glass 5 Settings redesign
         run: python3 tools/patch_bl_client_141.py
 
+      - name: Decode BL-Client 1.0.41 global theme patch
+        run: python3 -c "import base64,gzip,pathlib; p=pathlib.Path('tools/patch_bl_client_142.py.gz.b64'); pathlib.Path('tools/patch_bl_client_142.py').write_bytes(gzip.decompress(base64.b64decode(p.read_bytes())))"
+
+      - name: Apply BL-Client 1.0.41 global Dark Glass 5, Baloo 2, animated dialogs and RU/EN
+        run: python3 tools/patch_bl_client_142.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -296,7 +304,7 @@ jobs:
             echo "No cached update-compatible signing key found."
           fi
 
-      - name: Prepare signing key for the 1.0.39 test build
+      - name: Prepare signing key for the 1.0.41 test build
         shell: bash
         run: |
           set -euo pipefail
@@ -398,7 +406,7 @@ jobs:
           SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
           printf "%s\\n" "$SIGNATURE_REPORT"
           APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
-          if [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.31-home-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.32-eyes-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.33-versions-winter-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.39-crosshair-darkglass-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.40-settings-darkglass-test" ]; then
+          if [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.31-home-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.32-eyes-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.33-versions-winter-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.39-crosshair-darkglass-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.40-settings-darkglass-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.41-darkglass-global-test" ]; then
             echo "::warning::Test APK uses a temporary debug certificate; it is not intended to update an installed release."
             echo "Verified test APK signer: $APK_SIGNER"
           else
@@ -423,7 +431,7 @@ jobs:
           retention-days: 30
 
       - name: Publish BL-CLIENT Android test or stable release
-        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release' || github.ref_name == 'bl-client-1.0.31-home-test' || github.ref_name == 'bl-client-1.0.32-eyes-test' || github.ref_name == 'bl-client-1.0.33-versions-winter-test' || github.ref_name == 'bl-client-1.0.34-darkglass-controls-test' || github.ref_name == 'bl-client-1.0.35-stretch-darkclass-test' || github.ref_name == 'bl-client-1.0.36-mods-darkglass-test' || github.ref_name == 'bl-client-1.0.39-crosshair-darkglass-test' || github.ref_name == 'bl-client-1.0.40-settings-darkglass-test')
+        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release' || github.ref_name == 'bl-client-1.0.31-home-test' || github.ref_name == 'bl-client-1.0.32-eyes-test' || github.ref_name == 'bl-client-1.0.33-versions-winter-test' || github.ref_name == 'bl-client-1.0.34-darkglass-controls-test' || github.ref_name == 'bl-client-1.0.35-stretch-darkclass-test' || github.ref_name == 'bl-client-1.0.36-mods-darkglass-test' || github.ref_name == 'bl-client-1.0.39-crosshair-darkglass-test' || github.ref_name == 'bl-client-1.0.40-settings-darkglass-test' || github.ref_name == 'bl-client-1.0.41-darkglass-global-test')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -434,10 +442,10 @@ jobs:
           mkdir -p dist
           APK="dist/BL-CLIENT-Android-$VERSION.apk"
           cp "$APK_SOURCE" "$APK"
-          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.39-crosshair-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.40-settings-darkglass-test" ]; then
+          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.39-crosshair-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.40-settings-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.41-darkglass-global-test" ]; then
             TAG="v$VERSION-test"
             TITLE="BL-Client $VERSION TEST"
-            NOTES="TEST BUILD — BL-Client $VERSION for Android (Minecraft Java Edition). Includes Dark Glass touch controls and editor, three BL-menu skins, CPU monitor, exact Stretch dimensions, Dark Glass 5 Mods, embedded Planet Minecraft/Minecraft Inside catalogs, Dark Glass 5 FPS with bidirectional Minecraft graphics settings sync, and Dark Glass 5 Accounts with Baloo 2 and local-only photo capes for Offline profiles, plus the Dark Glass 5 Settings redesign with Baloo 2. This test build uses a temporary signing certificate and may require uninstalling an older BL-Client before installation. It is not a stable release."
+            NOTES="TEST BUILD — BL-CLIENT $VERSION for Android (Minecraft Java Edition). Global Dark Glass 5 across launcher screens, buttons, cards, menus and dialogs; Baloo 2 typography; animated and responsive Minecraft download and self-update dialogs; Russian and English UI. Includes existing BL-CLIENT features. This test build uses a temporary signing certificate and may require uninstalling an older BL-CLIENT before installation. Back up worlds and client data before uninstalling. Not a stable release."
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
               gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --prerelease

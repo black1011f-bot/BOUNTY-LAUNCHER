@@ -442,3 +442,5 @@ jobs:
 # Revalidate Kotlin integration after fixing the 1.0.21/1.0.22 patch anchors.
 
 # Revalidate image-only backgrounds and static Minecraft loading screen.
+
+# 1.0.33 TEST: native winter Versions screen follows the preserved 1.0.32 home scene.

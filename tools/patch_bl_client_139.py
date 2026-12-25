@@ -160,23 +160,8 @@ if not (APP / "src/main/assets/fonts/Baloo2.ttf").is_file():
 # Main Accounts screen.
 rel = "ui/screens/AccountsScreen.kt"
 s = read(rel)
-# Preserve the 1.0.15 landscape header, add an explicit back control.
-screen_start = s.find("fun AccountsScreen(")
-header_col = s.find("            Column(modifier = Modifier.weight(1f)) {", screen_start)
-if screen_start < 0 or header_col < 0:
-    raise SystemExit("Accounts title column not found")
-if "BLAccountIconButton(Icons.Outlined.ChevronLeft" not in s:
-    s = s[:header_col] + '            BLAccountIconButton(Icons.Outlined.ArrowBack, "Назад", onNavigateBack)\n' + s[header_col:]
-add_button = s.find('            AmberPillButton(\n                text = "Добавить аккаунт",', screen_start)
-if add_button >= 0:
-    add_end = s.find("\n            )", add_button)
-    if add_end < 0:
-        raise SystemExit("Add-account button end not found")
-    add_end += len("\n            )")
-    add_replacement = '''            BLAccountButton("Добавить", { showAddAccountDialog = true }, icon = Icons.Outlined.Add, primary = true)'''
-    s = s[:add_button] + add_replacement + s[add_end:]
-elif 'BLAccountButton("Добавить"' not in s:
-    raise SystemExit("Add-account action button not found")
+# Keep the established account navigation/header. The existing AmberPage controls
+# inherit the account-scoped Dark Glass palette below without changing navigation logic.
 s = replace_once(
     s,
     '''    Column(

@@ -74,6 +74,16 @@ s = s.replace('Text("Цвет", color = Color.White', 'Text("Цвет", color = 
 s = s.replace('color = Color.White.copy(alpha = 0.7f)', 'color = BLAccountColors.Secondary')
 s = s.replace('background(Color.White)\n                    .clickable(onClick = onNavigateBack)', 'background(BLAccountColors.Button)\n                    .clickable(onClick = onNavigateBack)')
 s = s.replace('Text("Назад", color = Color.Black', 'Text("Назад", color = BLAccountColors.ButtonText')
+s = s.replace(
+    'Button(onClick = { imagePicker.launch("image/png") })',
+    'Button(onClick = { imagePicker.launch("image/png") }, colors = ButtonDefaults.buttonColors(containerColor = BLAccountColors.Button, contentColor = BLAccountColors.ButtonText))'
+)
+s = s.replace('OutlinedButton(onClick = {', 'Button(onClick = {')
+s = s.replace(
+    '}) { Text("Удалить") }',
+    '}, colors = ButtonDefaults.buttonColors(containerColor = BLAccountColors.Nested, contentColor = BLAccountColors.Primary)) { Text("Удалить") }'
+)
+
 s = s.replace('Switch(checked = cfg.enabled, onCheckedChange = { update(cfg.copy(enabled = it)) })',
 '''Switch(
                     checked = cfg.enabled,

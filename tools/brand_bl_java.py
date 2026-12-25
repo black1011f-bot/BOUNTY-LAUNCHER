@@ -46,7 +46,7 @@ replace(gradle, '?: "${baseVersionName()}+dev"',
 
 strings = APP / "src/main/res/values/strings.xml"
 replace(strings, "<string name=\"app_name\">AmberLauncher</string>",
-        "<string name=\"app_name\">BOUNTY CLIENT</string>", "app label")
+        "<string name=\"app_name\">BL-CLIENT</string>", "app label")
 
 manifest = APP / "src/main/AndroidManifest.xml"
 manifest_text = manifest.read_text(encoding="utf-8")

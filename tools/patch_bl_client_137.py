@@ -574,6 +574,12 @@ mods, search_count = search_pattern.subn(lambda _: search_replacement, mods, cou
 if search_count != 1:
     raise SystemExit("Could not replace the Mods search control with the Dark Glass search field.")
 
+filter_anchor = '''                            if (showRemoteCatalog) {
+                                // Kategori CurseForge berbeda dari Modrinth, jadi pilihan kategori hanya untuk Modrinth'''
+filter_replacement = '''                            if (showRemoteCatalog && !showCommunityWebSource) {
+                                // Kategori CurseForge berbeda dari Modrinth, jadi pilihan kategori hanya untuk Modrinth'''
+mods = once(mods, filter_anchor, filter_replacement, "hide native filters for embedded community catalogs")
+
 mods = once(
     mods,
     '''    Row(

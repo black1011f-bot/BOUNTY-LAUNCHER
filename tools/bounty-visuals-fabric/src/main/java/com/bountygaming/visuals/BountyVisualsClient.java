@@ -75,7 +75,7 @@ public final class BountyVisualsClient implements ClientModInitializer {
         int y = 8;
         client.textRenderer.drawWithShadow(matrices, "BOUNTY VISUALS", 8, y, 0xFFFFFFFF);
         y += 12;
-        client.textRenderer.drawWithShadow(matrices, "FPS: " + client.getCurrentFps(), 8, y, 0xFFFFFFFF);
+        client.textRenderer.drawWithShadow(matrices, "Minecraft 1.19.1 | Fabric", 8, y, 0xFFFFFFFF);
         y += 12;
         client.textRenderer.drawWithShadow(
                 matrices,

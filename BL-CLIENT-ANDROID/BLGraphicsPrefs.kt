@@ -114,6 +114,71 @@ object BLGraphicsPrefs {
             .apply()
     }
 
+    /**
+     * Writes the saved profile to the selected Java instance, preserving every unrelated
+     * Minecraft/loader option. A temporary file avoids leaving a truncated options.txt
+     * if Android interrupts the write.
+     */
+    fun writeOptions(gameDir: File, config: BLGraphicsConfig): Boolean = runCatching {
+        val file = File(gameDir, "options.txt")
+        val parent = file.parentFile ?: return@runCatching false
+        if (!parent.exists() && !parent.mkdirs()) return@runCatching false
+
+        val fast = config.graphicsPreset == "fast"
+        val cloudValue = when (config.clouds) {
+            "off" -> "false"
+            "fast" -> "fast"
+            else -> "true"
+        }
+        val values = linkedMapOf(
+            "maxFps" to config.fpsLimit.coerceIn(30, 260).toString(),
+            "renderDistance" to config.renderDistance.coerceIn(2, 32).toString(),
+            "simulationDistance" to config.simulationDistance.coerceIn(5, 32).toString(),
+            "graphicsMode" to if (fast) "0" else "1",
+            "graphicsPreset" to if (fast) "fast" else "fancy",
+            "fancyGraphics" to (!fast).toString(),
+            "clouds" to (config.clouds != "off").toString(),
+            "renderClouds" to cloudValue,
+            "particles" to config.particles.coerceIn(0, 2).toString(),
+            "entityShadows" to config.entityShadows.toString(),
+            "ao" to config.smoothLighting.toString(),
+            "mipmapLevels" to config.mipmapLevels.coerceIn(0, 4).toString(),
+            "entityDistanceScaling" to String.format(
+                Locale.US, "%.2f",
+                config.entityDistancePercent.coerceIn(50, 200) / 100f
+            ),
+            "biomeBlendRadius" to config.biomeBlendRadius.coerceIn(0, 7).toString(),
+            "enableVsync" to config.vsync.toString()
+        )
+
+        val existing = if (file.isFile) file.readLines(Charsets.UTF_8) else emptyList()
+        val written = HashSet<String>()
+        val output = existing.map { line ->
+            val colon = line.indexOf(':')
+            if (colon <= 0) line
+            else {
+                val key = line.substring(0, colon).trim()
+                val value = values[key]
+                if (value == null) line else {
+                    written.add(key)
+                    "$key:$value"
+                }
+            }
+        }.toMutableList()
+
+        values.forEach { (key, value) ->
+            if (key !in written) output.add("$key:$value")
+        }
+
+        val temp = File(parent, "options.txt.bl-client.tmp")
+        temp.writeText(output.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+        if (!temp.renameTo(file)) {
+            file.writeText(temp.readText(Charsets.UTF_8), Charsets.UTF_8)
+            temp.delete()
+        }
+        file.isFile && file.length() > 0L
+    }.getOrDefault(false)
+
     fun applyToOptions(context: Context, setOption: (String, String) -> Unit) {
         val c = load(context)
         val fast = c.graphicsPreset == "fast"

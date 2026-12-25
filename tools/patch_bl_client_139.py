@@ -160,89 +160,23 @@ if not (APP / "src/main/assets/fonts/Baloo2.ttf").is_file():
 # Main Accounts screen.
 rel = "ui/screens/AccountsScreen.kt"
 s = read(rel)
-# The Accounts header may have been localized/reshaped by earlier client patches.
-# Replace the first top navigation row directly before the empty-account state.
-marker = s.find("if (accounts.isEmpty()) {")
-if marker < 0:
-    raise SystemExit("Accounts empty-state anchor not found")
-row_start = s.rfind("        Row(", 0, marker)
-row_end = s.rfind("\n        }", row_start, marker)
-if row_start < 0 or row_end < 0:
-    raise SystemExit("Accounts top navigation row boundaries not found")
-row_end += len("\n        }")
-new_header = """        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            BLAccountIconButton(Icons.Outlined.ChevronLeft, "Назад", onNavigateBack)
-            Column(modifier = Modifier.weight(1f)) {
-                Text("АККАУНТ", color = BLAccountColors.Primary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Профили Minecraft", color = BLAccountColors.Secondary, fontSize = 10.sp)
-            }
-            BLAccountButton("Моды", onOpenMods, compact = true)
-            BLAccountButton("Настройки", onOpenSettings, compact = true)
-            BLAccountButton("Добавить", { showAddAccountDialog = true }, icon = Icons.Outlined.Add, primary = true)
-        }"""
-s = s[:row_start] + new_header + s[row_end:]
-
-# The 1.0.7 account screen is a 3D skin viewer; replace its bottom action rail.
-detail_start = s.find("private fun AccountDetailCard(")
-row_start = s.find("        Row(\n            modifier = Modifier\n                .align(Alignment.BottomCenter)", detail_start)
-row_end_marker = "\n        }\n    }\n}\n\n"
-row_end = s.find(row_end_marker, row_start)
-if detail_start < 0 or row_start < 0 or row_end < 0:
-    raise SystemExit("3D account viewer action rail not found")
-row_end += len("\n        }")
-new_row = """        Row(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(9.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            BLAccountButton(
-                "UUID",
-                onClick = { clipboardManager.setText(AnnotatedString(account.uuid)) },
-                compact = true,
-                icon = Icons.Outlined.ContentCopy,
-                modifier = Modifier.weight(0.7f)
-            )
-            BLAccountButton(
-                "Плащ",
-                onClick = onEdit,
-                compact = true,
-                icon = Icons.Outlined.Checkroom,
-                modifier = Modifier.weight(0.85f)
-            )
-            BLAccountButton(
-                if (refreshing) "Обновление..." else "Обновить",
-                onClick = onRefresh,
-                compact = true,
-                enabled = (type == "microsoft" || type == "elyby") && !refreshing,
-                icon = Icons.Outlined.Refresh,
-                modifier = Modifier.weight(1.05f)
-            )
-            BLAccountButton(
-                "Удалить",
-                onClick = onDelete,
-                compact = true,
-                icon = Icons.Outlined.Delete,
-                modifier = Modifier.weight(0.9f)
-            )
-        }"""
-s = s[:row_start] + new_row + s[row_end:]
-s = replace_once(
-    s,
-    "    val shape = RoundedCornerShape(20.dp)\n    val type = account.safeAccountType",
-    "    val clipboardManager = LocalClipboardManager.current\n    val shape = RoundedCornerShape(20.dp)\n    val type = account.safeAccountType",
-    "capture clipboard manager in account detail card"
-)
-
-# Drop obsolete info-row/action replacements from the pre-1.0.7 account card.
-skin_start = s.find("skin_row = '''")
-delete_marker = s.find("# Restyle delete-confirmation buttons", skin_start)
-if skin_start < 0 or delete_marker < 0:
-    raise SystemExit("Obsolete AccountDetailCard replacement block not found")
-s = s[:skin_start] + s[delete_marker:]
-
+# Preserve the 1.0.15 landscape header, add an explicit back control.
+screen_start = s.find("fun AccountsScreen(")
+header_col = s.find("            Column(modifier = Modifier.weight(1f)) {", screen_start)
+if screen_start < 0 or header_col < 0:
+    raise SystemExit("Accounts title column not found")
+if "BLAccountIconButton(Icons.Outlined.ChevronLeft" not in s:
+    s = s[:header_col] + '            BLAccountIconButton(Icons.Outlined.ArrowBack, "Назад", onNavigateBack)\n' + s[header_col:]
+add_button = s.find('            AmberPillButton(\n                text = "Добавить аккаунт",', screen_start)
+if add_button >= 0:
+    add_end = s.find("\n            )", add_button)
+    if add_end < 0:
+        raise SystemExit("Add-account button end not found")
+    add_end += len("\n            )")
+    add_replacement = '''            BLAccountButton("Добавить", { showAddAccountDialog = true }, icon = Icons.Outlined.Add, primary = true)'''
+    s = s[:add_button] + add_replacement + s[add_end:]
+elif 'BLAccountButton("Добавить"' not in s:
+    raise SystemExit("Add-account action button not found")
 s = replace_once(
     s,
     '''    Column(

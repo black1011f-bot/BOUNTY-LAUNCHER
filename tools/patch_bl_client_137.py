@@ -456,7 +456,7 @@ private fun ModsCommunityWebPanel(
                     }
                     setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                         if (url?.startsWith("https://", ignoreCase = true) == true) {
-                            latestDownloadCallback.value(
+                            latestDownloadCallback(
                                 url,
                                 userAgent.orEmpty(),
                                 contentDisposition.orEmpty(),

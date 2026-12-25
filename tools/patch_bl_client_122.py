@@ -86,20 +86,23 @@ for name in (
         raise SystemExit(f"Background asset is missing or empty: {name}")
     shutil.copy2(source, drawable / name)
 
-# Stable aliases used by Compose painterResource calls.
+# Stable image aliases used by Compose painterResource calls.
 shutil.copy2(drawable / "bg_home.webp", drawable / "bl_home_background.webp")
 
-if archive.is_file():
-    video_dir = APP / "src/main/assets/bounty-backgrounds"
-    video_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("bl_home_loop.mp4", "bl_game_loading.mp4"):
-        source = temp / name
-        if not source.is_file() or source.stat().st_size < 10000:
-            raise SystemExit(f"Background video is missing or empty: {name}")
-        shutil.copy2(source, video_dir / name)
+# Video backgrounds are intentionally disabled. Remove leftovers from older builds
+# so neither MP4 is packaged or copied to app-private storage.
+video_dir = APP / "src/main/assets/bounty-backgrounds"
+if video_dir.is_dir():
+    for video in video_dir.iterdir():
+        if video.is_file() and video.suffix.lower() in {".mp4", ".m4v", ".webm"}:
+            video.unlink()
+    try:
+        video_dir.rmdir()
+    except OSError:
+        pass
 shutil.rmtree(temp, ignore_errors=True)
 
-# 2) Main page: loop the bundled video while the home screen is visible.
+# 2) Main page: use only the validated static image background.
 home = JAVA / "ui/screens/BLHomeScene.kt"
 s = read(home)
 for imp in (
@@ -108,26 +111,8 @@ for imp in (
     "import kotlinx.coroutines.withContext",
     "import java.io.File"
 ):
-    s = add_import(s, imp)
-anchor = '    val context = LocalContext.current\n'
-block = '''    val context = LocalContext.current
-    val homeVideoFile = remember(context) { File(context.filesDir, "bounty-backgrounds/bl_home_loop.mp4") }
-    var homeVideoReady by remember { mutableStateOf(false) }
-    LaunchedEffect(homeVideoFile) {
-        homeVideoReady = withContext(Dispatchers.IO) {
-            runCatching {
-                homeVideoFile.parentFile?.mkdirs()
-                if (!homeVideoFile.isFile || homeVideoFile.length() < 10000L) {
-                    context.assets.open("bounty-backgrounds/bl_home_loop.mp4").use { input ->
-                        homeVideoFile.outputStream().use { output -> input.copyTo(output) }
-                    }
-                }
-                homeVideoFile.isFile && homeVideoFile.length() >= 10000L
-            }.getOrDefault(false)
-        }
-    }
-'''
-s = once(s, anchor, block, "home video setup")
+    s = s.replace(imp + "\n", "")
+
 old = '''        Image(
             painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
             contentDescription = "Фон BOUNTY CLIENT",
@@ -150,119 +135,40 @@ safe_old = '''        val homeBackgroundPainter = try {
         } else {
             Box(Modifier.fillMaxSize().background(Color(0xFF080A0E)))
         }'''
-new = '''        if (homeVideoReady) {
-            HomeVideoLayer(
-                file = homeVideoFile,
-                volume = 0f,
-                playing = true,
-                ambient = null,
-                onFrameReady = {},
-                onFailed = { homeVideoReady = false },
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Image(
-                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
-                contentDescription = "Фон BOUNTY CLIENT",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }'''
 if safe_old in s:
-    s = once(s, safe_old, new, "home video surface with safe image fallback")
-elif "val homeBackgroundPainter = try {" in s:
-    # The current home scene includes an explanatory comment in its fallback Box,
-    # so match the whole painter section by stable surrounding anchors instead
-    # of depending on comment text or whitespace.
-    start = s.find("        val homeBackgroundPainter = try {")
-    end_anchor = "        Box(\n            Modifier.fillMaxSize().background(\n                Brush.horizontalGradient("
-    end = s.find(end_anchor, start)
-    if start < 0 or end < 0:
-        raise SystemExit("home video surface: safe painter section boundaries not found")
-    wrapped = """        if (homeVideoReady) {
-            HomeVideoLayer(
-                file = homeVideoFile,
-                volume = 0f,
-                playing = true,
-                ambient = null,
-                onFrameReady = {},
-                onFailed = { homeVideoReady = false },
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Image(
-                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
-                contentDescription = "Фон BOUNTY CLIENT",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-"""
-    s = s[:start] + wrapped + s[end:]
-else:
-    s = once(s, old, new, "home video surface")
+    s = once(s, safe_old, old, "static home background replacement")
+elif old not in s:
+    raise SystemExit("static home background: supported image/painter section not found")
+if "homeVideoReady" in s or "HomeVideoLayer(" in s:
+    raise SystemExit("video code remains in BLHomeScene.kt")
 write(home, s)
 
-# 3) Game launch/loading: use the supplied loop video and transparent BOUNTY logo.
+# 3) Minecraft launch/loading: use the bundled static loading image, never a video.
 loading = JAVA / "ui/components/GameLoadingOverlay.kt"
 s = read(loading)
 for imp in (
+    "import androidx.compose.foundation.Image",
+    "import androidx.compose.ui.layout.ContentScale",
     "import androidx.compose.ui.res.painterResource",
-    "import androidx.compose.runtime.LaunchedEffect",
-    "import androidx.compose.runtime.remember",
-    "import androidx.compose.runtime.mutableStateOf",
-    "import androidx.compose.runtime.getValue",
-    "import androidx.compose.runtime.setValue",
-    "import androidx.compose.foundation.layout.heightIn",
     "import com.israadev.nuxlauncher.R"
 ):
     s = add_import(s, imp)
-anchor = '    val context = LocalContext.current\n'
-block = '''    val context = LocalContext.current
-    val launchVideoFile = remember(context) { File(context.filesDir, "bounty-backgrounds/bl_game_loading.mp4") }
-    var launchVideoReady by remember(visible) { mutableStateOf(false) }
-    LaunchedEffect(visible, launchVideoFile) {
-        if (visible) {
-            launchVideoReady = withContext(Dispatchers.IO) {
-                runCatching {
-                    launchVideoFile.parentFile?.mkdirs()
-                    if (!launchVideoFile.isFile || launchVideoFile.length() < 10000L) {
-                        context.assets.open("bounty-backgrounds/bl_game_loading.mp4").use { input ->
-                            launchVideoFile.outputStream().use { output -> input.copyTo(output) }
-                        }
-                    }
-                    launchVideoFile.isFile && launchVideoFile.length() >= 10000L
-                }.getOrDefault(false)
-            }
-        }
-    }
+
+loading_image = '''        Image(
+            painter = painterResource(R.drawable.bl_loading_background),
+            contentDescription = "Фон загрузки BOUNTY CLIENT",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
 '''
-s = once(s, anchor, block, "launch video setup")
-video_layer = '''        if (launchVideoReady) {
-            HomeVideoLayer(
-                file = launchVideoFile,
-                volume = 0f,
-                playing = visible,
-                ambient = null,
-                onFrameReady = {},
-                onFailed = { launchVideoReady = false },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-'''
-# Insert the video as the first child of the full-screen loading container. This is
-# independent of translated comments or whether the panorama fallback is present.
-if "HomeVideoLayer(" not in s:
-    # Accept either the normal BoxWithConstraints root or a plain Box introduced
-    # by an earlier loading-screen patch.
+if "R.drawable.bl_loading_background" not in s:
     container_match = re.search(r"\b(?:BoxWithConstraints|Box)\s*\(", s)
     if container_match is None:
         raise SystemExit("Minecraft loading root container was not found.")
     box_start = container_match.start()
     closing = re.search(r"(?m)^[ \t]*\)[ \t]*\{[ \t]*\r?$", s[box_start:])
     if closing is None:
-        raise SystemExit("Minecraft loading container closing line was not found after BoxWithConstraints.")
-    box_open = box_start + closing.start()
+        raise SystemExit("Minecraft loading container opening brace was not found.")
     insert_at = box_start + closing.end()
     if s[insert_at:insert_at + 2] == "\r\n":
         insert_at += 2
@@ -270,7 +176,7 @@ if "HomeVideoLayer(" not in s:
         insert_at += 1
     else:
         raise SystemExit("Minecraft loading container opening brace has no line ending.")
-    s = s[:insert_at] + video_layer + s[insert_at:]
+    s = s[:insert_at] + loading_image + s[insert_at:]
 
 # Place the BOUNTY logo above the progress information without replacing the loading layout.
 logo = '''        Image(
@@ -285,10 +191,9 @@ logo = '''        Image(
         )
 '''
 if "R.drawable.bl_game_entry" not in s:
-    # The 1.0.16 loading overlay is a custom Box, not the upstream Amber layout.
-    # Put the logo after the video layer so it stays visible above the moving background.
-    if video_layer in s:
-        pos = s.find(video_layer) + len(video_layer)
+    pos = s.find(loading_image)
+    if pos >= 0:
+        pos += len(loading_image)
     else:
         container_match = re.search(r"\b(?:BoxWithConstraints|Box)\s*\(", s)
         if container_match is None:
@@ -302,6 +207,8 @@ if "R.drawable.bl_game_entry" not in s:
         elif s[pos:pos + 1] == "\n":
             pos += 1
     s = s[:pos] + logo + s[pos:]
+if "HomeVideoLayer(" in s or "launchVideoReady" in s:
+    raise SystemExit("video code remains in GameLoadingOverlay.kt")
 write(loading, s)
 
 # GameLogArchive requires the Activity context; keep the receiver explicit when these

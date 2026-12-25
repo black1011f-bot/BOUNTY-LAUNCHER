@@ -212,7 +212,7 @@ if pill_end < 0:
     raise SystemExit("Could not locate the end of MenuPillButton.")
 pill = overlay[pill_start:pill_end]
 if "R.drawable.bl_client_icon" not in pill:
-    box_close = re.search(r"(?m)^(\s*)\)\s*$", pill)
+    box_close = re.search(r"(?m)^([ \t]*)\)[ \t]*$", pill)
     if box_close is None:
         raise SystemExit("Could not locate the Box closing line in MenuPillButton.")
     indent = box_close.group(1)

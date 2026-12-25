@@ -1,13 +1,16 @@
-name: Build BOUNTY CLIENT Android Release
-# Build stable BOUNTY CLIENT 1.0.29 on the branch that retains its update-signing cache; QHD static PNG backgrounds.
+name: Build BL-CLIENT Android Release
+# Build BL-CLIENT 1.0.30 on the update-compatible signing branch; supplied image backgrounds are bundled as PNG.
 # All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
 on:
+  workflow_call:
   push:
     branches:
       - bounty-client-release
       - bl-client-dev
+      - bl-client-1.0.30-fixpack
     paths:
+      - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
       - 'tools/patch_bl_client_bmenu.py'
       - 'tools/patch_bl_client_087.py'
@@ -44,6 +47,8 @@ on:
       - 'tools/patch_bl_client_121.py'
       - 'tools/patch_bl_client_122.py'
       - 'tools/patch_bl_client_127.py'
+      - 'tools/patch_bl_client_130.py'
+      - 'tools/patch_bl_client_131.py'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
       - 'BL-CLIENT-ANDROID/assets/bounty-bg-part-*.b64'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
@@ -56,16 +61,6 @@ on:
       - 'BL-CLIENT-ANDROID/**'
       - 'third_party/AmberLauncher'
       - 'BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp'
-  pull_request:
-    branches:
-      - bl-client-dev
-    paths:
-      - 'tools/**'
-      - 'BL-CLIENT-ANDROID/**'
-      - 'third_party/AmberLauncher'
-      - 'BOUNTY-LAUNCHER-MOBILE/**'
-      - 'BL_CLIENT_VERSION'
-      - '.github/workflows/build-bl-client-dev.yml'
   workflow_dispatch:
 
 permissions:
@@ -80,9 +75,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Checkout BL-Client source and pinned Java launcher
+      - name: Checkout BL-Client 1.0.30 candidate and pinned Java launcher
         uses: actions/checkout@v7
         with:
+          ref: bl-client-1.0.30-fixpack
           submodules: recursive
 
       - name: Set up Java
@@ -219,13 +215,19 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.0.27 backgrounds, navigation and settings integration
         run: python3 tools/patch_bl_client_127.py
 
+      - name: Apply BL-CLIENT 1.0.30 direct touch migration
+        run: python3 tools/patch_bl_client_130.py
+
+      - name: Add community websites and local skin library
+        run: python3 tools/patch_bl_client_131.py
+
       - name: Verify stable release version
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "Building stable BOUNTY CLIENT release $VERSION"
+          echo "Building BL-CLIENT Android $VERSION"
 
       - name: Restore BOUNTY CLIENT update-compatible signing key
         uses: actions/cache@v6
@@ -299,7 +301,7 @@ jobs:
 
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
-          printf '%s\n' "$BADGING" | grep -F "application-label:'BOUNTY CLIENT'"
+          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-CLIENT'"
           IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$VERSION"
           EXPECTED_VERSION_CODE=$((VERSION_MAJOR * 1000000 + VERSION_MINOR * 1000 + VERSION_PATCH))
           printf '%s\n' "$BADGING" | grep -F "versionCode='$EXPECTED_VERSION_CODE'"
@@ -357,13 +359,13 @@ jobs:
       - name: Upload BOUNTY CLIENT Android release APK
         uses: actions/upload-artifact@v7
         with:
-          name: BOUNTY-CLIENT-Android-Release
+          name: BL-CLIENT-Android-Release
           path: third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish permanent BOUNTY CLIENT Android release
-        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release')
+      - name: Publish permanent BL-CLIENT Android release
+        if: false # temporary validation build only; never publish from this CI run
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -372,17 +374,17 @@ jobs:
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
           APK_SOURCE="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
           mkdir -p dist
-          APK="dist/BOUNTY-CLIENT-Android-$VERSION.apk"
+          APK="dist/BL-CLIENT-Android-$VERSION.apk"
           cp "$APK_SOURCE" "$APK"
           TAG="v$VERSION"
-          NOTES="BOUNTY CLIENT $VERSION for Android — Minecraft Java Edition. Stable, directly installable ARM64 APK. Built with the same signing certificate as the installed BOUNTY CLIENT line, with a higher Android versionCode for in-place updates. Verified package identity, version, minimum/target SDK, ARM64 ABI, launcher icon resources, APK integrity and signature by GitHub Actions."
+          NOTES="BL-CLIENT $VERSION for Android — Minecraft Java Edition. Stable, directly installable ARM64 APK. Built with the same signing certificate as the installed BL-CLIENT line, with a higher Android versionCode for in-place updates. Verified package identity, version, minimum/target SDK, ARM64 ABI, launcher icon resources, APK integrity and signature by GitHub Actions."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "BOUNTY CLIENT $VERSION" --notes "$NOTES"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "BL-CLIENT $VERSION" --notes "$NOTES"
           else
             gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BL-Client $VERSION" --notes "$NOTES"
           fi
-          echo "Published stable BOUNTY CLIENT APK: $APK"
+          echo "Published stable BL-CLIENT APK: $APK"
 
 # Revalidate 1.0.28 after switching all backgrounds to static images.
 

@@ -276,12 +276,12 @@ loading_call = '''        // 2b. Full-screen BOUNTY CLIENT loading overlay.
 if loading_call in s:
     s = s.replace(loading_call, "", 1)
 elif s.count("GameLoadingOverlay(") > 0:
-    start = s.find("        // 2b. Game Loading Screen Overlay")
-    end = s.find("        )", start)
-    if start < 0 or end < 0:
-        raise SystemExit("Existing loading overlay call could not be located.")
-    end = s.find("\\n", end) + 1
-    s = s[:start] + s[end:]
+    old_overlay = re.compile(
+        r"(?ms)^        // 2b\\. Game Loading Screen Overlay.*?^        \\)\\s*\\n"
+    )
+    s, removed = old_overlay.subn("", s, count=1)
+    if removed != 1:
+        raise SystemExit("Existing loading overlay call could not be removed safely.")
 
 closing_anchor = """        )
         }

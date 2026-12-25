@@ -91,12 +91,23 @@ fun BLHomeScene(
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
         // Фон занимает весь экран; мягкое затемнение оставляет изображение заметным и
         // одновременно делает подписи и стеклянные элементы читаемыми.
-        Image(
-            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
-            contentDescription = "Фон BOUNTY CLIENT",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        val homeBackgroundPainter = try {
+            painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)
+        } catch (error: Exception) {
+            android.util.Log.e("BL-CLIENT", "Не удалось загрузить фон главного экрана", error)
+            null
+        }
+        if (homeBackgroundPainter != null) {
+            Image(
+                painter = homeBackgroundPainter,
+                contentDescription = "Фон BOUNTY CLIENT",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            // Безопасная подложка вместо аварийного завершения приложения.
+            Box(Modifier.fillMaxSize().background(Color(0xFF080A0E)))
+        }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(

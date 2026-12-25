@@ -1,6 +1,6 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BOUNTY CLIENT 1.0.28 with validated PNG UI backgrounds.
-# Rebuild after the loading-container matcher compatibility fix.
+# Build, verify, and publish BOUNTY CLIENT 1.0.28 with validated static PNG backgrounds.
+# All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
 on:
   push:
@@ -370,7 +370,7 @@ jobs:
           fi
           echo "Published: $APK"
 
-# Revalidate 1.0.28 after matching the current safe-painter fallback.
+# Revalidate 1.0.28 after switching all backgrounds to static images.
 
 # Validate the shared BL-Client data folder, migration fallback, and loading/download media anchors.
 
@@ -388,4 +388,4 @@ jobs:
 
 # Revalidate Kotlin integration after fixing the 1.0.21/1.0.22 patch anchors.
 
-# Revalidate 1.0.28 with resilient handling for malformed home wallpaper payloads.
+# Revalidate image-only backgrounds and static Minecraft loading screen.

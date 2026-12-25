@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import urllib.request
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -63,6 +64,19 @@ def matching_brace(source: str, opening: int) -> int:
         i += 1
     raise SystemExit("Could not match Kotlin braces safely.")
 
+def urlopen_retry(request, timeout=30):
+    """Retry transient font-host failures such as HTTP 429/503."""
+    last_error = None
+    for attempt in range(7):
+        try:
+            return urllib.request.urlopen(request, timeout=timeout)
+        except Exception as exc:
+            last_error = exc
+            if attempt < 6:
+                time.sleep(min(2 ** (attempt + 1), 16))
+    raise last_error
+
+
 version_file = ROOT / "BL_CLIENT_VERSION"
 version = version_file.read_text(encoding="utf-8").strip()
 if version == "1.0.36":
@@ -106,7 +120,7 @@ if not font_file.is_file() or font_file.stat().st_size < 20000:
     for url in font_urls:
         try:
             request = urllib.request.Request(url, headers={"User-Agent": "BL-Client-build/1.0.36"})
-            with urllib.request.urlopen(request, timeout=40) as response:
+            with urlopen_retry(request, timeout=40) as response:
                 data = response.read()
             if len(data) < 20000 or data[:4] not in (b"\x00\x01\x00\x00", b"OTTO"):
                 raise ValueError("downloaded file is not a valid TTF/OTF font")
@@ -122,7 +136,7 @@ if not license_file.is_file():
         "https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/OFL.txt",
         headers={"User-Agent": "BL-Client-build/1.0.36"}
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with urlopen_retry(request, timeout=30) as response:
         license_file.write_bytes(response.read())
 
 font_asset = license_file.parent / "Baloo2.ttf"

@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - bounty-client-release
+      - bl-client-dev
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'

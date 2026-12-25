@@ -46,7 +46,11 @@ rel = "ui/screens/SettingsScreen.kt"
 s = read(rel)
 s = once(
     s,
-    "    val context = LocalContext.current\n",
+    """    compactNav: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+""",
     """    MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Color.White,

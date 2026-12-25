@@ -220,6 +220,54 @@ if a0 < 0 or a1 < 0:
     raise SystemExit("Provider accent function not found")
 s = s[:a0] + "private fun acctAccent(type: String): Color = BLAccountColors.Secondary" + s[a1 + 2:]
 
+detail_start = s.find("private fun AccountDetailCard(")
+s = replace_once(
+    s,
+    "    val shape = RoundedCornerShape(20.dp)\n    val type = account.safeAccountType",
+    "    val clipboardManager = LocalClipboardManager.current\n    val shape = RoundedCornerShape(20.dp)\n    val type = account.safeAccountType",
+    "Capture clipboard manager in active account card"
+)
+row_start = s.find("        Row(\n            modifier = Modifier\n                .align(Alignment.BottomCenter)", detail_start)
+row_end_marker = "\n        }\n    }\n}\n\n"
+row_end = s.find(row_end_marker, row_start)
+if detail_start < 0 or row_start < 0 or row_end < 0:
+    raise SystemExit("3D account viewer bottom actions not found")
+row_end += len("\n        }")
+new_row = """        Row(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(9.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BLAccountButton(
+                "UUID",
+                onClick = { clipboardManager.setText(AnnotatedString(account.uuid)) },
+                compact = true,
+                icon = Icons.Outlined.ContentCopy,
+                modifier = Modifier.weight(0.7f)
+            )
+            BLAccountButton(
+                "Плащ",
+                onClick = onEdit,
+                compact = true,
+                icon = Icons.Outlined.Image,
+                modifier = Modifier.weight(0.85f)
+            )
+            BLAccountButton(
+                if (refreshing) "Обновление..." else "Обновить",
+                onClick = onRefresh,
+                compact = true,
+                enabled = (type == "microsoft" || type == "elyby") && !refreshing,
+                icon = Icons.Outlined.Refresh,
+                modifier = Modifier.weight(1.05f)
+            )
+            BLAccountButton(
+                "Удалить",
+                onClick = onDelete,
+                compact = true,
+                icon = Icons.Outlined.Delete,
+                modifier = Modifier.weight(0.9f)
+            )
+        }"""
+s = s[:row_start] + new_row + s[row_end:]
 # The pre-1.0.7 detail row was replaced above; cape and UUID actions live in the 3D viewer rail.
 
 # Restyle delete-confirmation buttons, preserving the existing delete action.

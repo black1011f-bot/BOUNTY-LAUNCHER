@@ -68,10 +68,10 @@ theme_open = """
 """
 s = s[:body_start + 3] + theme_open + s[body_start + 3:]
 settings_constant = s.find("private const val KEYBOARD_MOUSE_DESC", settings_fn)
-function_close = s.rfind("\\n}", settings_fn, settings_constant)
+function_close = s.rfind("\n}", settings_fn, settings_constant)
 if settings_constant < 0 or function_close < 0:
     raise SystemExit("SettingsScreen end boundary not found.")
-s = s[:function_close] + "\\n    }\\n    }\\n" + s[function_close:]
+s = s[:function_close] + "\n    }\n    }\n" + s[function_close:]
 s = once(
     s,
     """    Column(

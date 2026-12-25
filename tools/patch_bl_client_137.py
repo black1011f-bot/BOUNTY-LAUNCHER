@@ -668,10 +668,8 @@ if "AmberSideItem(" in mods:
 elif "ModsDarkSideItem(" not in mods:
     raise SystemExit("Could not locate the Mods category navigation item.")
 
-state_anchor = '''    var showKeyDialog by remember { mutableStateOf(false) }
-    var keyProblem by remember { mutableStateOf(false) }'''
-state_replacement = '''    var showKeyDialog by remember { mutableStateOf(false) }
-    var keyProblem by remember { mutableStateOf(false) }
+state_anchor = '''    var keyProblem by remember { mutableStateOf(false) }'''
+state_replacement = '''    var keyProblem by remember { mutableStateOf(false) }
     var webDownloadBusy by remember { mutableStateOf(false) }
     var webDownloadStatus by remember { mutableStateOf("") }'''
 mods = once(mods, state_anchor, state_replacement, "embedded download state")

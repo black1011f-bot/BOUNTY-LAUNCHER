@@ -73,8 +73,8 @@ def matching_call_end(src: str, open_paren: int) -> int:
 
 version_file = ROOT / "BL_CLIENT_VERSION"
 version = version_file.read_text(encoding="utf-8").strip()
-if version not in {"1.0.32", "1.0.33"}:
-    raise SystemExit(f"Expected BL_CLIENT_VERSION 1.0.32 or 1.0.33, found {version!r}")
+if version not in {"1.0.32", "1.0.33", "1.0.34"}:
+    raise SystemExit(f"Expected BL_CLIENT_VERSION 1.0.32, 1.0.33 or 1.0.34, found {version!r}")
 
 home_rel = "ui/screens/BLHomeScene.kt"
 home = read(home_rel)

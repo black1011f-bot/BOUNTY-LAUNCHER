@@ -12,6 +12,7 @@ on:
       - bl-client-1.0.32-eyes-test
       - bl-client-1.0.33-versions-winter-test
       - bl-client-1.0.34-darkglass-controls-test
+      - bl-client-1.0.35-stretch-darkclass-test
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
@@ -56,6 +57,7 @@ on:
       - 'tools/patch_bl_client_133.py'
       - 'tools/patch_bl_client_134.py'
       - 'tools/patch_bl_client_135.py'
+      - 'tools/patch_bl_client_136.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -241,6 +243,9 @@ jobs:
       - name: Apply BL-Client 1.0.34 Dark Glass controls, BL-menu skins and CPU monitor
         run: python3 tools/patch_bl_client_135.py
 
+      - name: Apply BL-Client 1.0.35 exact Stretch dimensions and Dark Class BL-menu
+        run: python3 tools/patch_bl_client_136.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -268,7 +273,7 @@ jobs:
             echo "No cached update-compatible signing key found."
           fi
 
-      - name: Prepare signing key for the 1.0.34 test build
+      - name: Prepare signing key for the 1.0.35 test build
         shell: bash
         run: |
           set -euo pipefail

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BL-CLIENT 1.0.30 mobile touch migration and build-time input checks."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app/src/main/java/com/israadev/nuxlauncher"
@@ -79,19 +80,16 @@ if "detectDragGestures(" not in editor or "ControlLayoutManager.save(context, bu
 # Replace the independent floating BL button with one movable system control in the editor.
 game_rel = "GameActivity.kt"
 game = read(game_rel)
-fixed_button = r"""        if (controlsAllowed && !ghostControls && !showInGameSettingsDialog) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                BLClientMenuButton(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
-                    onClick = { showInGameSettingsDialog = true }
-                )
-            }
-        }
-
-"""
-if fixed_button in game:
-    game = game.replace(fixed_button, "", 1)
-elif "BLClientMenuButton(" in game:
+fixed_button_pattern = (
+    r"(?ms)^        if \(controlsAllowed && !ghostControls && !showInGameSettingsDialog\) \{\s*"
+    r"Box\(modifier = Modifier\.fillMaxSize\(\)\) \{\s*"
+    r"BLClientMenuButton\(\s*"
+    r"modifier = Modifier\.align\(Alignment\.TopEnd\)\.padding\(top = 12\.dp, end = 12\.dp\),\s*"
+    r"onClick = \{ showInGameSettingsDialog = true \}\s*"
+    r"\)\s*\}\s*\}\s*"
+)
+game, removed_fixed_button = re.subn(fixed_button_pattern, "", game, count=1)
+if removed_fixed_button != 1 and "BLClientMenuButton(" in game:
     raise SystemExit("Found an unexpected fixed BL button block; refusing unsafe deletion.")
 write(game_rel, game)
 
@@ -154,11 +152,11 @@ default_menu = """            CustomControlButton(
                 isSystem = true, systemAction = "MENU"
             ),
 """
-before = manager[:list_close].rstrip()
+before = manager[list_open:list_close].rstrip()
 if 'id = "sys_close"' not in manager[list_open:list_close]:
     if not before.endswith(","):
         before += ","
-    manager = manager[:list_open] + manager[list_open:list_close].replace(manager[list_open:list_close], before + "\n" + default_menu.rstrip()) + manager[list_close:]
+    manager = manager[:list_open] + before + "\\n" + default_menu.rstrip() + manager[list_close:]
 write(manager_rel, manager)
 
 # Undo the old 1.0.12 "fixed button only" renderer override and display the MENU system item.

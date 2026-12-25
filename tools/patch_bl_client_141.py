@@ -214,7 +214,7 @@ setting_map = {
     "AmberUi.Accent": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.Accent",
     "AmberUi.Danger": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger"
 }
-setting_map["AmberUi.AccentSoft"] = "BLAccountColors.Button"
+setting_map["AmberUi.AccentSoft"] = "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft"
 for old, new in setting_map.items():
     s = re.sub(re.escape(old) + r"\b", lambda _m, value=new: value, s)
 # Selected chips/tabs are white, so their labels and icons use near-black for contrast.
@@ -243,8 +243,12 @@ block = block.replace(
 s = s[:tab_start] + block + s[tab_end:]
 # Slider track, thumb and ticks become monochrome.
 s = s.replace(
-    "thumbColor = Color.White,\n                    activeTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.AccentSoft,\n                    inactiveTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.20f) else AmberUi.BorderStrong,",
-    "thumbColor = Color.White,\n                    activeTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.AccentSoft,\n                    inactiveTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else AmberUi.BorderStrong,"
+    "activeTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft,",
+    "activeTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.AccentSoft,"
+)
+s = s.replace(
+    "inactiveTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.20f) else AmberUi.BorderStrong,",
+    "inactiveTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else AmberUi.BorderStrong,"
 )
 if "LocalBLAccountDarkGlass" not in s or "BLAccountColors.Button" not in s:
     raise SystemExit("Settings row controls did not receive Dark Glass colors.")

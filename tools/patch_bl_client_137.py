@@ -549,20 +549,7 @@ mods = once(
         val inst = selectedInstance ?: return''',
     "prevent API searches while personal or community catalog is selected"
 )
-mods = once(
-    mods,
-    '''            if (mainMode == "browse") {
-                performSearch(1)
-            }''',
-    '''            if (mainMode == "browse" && !showCommunityWebSource) {
-                performSearch(1)
-            } else if (showCommunityWebSource) {
-                searchHits = emptyList()
-                searchErrorMessage = null
-                isSearching = false
-            }''',
-    "skip API requests for embedded catalogs"
-)
+# performSearch() itself skips remote APIs for community and personal-content tabs.
 
 mods = once(
     mods,

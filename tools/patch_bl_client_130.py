@@ -126,7 +126,20 @@ helper_new = """    // Keep exactly one editable BL menu control in every saved/
     }
 
 """
-manager = replace_once(manager, helper_old, helper_new, "restore a single movable menu control")
+if helper_old in manager:
+    manager = replace_once(manager, helper_old, helper_new, "restore a single movable menu control")
+elif "private fun withoutMenuButton(" not in manager:
+    layout_file_block = """    private fun getLayoutFile(context: Context): File {
+        val dir = File(context.filesDir, "controls")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "default_layout.json")
+    }
+
+"""
+    if manager.count(layout_file_block) != 1:
+        raise SystemExit("Could not locate ControlLayoutManager insertion point for the movable MENU control.")
+    manager = manager.replace(layout_file_block, layout_file_block + helper_new, 1)
+
 
 # New installs also start with the editable menu pill. Add it to the returned default list.
 default_start = manager.find("fun getDefaultButtons(): List<CustomControlButton>")

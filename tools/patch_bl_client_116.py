@@ -580,7 +580,7 @@ for token in (
     '"about" -> showBLQuickAbout = true',
     "BLStretchPrefs.ACTION_STRETCH_CHANGED",
     "blStretchSettingsReceiver",
-    "R.drawable.bl_game_loading_user",
+    "R.drawable.bl_loading_background",
     "painterResource",
     "АККАУНТЫ"
 ):

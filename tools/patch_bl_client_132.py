@@ -2,6 +2,7 @@
 """BL-Client 1.0.31: home-screen Dark Glass styling and font setup."""
 from pathlib import Path
 from urllib.request import Request, urlopen
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -25,6 +26,19 @@ def once(src: str, old: str, new: str, label: str) -> str:
         raise SystemExit(f"{label}: expected exactly one source anchor, found {count}")
     return src.replace(old, new, 1)
 
+def urlopen_retry(request, timeout=45):
+    """Retry temporary GitHub raw-content CDN errors such as HTTP 503."""
+    last_error = None
+    for attempt in range(7):
+        try:
+            return urlopen(request, timeout=timeout)
+        except Exception as exc:
+            last_error = exc
+            if attempt < 6:
+                time.sleep(min(2 ** (attempt + 1), 16))
+    raise last_error
+
+
 # Download the two open-licensed Google Fonts into Android's resource directory.
 font_dir = APP / "src/main/res/font"
 font_dir.mkdir(parents=True, exist_ok=True)
@@ -36,7 +50,7 @@ for filename, url in fonts.items():
     target = font_dir / filename
     if not target.is_file() or target.stat().st_size < 20000:
         request = Request(url, headers={"User-Agent": "BL-Client-Android-Build/1.0.31"})
-        with urlopen(request, timeout=45) as response:
+        with urlopen_retry(request, timeout=45) as response:
             data = response.read()
         if len(data) < 20000 or not data.startswith(b"\x00\x01\x00\x00"):
             raise SystemExit("Downloaded font failed validation: " + filename)

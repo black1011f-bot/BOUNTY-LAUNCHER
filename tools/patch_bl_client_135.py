@@ -85,6 +85,19 @@ new_call = """BLCpuMonitorOverlay(
                                     onOpenMenu = onFpsClick
                                 )"""
 overlay = once(overlay, old_call, new_call, "replace the old FPS-only HUD")
+overlay = once(overlay, "val hasPill = buttons.any { it.isMenuPill() }",
+               "val hasPill = false", "move menu access into the CPU panel")
+old_menu_branch = """                    "MENU", "CLOSE" -> PlacedAt(buttonsAsWindows, left, top) { place ->
+                        MenuPillButton(
+                            btn = btn,
+                            modifier = place,
+                            uiHidden = !controlsVisible,
+                            onMenu = onOpenMenu,
+                            onToggleUi = onToggleControls
+                        )
+                    }"""
+overlay = once(overlay, old_menu_branch, '                    "MENU", "CLOSE" -> Unit',
+               "remove the old movable BL menu pill renderer")
 overlay = once(overlay, "private const val FPS_HUD_MIN_WIDTH_DP = 156",
                "private const val FPS_HUD_MIN_WIDTH_DP = 232", "expand performance HUD placement width")
 overlay = once(overlay, "private const val FPS_HUD_MIN_HEIGHT_DP = 26",
@@ -110,6 +123,32 @@ layout = once(
     'id = "sys_fps", name = "CPU",\n                xPercent = 11f, yPercent = 9f, widthDp = 232, heightDp = 50,',
     "default CPU monitor anchor"
 )
+# Remove the old draggable MENU/BL pill from default and user-saved touch layouts.
+helper_start = layout.find("    private fun withoutMenuButton(")
+if helper_start < 0:
+    raise SystemExit("The saved-control MENU migration helper is missing.")
+helper_end_match = re.search(r"(?m)^    }\s*$", layout[helper_start:])
+if helper_end_match is None:
+    raise SystemExit("Could not isolate the saved-control MENU helper.")
+helper_end = helper_start + helper_end_match.end()
+filter_helper = """    private fun withoutMenuButton(list: List<CustomControlButton>): List<CustomControlButton> =
+        list.filterNot { it.isSystem && (it.systemAction == "MENU" || it.systemAction == "CLOSE") }"""
+layout = layout[:helper_start] + filter_helper + layout[helper_end:]
+default_start = layout.find("fun getDefaultButtons(): List<CustomControlButton>")
+default_end = layout.find("private fun isUntouchedDefault", default_start)
+if default_start < 0 or default_end < 0:
+    raise SystemExit("Could not isolate default controls to remove the standalone menu pill.")
+default_block = layout[default_start:default_end]
+default_block, removed_menu = re.subn(
+    r'\n\s*CustomControlButton\(\s*id\s*=\s*"sys_close",\s*name\s*=\s*"MENU",'
+    r'[\s\S]*?systemAction\s*=\s*"MENU"\s*\)\s*,?',
+    '',
+    default_block,
+    count=1
+)
+if removed_menu != 1:
+    raise SystemExit("Could not remove the old default BL menu pill from the touch layout.")
+layout = layout[:default_start] + default_block + layout[default_end:]
 write(layout_rel, layout)
 
 # 4. Remove the separate floating BL-logo button completely. The menu is opened from the CPU panel.
@@ -125,9 +164,10 @@ logo_block = """        if (controlsAllowed && !ghostControls && !showInGameSett
         }
 
 """
-game = once(game, logo_block, "", "remove the standalone BL menu button")
+if logo_block in game:
+    game = game.replace(logo_block, "", 1)
 if "BLClientMenuButton" in game:
-    raise SystemExit("A BL logo button reference remains in GameActivity.")
+    raise SystemExit("A standalone BL logo button reference remains in GameActivity.")
 write(game_rel, game)
 legacy_button = APP / JAVA / "BLClientMenuButton.kt"
 if legacy_button.exists():

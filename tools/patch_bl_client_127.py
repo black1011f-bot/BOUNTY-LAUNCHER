@@ -25,9 +25,9 @@ def add_import(s,line):
         lines.insert(i,line); s="\n".join(lines)+"\n"
     return s
 
-# The 1.0.22 patch has already extracted the user's original media pack.
-# Copy those exact files into a staging directory and validate them before Android
-# compiles the resources. The MP4 files remain bundled under app/src/main/assets.
+# The 1.0.22 patch has extracted the user's original image pack.
+# Copy those images into a staging directory and validate them before Android compiles.
+# Motion backgrounds are deliberately not packaged; every screen uses static images.
 stage=ROOT/".bounty-bg-127"
 if stage.exists(): shutil.rmtree(stage)
 stage.mkdir(parents=True)
@@ -52,15 +52,16 @@ for name in required_images:
         raise SystemExit("Invalid bundled BOUNTY image "+name+": "+str(exc))
     shutil.copy2(source,stage/name)
 
-# Verify the two silent videos are actually present in Android assets.
+# Remove MP4 files left by any earlier video-enabled build.
 video_dir=APP/"src/main/assets/bounty-backgrounds"
-for name in ("bl_home_loop.mp4", "bl_game_loading.mp4"):
-    source=video_dir/name
-    if not source.is_file() or source.stat().st_size < 10000:
-        raise SystemExit("Bundled BOUNTY video is missing or too small: "+name)
-    with source.open("rb") as stream:
-        if stream.read(8)[4:8] != b"ftyp":
-            raise SystemExit("Bundled BOUNTY video is not a valid MP4: "+name)
+if video_dir.is_dir():
+    for video in video_dir.iterdir():
+        if video.is_file() and video.suffix.lower() in {".mp4", ".m4v", ".webm"}:
+            video.unlink()
+    try:
+        video_dir.rmdir()
+    except OSError:
+        pass
 
 # Decode every provided WebP fully and re-encode it as PNG before Android packages it.
 # This prevents the old Compose painterResource crash caused by malformed WEBP assets.

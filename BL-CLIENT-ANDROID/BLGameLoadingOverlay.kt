@@ -110,7 +110,7 @@ fun GameLoadingOverlay(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        // Keep the version panorama recognizable while maintaining high text contrast.
+        // Keep the static BOUNTY background visible while maintaining high text contrast.
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.verticalGradient(

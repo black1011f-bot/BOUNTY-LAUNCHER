@@ -166,7 +166,7 @@ marker = s.find("if (accounts.isEmpty()) {")
 if marker < 0:
     raise SystemExit("Accounts empty-state anchor not found")
 row_start = s.rfind("        Row(", 0, marker)
-row_end = s.find("\n        }\n\n        if (accounts.isEmpty()) {", row_start)
+row_end = s.rfind("\n        }", row_start, marker)
 if row_start < 0 or row_end < 0:
     raise SystemExit("Accounts top navigation row boundaries not found")
 row_end += len("\n        }")

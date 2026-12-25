@@ -400,7 +400,7 @@ jobs:
           mkdir -p dist
           APK="dist/BL-CLIENT-Android-$VERSION.apk"
           cp "$APK_SOURCE" "$APK"
-          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ]; then
+          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ]; then
             TAG="v$VERSION-test"
             TITLE="BL-Client $VERSION TEST"
             NOTES="TEST BUILD — BL-Client $VERSION for Android (Minecraft Java Edition). Directly installable ARM64 APK with the native animated-eye home screen and animated winter scene in the Versions section. This test build uses a temporary signing certificate and may require uninstalling an older BL-Client before installation. It is not a stable release."

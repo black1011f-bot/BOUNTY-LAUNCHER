@@ -223,6 +223,7 @@ write(loading, s)
 # calls are compiled inside Compose/view-scoped setup code.
 game_activity = JAVA / "GameActivity.kt"
 s = read(game_activity)
+s = add_import(s, "import androidx.compose.ui.zIndex")
 # Force the Activity application Context regardless of nested ComposeView receivers.
 s, archive_count = re.subn(
     r"GameLogArchive\.archiveIfNeeded\([^)]*\)",
@@ -269,7 +270,7 @@ loading_call = '''        // 2b. Full-screen BOUNTY CLIENT loading overlay.
             loaderLabel = loaderLabel,
             latestLog = if (showLoadingOverlay) (liveLogs.lastOrNull() ?: "") else "",
             onClose = onExit,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().zIndex(10000f),
             showClose = !controlsAllowed
         )
 '''

@@ -69,8 +69,10 @@ for marker in required_touch:
 # The movable MENU system button belongs to the existing control editor layout.
 controls_rel = "core/controls/ControlLayoutManager.kt"
 controls = read(controls_rel)
-if 'id = "sys_close"' not in controls or 'systemAction = "MENU"' not in controls:
-    raise SystemExit("The editable in-game MENU control is missing.")
+if "fun getDefaultButtons()" not in controls or "withSystemButtons" not in controls:
+    raise SystemExit("The underlying editable control-layout manager is missing.")
+# patch_bl_client_113.py intentionally removed the old MENU pill. This patch restores
+# one draggable system control below, so do not require the old MENU record here.
 editor_rel = "ui/screens/CustomGuiEditorScreen.kt"
 editor = read(editor_rel)
 if "detectDragGestures(" not in editor or "ControlLayoutManager.saveButtons(context, buttonsList)" not in editor:

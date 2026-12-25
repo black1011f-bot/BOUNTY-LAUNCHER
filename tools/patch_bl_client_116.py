@@ -444,7 +444,13 @@ photo_block = """        Image(
             modifier = Modifier.fillMaxSize()
         )
 """
-loading = once(loading, panorama_block, photo_block, "replace Minecraft panorama with the user's BOUNTY photo")
+if "R.drawable.bl_loading_background" not in loading:
+    loading = once(loading, panorama_block, photo_block, "replace Minecraft panorama with the user's BOUNTY photo")
+else:
+    # The static BOUNTY loading scene already uses the selected full-screen image.
+    # Do not reintroduce the old per-version panorama or replace the chosen background.
+    if "painter = painterResource(R.drawable.bl_loading_background)" not in loading:
+        raise SystemExit("Static Minecraft loading image reference is incomplete.")
 write(loading_rel, loading)
 
 # G. Give the opening animation a clearer scale-in and let the progress motion finish before fading.

@@ -76,7 +76,7 @@ internal fun BLCpuMonitorOverlay(
     }
 
     val fpsLabel = if (fps > 0) "$fps FPS" else "FPS —"
-    val frameTime = if (fps > 0) (1000f / fps).roundToInt().toString() + " ms" else "—"
+    val frameTime = if (fps > 0) "≈" + (1000f / fps).roundToInt().toString() + " ms" else "—"
     val cpuLabel = metrics.totalPercent?.let { it.toString() + "%" } ?: "—"
     val tempLabel = metrics.temperatureC?.let { String.format(java.util.Locale.US, "%.1f°C", it) } ?: "—"
     val ramLabel = metrics.appRamMb?.let { it.toString() + " MB" } ?: "—"
@@ -189,7 +189,7 @@ internal fun BLCpuMonitorOverlay(
                     }
                 }
                 androidx.compose.material3.Text(
-                    "CPU % — доля общей мощности всех ядер. Частота и температура зависят от доступа прошивки.",
+                    "CPU % — доля общей мощности всех ядер. Frame time рассчитан из FPS; температура и частота зависят от доступа прошивки.",
                     color = Color(0xFF89929E), fontSize = 8.sp, lineHeight = 11.sp, maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )

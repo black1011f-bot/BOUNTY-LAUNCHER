@@ -173,7 +173,7 @@ elif "val homeBackgroundPainter = try {" in s:
     # so match the whole painter section by stable surrounding anchors instead
     # of depending on comment text or whitespace.
     start = s.find("        val homeBackgroundPainter = try {")
-    end_anchor = "        Box(\\n            Modifier.fillMaxSize().background(\\n                Brush.horizontalGradient("
+    end_anchor = "        Box(\n            Modifier.fillMaxSize().background(\n                Brush.horizontalGradient("
     end = s.find(end_anchor, start)
     if start < 0 or end < 0:
         raise SystemExit("home video surface: safe painter section boundaries not found")

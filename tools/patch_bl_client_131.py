@@ -317,3 +317,134 @@ if "saveSkinToLibraryFromUri" not in wardrobe or "copySkinFromLibraryToAccount" 
 if "planetminecraft.com/mods/" not in mods or "minecraft-inside.ru/resource-packs/" not in mods:
     raise SystemExit("External mod/resource-pack websites were not connected.")
 print("BL-CLIENT 1.0.30: Planet Minecraft, Minecraft Inside and a validated local skin library integrated.")
+
+
+# --- 1.0.30 hardening: make the final generated Chrome source deterministic ---------
+# Earlier patch stages could leave a stale icon-based navigation file in the pinned
+# submodule. Re-copy the current BL-owned source as the LAST step before compilation.
+const_chrome_source = ROOT / "BL-CLIENT-ANDROID/BLLauncherChrome.kt"
+const_chrome_target = APP / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLLauncherChrome.kt"
+if not const_chrome_source.is_file():
+    raise SystemExit("BL-CLIENT navigation source is missing.")
+chrome_text = const_chrome_source.read_text(encoding="utf-8")
+if "item.icon" in chrome_text:
+    raise SystemExit("Stale icon-based BL navigation source detected; refusing to compile.")
+const_chrome_target.parent.mkdir(parents=True, exist_ok=True)
+const_chrome_target.write_text(chrome_text, encoding="utf-8")
+if "item.icon" in const_chrome_target.read_text(encoding="utf-8"):
+    raise SystemExit("The generated BLLauncherChrome.kt still contains item.icon.")
+
+# --- Real whole-device CPU telemetry beside the native in-game FPS counter ------------
+game_activity = read("GameActivity.kt")
+cpu_meter = r"""
+/**
+ * Whole-device CPU usage from Linux /proc/stat. The aggregate "cpu" row includes
+ * every online core; this is system CPU load, not a fabricated FPS-derived value.
+ */
+private object BLSystemCpuMeter {
+    private data class Snapshot(val total: Long, val idle: Long)
+    @Volatile private var previous: Snapshot? = null
+
+    @Synchronized
+    fun samplePercent(): Int? {
+        return try {
+            val line = java.io.File("/proc/stat").bufferedReader().use { it.readLine() } ?: return null
+            if (!line.startsWith("cpu ")) return null
+            val counters = line.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+            if (counters.size < 4) return null
+            val idle = counters[3] + counters.getOrElse(4) { 0L }
+            val total = counters.fold(0L) { acc, value -> acc + value }
+            val current = Snapshot(total, idle)
+            val old = previous
+            previous = current
+            if (old == null) return null
+            val totalDelta = current.total - old.total
+            val idleDelta = current.idle - old.idle
+            if (totalDelta <= 0L) return null
+            val busyDelta = (totalDelta - idleDelta).coerceIn(0L, totalDelta)
+            ((busyDelta * 100.0) / totalDelta).toInt().coerceIn(0, 100)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun onlineCoreCount(): Int = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+}
+
+"""
+cpu_anchor = "private fun buildRamReadout(context: Context): Pair<String, Boolean> {"
+if "private object BLSystemCpuMeter" not in game_activity:
+    game_activity = once(game_activity, cpu_anchor, cpu_meter + cpu_anchor, "insert real whole-device CPU meter")
+old_ram_text = 'val text = String.format(java.util.Locale.ROOT, "RAM %.1f/%.1f GB", usedGb, totalGb)'
+new_ram_text = r'''val cpuPercent = BLSystemCpuMeter.samplePercent()
+            val cpuText = cpuPercent?.let {
+                "CPU $it% · \${BLSystemCpuMeter.onlineCoreCount()} ядер"
+            } ?: "CPU — · \${BLSystemCpuMeter.onlineCoreCount()} ядер"
+            val ramText = String.format(java.util.Locale.ROOT, "RAM %.1f/%.1f GB", usedGb, totalGb)
+            val text = "$cpuText  |  $ramText"'''
+if old_ram_text in game_activity:
+    game_activity = once(game_activity, old_ram_text, new_ram_text, "show measured CPU alongside RAM in FPS HUD")
+elif "CPU $it%" not in game_activity:
+    raise SystemExit("Could not locate the FPS HUD RAM readout to attach real CPU telemetry.")
+
+# --- Modded launch resilience: quarantine only structurally corrupt JAR files ----------
+# A corrupt downloaded archive can prevent Fabric/Forge from starting. Preserve it as
+# .jar.disabled (the existing mod manager can re-enable it); never remove user content.
+mod_guard = r"""
+private fun quarantineCorruptBlModJars(gameDir: java.io.File): List<String> {
+    val modsDir = java.io.File(gameDir, "mods")
+    val jars = modsDir.listFiles { file ->
+        file.isFile && file.name.endsWith(".jar", ignoreCase = true)
+    } ?: return emptyList()
+    val quarantined = ArrayList<String>()
+    for (jar in jars) {
+        val validArchive = try {
+            java.util.zip.ZipFile(jar).use { zip -> zip.entries().hasMoreElements() }
+        } catch (_: Throwable) {
+            false
+        }
+        if (!validArchive) {
+            val disabled = java.io.File(modsDir, jar.name + ".disabled")
+            if (!disabled.exists() && jar.renameTo(disabled)) quarantined.add(jar.name)
+        }
+    }
+    return quarantined
+}
+
+"""
+class_anchor = "class GameActivity : ComponentActivity(), SurfaceHolder.Callback {"
+if "private fun quarantineCorruptBlModJars" not in game_activity:
+    game_activity = once(game_activity, class_anchor, mod_guard + class_anchor, "add reversible corrupt-mod archive check")
+
+mods_anchor = 'installedMods = intent.getStringArrayListExtra(EXTRA_INSTALLED_MODS) ?: CrashManager.getInstalledMods(gameDirPath)'
+mods_call = mods_anchor + r'''
+        val quarantinedModJars = quarantineCorruptBlModJars(java.io.File(gameDirPath))
+        if (quarantinedModJars.isNotEmpty()) {
+            installedMods = CrashManager.getInstalledMods(gameDirPath)
+            LoggerBridge.append("▷ [Mods] Повреждённые JAR временно отключены: \${quarantinedModJars.joinToString(", ")}")
+        }
+        val activeModJarCount = java.io.File(gameDirPath, "mods")
+            .listFiles { file -> file.isFile && file.name.endsWith(".jar", ignoreCase = true) }
+            ?.size ?: 0
+        LoggerBridge.append("▷ [Mods] Активных JAR перед запуском: $activeModJarCount")'''
+if "quarantineCorruptBlModJars(java.io.File(gameDirPath))" not in game_activity:
+    game_activity = once(game_activity, mods_anchor, mods_call, "validate downloaded mod archives before launch")
+
+# For large mod sets, don't reserve the entire maximum heap at JVM startup. Keep Xmx
+# unchanged (so mod-heavy worlds retain the configured memory) but start with a smaller
+# Xms and let the JVM grow only when needed. Explicit user Xms settings remain respected.
+heap_anchor = "                // Mode Serial dengan heap kecil: code cache JIT dikecilkan (cara Battly). Heap sudah final di sini."
+heap_migration = r'''                val activeModsForHeap = installedMods.count { it.endsWith(".jar", ignoreCase = true) }
+                if (activeModsForHeap >= 12 && activeSettings.initialHeapMb <= 256) {
+                    val moddedInitialHeapMb = minOf(heapMaxMb, maxOf(768, minOf(1536, heapMaxMb / 2)))
+                    if (heapInitMb > moddedInitialHeapMb) {
+                        LoggerBridge.append("▷ [JVM] Модпак ($activeModsForHeap JAR): начальная память снижена до $moddedInitialHeapMb MB; максимум остаётся $heapMaxMb MB")
+                        heapInitMb = moddedInitialHeapMb
+                    }
+                }
+'''
+if "val activeModsForHeap = installedMods.count" not in game_activity:
+    game_activity = once(game_activity, heap_anchor, heap_migration + heap_anchor, "use gradual heap reservation for mod-heavy launches")
+
+write("GameActivity.kt", game_activity)
+print("BL-CLIENT 1.0.30 hardening: deterministic navigation source, real aggregate CPU HUD, corrupt-mod quarantine and modded JVM startup tuning applied.")

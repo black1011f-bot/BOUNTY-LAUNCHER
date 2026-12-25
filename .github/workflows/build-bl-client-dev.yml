@@ -1,6 +1,6 @@
 name: Build BL-CLIENT Android Release
-# Build BL-CLIENT 1.0.31 home-screen test on the update-compatible signing branch; supplied image backgrounds are bundled as PNG.
-# All screen backgrounds are images; video playback and MP4 packaging are disabled.
+# Build BL-CLIENT 1.0.32 native animated-eyes home-screen test.
+# Non-home section backgrounds remain images; the home eye scene is drawn natively by Compose.
 
 on:
   workflow_call:
@@ -10,6 +10,7 @@ on:
       - bl-client-dev
       - bl-client-1.0.30-fixpack
       - bl-client-1.0.31-home-test
+      - bl-client-1.0.32-eyes-test
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
@@ -51,6 +52,7 @@ on:
       - 'tools/patch_bl_client_130.py'
       - 'tools/patch_bl_client_131.py'
       - 'tools/patch_bl_client_132.py'
+      - 'tools/patch_bl_client_133.py'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
       - 'BL-CLIENT-ANDROID/assets/bounty-bg-part-*.b64'
       - 'BL-CLIENT-ANDROID/BLSoundPrefs.kt'
@@ -225,6 +227,9 @@ jobs:
       - name: Apply BL-Client 1.0.31 Dark Glass home screen
         run: python3 tools/patch_bl_client_132.py
 
+      - name: Apply BL-Client 1.0.32 native animated eyes on Home
+        run: python3 tools/patch_bl_client_133.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -252,7 +257,7 @@ jobs:
             echo "No cached update-compatible signing key found."
           fi
 
-      - name: Prepare signing key for the 1.0.31 test build
+      - name: Prepare signing key for the 1.0.32 test build
         shell: bash
         run: |
           set -euo pipefail
@@ -303,7 +308,6 @@ jobs:
           RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_loading_background'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_home_background'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bg_fps'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bg_settings'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
@@ -355,7 +359,7 @@ jobs:
           SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
           printf "%s\\n" "$SIGNATURE_REPORT"
           APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
-          if [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.31-home-test" ]; then
+          if [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.31-home-test" ] || [ "${GITHUB_REF_NAME:-}" = "bl-client-1.0.32-eyes-test" ]; then
             echo "::warning::Test APK uses a temporary debug certificate; it is not intended to update an installed release."
             echo "Verified test APK signer: $APK_SIGNER"
           else
@@ -380,7 +384,7 @@ jobs:
           retention-days: 30
 
       - name: Publish BL-CLIENT Android test or stable release
-        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release' || github.ref_name == 'bl-client-1.0.31-home-test')
+        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release' || github.ref_name == 'bl-client-1.0.31-home-test' || github.ref_name == 'bl-client-1.0.32-eyes-test')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -391,10 +395,10 @@ jobs:
           mkdir -p dist
           APK="dist/BL-CLIENT-Android-$VERSION.apk"
           cp "$APK_SOURCE" "$APK"
-          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ]; then
+          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ]; then
             TAG="v$VERSION-test"
             TITLE="BL-Client $VERSION TEST"
-            NOTES="TEST BUILD — BL-Client $VERSION for Android (Minecraft Java Edition). Directly installable ARM64 APK for home-screen testing. This test build uses a temporary signing certificate and may require uninstalling an older BL-Client before installation. It is not a stable release."
+            NOTES="TEST BUILD — BL-Client $VERSION for Android (Minecraft Java Edition). Directly installable ARM64 APK for native animated-eye home-screen testing. This test build uses a temporary signing certificate and may require uninstalling an older BL-Client before installation. It is not a stable release."
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
               gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --prerelease

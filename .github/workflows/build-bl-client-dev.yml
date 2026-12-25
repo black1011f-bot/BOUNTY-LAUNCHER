@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BL-CLIENT 1.0.30 on the update-compatible signing branch; supplied image backgrounds are bundled as PNG.
+# Build candidate BL-CLIENT 1.0.30 from the feature branch using the stable signing cache; validation only.
 # All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
 on:

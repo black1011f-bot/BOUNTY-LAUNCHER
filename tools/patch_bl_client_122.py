@@ -64,9 +64,13 @@ for group, target_name in (
 ):
     chunks = sorted((CUSTOM / "assets").glob(f"user-bg-{group}-*.b64"))
     if chunks:
-        encoded = "".join(chunk.read_text(encoding="ascii").strip() for chunk in chunks)
         try:
-            raw = base64.b64decode(encoded, validate=True)
+            # Fragments were Base64-encoded independently; decode each fragment, then
+            # concatenate the original binary chunks in their numeric order.
+            raw = b"".join(
+                base64.b64decode("".join(chunk.read_text(encoding="ascii").split()), validate=True)
+                for chunk in chunks
+            )
         except Exception as exc:
             raise SystemExit(f"User background fragments are corrupt ({group}): {exc}")
         (temp / target_name).write_bytes(raw)

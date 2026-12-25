@@ -27,11 +27,8 @@ def add_import(source, line, anchor):
 # A. Rebuild setContent from a stable semantic boundary. The 1.0.41.0 patch
 # matched nested braces inside Compose lambdas and generated an invalid Kotlin tree.
 main = app_read("MainActivity.kt")
-body_start_anchor = "                            // Pop-up pembaruan menunggu sampai dialog izin penyimpanan selesai (pembukaan pertama)"
-body_end_anchor = """                            com.israadev.nuxlauncher.ui.components.ChristmasWelcome(
-                                enabled = introDone && migrationIdle,
-                                onFinished = { welcomeDone = true }
-                            )"""
+body_start_anchor = "                            var introDone by remember { mutableStateOf(!showStorageIntro) }"
+body_end_anchor = "                            AmberWhatsNewPrompt(enabled = introDone && migrationIdle && !updateOpen && welcomeDone)"
 if body_start_anchor not in main or body_end_anchor not in main:
     raise SystemExit("MainActivity content body markers are missing; refusing to overwrite the screen flow.")
 body_start = main.index(body_start_anchor)

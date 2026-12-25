@@ -113,7 +113,7 @@ def write_png(source, resource_name):
                         radius=1.1, percent=115, threshold=3
                     ))
 
-            image.save(destination, format="PNG", optimize=True, compress_level=9)
+            image.save(destination, format="PNG", optimize=False, compress_level=4)
             print(
                 "BOUNTY HD image " + resource_name + ": " +
                 str(original_size[0]) + "x" + str(original_size[1]) + " -> " +

@@ -21,13 +21,26 @@ def replace(path: Path, old: str, new: str, label: str, count: int = 1):
 gradle = APP / "build.gradle.kts"
 replace(gradle, 'applicationId = "com.itsvynzzzz.amberlauncher"',
         'applicationId = "com.bountygaming.blclient"', "applicationId")
-replace(gradle, 'versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 100 + it } ?: 10',
-        'versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 100 + it } ?: 1',
-        "versionCode")
 version_file = ROOT / "BL_CLIENT_VERSION"
 version_name = version_file.read_text(encoding="utf-8").strip()
 if not re.fullmatch(r"\d+\.\d+\.\d+", version_name):
     raise SystemExit(f"Invalid BL_CLIENT_VERSION: {version_name!r}")
+
+# Derive Android's versionCode from the release version, not the Actions run number.
+# This keeps every future stable APK installable over older releases even if a workflow
+# is renamed or moved to a different branch (where the run counter would reset).
+major, minor, patch = (int(part) for part in version_name.split("."))
+if minor > 999 or patch > 999:
+    raise SystemExit("BL_CLIENT_VERSION minor/patch values must be below 1000.")
+version_code = major * 1_000_000 + minor * 1_000 + patch
+if version_code < 592 or version_code >= 2_100_000_000:
+    raise SystemExit(f"Unsafe Android versionCode {version_code}; expected a value above 1.0.28.")
+replace(
+    gradle,
+    'versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 100 + it } ?: 10',
+    f"versionCode = {version_code}",
+    "versionCode"
+)
 replace(gradle, '?: "${baseVersionName()}+dev"',
         f'?: "{version_name}"', "default versionName")
 

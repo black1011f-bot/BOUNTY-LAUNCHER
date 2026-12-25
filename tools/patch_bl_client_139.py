@@ -506,12 +506,11 @@ photo_helper = r'''
     }
 
 '''
-s = replace_once(
-    s,
-    "    suspend fun importCapeFromUri(context: Context, accountId: String, uri: Uri): Result<File> = withContext(Dispatchers.IO) {",
-    photo_helper + "    suspend fun importCapeFromUri(context: Context, accountId: String, uri: Uri): Result<File> = withContext(Dispatchers.IO) {",
-    "Insert local image-to-cape converter"
-)
+cape_anchor = "    suspend fun importCapeFromUri(context: Context, accountId: String, uri: Uri)"
+cape_at = s.find(cape_anchor)
+if cape_at < 0:
+    raise SystemExit("Local cape import function not found")
+s = s[:cape_at] + photo_helper + s[cape_at:]
 a = s.find("    suspend fun importCapeFromUri(")
 b = s.find("\n    fun createPresetCape(", a)
 if a < 0 or b < 0:

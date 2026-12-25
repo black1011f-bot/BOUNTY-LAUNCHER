@@ -194,6 +194,62 @@ s = once(
 """,
     "NuxButton scoped Dark Glass colors"
 )
+# NuxBadge and NuxTextField are also used by settings dialogs and editable values.
+badge_start = s.find("fun NuxBadge(")
+badge_end = s.find("\\n}\\n", badge_start)
+if badge_start < 0 or badge_end < 0:
+    raise SystemExit("NuxBadge block not found.")
+badge = s[badge_start:badge_end]
+badge = badge.replace(
+    "    val shape = RoundedCornerShape((8.dp).resp())\\n    val effectiveBorderColor = borderColor ?: NuxColors.CardBorder",
+    """    val accountDarkGlass = LocalBLAccountDarkGlass.current
+    val shape = RoundedCornerShape((8.dp).resp())
+    val effectiveBackground = if (accountDarkGlass) BLAccountColors.Nested else backgroundColor
+    val effectiveTextColor = if (accountDarkGlass) BLAccountColors.Primary else textColor
+    val effectiveBorderColor = if (accountDarkGlass) BLAccountColors.Border.copy(alpha = 0.28f)
+        else borderColor ?: NuxColors.CardBorder"""
+)
+badge = badge.replace(".background(backgroundColor, shape)", ".background(effectiveBackground, shape)")
+badge = badge.replace("color = textColor,", "color = effectiveTextColor,")
+s = s[:badge_start] + badge + s[badge_end:]
+
+field_start = s.find("fun NuxTextField(")
+field_end = s.find("\\n}\\n", field_start)
+if field_start < 0 or field_end < 0:
+    raise SystemExit("NuxTextField block not found.")
+field = s[field_start:field_end]
+field = field.replace(
+    """    val shape = RoundedCornerShape((14.dp).resp())
+    val resolvedTextStyle = textStyle ?: TextStyle(
+        color = NuxColors.DarkGray,
+        fontSize = (14.sp).resp(),
+        fontWeight = FontWeight.SemiBold
+    )""",
+    """    val accountDarkGlass = LocalBLAccountDarkGlass.current
+    val shape = RoundedCornerShape((14.dp).resp())
+    val resolvedTextStyle = (textStyle ?: TextStyle(
+        color = NuxColors.DarkGray,
+        fontSize = (14.sp).resp(),
+        fontWeight = FontWeight.SemiBold
+    )).let { if (accountDarkGlass) it.copy(color = BLAccountColors.Primary) else it }"""
+)
+field = field.replace(
+    ".background(NuxColors.SurfaceInput, shape)",
+    ".background(if (accountDarkGlass) BLAccountColors.Nested else NuxColors.SurfaceInput, shape)"
+)
+field = field.replace(
+    ".border(NuxSizes.GlassBorder, NuxColors.CardBorder, shape)",
+    ".border(NuxSizes.GlassBorder, if (accountDarkGlass) BLAccountColors.Border.copy(alpha = 0.28f) else NuxColors.CardBorder, shape)"
+)
+field = field.replace(
+    "color = NuxColors.GrayNeutral.copy(alpha = 0.7f)",
+    "color = if (accountDarkGlass) BLAccountColors.Secondary.copy(alpha = 0.8f) else NuxColors.GrayNeutral.copy(alpha = 0.7f)"
+)
+field = field.replace(
+    "cursorBrush = SolidColor(NuxColors.Yellow)",
+    "cursorBrush = SolidColor(if (accountDarkGlass) BLAccountColors.Primary else NuxColors.Yellow)"
+)
+s = s[:field_start] + field + s[field_end:]
 write(rel, s)
 
 # C. Restyle setting rows, tabs, switches and sliders without changing their callbacks.

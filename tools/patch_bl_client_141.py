@@ -214,8 +214,9 @@ setting_map = {
     "AmberUi.Accent": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.Accent",
     "AmberUi.Danger": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger"
 }
+setting_map["AmberUi.AccentSoft"] = "BLAccountColors.Button"
 for old, new in setting_map.items():
-    s = s.replace(old, new)
+    s = re.sub(re.escape(old) + r"\b", lambda _m, value=new: value, s)
 # Selected chips/tabs are white, so their labels and icons use near-black for contrast.
 s = s.replace(
     """            color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,
@@ -273,7 +274,7 @@ screen_map = {
     "AmberUi.Danger": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger"
 }
 for old, new in screen_map.items():
-    s = s.replace(old, new)
+    s = re.sub(re.escape(old) + r"\b", lambda _m, value=new: value, s)
 # Active Settings destination is a white pill; use dark text for contrast.
 s = s.replace(
     """text = activeLabel,

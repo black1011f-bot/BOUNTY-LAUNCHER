@@ -44,16 +44,11 @@ if not (JAVA / "ui/screens/BLAccountDarkGlass.kt").is_file():
 # callbacks, persistence, search, categories and navigation remain unchanged.
 rel = "ui/screens/SettingsScreen.kt"
 s = read(rel)
-s = once(
-    s,
-    """    compactNav: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-""",
-    """    compactNav: Boolean = false,
-    modifier: Modifier = Modifier
-) {
+settings_fn = s.find("fun SettingsScreen(")
+body_start = s.find(") {", settings_fn)
+if settings_fn < 0 or body_start < 0:
+    raise SystemExit("SettingsScreen function body not found.")
+theme_open = """
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Color.White,
@@ -70,10 +65,8 @@ s = once(
         )
     ) {
     BLAccountTheme {
-    val context = LocalContext.current
-""",
-    "Settings Dark Glass theme start"
-)
+"""
+s = s[:body_start + 3] + theme_open + s[body_start + 3:]
 s = once(
     s,
     """    if (showAboutDialog) {

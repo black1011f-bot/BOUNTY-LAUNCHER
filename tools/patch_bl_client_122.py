@@ -168,6 +168,30 @@ new = '''        if (homeVideoReady) {
         }'''
 if safe_old in s:
     s = once(s, safe_old, new, "home video surface with safe image fallback")
+elif "val homeBackgroundPainter = try {" in s:
+    # The current home scene includes an explanatory comment in its fallback Box,
+    # so match the whole painter section by stable surrounding anchors instead
+    # of depending on comment text or whitespace.
+    start = s.find("        val homeBackgroundPainter = try {")
+    end_anchor = "        Box(\\n            Modifier.fillMaxSize().background(\\n                Brush.horizontalGradient("
+    end = s.find(end_anchor, start)
+    if start < 0 or end < 0:
+        raise SystemExit("home video surface: safe painter section boundaries not found")
+    fallback = s[start:end]
+    wrapped = """        if (homeVideoReady) {
+            HomeVideoLayer(
+                file = homeVideoFile,
+                volume = 0f,
+                playing = true,
+                ambient = null,
+                onFrameReady = {},
+                onFailed = { homeVideoReady = false },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+""" + fallback + """        }
+"""
+    s = s[:start] + wrapped + s[end:]
 else:
     s = once(s, old, new, "home video surface")
 write(home, s)

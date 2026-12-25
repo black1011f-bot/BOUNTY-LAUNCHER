@@ -220,73 +220,7 @@ if a0 < 0 or a1 < 0:
     raise SystemExit("Provider accent function not found")
 s = s[:a0] + "private fun acctAccent(type: String): Color = BLAccountColors.Secondary" + s[a1 + 2:]
 
-skin_row = '''            AccountInfoRow(label = "Skin", onClick = onOpenSkin) {
-                Text(
-                    text = if (account.safeSkinModel == "slim") "Slim" else "Klasik",
-                    color = BLAccountColors.Primary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = BLAccountColors.Secondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }'''
-cape_row = skin_row + '''
-            AccountInfoRow(label = "Плащ", onClick = onEdit) {
-                Text(
-                    text = when {
-                        type == "offline" && account.hasCustomCape -> "Мой · локально"
-                        type == "microsoft" -> "Официальный"
-                        type == "elyby" -> "Ely.by"
-                        else -> "Не выбран"
-                    },
-                    color = BLAccountColors.Primary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(Icons.Outlined.ChevronRight, null, tint = BLAccountColors.Secondary, modifier = Modifier.size(18.dp))
-            }'''
-s = replace_once(s, skin_row, cape_row, "Add cape status row")
-
-actions_old = '''            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AmberPillButton(
-                    text = if (refreshing) "Menyegarkan..." else "Segarkan login",
-                    icon = Icons.Outlined.Refresh,
-                    filled = false,
-                    enabled = (type == "microsoft" || type == "elyby") && !refreshing,
-                    onClick = onRefresh
-                )
-                AmberPillButton(
-                    text = "Hapus akun",
-                    icon = Icons.Outlined.Delete,
-                    filled = false,
-                    danger = true,
-                    onClick = onDelete
-                )
-            }'''
-actions_new = '''            val clipboardManager = LocalClipboardManager.current
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BLAccountButton(
-                    text = "UUID",
-                    icon = Icons.Outlined.ContentCopy,
-                    compact = true,
-                    onClick = { clipboardManager.setText(AnnotatedString(account.uuid)) }
-                )
-                BLAccountButton(
-                    text = if (refreshing) "Обновление..." else "Обновить",
-                    icon = Icons.Outlined.Refresh,
-                    compact = true,
-                    enabled = (type == "microsoft" || type == "elyby") && !refreshing,
-                    onClick = onRefresh
-                )
-                BLAccountButton("Удалить", onDelete, icon = Icons.Outlined.Delete, compact = true)
-            }'''
-s = replace_once(s, actions_old, actions_new, "Replace active account action buttons")
+# The pre-1.0.7 detail row was replaced above; cape and UUID actions live in the 3D viewer rail.
 
 # Restyle delete-confirmation buttons, preserving the existing delete action.
 start = s.find("                NuxButton(\n                    onClick = onDismiss,")
@@ -312,7 +246,7 @@ for a, b in (
     ("NuxColors.GrayNeutral", "BLAccountColors.Secondary"),
 ):
     s = s.replace(a, b)
-if "BLAccountTheme {" not in s or "Мой · локально" not in s or "clipboardManager.setText" not in s:
+if "BLAccountTheme {" not in s or "Плащ" not in s or "clipboardManager.setText" not in s:
     raise SystemExit("Accounts page validation did not pass")
 write(rel, s)
 
@@ -616,7 +550,7 @@ version_file.write_text("1.0.38\n", encoding="utf-8")
 account = read("ui/screens/AccountsScreen.kt")
 wardrobe = read("ui/dialogs/NuxWardrobeDialog.kt")
 page = read("ui/components/AmberPage.kt")
-for token in ("BLAccountTheme", "BLAccountButton", "BLAccountColors", "Мой · локально", "clipboardManager.setText"):
+for token in ("BLAccountTheme", "BLAccountButton", "BLAccountColors", "Плащ", "clipboardManager.setText"):
     if token not in account: raise SystemExit("Accounts check failed: " + token)
 for token in ("image/*", "ДОБАВИТЬ ФОТО ДЛЯ ПЛАЩА", "Локальный плащ"):
     if token not in wardrobe: raise SystemExit("Wardrobe check failed: " + token)

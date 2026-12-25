@@ -68,6 +68,7 @@ on:
       - 'tools/patch_bl_client_140.py'
       - 'tools/patch_bl_client_141.py'
       - 'tools/patch_bl_client_142.py.gz.b64'
+      - 'tools/patch_bl_client_143.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -276,6 +277,9 @@ jobs:
 
       - name: Apply BL-Client 1.0.41 global Dark Glass 5, Baloo 2, animated dialogs and RU/EN
         run: python3 tools/patch_bl_client_142.py
+
+      - name: Finalize Dark Glass 5 update buttons and fixed theme mode
+        run: python3 tools/patch_bl_client_143.py
 
       - name: Verify stable release version
         shell: bash

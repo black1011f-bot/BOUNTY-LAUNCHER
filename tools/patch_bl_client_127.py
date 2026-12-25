@@ -25,65 +25,45 @@ def add_import(s,line):
         lines.insert(i,line); s="\n".join(lines)+"\n"
     return s
 
-# Fullscreen user wallpapers, all still images and therefore silent.
+# The 1.0.22 patch has already extracted the user's original media pack.
+# Copy those exact files into a staging directory and validate them before Android
+# compiles the resources. The MP4 files remain bundled under app/src/main/assets.
 stage=ROOT/".bounty-bg-127"
 if stage.exists(): shutil.rmtree(stage)
 stage.mkdir(parents=True)
-groups={
- "bg_home.webp":"user-bg-home-",
- "bg_fps.webp":"user-bg-fps-",
- "bg_settings.webp":"user-bg-settings-",
- "bg_accounts.webp":"user-bg-accounts-",
-}
-for target,prefix in groups.items():
-    files=sorted(CUSTOM.glob(prefix+"*.b64"))
-    if not files: raise SystemExit("Missing user background parts: "+prefix)
-    raw=b"".join(base64.b64decode(x.read_text(encoding="ascii").strip(),validate=True) for x in files)
-    out=stage/target; out.write_bytes(raw)
+drawable=APP/"src/main/res/drawable-nodpi"
+required_images=(
+    "bg_home.webp", "bg_fps.webp", "bg_settings.webp",
+    "bg_accounts.webp", "bg_mods.webp", "bg_crosshair.webp",
+    "bg_download.webp", "bl_game_entry.webp",
+)
+for name in required_images:
+    source=drawable/name
+    if not source.is_file() or source.stat().st_size < 1000:
+        raise SystemExit("Required bundled BOUNTY image is missing or too small: "+name)
     try:
-        with Image.open(out) as im:
-            im.verify()
-        with Image.open(out) as im:
-            if im.format!="WEBP" or im.width<320 or im.height<180:
-                raise ValueError("invalid WEBP dimensions or format")
+        with Image.open(source) as image:
+            image.verify()
+        with Image.open(source) as image:
+            image.load()
+            if image.width < 128 or image.height < 128:
+                raise ValueError("image dimensions are too small")
     except Exception as exc:
-        # The account wallpaper is currently incomplete in the repository
-        # (its RIFF length header exceeds the decoded data). Keep the known-good
-        # account/mods fallback installed by the preceding 1.0.22 patch.
-        if target=="bg_accounts.webp":
-            out.unlink(missing_ok=True)
-            print("Account wallpaper incomplete; preserving existing bundled fallback:", exc)
-            continue
-        raise SystemExit("Invalid background "+target+": "+str(exc))
-# Use the exact user-provided BOUNTY CLIENT logo, restored from verified base64 parts.
-logo_parts=sorted(CUSTOM.glob("user-bg-logo-*.b64"))
-if not logo_parts:
-    raise SystemExit("Missing user-provided BOUNTY CLIENT logo parts.")
-logo_bytes=b"".join(base64.b64decode(x.read_text(encoding="ascii").strip(),validate=True) for x in logo_parts)
-logo_source=stage/"bl_game_entry.webp"
-logo_source.write_bytes(logo_bytes)
-try:
-    with Image.open(logo_source) as image:
-        if image.format!="WEBP" or image.width<320 or image.height<180:
-            raise ValueError("invalid BOUNTY logo format or dimensions")
-        image.verify()
-    with Image.open(logo_source) as image:
-        image.load()
-except Exception as exc:
-    raise SystemExit("Invalid user-provided BOUNTY CLIENT logo: "+str(exc))
-if (stage/"bg_accounts.webp").is_file():
-    shutil.copy2(stage/"bg_accounts.webp",stage/"bg_mods.webp")
-shutil.copy2(stage/"bg_home.webp",stage/"bg_crosshair.webp")
-shutil.copy2(stage/"bg_home.webp",stage/"bg_download.webp")
-drawable=APP/"src/main/res/drawable-nodpi"; drawable.mkdir(parents=True,exist_ok=True)
-if not (drawable/"bg_accounts.webp").is_file() and not (stage/"bg_accounts.webp").is_file():
-    raise SystemExit("Account wallpaper and fallback resource are both missing.")
-if not (drawable/"bg_mods.webp").is_file() and not (stage/"bg_mods.webp").is_file():
-    raise SystemExit("Mods wallpaper and fallback resource are both missing.")
+        raise SystemExit("Invalid bundled BOUNTY image "+name+": "+str(exc))
+    shutil.copy2(source,stage/name)
 
-# Decode every background fully and re-encode it as PNG before Android packages it.
-# The previous build copied WEBP bytes unchanged; a malformed/unsupported bitmap could
-# make Compose painterResource throw while the splash screen is composed.
+# Verify the two silent videos are actually present in Android assets.
+video_dir=APP/"src/main/assets/bounty-backgrounds"
+for name in ("bl_home_loop.mp4", "bl_game_loading.mp4"):
+    source=video_dir/name
+    if not source.is_file() or source.stat().st_size < 10000:
+        raise SystemExit("Bundled BOUNTY video is missing or too small: "+name)
+    with source.open("rb") as stream:
+        if stream.read(8)[4:8] != b"ftyp":
+            raise SystemExit("Bundled BOUNTY video is not a valid MP4: "+name)
+
+# Decode every provided WebP fully and re-encode it as PNG before Android packages it.
+# This prevents the old Compose painterResource crash caused by malformed WEBP assets.
 def write_png(source, resource_name):
     if not source.is_file():
         raise SystemExit("Missing image source for " + resource_name + ": " + str(source))
@@ -105,17 +85,14 @@ source_map = {
     "bg_home": stage/"bg_home.webp",
     "bg_fps": stage/"bg_fps.webp",
     "bg_settings": stage/"bg_settings.webp",
-    "bg_accounts": stage/"bg_accounts.webp" if (stage/"bg_accounts.webp").is_file() else drawable/"bg_accounts.webp",
-    "bg_mods": stage/"bg_mods.webp" if (stage/"bg_mods.webp").is_file() else drawable/"bg_mods.webp",
+    "bg_accounts": stage/"bg_accounts.webp",
+    "bg_mods": stage/"bg_mods.webp",
     "bg_crosshair": stage/"bg_crosshair.webp",
     "bg_download": stage/"bg_download.webp",
     "bl_game_entry": stage/"bl_game_entry.webp",
     "bl_home_background": stage/"bg_home.webp",
     "bl_loading_background": stage/"bg_download.webp",
 }
-# Aliases retain the original drawable IDs used by the Kotlin screens.
-shutil.copy2(stage/"bg_home.webp",stage/"bg_crosshair.webp")
-shutil.copy2(stage/"bg_home.webp",stage/"bg_download.webp")
 for resource_name, source in source_map.items():
     write_png(source,resource_name)
     (drawable/(resource_name+".webp")).unlink(missing_ok=True)

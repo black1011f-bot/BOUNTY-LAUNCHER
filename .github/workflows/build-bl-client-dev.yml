@@ -1,5 +1,5 @@
 name: Build BL-Client Android DEV
-# Build, verify, and publish BOUNTY CLIENT 1.0.27 (new clean-install signing baseline).
+# Build, verify, and publish BOUNTY CLIENT 1.0.28 with validated PNG UI backgrounds.
 # Rebuild after the loading-container matcher compatibility fix.
 
 on:
@@ -281,6 +281,9 @@ jobs:
           RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_loading_background'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_home_background'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bg_fps'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bg_settings'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
 

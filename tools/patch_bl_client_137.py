@@ -76,10 +76,10 @@ version_file.write_text("1.0.36\n", encoding="utf-8")
 
 # brand_bl_java.py runs before this version patch; correct the APK metadata here too.
 gradle = read("build.gradle.kts")
-gradle, count_code = re.subn(r"(?m)^(\s*versionCode\s*=\s*)1000035\s*$", r"\g<1>1000036", gradle)
+gradle, count_code = re.subn(r"(?m)^(\s*versionCode\s*=\s*)\d+\s*$", r"\g<1>1000036", gradle)
 if count_code != 1:
     raise SystemExit("Could not set Gradle versionCode to 1000036.")
-gradle, count_name = re.subn(r'(\?:\s*")1\.0\.35(")', r'\g<1>1.0.36\1', gradle)
+gradle, count_name = re.subn(r'(\?:\s*")\d+\.\d+\.\d+(")', r'\g<1>1.0.36\1', gradle)
 if count_name != 1:
     raise SystemExit("Could not set Gradle versionName to 1.0.36.")
 write("build.gradle.kts", gradle)

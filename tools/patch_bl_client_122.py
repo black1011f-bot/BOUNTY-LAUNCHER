@@ -149,22 +149,12 @@ new = '''        if (homeVideoReady) {
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            val homeBackgroundPainter = try {
-                painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)
-            } catch (error: Exception) {
-                android.util.Log.e("BL-CLIENT", "Не удалось загрузить фон главного экрана", error)
-                null
-            }
-            if (homeBackgroundPainter != null) {
-                Image(
-                    painter = homeBackgroundPainter,
-                    contentDescription = "Фон BOUNTY CLIENT",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(Modifier.fillMaxSize().background(Color(0xFF080A0E)))
-            }
+            Image(
+                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
+                contentDescription = "Фон BOUNTY CLIENT",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }'''
 if safe_old in s:
     s = once(s, safe_old, new, "home video surface with safe image fallback")

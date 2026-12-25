@@ -278,7 +278,7 @@ if loading_call in s:
     s = s.replace(loading_call, "", 1)
 elif s.count("GameLoadingOverlay(") > 0:
     old_overlay = re.compile(
-        r"(?ms)^        // 2b\\. Game Loading Screen Overlay.*?^        \\)\\s*\\n"
+        r"(?ms)^        // 2b\. Game Loading Screen Overlay.*?^        \)\s*\n"
     )
     s, removed = old_overlay.subn("", s, count=1)
     if removed != 1:

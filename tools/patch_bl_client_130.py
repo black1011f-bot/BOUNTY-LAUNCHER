@@ -152,7 +152,7 @@ if list_open < 0:
     raise SystemExit("Could not locate the default controls listOf.")
 list_open += len("return listOf")
 next_method = re.search(
-    r"(?m)^    (?:private )?fun [A-Za-z0-9_]+\\(",
+    r"(?m)^    (?:private )?fun [A-Za-z0-9_]+\(",
     manager[list_open:]
 )
 if next_method is None:
@@ -170,7 +170,7 @@ default_menu = """            CustomControlButton(
             ),
 """
 if 'id = "sys_close"' not in manager[list_open:list_close]:
-    manager = manager[:list_close].rstrip() + "\\n" + default_menu.rstrip() + "\\n" + manager[list_close:]
+    manager = manager[:list_close].rstrip() + "\n" + default_menu.rstrip() + "\n" + manager[list_close:]
 
 
 # Undo the old 1.0.12 "fixed button only" renderer override and display the MENU system item.

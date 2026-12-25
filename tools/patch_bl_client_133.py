@@ -104,6 +104,16 @@ if reference in home:
     raise SystemExit("The static home wallpaper is still referenced after replacement.")
 write(home_rel, home)
 
+# Remove the old still home wallpaper from the packaged Android resources.
+# Other section backgrounds (FPS, Settings, loading) are deliberately left untouched.
+res_root = APP / "src/main/res"
+removed_home_assets = []
+if res_root.is_dir():
+    for candidate in res_root.rglob("bl_home_background.*"):
+        if candidate.is_file():
+            candidate.unlink()
+            removed_home_assets.append(str(candidate.relative_to(APP)))
+
 eyes_source = r'''package com.israadev.nuxlauncher.ui.screens
 
 import androidx.compose.animation.core.FastOutSlowInEasing

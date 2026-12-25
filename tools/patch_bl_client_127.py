@@ -63,14 +63,49 @@ shutil.copy2(logo_source,stage/"bl_game_entry.webp")
 shutil.copy2(stage/"bg_home.webp",stage/"bg_crosshair.webp")
 shutil.copy2(stage/"bg_home.webp",stage/"bg_download.webp")
 drawable=APP/"src/main/res/drawable-nodpi"; drawable.mkdir(parents=True,exist_ok=True)
-for name in (*groups.keys(),"bg_mods.webp","bg_crosshair.webp","bg_download.webp","bl_game_entry.webp"):
-    source=stage/name
-    if source.is_file():
-        shutil.copy2(source,drawable/name)
-if not (drawable/"bg_accounts.webp").is_file() or not (drawable/"bg_mods.webp").is_file():
-    raise SystemExit("Account/mods fallback resources are missing; refusing to build with broken backgrounds.")
-shutil.copy2(stage/"bg_home.webp",drawable/"bl_home_background.webp")
-shutil.copy2(stage/"bg_download.webp",drawable/"bl_loading_background.webp")
+if not (drawable/"bg_accounts.webp").is_file() and not (stage/"bg_accounts.webp").is_file():
+    raise SystemExit("Account wallpaper and fallback resource are both missing.")
+if not (drawable/"bg_mods.webp").is_file() and not (stage/"bg_mods.webp").is_file():
+    raise SystemExit("Mods wallpaper and fallback resource are both missing.")
+
+# Decode every background fully and re-encode it as PNG before Android packages it.
+# The previous build copied WEBP bytes unchanged; a malformed/unsupported bitmap could
+# make Compose painterResource throw while the splash screen is composed.
+def write_png(source, resource_name):
+    if not source.is_file():
+        raise SystemExit("Missing image source for " + resource_name + ": " + str(source))
+    destination=drawable/(resource_name+".png")
+    try:
+        with Image.open(source) as image:
+            image.load()
+            image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+            image.save(destination, format="PNG", optimize=True)
+        with Image.open(destination) as check:
+            check.load()
+            if check.width < 1 or check.height < 1:
+                raise ValueError("empty decoded PNG")
+    except Exception as exc:
+        destination.unlink(missing_ok=True)
+        raise SystemExit("Could not decode/re-encode " + str(source) + ": " + str(exc))
+
+source_map = {
+    "bg_home": stage/"bg_home.webp",
+    "bg_fps": stage/"bg_fps.webp",
+    "bg_settings": stage/"bg_settings.webp",
+    "bg_accounts": stage/"bg_accounts.webp" if (stage/"bg_accounts.webp").is_file() else drawable/"bg_accounts.webp",
+    "bg_mods": stage/"bg_mods.webp" if (stage/"bg_mods.webp").is_file() else drawable/"bg_mods.webp",
+    "bg_crosshair": stage/"bg_crosshair.webp",
+    "bg_download": stage/"bg_download.webp",
+    "bl_game_entry": stage/"bl_game_entry.webp",
+    "bl_home_background": stage/"bg_home.webp",
+    "bl_loading_background": stage/"bg_download.webp",
+}
+# Aliases retain the original drawable IDs used by the Kotlin screens.
+shutil.copy2(stage/"bg_home.webp",stage/"bg_crosshair.webp")
+shutil.copy2(stage/"bg_home.webp",stage/"bg_download.webp")
+for resource_name, source in source_map.items():
+    write_png(source,resource_name)
+    (drawable/(resource_name+".webp")).unlink(missing_ok=True)
 shutil.rmtree(stage,ignore_errors=True)
 
 # Keep the stable upstream settings navigation unchanged in 1.0.27.

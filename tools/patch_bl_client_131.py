@@ -33,7 +33,7 @@ if "import android.content.Intent" not in mods:
         "package com.israadev.nuxlauncher.ui.screens\n\nimport android.content.Intent\n",
         1
     )
-mods_anchor = "        if (selectedInstance == null) {"
+mods_anchor = "        if (selectedInstance == null) {\n            ModsMessage("
 mods_row = """        // External community libraries. Files downloaded there can be imported with the
         // existing local-content picker; the websites are never treated as trusted installers.
         if (mainMode == "browse" && !worldsTab) {

@@ -68,7 +68,7 @@ else:
 drawable = APP / "src/main/res/drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 for name in (
-    "bg_fps.webp", "bg_accounts.webp", "bg_mods.webp",
+    "bg_home.webp", "bg_fps.webp", "bg_accounts.webp", "bg_mods.webp",
     "bg_settings.webp", "bg_crosshair.webp", "bg_download.webp",
     "bl_game_entry.webp"
 ):
@@ -76,6 +76,9 @@ for name in (
     if not source.is_file() or source.stat().st_size < 1000:
         raise SystemExit(f"Background asset is missing or empty: {name}")
     shutil.copy2(source, drawable / name)
+
+# Stable aliases used by Compose painterResource calls.
+shutil.copy2(drawable / "bg_home.webp", drawable / "bl_home_background.webp")
 
 if archive.is_file():
     video_dir = APP / "src/main/assets/bounty-backgrounds"

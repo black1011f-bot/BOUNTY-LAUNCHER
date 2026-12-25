@@ -74,6 +74,7 @@ if "fun getDefaultButtons()" not in controls or "withSystemButtons" not in contr
 # patch_bl_client_113.py intentionally removed the old MENU pill. This patch restores
 # one draggable system control below, so do not require the old MENU record here.
 editor_rel = "ui/screens/CustomGuiEditorScreen.kt"
+editor = read(editor_rel)
 if "detectDragGestures(" not in editor or "ControlLayoutManager.saveButtons(context, buttonsList)" not in editor:
     raise SystemExit("The control editor cannot move/save the menu button.")
 

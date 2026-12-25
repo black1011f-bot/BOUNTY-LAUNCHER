@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,15 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private val BLNavBlack = Color(0xCF0A0C10)
-private val BLNavSurface = Color(0xB8171C23)
+private val BLNavBlack = Color(0xA610151B)
+private val BLNavSurface = Color(0x541C232C)
 private val BLNavLine = Color(0xFF3B424C)
 private val BLNavWhite = Color(0xFFF4F6F8)
 private val BLNavMuted = Color(0xFF9AA4B0)
@@ -61,21 +63,20 @@ fun BLLauncherSidebar(
 
 private data class BLQuickNavItem(
     val label: String,
-    val route: String,
-    val icon: ImageVector
+    val route: String
 )
 
 private val BLQuickNavItems = listOf(
-    BLQuickNavItem("Главная", "home", Icons.Outlined.Home),
-    BLQuickNavItem("Версии", "versions", Icons.Outlined.ViewList),
-    BLQuickNavItem("Управление", "gui_editor", Icons.Outlined.SportsEsports),
-    BLQuickNavItem("Растяг", "stretch", Icons.Outlined.Tune),
-    BLQuickNavItem("FPS", "fps", Icons.Outlined.Speed),
-    BLQuickNavItem("Моды и текстурпаки", "mods", Icons.Outlined.Extension),
-    BLQuickNavItem("Аккаунты", "accounts", Icons.Outlined.Person),
-    BLQuickNavItem("Прицел", "crosshair", Icons.Outlined.Adjust),
-    BLQuickNavItem("Настройки", "settings", Icons.Outlined.Settings),
-    BLQuickNavItem("О клиенте", "about", Icons.Outlined.Info)
+    BLQuickNavItem("Главная", "home"),
+    BLQuickNavItem("Версии", "versions"),
+    BLQuickNavItem("Управление", "gui_editor"),
+    BLQuickNavItem("Растяг", "stretch"),
+    BLQuickNavItem("FPS", "fps"),
+    BLQuickNavItem("Моды и текстурпаки", "mods"),
+    BLQuickNavItem("Аккаунты", "accounts"),
+    BLQuickNavItem("Прицел", "crosshair"),
+    BLQuickNavItem("Настройки", "settings"),
+    BLQuickNavItem("О клиенте", "about")
 )
 
 /** Compact animated hamburger menu shared by every launcher section. */
@@ -163,24 +164,33 @@ fun BLNavigationMenu(
                             .padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                "BOUNTY CLIENT",
-                                color = BLNavWhite,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.0.sp
+                            Image(
+                                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
+                                contentDescription = "BL-CLIENT",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
                             )
-                            Text(
-                                "РАЗДЕЛЫ КЛИЕНТА",
-                                color = BLNavMuted,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.0.sp
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "BL-CLIENT",
+                                    color = BLNavWhite,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.8.sp
+                                )
+                                Text(
+                                    "РАЗДЕЛЫ КЛИЕНТА",
+                                    color = BLNavMuted,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.0.sp
+                                )
+                            }
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(BLNavLine))
                         val visibleItems = BLQuickNavItems.filter { currentTab != "home" || it.route != "home" }
@@ -237,20 +247,14 @@ private fun BLQuickNavRow(
             )
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = item.icon,
-                    contentDescription = null,
-                    tint = if (selected) Color.White else BLNavMuted,
-                    modifier = Modifier.size(18.dp)
-                )
                 Text(
                     item.label,
                     color = if (selected) Color.White else Color(0xFFE0E4E9),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
+                    letterSpacing = 0.1.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

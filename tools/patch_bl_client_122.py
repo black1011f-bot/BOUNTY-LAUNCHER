@@ -52,6 +52,37 @@ else:
         "the build will not substitute unrelated images."
     )
 
+# Some of the user's later, section-specific images are stored as ordered Base64
+# fragments outside the original ZIP. Reassemble them before copying the backgrounds.
+# Their source bytes may be WebP, but patch 1.0.27 decodes them and packages PNG only.
+for group, target_name in (
+    ("home", "bg_home.webp"),
+    ("fps", "bg_fps.webp"),
+    ("accounts", "bg_accounts.webp"),
+    ("settings", "bg_settings.webp"),
+    ("logo", "bl_game_entry.webp"),
+):
+    chunks = sorted((CUSTOM / "assets").glob(f"user-bg-{group}-*.b64"))
+    if chunks:
+        encoded = "".join(chunk.read_text(encoding="ascii").strip() for chunk in chunks)
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except Exception as exc:
+            raise SystemExit(f"User background fragments are corrupt ({group}): {exc}")
+        (temp / target_name).write_bytes(raw)
+        print(f"Restored user-supplied {group} artwork from {len(chunks)} fragments.")
+
+# For sections without their own user artwork, reuse the supplied full-screen home
+# background. Never substitute an unrelated legacy Minecraft/stock picture.
+home_art = temp / "bg_home.webp"
+if not home_art.is_file():
+    raise SystemExit("The user's full-screen home background could not be restored.")
+for target_name in ("bg_mods.webp", "bg_crosshair.webp", "bg_download.webp"):
+    target = temp / target_name
+    if not target.is_file() or target.stat().st_size < 1000:
+        shutil.copy2(home_art, target)
+        print(f"Using the supplied full-screen home artwork for {target_name}.")
+
 drawable = APP / "src/main/res/drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 for name in (

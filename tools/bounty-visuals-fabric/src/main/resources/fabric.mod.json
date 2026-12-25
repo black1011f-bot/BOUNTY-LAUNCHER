@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "bounty_visuals",
+  "version": "${version}",
+  "name": "BOUNTY VISUALS",
+  "description": "Client-side PvP and RP visual modules for BOUNTY CLIENT.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.bountygaming.visuals.BountyVisualsClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.5",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

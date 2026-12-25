@@ -2,7 +2,7 @@
 """BOUNTY CLIENT 1.0.27 integration patch."""
 from pathlib import Path
 import base64, shutil
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -73,14 +73,41 @@ def write_png(source, resource_name):
         with Image.open(source) as image:
             image.load()
             image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
-            image.save(destination, format="PNG", optimize=True)
+            original_size = image.size
+
+            # Keep photographic backgrounds at QHD-class dimensions on Android.
+            # Upscaling is done from the original user asset with Lanczos and a
+            # restrained edge sharpen; images are never reduced below source size.
+            target_edge = 1024 if resource_name == "bl_game_entry" else 2560
+            longest_edge = max(image.size)
+            if longest_edge < target_edge:
+                scale = target_edge / float(longest_edge)
+                new_size = (
+                    max(1, int(round(image.width * scale))),
+                    max(1, int(round(image.height * scale)))
+                )
+                resampling = getattr(Image, "Resampling", Image).LANCZOS
+                image = image.resize(new_size, resampling)
+                if resource_name != "bl_game_entry":
+                    image = image.filter(ImageFilter.UnsharpMask(
+                        radius=1.1, percent=115, threshold=3
+                    ))
+
+            image.save(destination, format="PNG", optimize=True, compress_level=9)
+            print(
+                "BOUNTY HD image " + resource_name + ": " +
+                str(original_size[0]) + "x" + str(original_size[1]) + " -> " +
+                str(image.width) + "x" + str(image.height)
+            )
         with Image.open(destination) as check:
             check.load()
             if check.width < 1 or check.height < 1:
                 raise ValueError("empty decoded PNG")
+            if resource_name != "bl_game_entry" and max(check.size) < 2560:
+                raise ValueError("background was not normalized to QHD-class dimensions")
     except Exception as exc:
         destination.unlink(missing_ok=True)
-        raise SystemExit("Could not decode/re-encode " + str(source) + ": " + str(exc))
+        raise SystemExit("Could not decode/upscale " + str(source) + ": " + str(exc))
 
 source_map = {
     "bg_home": stage/"bg_home.webp",

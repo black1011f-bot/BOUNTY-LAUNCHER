@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""BL-Client 1.0.40: Settings screen Dark Glass 5 redesign."""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "third_party/AmberLauncher/app"
+JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
+
+def read(rel):
+    p = JAVA / rel
+    if not p.is_file():
+        raise SystemExit("Missing required source: " + str(p))
+    return p.read_text(encoding="utf-8")
+
+def write(rel, data):
+    p = JAVA / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(data, encoding="utf-8")
+
+def once(src, old, new, label):
+    n = src.count(old)
+    if n == 0 and new in src:
+        return src
+    if n != 1:
+        raise SystemExit(label + ": expected exactly one anchor, found " + str(n))
+    return src.replace(old, new, 1)
+
+version_file = ROOT / "BL_CLIENT_VERSION"
+version = version_file.read_text(encoding="utf-8").strip()
+if version == "1.0.40":
+    settings = read("ui/screens/SettingsScreen.kt")
+    if "BLAccountTheme {" in settings and "BLAccountColors.Background" in settings:
+        print("BL-Client 1.0.40 Settings Dark Glass patch already applied.")
+        raise SystemExit(0)
+if version != "1.0.39":
+    raise SystemExit("Expected BL_CLIENT_VERSION 1.0.39, got " + version)
+if not (APP / "src/main/assets/fonts/Baloo2.ttf").is_file():
+    raise SystemExit("Baloo 2 font asset is missing.")
+if not (JAVA / "ui/screens/BLAccountDarkGlass.kt").is_file():
+    raise SystemExit("Shared Dark Glass 5 theme from 1.0.38 is missing.")
+
+# A. Apply the theme only while SettingsScreen is composed. All settings state,
+# callbacks, persistence, search, categories and navigation remain unchanged.
+rel = "ui/screens/SettingsScreen.kt"
+s = read(rel)
+s = once(
+    s,
+    "    val context = LocalContext.current\n",
+    """    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color.White,
+            onPrimary = Color(0xFF050505),
+            secondary = Color.White,
+            onSecondary = Color(0xFF050505),
+            background = Color(0xFF050505),
+            onBackground = Color.White,
+            surface = Color(0xFF141414),
+            onSurface = Color.White,
+            surfaceVariant = Color(0xFF292929),
+            onSurfaceVariant = Color(0xFFBDBDBD),
+            outline = Color(0xFFBDBDBD)
+        )
+    ) {
+    BLAccountTheme {
+    val context = LocalContext.current
+""",
+    "Settings Dark Glass theme start"
+)
+s = once(
+    s,
+    """    if (showAboutDialog) {
+        NuxAboutDialog(
+            onDismissRequest = { showAboutDialog = false }
+        )
+    }
+}
+
+/** Keterangan baris info mouse""",
+    """    if (showAboutDialog) {
+        NuxAboutDialog(
+            onDismissRequest = { showAboutDialog = false }
+        )
+    }
+    }
+    }
+}
+
+/** Keterangan baris info mouse""",
+    "Settings Dark Glass theme end"
+)
+s = once(
+    s,
+    """    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(""",
+    """    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BLAccountColors.Background)
+            .padding(""",
+    "Settings root background"
+)
+# Remove the old accent colors from this screen while retaining all setting values and actions.
+color_map = {
+    "AmberUi.TextDim": "BLAccountColors.Secondary",
+    "AmberUi.Text": "BLAccountColors.Primary",
+    "AmberUi.AccentEdge": "BLAccountColors.Border.copy(alpha = 0.34f)",
+    "AmberUi.Accent": "BLAccountColors.Button",
+    "AmberUi.OutlineStrong": "BLAccountColors.Border.copy(alpha = 0.28f)",
+    "NuxColors.SageGreen": "BLAccountColors.Primary",
+    "NuxColors.ForestGreen": "BLAccountColors.Button",
+    "NuxColors.MintGreen": "BLAccountColors.Primary",
+    "NuxColors.DarkGray": "BLAccountColors.Primary",
+    "NuxColors.GrayNeutral": "BLAccountColors.Secondary",
+    "NuxColors.YellowPale": "BLAccountColors.Secondary",
+    "NuxColors.SurfaceInput": "BLAccountColors.Nested",
+    "NuxColors.SurfaceElevated": "BLAccountColors.Card",
+    "NuxColors.CardBorder": "BLAccountColors.Border.copy(alpha = 0.28f)",
+    "NuxColors.Ink": "BLAccountColors.ButtonText",
+    "NuxColors.AmberDark": "BLAccountColors.Secondary",
+    "NuxColors.Amber": "BLAccountColors.Button"
+}
+for old, new in color_map.items():
+    s = s.replace(old, new)
+if "BLAccountTheme {" not in s or "BLAccountColors.Background" not in s:
+    raise SystemExit("SettingsScreen theme wrapper validation failed.")
+write(rel, s)
+
+# B. Make NuxButton and NuxCard adopt the scoped theme; all other screens retain their original look.
+rel = "ui/components/NuxComponents.kt"
+s = read(rel)
+if "LocalBLAccountDarkGlass" not in s or "BLAccountColors" not in s:
+    raise SystemExit("Account-scoped Nux component hooks from 1.0.38 are missing.")
+s = once(
+    s,
+    """    val filled = backgroundColor.alpha >= 0.9f && backgroundColor.luminance() > 0.45f
+    val edgeColor = when {
+        !enabled -> NuxColors.CardBorder
+        borderColor != Color.Unspecified -> borderColor
+        else -> NuxColors.CardBorder
+    }
+    val textColor = when {
+        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
+        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
+        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
+            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
+        contentColor == Color.Unspecified -> NuxColors.DarkGray
+        else -> contentColor
+    }
+    val shape = RoundedCornerShape(cornerRadius)
+    val pressTint = if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
+    val edge = if (filled && enabled) Modifier else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
+""",
+    """    val accountDarkGlass = LocalBLAccountDarkGlass.current
+    val filled = backgroundColor.alpha >= 0.9f && backgroundColor.luminance() > 0.45f
+    val effectiveBackground = if (accountDarkGlass) {
+        if (filled) BLAccountColors.Button else BLAccountColors.Nested
+    } else backgroundColor
+    val edgeColor = if (accountDarkGlass) {
+        BLAccountColors.Border.copy(alpha = 0.30f)
+    } else when {
+        !enabled -> NuxColors.CardBorder
+        borderColor != Color.Unspecified -> borderColor
+        else -> NuxColors.CardBorder
+    }
+    val textColor = if (accountDarkGlass) {
+        if (!enabled) BLAccountColors.Secondary.copy(alpha = 0.6f)
+        else if (filled) BLAccountColors.ButtonText else BLAccountColors.Primary
+    } else when {
+        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
+        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
+        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
+            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
+        contentColor == Color.Unspecified -> NuxColors.DarkGray
+        else -> contentColor
+    }
+    val shape = RoundedCornerShape(cornerRadius)
+    val pressTint = if (accountDarkGlass) Color.White.copy(alpha = 0.12f)
+        else if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
+    val edge = if (filled && enabled && !accountDarkGlass) Modifier
+        else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
+""",
+    "NuxButton scoped Dark Glass colors"
+)
+s = once(
+    s,
+    ".background(if (enabled) backgroundColor else NuxColors.SurfaceWhite, shape)",
+    ".background(if (enabled) effectiveBackground else if (accountDarkGlass) BLAccountColors.Card else NuxColors.SurfaceWhite, shape)",
+    "NuxButton scoped background"
+)
+write(rel, s)
+
+# C. Restyle setting rows, tabs, switches and sliders without changing their callbacks.
+rel = "ui/components/NuxSettingParts.kt"
+s = read(rel)
+if "import com.israadev.nuxlauncher.ui.screens.BLAccountColors" not in s:
+    s = s.replace(
+        "import com.israadev.nuxlauncher.ui.theme.NuxSizes\n",
+        "import com.israadev.nuxlauncher.ui.theme.NuxSizes\nimport com.israadev.nuxlauncher.ui.screens.BLAccountColors\nimport com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass\n",
+        1
+    )
+setting_map = {
+    "AmberUi.TextDim": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.TextDim",
+    "AmberUi.Text": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text",
+    "AmberUi.AccentBrush": "if (LocalBLAccountDarkGlass.current) BLAccountColors.ButtonBrush else AmberUi.AccentBrush",
+    "AmberUi.AccentEdge": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.42f) else AmberUi.AccentEdge",
+    "AmberUi.OutlineStrong": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else AmberUi.OutlineStrong",
+    "AmberUi.GhostFill": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Nested else AmberUi.GhostFill",
+    "AmberUi.BorderStrong": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.24f) else AmberUi.BorderStrong",
+    "AmberUi.SurfaceRaised": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else AmberUi.SurfaceRaised",
+    "AmberUi.Border": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.20f) else AmberUi.Border",
+    "AmberUi.Accent": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.Accent",
+    "AmberUi.Danger": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger"
+}
+for old, new in setting_map.items():
+    s = s.replace(old, new)
+# Selected chips/tabs are white, so their labels and icons use near-black for contrast.
+s = s.replace(
+    """            color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,
+            fontSize = 12.sp,""",
+    """            color = if (LocalBLAccountDarkGlass.current && selected) BLAccountColors.ButtonText
+                else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,
+            fontSize = 12.sp,""",
+    1
+)
+s = s.replace(
+    "tint = if (selected) Color.White else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.AccentSoft,",
+    "tint = if (LocalBLAccountDarkGlass.current && selected) BLAccountColors.ButtonText else if (selected) Color.White else if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft,"
+)
+# The tab label is the next selected-state text after SettingTabButton.
+tab_start = s.find("private fun SettingTabButton(")
+tab_end = s.find("\n}\n", tab_start)
+if tab_start < 0 or tab_end < 0:
+    raise SystemExit("SettingTabButton block not found.")
+block = s[tab_start:tab_end]
+block = block.replace(
+    "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,",
+    "color = if (LocalBLAccountDarkGlass.current && selected) BLAccountColors.ButtonText else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,"
+)
+s = s[:tab_start] + block + s[tab_end:]
+# Slider track, thumb and ticks become monochrome.
+s = s.replace(
+    "thumbColor = Color.White,\n                    activeTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.AccentSoft,\n                    inactiveTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.20f) else AmberUi.BorderStrong,",
+    "thumbColor = Color.White,\n                    activeTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.AccentSoft,\n                    inactiveTrackColor = if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else AmberUi.BorderStrong,"
+)
+if "LocalBLAccountDarkGlass" not in s or "BLAccountColors.Button" not in s:
+    raise SystemExit("Settings row controls did not receive Dark Glass colors.")
+write(rel, s)
+
+# D. Restyle shared settings navigation, cards, search and action pills.
+rel = "ui/screens/AmberScreenParts.kt"
+s = read(rel)
+if "LocalBLAccountDarkGlass" not in s:
+    # Same package as BLAccountDarkGlass.kt, so no imports are needed.
+    pass
+s = s.replace(".amberGlass(shape)", ".then(if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(shape) else Modifier.amberGlass(shape))")
+s = s.replace(".amberGlass(CircleShape)", ".then(if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape) else Modifier.amberGlass(CircleShape))")
+# Neutralize the legacy palette inside this component file; non-settings screens do not inherit the local flag.
+screen_map = {
+    "AmberUi.TextDim": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.TextDim",
+    "AmberUi.Text": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text",
+    "AmberUi.AccentBrush": "if (LocalBLAccountDarkGlass.current) BLAccountColors.ButtonBrush else AmberUi.AccentBrush",
+    "AmberUi.AccentEdge": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.38f) else AmberUi.AccentEdge",
+    "AmberUi.AccentSoft": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft",
+    "AmberUi.OutlineStrong": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else AmberUi.OutlineStrong",
+    "AmberUi.BorderStrong": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.24f) else AmberUi.BorderStrong",
+    "AmberUi.SurfaceRaised": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else AmberUi.SurfaceRaised",
+    "AmberUi.GhostFill": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Nested else AmberUi.GhostFill",
+    "AmberUi.Border": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.22f) else AmberUi.Border",
+    "AmberUi.Accent": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.Accent",
+    "AmberUi.Danger": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger"
+}
+for old, new in screen_map.items():
+    s = s.replace(old, new)
+# Active Settings destination is a white pill; use dark text for contrast.
+s = s.replace(
+    """text = activeLabel,
+                        color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,""",
+    """text = activeLabel,
+                        color = if (LocalBLAccountDarkGlass.current) BLAccountColors.ButtonText else AmberUi.Text,"""
+)
+s = s.replace(
+    ".background(if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else AmberUi.SurfaceRaised, CircleShape)",
+    ".background(if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else AmberUi.SurfaceRaised, CircleShape)",
+    1
+)
+# Selected sidebar item has a white background, therefore black label/icon.
+s = s.replace(
+    "tint = if (selected) Color.White else if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft,",
+    "tint = if (LocalBLAccountDarkGlass.current && selected) BLAccountColors.ButtonText else if (selected) Color.White else if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft,"
+)
+s = s.replace(
+    """text = label,
+            color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,""",
+    """text = label,
+            color = if (LocalBLAccountDarkGlass.current && selected) BLAccountColors.ButtonText else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,"""
+)
+# Filled action pills use white fill with dark text; outlined pills stay glass.
+s = s.replace(
+    "tint = if (danger) if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,",
+    "tint = if (LocalBLAccountDarkGlass.current && filled && !danger) BLAccountColors.ButtonText else if (danger) if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,"
+)
+s = s.replace(
+    "color = if (danger) if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,",
+    "color = if (LocalBLAccountDarkGlass.current && filled && !danger) BLAccountColors.ButtonText else if (danger) if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text,"
+)
+if "Modifier.blAccountGlass" not in s or "BLAccountColors" not in s:
+    raise SystemExit("Settings navigation/card style validation failed.")
+write(rel, s)
+
+# E. Convert the custom-drawn sliders/toggles to the same white/grey control language.
+rel = "ui/components/AmberParts.kt"
+s = read(rel)
+if "import com.israadev.nuxlauncher.ui.screens.BLAccountColors" not in s:
+    s = s.replace(
+        "import com.israadev.nuxlauncher.ui.theme.Amber\n",
+        "import com.israadev.nuxlauncher.ui.theme.Amber\nimport com.israadev.nuxlauncher.ui.screens.BLAccountColors\nimport com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass\n",
+        1
+    )
+# AmberToggle uses its own drawing, so explicitly choose colors from the scoped theme.
+s = s.replace("    val callback by rememberUpdatedState(onChange)\n", "    val darkGlass = LocalBLAccountDarkGlass.current\n    val callback by rememberUpdatedState(onChange)\n", 1)
+s = s.replace("if (checked) {\n                    drawRoundRect(color = Amber.Yellow,", "if (checked) {\n                    drawRoundRect(color = if (darkGlass) BLAccountColors.Button else Amber.Yellow,", 1)
+s = s.replace("drawRoundRect(color = Amber.Fill,", "drawRoundRect(color = if (darkGlass) BLAccountColors.Nested else Amber.Fill,", 1)
+s = s.replace("color = Amber.LineStrong,", "color = if (darkGlass) BLAccountColors.Border.copy(alpha = 0.30f) else Amber.LineStrong,", 1)
+s = s.replace("color = if (checked) Amber.Ink else Amber.TextDim,", "color = if (darkGlass && checked) BLAccountColors.ButtonText else if (darkGlass) BLAccountColors.Secondary else if (checked) Amber.Ink else Amber.TextDim,", 1)
+# Custom-drawn slider.
+s = s.replace("    val change by rememberUpdatedState(onChange)\n", "    val darkGlass = LocalBLAccountDarkGlass.current\n    val change by rememberUpdatedState(onChange)\n", 1)
+s = s.replace("drawLine(Amber.LineStrong, Offset(pad, y), Offset(pad + span, y), sw, StrokeCap.Round)", "drawLine(if (darkGlass) BLAccountColors.Border.copy(alpha = 0.30f) else Amber.LineStrong, Offset(pad, y), Offset(pad + span, y), sw, StrokeCap.Round)")
+s = s.replace("drawLine(Amber.Yellow, Offset(pad, y), Offset(pad + span * frac, y), sw, StrokeCap.Round)", "drawLine(if (darkGlass) BLAccountColors.Button else Amber.Yellow, Offset(pad, y), Offset(pad + span * frac, y), sw, StrokeCap.Round)")
+s = s.replace("drawCircle(Amber.YellowTint, 10.dp.toPx(), c)", "drawCircle(if (darkGlass) BLAccountColors.Button.copy(alpha = 0.20f) else Amber.YellowTint, 10.dp.toPx(), c)")
+s = s.replace("drawCircle(Amber.Yellow, 6.5.dp.toPx(), c)", "drawCircle(if (darkGlass) BLAccountColors.Button else Amber.Yellow, 6.5.dp.toPx(), c)")
+if "LocalBLAccountDarkGlass" not in s or "BLAccountColors.Button" not in s:
+    raise SystemExit("Custom control palette validation failed.")
+write(rel, s)
+
+# F. Version bump for the isolated TEST branch; stable release files remain untouched.
+gradle_path = APP / "build.gradle.kts"
+gradle = gradle_path.read_text(encoding="utf-8")
+gradle, count = re.subn(r"(?m)^(\s*versionCode\s*=\s*)1000039\s*$", r"\g<1>1000040", gradle)
+if count != 1:
+    raise SystemExit("Expected exactly one Gradle versionCode 1000039, found " + str(count))
+lines = gradle.splitlines()
+idx = next((i for i, line in enumerate(lines) if 'versionName = System.getenv("AMBER_VERSION_NAME")' in line), -1)
+if idx < 0 or idx + 1 >= len(lines) or not lines[idx + 1].strip().startswith("?:"):
+    raise SystemExit("Gradle versionName fallback not found.")
+indent = lines[idx + 1][:len(lines[idx + 1]) - len(lines[idx + 1].lstrip())]
+lines[idx + 1] = indent + '?: "1.0.40"'
+gradle_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+version_file.write_text("1.0.40\n", encoding="utf-8")
+
+# Static integration assertions before Gradle starts.
+settings = read("ui/screens/SettingsScreen.kt")
+parts = read("ui/components/NuxSettingParts.kt")
+buttons = read("ui/components/NuxComponents.kt")
+screen_parts = read("ui/screens/AmberScreenParts.kt")
+for token in ("BLAccountTheme {", "BLAccountColors.Background", "darkColorScheme"):
+    if token not in settings: raise SystemExit("Settings screen check failed: " + token)
+for token in ("LocalBLAccountDarkGlass", "BLAccountColors.Button", "SettingSliderRow", "SettingSwitchRow"):
+    if token not in parts: raise SystemExit("Settings controls check failed: " + token)
+for token in ("effectiveBackground", "BLAccountColors.Nested"):
+    if token not in buttons: raise SystemExit("Button style check failed: " + token)
+for token in ("Modifier.blAccountGlass", "BLAccountColors.ButtonText"):
+    if token not in screen_parts: raise SystemExit("Settings window/navigation check failed: " + token)
+print("BL-Client 1.0.40 Settings Dark Glass 5 validated: #050505 background, #141414 cards, #292929 nested controls, translucent borders, white/black buttons, monochrome sliders/switches and Baloo 2.")

@@ -15,6 +15,7 @@ on:
       - bl-client-1.0.35-stretch-darkclass-test
       - bl-client-1.0.36-mods-darkglass-test
       - bl-client-1.0.39-crosshair-darkglass-test
+      - bl-client-1.0.40-settings-darkglass-test
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
@@ -64,6 +65,7 @@ on:
       - 'tools/patch_bl_client_138.py'
       - 'tools/patch_bl_client_139.py'
       - 'tools/patch_bl_client_140.py'
+      - 'tools/patch_bl_client_141.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -264,6 +266,9 @@ jobs:
       - name: Apply BL-Client 1.0.39 Dark Glass 5 Crosshair and live game overlay (theme path fix)
         run: python3 tools/patch_bl_client_140.py
 
+      - name: Apply BL-Client 1.0.40 Dark Glass 5 Settings redesign
+        run: python3 tools/patch_bl_client_141.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -418,7 +423,7 @@ jobs:
           retention-days: 30
 
       - name: Publish BL-CLIENT Android test or stable release
-        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release' || github.ref_name == 'bl-client-1.0.31-home-test' || github.ref_name == 'bl-client-1.0.32-eyes-test' || github.ref_name == 'bl-client-1.0.33-versions-winter-test' || github.ref_name == 'bl-client-1.0.34-darkglass-controls-test' || github.ref_name == 'bl-client-1.0.35-stretch-darkclass-test' || github.ref_name == 'bl-client-1.0.36-mods-darkglass-test' || github.ref_name == 'bl-client-1.0.39-crosshair-darkglass-test')
+        if: github.event_name == 'push' && (github.ref_name == 'bl-client-dev' || github.ref_name == 'bounty-client-release' || github.ref_name == 'bl-client-1.0.31-home-test' || github.ref_name == 'bl-client-1.0.32-eyes-test' || github.ref_name == 'bl-client-1.0.33-versions-winter-test' || github.ref_name == 'bl-client-1.0.34-darkglass-controls-test' || github.ref_name == 'bl-client-1.0.35-stretch-darkclass-test' || github.ref_name == 'bl-client-1.0.36-mods-darkglass-test' || github.ref_name == 'bl-client-1.0.39-crosshair-darkglass-test' || github.ref_name == 'bl-client-1.0.40-settings-darkglass-test')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -429,10 +434,10 @@ jobs:
           mkdir -p dist
           APK="dist/BL-CLIENT-Android-$VERSION.apk"
           cp "$APK_SOURCE" "$APK"
-          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.39-crosshair-darkglass-test" ]; then
+          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.39-crosshair-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.40-settings-darkglass-test" ]; then
             TAG="v$VERSION-test"
             TITLE="BL-Client $VERSION TEST"
-            NOTES="TEST BUILD — BL-Client $VERSION for Android (Minecraft Java Edition). Includes Dark Glass touch controls and editor, three BL-menu skins, CPU monitor, exact Stretch dimensions, Dark Glass 5 Mods, embedded Planet Minecraft/Minecraft Inside catalogs, Dark Glass 5 FPS with bidirectional Minecraft graphics settings sync, and Dark Glass 5 Accounts with Baloo 2 and local-only photo capes for Offline profiles. This test build uses a temporary signing certificate and may require uninstalling an older BL-Client before installation. It is not a stable release."
+            NOTES="TEST BUILD — BL-Client $VERSION for Android (Minecraft Java Edition). Includes Dark Glass touch controls and editor, three BL-menu skins, CPU monitor, exact Stretch dimensions, Dark Glass 5 Mods, embedded Planet Minecraft/Minecraft Inside catalogs, Dark Glass 5 FPS with bidirectional Minecraft graphics settings sync, and Dark Glass 5 Accounts with Baloo 2 and local-only photo capes for Offline profiles, plus the Dark Glass 5 Settings redesign with Baloo 2. This test build uses a temporary signing certificate and may require uninstalling an older BL-Client before installation. It is not a stable release."
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
               gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --prerelease

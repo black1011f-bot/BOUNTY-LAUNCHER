@@ -370,7 +370,7 @@ jobs:
           fi
           echo "Published: $APK"
 
-# Revalidate 1.0.28 after fixing the home-video patch matcher.
+# Revalidate 1.0.28 after matching the current safe-painter fallback.
 
 # Validate the shared BL-Client data folder, migration fallback, and loading/download media anchors.
 

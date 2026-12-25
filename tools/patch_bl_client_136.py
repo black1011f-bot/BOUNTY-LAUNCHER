@@ -497,13 +497,13 @@ skin_page = r'''                            MenuPage.APPEARANCE -> {
                                     modifier = Modifier.padding(start = 6.dp, top = 7.dp, end = 6.dp)
                                 )
                             }'''
-when_marker = "when (current) {"
-when_start = menu.find(when_marker)
-if when_start < 0:
-    raise SystemExit("Could not find BL-menu page switch.")
-when_open = menu.find("{", when_start)
-when_close = matching_brace(menu, when_open)
-menu = menu[:when_close] + "\n\n" + skin_page + "\n" + menu[when_close:]
+record_marker = "MenuPage.RECORD -> {"
+record_start = menu.find(record_marker)
+if record_start < 0:
+    raise SystemExit("Could not locate the existing Record page in BL-menu.")
+record_open = menu.find("{", record_start)
+record_close = matching_brace(menu, record_open)
+menu = menu[:record_close + 1] + "\n\n" + skin_page + menu[record_close + 1:]
 
 # Animate BL-menu entry; existing page/actions and panel structure are preserved.
 menu = once(menu,

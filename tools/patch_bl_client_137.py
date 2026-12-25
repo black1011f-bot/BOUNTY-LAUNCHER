@@ -416,6 +416,8 @@ private fun ModsCommunityWebPanel(
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
                     settings.domStorageEnabled = true
                     settings.loadsImagesAutomatically = true
                     settings.useWideViewPort = true
@@ -562,9 +564,9 @@ search_replacement = '''            if (showCommunityWebSource) {
                 ModsSiteSearchHint(Modifier.weight(1f))
             } else {
                 ModsDarkSearchField(
-                    value = if (mainMode == "browse") browseQuery else installedSearch,
-                    onValueChange = { if (mainMode == "browse") onQueryChanged(it) else installedSearch = it },
-                    placeholder = if (mainMode == "browse") modsSearchPlaceholder(activeType) else "Поиск по " + installedItems.size + " файлам...",
+                    value = if (showRemoteCatalog) browseQuery else installedSearch,
+                    onValueChange = { if (showRemoteCatalog) onQueryChanged(it) else installedSearch = it },
+                    placeholder = if (showRemoteCatalog) modsSearchPlaceholder(activeType) else "Поиск по " + installedItems.size + " файлам...",
                     modifier = Modifier.weight(1f)
                 )
             }'''

@@ -179,7 +179,7 @@ screen = target.read_text(encoding="utf-8")
 for token in ("BLAccountTheme", "BLCrosshairPrefs.save", "BLCrosshairOverlay(", "Быстрые пресеты"):
     if token not in screen:
         raise SystemExit("Crosshair screen integration validation failed: " + token)
-if "BLAccountColors" not in screen or "Baloo2.ttf" not in read("ui/screens/BLAccountDarkGlass.kt"):
+if "BLAccountColors" not in screen or "Baloo2.ttf" not in read(JAVA + "/ui/screens/BLAccountDarkGlass.kt"):
     raise SystemExit("Dark Glass 5 / Baloo 2 dependency is missing.")
 
 # D. Bump the test build version, leaving stable untouched.

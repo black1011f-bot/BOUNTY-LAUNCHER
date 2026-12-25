@@ -368,7 +368,7 @@ for token in ("BLAccountTheme {", "BLAccountColors.Background", "darkColorScheme
     if token not in settings: raise SystemExit("Settings screen check failed: " + token)
 for token in ("LocalBLAccountDarkGlass", "BLAccountColors.Button", "SettingSliderRow", "SettingSwitchRow"):
     if token not in parts: raise SystemExit("Settings controls check failed: " + token)
-for token in ("effectiveBackground", "BLAccountColors.Nested"):
+for token in ("accountDarkGlass", "BLAccountColors.ButtonText", "blAccountGlass"):
     if token not in buttons: raise SystemExit("Button style check failed: " + token)
 for token in ("Modifier.blAccountGlass", "BLAccountColors.ButtonText"):
     if token not in screen_parts: raise SystemExit("Settings window/navigation check failed: " + token)

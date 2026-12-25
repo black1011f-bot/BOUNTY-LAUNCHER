@@ -279,12 +279,6 @@ menu = once(
     '    RECORD("Rekam", "record"),\n    APPEARANCE("Стиль", "eye")\n}',
     "add BL-menu appearance tab"
 )
-anchor = """                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                }
-
-                // Tab halaman di dasar panel"""
 skin_page = """                            MenuPage.APPEARANCE -> {
                                 MenuSubheader("Оформление BL-menu")
                                 MenuGroup {
@@ -312,7 +306,18 @@ skin_page = """                            MenuPage.APPEARANCE -> {
                                 )
                             }
 """
-menu = once(menu, anchor, skin_page + anchor, "insert BL-menu skin selection page")
+# Insert immediately before the current-page switch closes, just before the shared bottom spacer.
+if "MenuPage.APPEARANCE ->" not in menu:
+    spacer_anchor = "                        Spacer(modifier = Modifier.height(8.dp))"
+    tab_marker = "                // Tab halaman di dasar panel"
+    spacer_pos = menu.rfind(spacer_anchor, 0, menu.find(tab_marker))
+    if spacer_pos < 0:
+        raise SystemExit("Could not locate the end of the BL-menu page content.")
+    switch_close = menu.rfind("\n                        }\n", 0, spacer_pos)
+    if switch_close < 0:
+        raise SystemExit("Could not locate the BL-menu page switch closing brace.")
+    menu = menu[:switch_close] + "\n" + skin_page.rstrip() + menu[switch_close:]
+write(menu_rel, menu)
 write(menu_rel, menu)
 
 # 7. Restyle the entire touch-layout editor in monochrome Dark Glass.

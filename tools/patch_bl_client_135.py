@@ -113,9 +113,10 @@ skin = once(skin, "val Ink = Color(0xFF111111)", "val Ink = Color(0xFF090B0E)", 
 skin = skin.replace("val Yellow = Color(0xFFFFD60A)", "val Yellow = Color.White")
 if "val Yellow = Color.White" not in skin:
     raise SystemExit("Could not normalize the existing control accent to Dark Glass white.")
-skin, soft_count = re.subn(r"val YellowSoft = Color\\([^)]*\\)", "val YellowSoft = Color(0xFFD8DEE7)", skin, count=1)
-if soft_count != 1:
-    raise SystemExit("Could not normalize the existing control highlight to silver.")
+soft_lines = [line for line in skin.splitlines() if line.strip().startswith("val YellowSoft =")]
+if len(soft_lines) != 1:
+    raise SystemExit("Could not locate the existing control highlight to normalize it.")
+skin = skin.replace(soft_lines[0], "    val YellowSoft = Color(0xFFD8DEE7)", 1)
 write(skin_rel, skin)
 
 # 3. Enlarge the persisted FPS anchor; the same id/system action keeps old layouts compatible.

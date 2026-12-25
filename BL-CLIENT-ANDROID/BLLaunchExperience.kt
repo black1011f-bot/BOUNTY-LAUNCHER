@@ -95,12 +95,23 @@ private fun BLIntroSplash() {
 
     Box(Modifier.fillMaxSize()) {
         // Original user-supplied BOUNTY CLIENT home wallpaper, bundled by patch 1.0.27.
-        Image(
-            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
-            contentDescription = "Фон BOUNTY CLIENT",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        val splashBackgroundPainter = try {
+            painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)
+        } catch (error: Exception) {
+            android.util.Log.e("BL-CLIENT", "Не удалось загрузить фон заставки", error)
+            null
+        }
+        if (splashBackgroundPainter != null) {
+            Image(
+                painter = splashBackgroundPainter,
+                contentDescription = "Фон BOUNTY CLIENT",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            // Запасной фон не даёт заставке падать, если ресурс повреждён.
+            Box(Modifier.fillMaxSize().background(BLIntroBlack))
+        }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(

@@ -159,7 +159,7 @@ fun BLStretchSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mod
     var dimensionText by remember(cfg.customWidthPx, cfg.customHeightPx) {
         mutableStateOf(
             if (cfg.customWidthPx != null && cfg.customHeightPx != null)
-                "${{cfg.customWidthPx}×${{cfg.customHeightPx}" else ""
+                "${cfg.customWidthPx}×${cfg.customHeightPx}" else ""
         )
     }
     var dimensionError by remember { mutableStateOf(false) }
@@ -261,7 +261,7 @@ fun BLStretchSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mod
                 }
             }
             if (dimensionError) Text("Формат ширина×высота; каждое значение от 64 до 8192 px.", color = ClassMuted, fontSize = 10.sp)
-            if (exactActive) Text("Активно: ${{cfg.customWidthPx}×${{cfg.customHeightPx} px",
+            if (exactActive) Text("Активно: ${cfg.customWidthPx}×${cfg.customHeightPx} px",
                 color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
         }
 
@@ -269,7 +269,7 @@ fun BLStretchSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mod
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("Старые ползунки", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text("Диапазон и управление сохранены: 50–150%. Движение ползунка отключает свой размер.", color = ClassMuted, fontSize = 10.sp)
-            Text("Ширина: ${{cfg.widthPercent.toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text("Ширина: ${cfg.widthPercent.toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Slider(
                 value = cfg.widthPercent,
                 onValueChange = { v -> update(cfg.copy(widthPercent = v,
@@ -279,7 +279,7 @@ fun BLStretchSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mod
                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White,
                     inactiveTrackColor = ClassLine)
             )
-            Text("Высота: ${{cfg.heightPercent.toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text("Высота: ${cfg.heightPercent.toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Slider(
                 value = cfg.heightPercent,
                 onValueChange = { v -> update(cfg.copy(heightPercent = v, customWidthPx = null, customHeightPx = null)) },
@@ -369,7 +369,7 @@ state_anchor = '    var page by remember { mutableStateOf(MenuPage.HOME) }\n'
 state_code = r'''    var customStretchInput by remember(stretchConfig.customWidthPx, stretchConfig.customHeightPx) {
         mutableStateOf(
             if (stretchConfig.customWidthPx != null && stretchConfig.customHeightPx != null)
-                "${{stretchConfig.customWidthPx}×${{stretchConfig.customHeightPx}" else ""
+                "${stretchConfig.customWidthPx}×${stretchConfig.customHeightPx}" else ""
         )
     }
     var customStretchInputError by remember { mutableStateOf(false) }
@@ -431,15 +431,19 @@ exact_menu = r'''                                MenuSubheader("Точный р�
                                         Text("Формат: ширина×высота, от 64 до 8192 px.", color = c.onSurfaceVariant, fontSize = 9.sp)
                                     }
                                     if (stretchConfig.customWidthPx != null && stretchConfig.customHeightPx != null) {
-                                        Text("Активно: ${{stretchConfig.customWidthPx}×${{stretchConfig.customHeightPx} px",
+                                        Text("Активно: ${stretchConfig.customWidthPx}×${stretchConfig.customHeightPx} px",
                                             color = c.onSurfaceVariant, fontSize = 9.sp)
                                     }
                                 }
                                 SectionGap()
 '''
 exact_menu = exact_menu.replace("${", "$" + "{")
-menu = once(menu, '                                MenuSubheader("Di layar")', exact_menu + '                                MenuSubheader("Di layar")',
-            "insert exact dimensions into in-game Display page")
+marker = 'MenuSubheader("Di layar")'
+if marker not in menu:
+    raise SystemExit("Could not locate the in-game Display options section.")
+insert_at = menu.find(marker)
+line_start = menu.rfind("\n", 0, insert_at) + 1
+menu = menu[:line_start] + exact_menu + menu[line_start:]
 
 # Slider operation returns to percentage mode but keeps all former slider limits and steps.
 menu = menu.replace(

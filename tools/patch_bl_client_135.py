@@ -60,8 +60,8 @@ def merge_tsv(path: Path, entries: list[tuple[str, str]]) -> None:
 # 0. Strict version guard and copy the new native Compose sources.
 version_file = ROOT / "BL_CLIENT_VERSION"
 version = version_file.read_text(encoding="utf-8").strip()
-if version != "1.0.33":
-    raise SystemExit("Expected BL_CLIENT_VERSION 1.0.33, found " + repr(version))
+if version not in {"1.0.33", "1.0.34"}:
+    raise SystemExit("Expected BL_CLIENT_VERSION 1.0.33 or 1.0.34, found " + repr(version))
 version_file.write_text("1.0.34\n", encoding="utf-8")
 
 for source_rel, target_rel in (

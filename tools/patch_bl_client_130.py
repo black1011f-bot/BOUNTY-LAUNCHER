@@ -173,6 +173,8 @@ if 'id = "sys_close"' not in manager[list_open:list_close]:
     manager = manager[:list_close].rstrip() + "\n" + default_menu.rstrip() + "\n" + manager[list_close:]
 
 
+write(manager_rel, manager)
+
 # Undo the old 1.0.12 "fixed button only" renderer override and display the MENU system item.
 overlay_rel = "ui/control/ControlOverlay.kt"
 overlay = read(overlay_rel)

@@ -284,24 +284,18 @@ elif s.count("GameLoadingOverlay(") > 0:
     if removed != 1:
         raise SystemExit("Existing loading overlay call could not be removed safely.")
 
-closing_anchor = """        )
-        }
-    }
-}
-
-/**
- * Kursor menu game"""
-replacement = """        )
-        }
-""" + loading_call + """    }
-}
-
-/**
- * Kursor menu game"""
-if closing_anchor in s:
-    s = once(s, closing_anchor, replacement, "place full-screen loading overlay last")
-elif s.rfind("GameLoadingOverlay(") <= s.find("GameMenuSheet("):
-    raise SystemExit("Final loading overlay anchor changed; refusing to leave it behind other panels.")
+# Find the root BoxWithConstraints close immediately before the GameActivity helper.
+# This survives extra dialogs/panels added by earlier UI patches.
+helper_marker = "\n/**\n * Kursor menu game"
+helper_at = s.find(helper_marker)
+if helper_at < 0:
+    raise SystemExit("GameActivity root container end marker was not found.")
+prefix = s[:helper_at].rstrip()
+root_close = re.search(r"\n    \}\n\}$", prefix)
+if root_close is None:
+    raise SystemExit("Could not locate the full-screen root BoxWithConstraints closing brace.")
+insert_at = root_close.start() + 1
+s = s[:insert_at] + loading_call + "\n" + s[insert_at:]
 if s.rfind("GameLoadingOverlay(") <= s.find("GameMenuSheet("):
     raise SystemExit("Full-screen loading overlay is not the final GameActivity layer.")
 write(game_activity, s)

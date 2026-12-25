@@ -227,7 +227,7 @@ s = s.replace(
     1
 )
 s = s.replace(
-    "tint = if (selected) Color.White else if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.AccentSoft,",
+    "tint = if (selected) Color.White else if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft,",
     "tint = if (LocalBLAccountDarkGlass.current && selected) BLAccountColors.ButtonText else if (selected) Color.White else if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft,"
 )
 # The tab label is the next selected-state text after SettingTabButton.

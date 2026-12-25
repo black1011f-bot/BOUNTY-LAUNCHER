@@ -528,7 +528,7 @@ root_replacement = '''        modifier = modifier
 mods = once(mods, root_anchor, root_replacement, "Dark Glass 5 Mods background")
 
 source_anchor = '''    val sourceLabel = if (isCurseForge) "CurseForge" else if (rustHorizon) "Horizon" else "Modrinth"'''
-source_replacement = '''    val showCommunityWebSource = mainMode == "browse" && !rustInstance && !worldsTab &&
+source_replacement = '''    val showCommunityWebSource = mainMode == "browse" && !ownContentMode && !rustInstance && !worldsTab &&
         (browseSource == SOURCE_PLANET_MINECRAFT || browseSource == SOURCE_MINECRAFT_INSIDE)
     val sourceLabel = when {
         browseSource == SOURCE_PLANET_MINECRAFT -> "Planet Minecraft"
@@ -551,43 +551,7 @@ mods = once(
 )
 # performSearch() itself skips remote APIs for community and personal-content tabs.
 
-mods = once(
-    mods,
-    '''                if (!rustInstance && !worldsTab) ModsSourcePill(
-                    selectedSource = browseSource,
-                    onSelect = { src ->
-                        if (src != browseSource) {
-                            if (src == NuxModManager.SOURCE_CURSEFORGE && !CurseForgeApi.isConfigured()) {
-                                // Belum ada kunci API: minta pengguna mengisinya dulu
-                                showKeyDialog = true
-                            } else {
-                                browseSource = src
-                                selectedCategory = "Semua"
-                                selectedSort = "relevance"
-                                currentPage = 1
-                            }
-                        }
-                    }
-                )''',
-    '''                if (!rustInstance && !worldsTab) ModsSourcePill(
-                    selectedSource = browseSource,
-                    onSelect = { src ->
-                        if (src != browseSource) {
-                            if (src == NuxModManager.SOURCE_CURSEFORGE && !CurseForgeApi.isConfigured()) {
-                                showKeyDialog = true
-                            } else {
-                                browseSource = src
-                                selectedCategory = "Semua"
-                                selectedSort = "relevance"
-                                currentPage = 1
-                                searchErrorMessage = null
-                                searchHits = emptyList()
-                            }
-                        }
-                    }
-                )''',
-    "connect four catalog tabs"
-)
+# The previous Mods patch already wires the source selector, including the personal-content option.
 
 # Replace the existing search widget without depending on its localized placeholder string.
 search_pattern = re.compile(

@@ -681,13 +681,14 @@ right_column = '''            Column(
             ) {'''
 right_pos = mods.find(right_column)
 if right_pos < 0:
-    right_match = re.search(
-        r"(?m)^ {8,16}Column\(\s*\n\s*modifier = Modifier\s*\n\s*\.weight\(1f\)\s*\n\s*\.fillMaxHeight\(\)\s*\n\s*\) \{",
-        mods
-    )
-    if right_match is None:
+    # Find the right-hand column from the unique filter header inside it. The closest
+    # preceding Column( is the right content pane; the left pane has already ended.
+    filter_pos = mods.find("// Filter (bisa digeser ke samping bila layar sempit)")
+    if filter_pos < 0:
+        raise SystemExit("Could not find the Mods filter header.")
+    right_pos = mods.rfind("Column(", 0, filter_pos)
+    if right_pos < 0:
         raise SystemExit("Could not find the right-hand Mods workspace.")
-    right_pos = right_match.start()
 right_open = mods.find("{", right_pos)
 right_close = matching_brace(mods, right_open)
 right_body = mods[right_open + 1:right_close]

@@ -168,10 +168,10 @@ shutil.copy2(overlay_source, APP / JAVA / "ui/components/BLCrosshairOverlay.kt")
 (APP / JAVA / "ui/components/BLCrosshairOverlay.kt").write_text(o, encoding="utf-8")
 
 # C. Guard the real Minecraft integration: settings must persist and the overlay must be mounted in GameActivity.
-game = read("GameActivity.kt")
+game = read(JAVA + "/GameActivity.kt")
 if "BLCrosshairOverlay(" not in game or "BLCrosshairPrefs.load" not in game:
     raise SystemExit("GameActivity does not contain the live crosshair overlay/preferences integration.")
-prefs = read("core/settings/BLCrosshairPrefs.kt")
+prefs = read(JAVA + "/core/settings/BLCrosshairPrefs.kt")
 for token in ("data class BLCrosshairConfig", "fun load(", "fun save(", "imagePath", "symbol"):
     if token not in prefs:
         raise SystemExit("Crosshair preferences are incomplete: " + token)

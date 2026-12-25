@@ -26,22 +26,21 @@ if "else -> Amber.Ink" not in dialogs:
 write("ui/components/AmberDialogs.kt", dialogs)
 
 theme = read("ui/theme/AmberUi.kt")
-old = """    fun setStyle(id: String?) {
-        style = AmberStyle.fromId(id)
-    }"""
 new = """    fun setStyle(id: String?) {
         // BL-CLIENT 1.0.41 fixes the entire app to the same Dark Glass 5 surface system.
         style = AmberStyle.DEFAULT
     }"""
-if old in theme:
-    theme = theme.replace(old, new, 1)
+pattern = re.compile(r"(?ms)^(    )fun setStyle\(id: String\?\)\s*\{.*?^    \}")
+match = pattern.search(theme)
+if match:
+    theme = theme[:match.start()] + new + theme[match.end():]
 elif new not in theme:
-    raise SystemExit("Could not lock the shared Dark Glass style")
+    raise SystemExit("Could not locate setStyle() to lock the shared Dark Glass mode.")
 write("ui/theme/AmberUi.kt", theme)
 
 check = read("ui/components/AmberDialogs.kt")
 if "AmberButtonStyle.Primary -> Amber.Yellow" not in check or "AmberButtonStyle.Danger -> Amber.Danger" not in check:
     raise SystemExit("Update window button palette validation failed")
-if "style = AmberStyle.DEFAULT" not in read("ui/theme/AmberUi.kt"):
+if "fun setStyle(id: String?)" not in read("ui/theme/AmberUi.kt") or "style = AmberStyle.DEFAULT" not in read("ui/theme/AmberUi.kt"):
     raise SystemExit("Dark Glass style lock validation failed")
 print("BL-CLIENT 1.0.41 shared update-dialog primary buttons are white with black text; all panels use fixed Dark Glass 5 mode.")

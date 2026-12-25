@@ -125,6 +125,10 @@ if not license_file.is_file():
     with urllib.request.urlopen(request, timeout=30) as response:
         license_file.write_bytes(response.read())
 
+font_asset = license_file.parent / "Baloo2.ttf"
+if not font_asset.is_file() or font_asset.stat().st_size != font_file.stat().st_size:
+    font_asset.write_bytes(font_file.read_bytes())
+
 mods_rel = JAVA + "/ui/screens/ModsScreen.kt"
 mods = read(mods_rel)
 
@@ -149,9 +153,13 @@ private object ModsDarkGlass {
     val ErrorRed = Color(0xFFBDBDBD)
 }
 
-private val ModsBaloo2 = FontFamily(
-    Font(com.israadev.nuxlauncher.R.font.bl_mods_baloo2, weight = FontWeight.Bold)
-)
+@Composable
+private fun rememberModsBaloo2(): FontFamily {
+    val context = LocalContext.current
+    return remember(context) {
+        FontFamily(android.graphics.Typeface.createFromAsset(context.assets, "fonts/Baloo2.ttf"))
+    }
+}
 
 private const val SOURCE_PLANET_MINECRAFT = "planet_minecraft"
 private const val SOURCE_MINECRAFT_INSIDE = "minecraft_inside"
@@ -212,7 +220,7 @@ private fun ModsDarkSideItem(
         Text(
             text = label,
             color = if (selected) ModsDarkGlass.Text else ModsDarkGlass.TextDim,
-            fontFamily = ModsBaloo2,
+            fontFamily = rememberModsBaloo2(),
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
             maxLines = 1,
@@ -309,7 +317,7 @@ private fun ModsDarkGlassButton(
             Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, color = foreground, fontFamily = ModsBaloo2,
+        Text(text, color = foreground, fontFamily = rememberModsBaloo2(),
             fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
     }
 }
@@ -383,7 +391,7 @@ private fun ModsCommunityWebPanel(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Column(Modifier.weight(1f)) {
-                Text(pageTitle, color = ModsDarkGlass.Text, fontFamily = ModsBaloo2,
+                Text(pageTitle, color = ModsDarkGlass.Text, fontFamily = rememberModsBaloo2(),
                     fontWeight = FontWeight.Bold, fontSize = 15.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Встроенный каталог · " + itemType, color = ModsDarkGlass.TextDim,
@@ -506,7 +514,6 @@ for imp in (
     "androidx.compose.animation.animateContentSize",
     "androidx.compose.animation.animateColorAsState",
     "androidx.compose.animation.core.tween",
-    "androidx.compose.ui.text.font.Font",
     "androidx.compose.ui.text.font.FontFamily",
     "androidx.compose.ui.viewinterop.AndroidView",
     "androidx.core.content.FileProvider",
@@ -657,7 +664,7 @@ mods = once(
     '''            fontWeight = FontWeight.SemiBold,
             fontSize = 15.sp,
             maxLines = 1''',
-    '''            fontFamily = ModsBaloo2,
+    '''            fontFamily = rememberModsBaloo2(),
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
             maxLines = 1''',
@@ -861,7 +868,7 @@ required = (
     "setDownloadListener",
     "FileProvider.getUriForFile",
     "NuxModManager.importLocalFile(",
-    "fontFamily = ModsBaloo2",
+    "fontFamily = rememberModsBaloo2()",
     "Color(0xFF050505)",
     "Color(0xFF141414)",
     "Color(0xFF292929)",

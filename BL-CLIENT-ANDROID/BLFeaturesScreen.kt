@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -125,7 +126,7 @@ fun BLFeaturesScreen(
             )
             FeatureToggleCard(
                 title = "Photo Mode",
-                description = "Режим скриншотов: скрывает BL-HUD поверх игры. Скрытие ванильного HUD Minecraft требует отдельной интеграции.",
+                description = "Режим скриншотов: скрывает информационные индикаторы BL-Features. HUD Minecraft и экранные кнопки пока не меняет.",
                 icon = Icons.Outlined.CameraAlt,
                 checked = config.photoModeEnabled,
                 onCheckedChange = { enabled -> BLFeaturePrefs.update(context) { it.copy(photoModeEnabled = enabled) } }
@@ -161,7 +162,7 @@ private fun FeatureSectionHeader(title: String, subtitle: String) {
 }
 
 @Composable
-private fun GlassCard(content: @Composable Column.() -> Unit) {
+private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier.fillMaxWidth().clip(shape)

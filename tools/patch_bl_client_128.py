@@ -66,10 +66,15 @@ shutil.copy2(world_source, world_target)
 # This is used only for vanilla Quick Play on supported game releases; normal launches pass an empty list.
 launcher_path = JAVA / "core/launch/GameLauncher.kt"
 launcher = read(launcher_path)
+new_launch_methods = """fun launch(context: Context, instance: Instance, account: UserAccount) {
+        launch(context, instance, account, emptyList())
+    }
+
+    fun launch(context: Context, instance: Instance, account: UserAccount, additionalGameArgs: List<String>) {"""
 launcher = replace_once(
     launcher,
     "fun launch(context: Context, instance: Instance, account: UserAccount) {",
-    "fun launch(context: Context, instance: Instance, account: UserAccount) {\\n        launch(context, instance, account, emptyList())\\n    }\\n\\n    fun launch(context: Context, instance: Instance, account: UserAccount, additionalGameArgs: List<String>) {",
+    new_launch_methods,
     "GameLauncher.launch signature"
 )
 launcher = replace_once(

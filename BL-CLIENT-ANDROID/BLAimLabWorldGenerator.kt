@@ -148,15 +148,19 @@ object BLAimLabWorldGenerator {
         }
     }
 
-    private fun writeLevelData(world: File, selectedVersion: String) {
+    private fun worldDataVersion(selectedVersion: String): Int {
         val parts = Regex("\\d+").findAll(selectedVersion).take(3).mapNotNull { it.value.toIntOrNull() }.toList()
-        val legacyDataVersion = when {
+        return when {
             parts.getOrElse(0) { 1 } > 1 -> SOURCE_DATA_VERSION
             parts.getOrElse(1) { 12 } > 12 -> SOURCE_DATA_VERSION
             parts.getOrElse(2) { 0 } >= 2 -> SOURCE_DATA_VERSION
             parts.getOrElse(2) { 0 } == 1 -> 1241
             else -> 1139
         }
+    }
+
+    private fun writeLevelData(world: File, selectedVersion: String) {
+        val legacyDataVersion = worldDataVersion(selectedVersion)
         val savedVersionName = when (legacyDataVersion) {
             1139 -> "1.12"
             1241 -> "1.12.1"
@@ -510,7 +514,7 @@ object BLAimLabWorldGenerator {
                 for (stack in inventory) {
                     compoundPayload {
                         if (legacy) {
-                            short("id", (stack.legacyId ?: 1).toShort())
+                            short("id", (stack.legacyId ?: 1))
                             short("Damage", stack.damage)
                         } else {
                             string("id", "minecraft:${stack.id}")

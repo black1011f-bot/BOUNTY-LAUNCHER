@@ -114,7 +114,7 @@ fun BLFeaturesScreen(
                 description = "Счётчик кликов левой и правой кнопки физической мыши.",
                 icon = Icons.Outlined.Mouse,
                 checked = config.cpsCounterEnabled,
-                onCheckedChange = { BLFeaturePrefs.update(context) { it.copy(cpsCounterEnabled = it1) } }
+                onCheckedChange = { enabled -> BLFeaturePrefs.update(context) { it.copy(cpsCounterEnabled = enabled) } }
             )
             FeatureToggleCard(
                 title = "Network HUD",

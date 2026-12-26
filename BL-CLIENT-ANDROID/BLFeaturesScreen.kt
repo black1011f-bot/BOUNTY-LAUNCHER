@@ -98,18 +98,7 @@ fun BLFeaturesScreen(
                     Text("BL-Features", color = BLFeatureColors.Primary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Встроенные игровые инструменты BOUNTY CLIENT", color = BLFeatureColors.Secondary, fontSize = 11.sp)
                 }
-                Button(
-                    onClick = onNavigateBack,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = BLFeatureColors.Button,
-                        contentColor = BLFeatureColors.ButtonText
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    androidx.compose.material3.Icon(Icons.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(5.dp))
-                    Text("Назад", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
+                Spacer(Modifier.size(2.dp))
             }
 
             FeatureSectionHeader("ИГРОВЫЕ ФУНКЦИИ", "Включай нужные инструменты. Состояние синхронизируется с BL-Menu.")
@@ -216,48 +205,77 @@ private fun FeatureToggleCard(
 
 @Composable
 private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
-    var x by remember(config.hudXPercent) { mutableIntStateOf(config.hudXPercent) }
-    var y by remember(config.hudYPercent) { mutableIntStateOf(config.hudYPercent) }
+    var cpsX by remember(config.cpsXPercent) { mutableIntStateOf(config.cpsXPercent) }
+    var cpsY by remember(config.cpsYPercent) { mutableIntStateOf(config.cpsYPercent) }
+    var keysX by remember(config.keysXPercent) { mutableIntStateOf(config.keysXPercent) }
+    var keysY by remember(config.keysYPercent) { mutableIntStateOf(config.keysYPercent) }
+    var networkX by remember(config.networkXPercent) { mutableIntStateOf(config.networkXPercent) }
+    var networkY by remember(config.networkYPercent) { mutableIntStateOf(config.networkYPercent) }
     var scale by remember(config.hudScalePercent) { mutableIntStateOf(config.hudScalePercent) }
     var opacity by remember(config.hudOpacityPercent) { mutableIntStateOf(config.hudOpacityPercent) }
+
     GlassCard {
         Text("Предпросмотр", color = BLFeatureColors.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF080808))
                 .border(1.dp, BLFeatureColors.Border.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
         ) {
-            Row(
-                modifier = Modifier.offset(
-                    x = maxWidth * (x / 100f),
-                    y = maxHeight * (y / 100f)
-                ).graphicsLayer {
-                    val factor = scale / 100f
-                    scaleX = factor
-                    scaleY = factor
-                    alpha = opacity / 100f
-                },
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text("CPS  8 | 6", color = Color.White, fontSize = 10.sp, modifier = Modifier.background(BLFeatureColors.Nested, RoundedCornerShape(8.dp)).padding(8.dp))
-                Text("W  A  S  D", color = Color.White, fontSize = 10.sp, modifier = Modifier.background(BLFeatureColors.Nested, RoundedCornerShape(8.dp)).padding(8.dp))
+            val previewScale = scale / 100f
+            val previewAlpha = opacity / 100f
+            Box(Modifier.offset(
+                x = (maxWidth * (cpsX / 100f)).coerceAtMost((maxWidth - 80.dp).coerceAtLeast(0.dp)),
+                y = (maxHeight * (cpsY / 100f)).coerceAtMost((maxHeight - 22.dp).coerceAtLeast(0.dp))
+            ).graphicsLayer { scaleX = previewScale; scaleY = previewScale; alpha = previewAlpha }
+                .background(BLFeatureColors.Nested, RoundedCornerShape(7.dp)).padding(6.dp)) {
+                Text("CPS  8 | 6", color = Color.White, fontSize = 9.sp)
+            }
+            Box(Modifier.offset(
+                x = (maxWidth * (keysX / 100f)).coerceAtMost((maxWidth - 128.dp).coerceAtLeast(0.dp)),
+                y = (maxHeight * (keysY / 100f)).coerceAtMost((maxHeight - 35.dp).coerceAtLeast(0.dp))
+            ).graphicsLayer { scaleX = previewScale; scaleY = previewScale; alpha = previewAlpha }
+                .background(BLFeatureColors.Nested, RoundedCornerShape(7.dp)).padding(6.dp)) {
+                Text("W  A  S  D\nSPACE  SHIFT  CTRL", color = Color.White, fontSize = 8.sp, lineHeight = 10.sp)
+            }
+            Box(Modifier.offset(
+                x = (maxWidth * (networkX / 100f)).coerceAtMost((maxWidth - 98.dp).coerceAtLeast(0.dp)),
+                y = (maxHeight * (networkY / 100f)).coerceAtMost((maxHeight - 22.dp).coerceAtLeast(0.dp))
+            ).graphicsLayer { scaleX = previewScale; scaleY = previewScale; alpha = previewAlpha }
+                .background(BLFeatureColors.Nested, RoundedCornerShape(7.dp)).padding(6.dp)) {
+                Text("NETWORK  PING —", color = Color.White, fontSize = 8.sp)
             }
         }
-        HudSlider("Положение по горизонтали", x, 0..90) { x = it }
-        HudSlider("Положение по вертикали", y, 0..90) { y = it }
-        HudSlider("Размер", scale, 60..160) { scale = it }
-        HudSlider("Прозрачность", opacity, 25..100) { opacity = it }
+
+        Text("CPS COUNTER", color = BLFeatureColors.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        HudSlider("По горизонтали", cpsX, 0..90) { cpsX = it }
+        HudSlider("По вертикали", cpsY, 0..90) { cpsY = it }
+
+        Text("KEYSTROKES HUD", color = BLFeatureColors.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        HudSlider("По горизонтали", keysX, 0..90) { keysX = it }
+        HudSlider("По вертикали", keysY, 0..90) { keysY = it }
+
+        Text("NETWORK HUD", color = BLFeatureColors.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        HudSlider("По горизонтали", networkX, 0..90) { networkX = it }
+        HudSlider("По вертикали", networkY, 0..90) { networkY = it }
+
+        HudSlider("Размер всех элементов", scale, 60..160) { scale = it }
+        HudSlider("Прозрачность всех элементов", opacity, 25..100) { opacity = it }
         Button(
             onClick = {
                 BLFeaturePrefs.update(context) {
-                    it.copy(hudXPercent = x, hudYPercent = y, hudScalePercent = scale, hudOpacityPercent = opacity)
+                    it.copy(
+                        cpsXPercent = cpsX, cpsYPercent = cpsY,
+                        keysXPercent = keysX, keysYPercent = keysY,
+                        networkXPercent = networkX, networkYPercent = networkY,
+                        hudScalePercent = scale, hudOpacityPercent = opacity
+                    )
                 }
             },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = BLFeatureColors.Button, contentColor = BLFeatureColors.ButtonText),
             shape = RoundedCornerShape(11.dp)
         ) {
-            Text("Сохранить HUD", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Сохранить расположение HUD", fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

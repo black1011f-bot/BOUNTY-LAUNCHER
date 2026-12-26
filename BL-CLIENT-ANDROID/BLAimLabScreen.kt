@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
@@ -187,7 +189,7 @@ fun BLAimLabScreen(
             }
 
             Column(
-                modifier = Modifier.widthIn(min = 190.dp, max = 238.dp).fillMaxHeight(),
+                modifier = Modifier.widthIn(min = 190.dp, max = 238.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MetricCard("ВРЕМЯ", if (running) secondsLeft.toString() + "с" else if (secondsLeft == 0) "00с" else "30с")
@@ -201,7 +203,7 @@ fun BLAimLabScreen(
                 MetricCard("СОБЫТИЯ ДВИЖЕНИЯ", movementEvents.toString())
                 MetricCard("МАКС. СКОРОСТЬ", fastestPixelsPerSecond.toInt().toString() + " px/с")
 
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(4.dp))
                 Button(
                     onClick = {
                         if (running) {

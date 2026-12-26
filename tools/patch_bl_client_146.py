@@ -167,9 +167,9 @@ object BLSessionStats {
         val hours = minutes / 60L
         val days = hours / 24L
         return when {
-            days > 0 -> "\${days} д \${hours % 24} ч"
-            hours > 0 -> "\${hours} ч \${minutes % 60} мин"
-            else -> "\${minutes} мин"
+            days > 0 -> "${days} д ${hours % 24} ч"
+            hours > 0 -> "${hours} ч ${minutes % 60} мин"
+            else -> "${minutes} мин"
         }
     }
 }
@@ -209,7 +209,7 @@ private fun SessionStatsCard(summary: BLSessionSummary) {
             fontWeight = FontWeight.ExtraBold
         )
         Text(
-            "\${summary.sessionCount} завершённых сессий" + if (summary.activeSince != null) " · сейчас идёт игра" else "",
+            "${summary.sessionCount} завершённых сессий" + if (summary.activeSince != null) " · сейчас идёт игра" else "",
             color = BLFeatureColors.Secondary,
             fontSize = 10.sp
         )
@@ -227,7 +227,7 @@ private fun SessionStatsCard(summary: BLSessionSummary) {
             summary.recent.take(5).forEach { record ->
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("\${record.version} · \${record.instance}", color = BLFeatureColors.Primary, fontSize = 10.sp, maxLines = 1)
+                        Text("${record.version} · ${record.instance}", color = BLFeatureColors.Primary, fontSize = 10.sp, maxLines = 1)
                         Text(BLSessionStats.formatDuration(record.durationMs), color = BLFeatureColors.Secondary, fontSize = 10.sp)
                     }
                     Text(
@@ -235,7 +235,7 @@ private fun SessionStatsCard(summary: BLSessionSummary) {
                             "normal" -> "Завершена"
                             "crash" -> "Аварийное завершение"
                             "interrupted" -> "Прерванная сессия"
-                            else -> "Завершение: \${record.result}"
+                            else -> "Завершение: ${record.result}"
                         },
                         color = BLFeatureColors.Secondary.copy(alpha = 0.75f),
                         fontSize = 9.sp
@@ -286,13 +286,13 @@ game = replace_once(
 game = replace_once(
     game,
     '        mcVersion = intent.getStringExtra(EXTRA_MC_VERSION) ?: "Unknown"\n',
-    '        mcVersion = intent.getStringExtra(EXTRA_MC_VERSION) ?: "Unknown"\n        try { BLSessionStats.startSession(this, sessionStartTime, instanceName, mcVersion) } catch (e: Throwable) { LoggerBridge.append("[Session Stats] start failed: \${e.message}") }\n',
+    '        mcVersion = intent.getStringExtra(EXTRA_MC_VERSION) ?: "Unknown"\n        try { BLSessionStats.startSession(this, sessionStartTime, instanceName, mcVersion) } catch (e: Throwable) { LoggerBridge.append("[Session Stats] start failed: ${e.message}") }\n',
     "session start hook"
 )
 game = replace_once(
     game,
     '        val isNormalExit = isManualExit || (exitCode == 0 && !isSignal)\n',
-    '        val isNormalExit = isManualExit || (exitCode == 0 && !isSignal)\n        try { BLSessionStats.finishSession(this, System.currentTimeMillis(), if (isNormalExit) "normal" else "crash") } catch (e: Throwable) { LoggerBridge.append("[Session Stats] finish failed: \${e.message}") }\n',
+    '        val isNormalExit = isManualExit || (exitCode == 0 && !isSignal)\n        try { BLSessionStats.finishSession(this, System.currentTimeMillis(), if (isNormalExit) "normal" else "crash") } catch (e: Throwable) { LoggerBridge.append("[Session Stats] finish failed: ${e.message}") }\n',
     "session finish hook"
 )
 
@@ -329,7 +329,7 @@ thermal_methods = r'''
             applyThermalProtection(manager.currentThermalStatus)
             LoggerBridge.append("[Thermal Guard] Android thermal monitoring enabled")
         } catch (error: Throwable) {
-            LoggerBridge.append("[Thermal Guard] unavailable: \${error.message}")
+            LoggerBridge.append("[Thermal Guard] unavailable: ${error.message}")
         }
     }
 
@@ -344,8 +344,8 @@ thermal_methods = r'''
             SettingsManager.updateTransientSettings {
                 it.copy(resolutionRatio = ratio, customResolution = false)
             }
-            pushResolutionToSurface("Thermal Guard \${ratio}%")
-            LoggerBridge.append("[Thermal Guard] device hot (status=\$status), temporary render scale \${ratio}%")
+            pushResolutionToSurface("Thermal Guard ${ratio}%")
+            LoggerBridge.append("[Thermal Guard] device hot (status=$status), temporary render scale ${ratio}%")
         } else if (status <= PowerManager.THERMAL_STATUS_MODERATE && thermalBaselineSettings != null) {
             val restore = thermalBaselineSettings ?: return
             thermalBaselineSettings = null

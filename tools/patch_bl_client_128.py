@@ -147,18 +147,18 @@ route_block = """                            "aimlab" -> BLAimLabScreen(
                                 onNavigateBack = { currentTab = "home" },
                                 currentMinecraftVersion = selectedInstance?.mcVersion,
                                 availableMinecraftVersions = instances
-                                    .filter { it.isDownloaded && !StarlingEngine.isEngine(it.loader) }
+                                    .filter { it.isDownloaded && it.loader != "starling" && it.loader != "horizon" }
                                     .map { it.mcVersion }
                                     .distinct(),
                                 instanceGameDirectories = instances
-                                    .filter { it.isDownloaded && !StarlingEngine.isEngine(it.loader) }
+                                    .filter { it.isDownloaded && it.loader != "starling" && it.loader != "horizon" }
                                     .distinctBy { it.mcVersion }
                                     .associate { it.mcVersion to InstanceManager.getInstanceGameDir(context, it) },
                                 playerUuid = currentAccount?.uuid.orEmpty(),
                                 playerName = currentAccount?.username ?: "Player",
                                 onLaunchArena = { worldFolder, version ->
                                     val targetInstance = instances.firstOrNull {
-                                        it.mcVersion == version && it.isDownloaded && !StarlingEngine.isEngine(it.loader)
+                                        it.mcVersion == version && it.isDownloaded && it.loader != "starling" && it.loader != "horizon"
                                     }
                                     val account = currentAccount
                                     if (targetInstance == null || account == null) {

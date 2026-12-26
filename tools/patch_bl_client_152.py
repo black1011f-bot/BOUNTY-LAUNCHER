@@ -277,8 +277,8 @@ def patch_minecraft_downloader(source: str) -> str:
     )
     source = once(
         source,
-        '            val totalLibs = allowedLibs.size\n            if (totalLibs > 0) {',
-        '''            val totalLibs = allowedLibs.size
+        '            val totalLibBytes = allowedLibs.sumOf { it.downloads?.artifact?.size ?: 0L }',
+        '''            val totalLibBytes = allowedLibs.sumOf { it.downloads?.artifact?.size ?: 0L }
             val plannedLibraryBytes = allowedLibs.sumOf { lib ->
                 val artifact = lib.downloads?.artifact
                 if (artifact?.url != null && artifact.path != null) {
@@ -287,8 +287,7 @@ def patch_minecraft_downloader(source: str) -> str:
                     if (target != null && (!target.exists() || target.length() == 0L || (expected > 0L && target.length() != expected))) expected else 0L
                 } else 0L
             }
-            InstallSession.progress.beginTransferPhase(plannedLibraryBytes, "Libraries")
-            if (totalLibs > 0) {''',
+            InstallSession.progress.beginTransferPhase(plannedLibraryBytes, "Libraries")''',
         "library transfer plan"
     )
     source = once(

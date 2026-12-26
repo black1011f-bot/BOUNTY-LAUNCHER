@@ -309,28 +309,27 @@ def patch_minecraft_downloader(source: str) -> str:
     )
     source = once(
         source,
-        '                val totalFabricLibs = fabricLibs.size\n                if (totalFabricLibs > 0) {',
-        '''                val totalFabricLibs = fabricLibs.size
+        '                val totalFabricBytes = fabricLibs.sumOf { it.size ?: 0L }',
+        '''                val totalFabricBytes = fabricLibs.sumOf { it.size ?: 0L }
                 val plannedFabricBytes = fabricLibs.sumOf { lib ->
                     val relPath = com.israadev.nuxlauncher.core.fabric.FabricService.artifactToPath(lib.name)
                     val target = if (relPath != null) SafePaths.resolveInside(libDir, relPath) else null
                     val expected = lib.size ?: 0L
                     if (target != null && (!target.exists() || target.length() == 0L || (expected > 0L && target.length() != expected))) expected else 0L
                 }
-                InstallSession.progress.beginTransferPhase(plannedFabricBytes, "Fabric")
-                if (totalFabricLibs > 0) {''',
+                InstallSession.progress.beginTransferPhase(plannedFabricBytes, "Fabric")''',
         "Fabric transfer plan"
     )
     source = once(
         source,
-        '                            while (input.read(buffer).also { read = it } != -1) {\n                                output.write(buffer, 0, read)',
-        '                            while (true) {\n                                InstallSession.awaitTransferPermission()\n                                read = input.read(buffer)\n                                if (read == -1) break\n                                output.write(buffer, 0, read)',
+        '                                    val read = input.read(buffer)\n                                    if (read < 0) break',
+        '                                    InstallSession.awaitTransferPermission()\n                                    val read = input.read(buffer)\n                                    if (read < 0) break',
         "download loop pause gate"
     )
     source = once(
         source,
-        '                                bytesCopied += read\n                                if (onProgress != null) {',
-        '                                bytesCopied += read\n                                InstallSession.progress.reportTransfer(targetFile, bytesCopied, totalLength)\n                                if (onProgress != null) {',
+        '                                    bytesReceived += read\n                                    val now = System.currentTimeMillis()',
+        '                                    bytesReceived += read\n                                    InstallSession.progress.reportTransfer(targetFile, effectiveOffset + bytesReceived, totalLength)\n                                    val now = System.currentTimeMillis()',
         "download byte telemetry"
     )
     source = once(

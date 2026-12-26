@@ -287,6 +287,9 @@ jobs:
       - name: Fix 1.0.41 root theme, adapt phones/tablets and avoid camera cutouts
         run: python3 tools/patch_bl_client_144.py
 
+      - name: Rebuild BL-Menu after legacy UI patches
+        run: python3 tools/patch_bl_client_bmenu.py
+
       - name: Apply BL-Features 1.0.42 and expanded performance telemetry
         run: python3 tools/patch_bl_client_145.py
 

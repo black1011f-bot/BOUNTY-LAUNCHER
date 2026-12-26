@@ -45,7 +45,8 @@ private data class BLCpuMetrics(
     val availableRamMb: Int? = null,
     val gpuPercent: Int? = null,
     val gpuFrequencyMhz: Int? = null,
-    val gpuTemperatureC: Float? = null
+    val gpuTemperatureC: Float? = null,
+    val coreFrequenciesMhz: List<Pair<String, Int>> = emptyList()
 )
 private data class BLSystemSample(
     val counters: BLRawCpuCounters,
@@ -57,7 +58,8 @@ private data class BLSystemSample(
     val availableRamMb: Int?,
     val gpuPercent: Int?,
     val gpuFrequencyMhz: Int?,
-    val gpuTemperatureC: Float?
+    val gpuTemperatureC: Float?,
+    val coreFrequenciesMhz: List<Pair<String, Int>>
 )
 
 /** Live Steam-like monitor. Unavailable device metrics are displayed as —, never estimated. */
@@ -134,7 +136,7 @@ internal fun BLCpuMonitorOverlay(
                     contentAlignment = Alignment.Center
                 ) {
                     androidx.compose.material3.Text(
-                        "MENU", color = Color(0xFF090B0E), fontSize = 9.sp, fontWeight = FontWeight.Black
+                        "MENU", color = Color(0xFF050505), fontSize = 9.sp, fontWeight = FontWeight.Black
                     )
                 }
             }
@@ -165,7 +167,7 @@ internal fun BLCpuMonitorOverlay(
                 }
                 BLMetricLine("GPU TEMP", metrics.gpuTemperatureC?.let { String.format(java.util.Locale.US, "%.1f°C", it) } ?: "—")
                 androidx.compose.material3.Text(
-                    "CPU CORES", color = Color(0xFFD8DEE7), fontSize = 9.sp,
+                    "CPU CORES", color = Color(0xFFBDBDBD), fontSize = 9.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp
                 )
                 if (metrics.cores.isEmpty()) {
@@ -193,7 +195,10 @@ internal fun BLCpuMonitorOverlay(
                                 )
                             }
                             androidx.compose.material3.Text(
-                                core.second.toString() + "%", color = Color.White,
+                                core.second.toString() + "%" + (
+                                    metrics.coreFrequenciesMhz.firstOrNull { it.first == core.first }
+                                        ?.second?.let { " · \${it}MHz" } ?: ""
+                                ), color = Color.White,
                                 fontSize = 9.sp, fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -218,7 +223,7 @@ private fun BLMetricCell(label: String, value: String, modifier: Modifier = Modi
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         androidx.compose.material3.Text(
-            label, color = Color(0xFF9AA3AE), fontSize = 8.sp,
+            label, color = Color(0xFFBDBDBD), fontSize = 8.sp,
             fontWeight = FontWeight.Bold, maxLines = 1
         )
         androidx.compose.material3.Text(
@@ -230,17 +235,20 @@ private fun BLMetricCell(label: String, value: String, modifier: Modifier = Modi
 @Composable
 private fun BLMetricLine(label: String, value: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Text(label, color = Color(0xFF8F98A4), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        androidx.compose.material3.Text(label, color = Color(0xFFBDBDBD), fontSize = 8.sp, fontWeight = FontWeight.Bold)
         androidx.compose.material3.Text(value, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 private fun readBLSystemSample(context: Context): BLSystemSample {
     val counters = readBLCpuCounters()
-    val frequencies = File("/sys/devices/system/cpu").listFiles()
+    val coreFrequencies = File("/sys/devices/system/cpu").listFiles()
         ?.filter { it.name.matches(Regex("cpu[0-9]+")) }
-        ?.mapNotNull { dir -> readBLLong(File(dir, "cpufreq/scaling_cur_freq"))?.div(1000L)?.toInt() }
+        ?.mapNotNull { dir ->
+            readBLLong(File(dir, "cpufreq/scaling_cur_freq"))?.div(1000L)?.toInt()?.let { dir.name to it }
+        }
         .orEmpty()
+    val frequencies = coreFrequencies.map { it.second }
     val temp = readBLCpuTemperature()
     val thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         try {
@@ -267,7 +275,8 @@ private fun readBLSystemSample(context: Context): BLSystemSample {
         availableRamMb = readBLProcKb("/proc/meminfo", "MemAvailable")?.div(1024L)?.toInt(),
         gpuPercent = readBLGpuUsage(),
         gpuFrequencyMhz = readBLGpuFrequencyMhz(),
-        gpuTemperatureC = readBLGpuTemperature()
+        gpuTemperatureC = readBLGpuTemperature(),
+        coreFrequenciesMhz = coreFrequencies
     )
 }
 
@@ -297,7 +306,8 @@ private fun calculateBLMetrics(previous: BLSystemSample, current: BLSystemSample
         availableRamMb = current.availableRamMb,
         gpuPercent = current.gpuPercent,
         gpuFrequencyMhz = current.gpuFrequencyMhz,
-        gpuTemperatureC = current.gpuTemperatureC
+        gpuTemperatureC = current.gpuTemperatureC,
+        coreFrequenciesMhz = current.coreFrequenciesMhz
     )
 }
 

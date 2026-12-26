@@ -181,7 +181,10 @@ object BLAimLabWorldGenerator {
         val bytes = writeNbtRoot {
             compound("Data") {
                 int("DataVersion", legacyDataVersion)
-                if (usesNewPlayerDataDirectory(selectedVersion)) {\n                    intArray("singleplayer_uuid", uuidToIntArray(playerUuid))\n                }\n                string("LevelName", DISPLAY_NAME)
+                if (usesNewPlayerDataDirectory(selectedVersion)) {
+                    intArray("singleplayer_uuid", uuidToIntArray(playerUuid))
+                }
+                string("LevelName", DISPLAY_NAME)
                 int("version", 19133)
                 long("LastPlayed", System.currentTimeMillis())
                 long("SizeOnDisk", 0L)

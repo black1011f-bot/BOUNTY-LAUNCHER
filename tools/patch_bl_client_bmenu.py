@@ -17,7 +17,7 @@ def ensure_import(source: str, value: str) -> str:
     package_end = source.find("\n")
     if package_end < 0:
         raise SystemExit("Package declaration is missing while adding " + value)
-    return source[:package_end + 1] + "\n" + line + source[package_end + 1:]
+    return source[:package_end + 1] + "\n" + line + "\n" + source[package_end + 1:]
 
 menu_source = r'''package com.israadev.nuxlauncher
 

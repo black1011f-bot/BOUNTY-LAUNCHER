@@ -357,6 +357,8 @@ def patch_minecraft_downloader(source: str) -> str:
     if source.count("InstallSession.awaitTransferPermission()") < 2:
         raise SystemExit("HTTP body read pause gates were not both inserted.")
     print("Inserted pause/resume gates around the resumable HTTP body read.")
+    body_stream_debug = source.find("body.byteStream().use { input ->")
+    print("HTTP DOWNLOAD LOOP BEFORE TELEMETRY", repr(source[max(0, body_stream_debug - 80):body_stream_debug + 1400]))
     source = once(
         source,
         '                                    bytesReceived += read\n                                    val now = System.currentTimeMillis()',

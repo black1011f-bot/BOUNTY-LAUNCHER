@@ -3,6 +3,7 @@ package com.israadev.nuxlauncher.ui.control
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,14 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import android.graphics.Typeface
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.israadev.nuxlauncher.core.settings.BLFeaturePrefs
@@ -56,6 +54,11 @@ object BLFeaturesTelemetry {
             KeyEvent.ACTION_UP -> current.remove(event.keyCode)
         }
         mutableKeys.value = current
+    }
+
+    /** Prevents a stuck highlighted key when Android pauses the game while a key is held. */
+    fun clearPressedKeys() {
+        mutableKeys.value = emptySet()
     }
 
     fun onMouseEvent(event: MotionEvent) {
@@ -112,46 +115,71 @@ fun BLFeaturesOverlay() {
     if (prefs.photoModeEnabled) return
     if (!prefs.cpsCounterEnabled && !prefs.keystrokesHudEnabled && !prefs.networkHudEnabled) return
 
-    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = font)) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val left = maxWidth * (prefs.hudXPercent / 100f)
-        val top = maxHeight * (prefs.hudYPercent / 100f)
-        val alpha = prefs.hudOpacityPercent.coerceIn(25, 100) / 100f
-        val scale = prefs.hudScalePercent.coerceIn(60, 160) / 100f
-        Row(
-            modifier = Modifier.align(Alignment.TopStart).offset(x = left, y = top)
-                .graphicsLayer { this.alpha = alpha; scaleX = scale; scaleY = scale },
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.Top
-        ) {
+    CompositionLocalProviderCompat(font) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val alpha = prefs.hudOpacityPercent.coerceIn(25, 100) / 100f
+            val scale = prefs.hudScalePercent.coerceIn(60, 160) / 100f
+            val cpsX = (maxWidth * (prefs.cpsXPercent / 100f)).coerceAtMost((maxWidth - 118.dp).coerceAtLeast(0.dp))
+            val keysX = (maxWidth * (prefs.keysXPercent / 100f)).coerceAtMost((maxWidth - 170.dp).coerceAtLeast(0.dp))
+            val networkX = (maxWidth * (prefs.networkXPercent / 100f)).coerceAtMost((maxWidth - 120.dp).coerceAtLeast(0.dp))
+
             if (prefs.cpsCounterEnabled) {
-                FeatureGlassCard {
-                    Text("CPS", color = Color(0xFFBDBDBD), fontSize = 8.sp)
-                    Text("L $leftCps  R $rightCps", color = Color.White, fontSize = 11.sp)
+                Box(
+                    Modifier.align(Alignment.TopStart).offset(x = cpsX, y = maxHeight * (prefs.cpsYPercent / 100f))
+                        .graphicsLayer { this.alpha = alpha; scaleX = scale; scaleY = scale }
+                ) {
+                    FeatureGlassCard {
+                        Text("CPS", color = Color(0xFFBDBDBD), fontSize = 8.sp)
+                        Text("L $leftCps   R $rightCps", color = Color.White, fontSize = 11.sp)
+                    }
                 }
             }
+
             if (prefs.keystrokesHudEnabled) {
-                FeatureGlassCard {
-                    val topKeys = listOf(KeyEvent.KEYCODE_W to "W", KeyEvent.KEYCODE_A to "A", KeyEvent.KEYCODE_S to "S", KeyEvent.KEYCODE_D to "D")
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        topKeys.forEach { (code, label) -> FeatureKeyCap(label, keys.contains(code)) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        FeatureKeyCap("SPACE", keys.contains(KeyEvent.KEYCODE_SPACE))
-                        FeatureKeyCap("SHIFT", keys.contains(KeyEvent.KEYCODE_SHIFT_LEFT) || keys.contains(KeyEvent.KEYCODE_SHIFT_RIGHT))
-                        FeatureKeyCap("CTRL", keys.contains(KeyEvent.KEYCODE_CTRL_LEFT) || keys.contains(KeyEvent.KEYCODE_CTRL_RIGHT))
+                Box(
+                    Modifier.align(Alignment.TopStart).offset(x = keysX, y = maxHeight * (prefs.keysYPercent / 100f))
+                        .graphicsLayer { this.alpha = alpha; scaleX = scale; scaleY = scale }
+                ) {
+                    FeatureGlassCard {
+                        val topKeys = listOf(
+                            KeyEvent.KEYCODE_W to "W",
+                            KeyEvent.KEYCODE_A to "A",
+                            KeyEvent.KEYCODE_S to "S",
+                            KeyEvent.KEYCODE_D to "D"
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            topKeys.forEach { (code, label) -> FeatureKeyCap(label, keys.contains(code)) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            FeatureKeyCap("SPACE", keys.contains(KeyEvent.KEYCODE_SPACE))
+                            FeatureKeyCap("SHIFT", keys.contains(KeyEvent.KEYCODE_SHIFT_LEFT) || keys.contains(KeyEvent.KEYCODE_SHIFT_RIGHT))
+                            FeatureKeyCap("CTRL", keys.contains(KeyEvent.KEYCODE_CTRL_LEFT) || keys.contains(KeyEvent.KEYCODE_CTRL_RIGHT))
+                        }
                     }
                 }
             }
+
             if (prefs.networkHudEnabled) {
-                FeatureGlassCard {
-                    Text("NETWORK", color = Color(0xFFBDBDBD), fontSize = 8.sp)
-                    Text("PING —", color = Color.White, fontSize = 11.sp)
+                Box(
+                    Modifier.align(Alignment.TopStart).offset(x = networkX, y = maxHeight * (prefs.networkYPercent / 100f))
+                        .graphicsLayer { this.alpha = alpha; scaleX = scale; scaleY = scale }
+                ) {
+                    FeatureGlassCard {
+                        Text("NETWORK", color = Color(0xFFBDBDBD), fontSize = 8.sp)
+                        Text("PING —", color = Color.White, fontSize = 11.sp)
+                    }
                 }
             }
         }
     }
-    }
+}
+
+@Composable
+private fun CompositionLocalProviderCompat(font: FontFamily, content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = font),
+        content = content
+    )
 }
 
 @Composable

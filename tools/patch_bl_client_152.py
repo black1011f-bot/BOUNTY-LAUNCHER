@@ -1088,10 +1088,15 @@ def patch_control_skin(source: str) -> str:
         'else -> Color.Black.copy(alpha = 0.20f * (0.4f + 0.6f * k))',
         'else -> Color.Black.copy(alpha = 0.38f * (0.4f + 0.6f * k))'
     )
-    source = once(
-        source,
-        '        drawRoundRect(color = ghost, cornerRadius = CornerRadius(radius))\n        if (selected) {',
-        '''        drawRoundRect(color = ghost, cornerRadius = CornerRadius(radius))
+    ghost_draw = "drawRoundRect(color = ghost, cornerRadius = CornerRadius(radius))"
+    if ghost_draw not in source:
+        raise SystemExit("System button background draw call is missing.")
+    ghost_pos = source.find(ghost_draw)
+    if "val borderWidth = 1.2f.dp.toPx()" not in source:
+        line_end = source.find("\n", ghost_pos)
+        if line_end < 0:
+            raise SystemExit("System button background line is not terminated.")
+        border_block = '''
         if (!selected) {
             val borderWidth = 1.2f.dp.toPx()
             drawRoundRect(
@@ -1101,10 +1106,8 @@ def patch_control_skin(source: str) -> str:
                 cornerRadius = CornerRadius(max(radius - borderWidth / 2f, 0f)),
                 style = Stroke(width = borderWidth)
             )
-        }
-        if (selected) {''',
-        "visible system button border"
-    )
+        }'''
+        source = source[:line_end] + border_block + source[line_end:]
     source = source.replace(
         'Color.Black.copy(alpha = (if (spec.primary) 0.30f else 0.22f) * (0.4f + 0.6f * k)).faded(f)',
         'Color.Black.copy(alpha = (if (spec.primary) 0.52f else 0.43f) * (0.4f + 0.6f * k)).faded(f)'

@@ -251,13 +251,13 @@ def patch_install_session(source: str) -> str:
     source = once(
         source,
         '            if (keepAlive) DownloadKeepAliveService.stop(app)',
-        '            sessionRunning.set(false)\\n            sessionTracked.set(false)\\n            transferPaused.set(false)\\n            progress.isPaused = false\\n            if (keepAlive) DownloadKeepAliveService.stop(app)',
+        '            sessionRunning.set(false)\n            sessionTracked.set(false)\n            transferPaused.set(false)\n            progress.isPaused = false\n            if (keepAlive) DownloadKeepAliveService.stop(app)',
         "InstallSession completion cleanup"
     )
     source = once(
         source,
         '        running.cancel()',
-        '        sessionRunning.set(false)\\n        transferPaused.set(false)\\n        progress.isPaused = false\\n        running.cancel()',
+        '        sessionRunning.set(false)\n        transferPaused.set(false)\n        progress.isPaused = false\n        running.cancel()',
         "InstallSession cancellation cleanup"
     )
     if "fun beginTransferPhase(totalBytes: Long" not in source or "fun awaitTransferPermission()" not in source:

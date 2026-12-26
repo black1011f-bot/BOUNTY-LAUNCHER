@@ -74,12 +74,12 @@ object BLAimLabWorldGenerator {
             throw IOException("Не удалось создать папку saves.")
         }
 
-        val destination = chooseWorldDirectory(saves)
+        val destination = chooseWorldDirectory(saves, uuid)
         val uuid = canonicalUuid(playerUuid, playerName)
         val inventory = createInventory(minecraftVersion, weaponId, extraId, armorId)
 
         if (destination.exists()) {
-            if (!isOurWorld(destination)) {
+            if (!isOurWorld(destination, uuid)) {
                 throw IOException("Папка арены занята другим миром. Переименуй существующий мир и повтори.")
             }
             writePlayerData(destination, uuid, minecraftVersion, playerName, inventory)
@@ -94,7 +94,7 @@ object BLAimLabWorldGenerator {
             writePlayerData(staging, uuid, minecraftVersion, playerName, inventory)
             writeSessionLock(staging)
             if (!staging.renameTo(destination)) {
-                if (destination.exists() && isOurWorld(destination)) {
+                if (destination.exists() && isOurWorld(destination, uuid)) {
                     staging.deleteRecursively()
                     writePlayerData(destination, uuid, minecraftVersion, playerName, inventory)
                     return Result(destination, created = false, playerDataUpdated = true)
@@ -116,10 +116,10 @@ object BLAimLabWorldGenerator {
         return major > 1 || (major == 1 && minor >= 12)
     }
 
-    private fun chooseWorldDirectory(saves: File): File {
+    private fun chooseWorldDirectory(saves: File, playerUuid: UUID): File {
         var candidate = File(saves, WORLD_FOLDER)
         var suffix = 2
-        while (candidate.exists() && !isOurWorld(candidate)) {
+        while (candidate.exists() && !isOurWorld(candidate, playerUuid)) {
             candidate = File(saves, "${WORLD_FOLDER}_$suffix")
             suffix += 1
             if (suffix > 100) throw IOException("Не удалось подобрать свободное имя для мира Aim Lab.")
@@ -127,11 +127,11 @@ object BLAimLabWorldGenerator {
         return candidate
     }
 
-    private fun isOurWorld(directory: File): Boolean {
+    private fun isOurWorld(directory: File, playerUuid: UUID): Boolean {
         val level = File(directory, "level.dat")
         if (!level.isFile || !File(directory, "region/r.0.0.mca").isFile) return false
         // The marker file is outside Minecraft's data, so the game never needs to parse it.
-        return File(directory, ".bounty-aim-lab").isFile
+        return File(directory, ".bounty-aim-lab").let { it.isFile && it.readText(Charsets.UTF_8).trim() == playerUuid.toString() }
     }
 
     private fun usesNewPlayerDataDirectory(version: String): Boolean {
@@ -230,7 +230,7 @@ object BLAimLabWorldGenerator {
         FileOutputStream(File(world, "level.dat")).use { file ->
             GZIPOutputStream(file).use { it.write(bytes) }
         }
-        File(world, ".bounty-aim-lab").writeText("BOUNTY CLIENT Aim Lab world\n", Charsets.UTF_8)
+        File(world, ".bounty-aim-lab").writeText(playerUuid.toString(), Charsets.UTF_8)
     }
 
     private fun writeRegion(world: File, dataVersion: Int) {

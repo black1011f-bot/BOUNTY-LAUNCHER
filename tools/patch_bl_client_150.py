@@ -55,6 +55,7 @@ for source_rel, target_rel in (
     ("BL-CLIENT-ANDROID/BLGraphicsPrefs.kt", "core/settings/BLGraphicsPrefs.kt"),
     ("BL-CLIENT-ANDROID/BLFpsSettingsScreen.kt", "ui/screens/BLFpsSettingsScreen.kt"),
     ("BL-CLIENT-ANDROID/BLGraphicsSettingsScreen.kt", "ui/screens/BLGraphicsSettingsScreen.kt"),
+    ("BL-CLIENT-ANDROID/BLLaunchExperience.kt", "ui/screens/BLLaunchExperience.kt"),
 ):
     source = ROOT / source_rel
     if not source.is_file():

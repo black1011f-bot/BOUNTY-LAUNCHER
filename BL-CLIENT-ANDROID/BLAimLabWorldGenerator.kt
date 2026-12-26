@@ -90,7 +90,7 @@ object BLAimLabWorldGenerator {
         if (!staging.mkdirs()) throw IOException("Не удалось подготовить временную папку арены.")
         try {
             writeLevelData(staging, minecraftVersion)
-            writeRegion(staging)
+            writeRegion(staging, worldDataVersion(minecraftVersion))
             writePlayerData(staging, uuid, minecraftVersion, playerName, inventory)
             writeSessionLock(staging)
             if (!staging.renameTo(destination)) {
@@ -214,7 +214,7 @@ object BLAimLabWorldGenerator {
         File(world, ".bounty-aim-lab").writeText("BOUNTY CLIENT Aim Lab world\n", Charsets.UTF_8)
     }
 
-    private fun writeRegion(world: File) {
+    private fun writeRegion(world: File, dataVersion: Int) {
         val regionDirectory = File(world, "region")
         if (!regionDirectory.mkdirs() && !regionDirectory.isDirectory) {
             throw IOException("Не удалось создать папку региона Minecraft.")
@@ -228,7 +228,7 @@ object BLAimLabWorldGenerator {
 
         for (chunkZ in 0..2) {
             for (chunkX in 0..2) {
-                val chunkBytes = writeChunk(Chunk(chunkX, chunkZ, buildSections(chunkX, chunkZ)))
+                val chunkBytes = writeChunk(Chunk(chunkX, chunkZ, buildSections(chunkX, chunkZ)), dataVersion)
                 val compressed = ByteArrayOutputStream().use { buffer ->
                     DeflaterOutputStream(buffer, Deflater(Deflater.DEFAULT_COMPRESSION)).use { it.write(chunkBytes) }
                     buffer.toByteArray()
@@ -511,7 +511,7 @@ object BLAimLabWorldGenerator {
                     compoundPayload {
                         if (legacy) {
                             short("id", (stack.legacyId ?: 1).toShort())
-                            short("Damage", stack.damage.toShort())
+                            short("Damage", stack.damage)
                         } else {
                             string("id", "minecraft:${stack.id}")
                         }
@@ -595,8 +595,8 @@ object BLAimLabWorldGenerator {
             endCompound()
         }
 
-        fun byte(name: String, value: Int) { header(1, name); out.writeByte(value) }
-        fun short(name: String, value: Short) { header(2, name); out.writeShort(value.toInt()) }
+        fun byte(name: String, value: Int) { header(1, name); out.writeByte(value) }\n        fun byte(name: String, value: Byte) { header(1, name); out.writeByte(value.toInt()) }
+        fun short(name: String, value: Int) { header(2, name); out.writeShort(value) }
         fun int(name: String, value: Int) { header(3, name); out.writeInt(value) }
         fun long(name: String, value: Long) { header(4, name); out.writeLong(value) }
         fun float(name: String, value: Float) { header(5, name); out.writeFloat(value) }

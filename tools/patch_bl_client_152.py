@@ -389,8 +389,6 @@ def patch_minecraft_downloader(source: str) -> str:
 
     if "InstallSession.progress.reportTransfer(part, part.length(), total)" not in source or "InstallSession.awaitTransferPermission()" not in source:
         raise SystemExit("MinecraftDownloader transfer instrumentation validation failed.")
-    if "InstallSession.progress.reportTransfer(part, part.length(), total)" not in source or "InstallSession.awaitTransferPermission()" not in source:
-        raise SystemExit("MinecraftDownloader transfer instrumentation validation failed.")
     return source
 
 edit("core/download/MinecraftDownloader.kt", patch_minecraft_downloader)

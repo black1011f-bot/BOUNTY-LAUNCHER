@@ -768,7 +768,7 @@ def add_download_dialog_telemetry(source: str) -> str:
         "onTogglePause = { InstallSession.togglePaused() }",
     ]
     arguments = source[opening + 1:closing]
-    missing = [arg for arg in wanted if not re.search(r"\\b" + re.escape(arg.split(" = ", 1)[0]) + r"\\s*=", arguments)]
+    missing = [arg for arg in wanted if not re.search(r"\b" + re.escape(arg.split(" = ", 1)[0]) + r"\s*=", arguments)]
     if not missing:
         return source
 
@@ -780,13 +780,13 @@ def add_download_dialog_telemetry(source: str) -> str:
         source = source[:comma_at] + "," + source[comma_at:]
         closing += 1
 
-    call_line_start = source.rfind("\\n", 0, call_start) + 1
+    call_line_start = source.rfind("\n", 0, call_start) + 1
     base_indent = source[call_line_start:call_start]
-    close_line_start = source.rfind("\\n", opening, closing) + 1
+    close_line_start = source.rfind("\n", opening, closing) + 1
     close_prefix = source[close_line_start:closing]
     insert_at = close_line_start if not close_prefix.strip() else closing
     arg_indent = base_indent + "    "
-    addition = "\\n".join(arg_indent + arg for arg in missing) + "\\n"
+    addition = "\n".join(arg_indent + arg for arg in missing) + "\n"
     return source[:insert_at] + addition + source[insert_at:]
 
 dashboard = add_download_dialog_telemetry(dashboard)

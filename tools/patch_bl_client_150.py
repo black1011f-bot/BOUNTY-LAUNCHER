@@ -417,34 +417,8 @@ if "androidx.activity.compose.BackHandler(enabled = true) { }" in download_dialo
 elif "BackHandler(enabled = true) { onCancel() }" not in download_dialog:
     raise SystemExit("Download dialog BackHandler anchor was not found.")
 download_dialog = download_dialog.replace('"BOUNTY CLIENT"', '"BL-CLIENT"')
-# Derive remaining size from the current real download stage when the downloader reports X / Y MB.
-if "val remainingStageText" not in download_dialog:
-    download_dialog = once(
-        download_dialog,
-        "    val percent = (fraction * 100f).toInt()\n",
-        """    val percent = (fraction * 100f).toInt()
-    val remainingStageText = Regex("([0-9]+(?:[.,][0-9]+)?)\\\\s*/\\\\s*([0-9]+(?:[.,][0-9]+)?)\\\\s*(?:MB|МБ)", RegexOption.IGNORE_CASE).find(message)?.let { match ->
-        val done = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0
-        val total = match.groupValues[2].replace(',', '.').toDoubleOrNull() ?: 0.0
-        val left = (total - done).coerceAtLeast(0.0)
-        "ОСТАЛОСЬ: " + String.format(java.util.Locale.US, "%.1f МБ", left)
-    }
-""",
-        "download remaining-size calculation"
-    )
-    linear = """                LinearProgressIndicator(
-                    progress = { fraction },"""
-    if linear not in download_dialog:
-        raise SystemExit("Download progress bar anchor not found.")
-    # Add a factual remaining-size line only when the downloader exposes stage byte totals.
-    before = """                LinearProgressIndicator(
-                    progress = { fraction },"""
-    idx = download_dialog.find(before)
-    # Insert it before the progress bar so the content remains visible on compact landscape displays.
-    download_dialog = download_dialog[:idx] + """                if (remainingStageText != null) {
-                    Text(remainingStageText, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-""" + download_dialog[idx:]
+# The upstream dialog uses an animated LiquidTank rather than a LinearProgressIndicator.
+# Keep its existing real percentage animation and stage message; do not inject a widget-specific bar.
 write("ui/dialogs/NuxDownloadProgressDialog.kt", download_dialog)
 
 # 8) App identity and version: side-by-side TEST app, distinct label and user-supplied red/black icon.

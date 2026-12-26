@@ -62,7 +62,7 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
 
     LaunchedEffect(Unit) {
         BLSoundEffects.playStartup()
-        delay(2480)
+        delay(1500)
         splashVisible = false
         if (!prefs.getBoolean("first_spotlight_guide_091_done", false)) {
             guideController.start()
@@ -76,7 +76,7 @@ fun BLLaunchExperience(content: @Composable () -> Unit) {
         AnimatedVisibility(
             visible = splashVisible,
             enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(420))
+            exit = fadeOut(tween(280))
         ) {
             BLIntroSplash()
         }
@@ -88,10 +88,10 @@ private fun BLIntroSplash() {
     var titleVisible by remember { mutableStateOf(false) }
     val lineProgress by animateFloatAsState(
         targetValue = if (titleVisible) 1f else 0f,
-        animationSpec = tween(2150, delayMillis = 120, easing = FastOutSlowInEasing),
+        animationSpec = tween(1250, delayMillis = 80, easing = FastOutSlowInEasing),
         label = "bl-intro-progress"
     )
-    LaunchedEffect(Unit) { delay(180); titleVisible = true }
+    LaunchedEffect(Unit) { delay(110); titleVisible = true }
 
     Box(Modifier.fillMaxSize()) {
         // Original user-supplied BOUNTY CLIENT home wallpaper, bundled by patch 1.0.27.
@@ -132,7 +132,7 @@ private fun BLIntroSplash() {
         ) {
             AnimatedVisibility(
                 visible = titleVisible,
-                enter = fadeIn(tween(520)) + slideInHorizontally(tween(520)) { it / 14 }
+                enter = fadeIn(tween(340)) + slideInHorizontally(tween(360)) { it / 18 }
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(

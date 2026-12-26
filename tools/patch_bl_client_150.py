@@ -215,8 +215,11 @@ nav_block = """            // Section navigation is a shared hamburger, replacin
             }
 
 """
-nav_match = re.search(r'(?m)^\\s*// Beberapa partikel efek di atas UI.*
-
+nav_match = re.search(r'(?m)^\s*// Beberapa partikel efek di atas UI.*$', dashboard)
+if nav_match is None:
+    raise SystemExit("Could not locate shared hamburger insertion point in DashboardScreen.")
+if "Section navigation is a shared hamburger" not in dashboard:
+    dashboard = dashboard[:nav_match.start()] + nav_block + dashboard[nav_match.start():]
 # The GUI layout editor has its own outer branch in DashboardScreen; add the same hamburger there.
 gui_route = """    if (currentTab == "gui_editor") {
         CustomGuiEditorScreen(

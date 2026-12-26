@@ -203,7 +203,7 @@ nav_block = """            // Section navigation is a shared hamburger, replacin
                 BLNavigationMenu(
                     currentTab = currentTab,
                     modifier = Modifier.align(Alignment.TopEnd)
-                        .padding(top = 10.dp, end = endInset + 14.dp)
+                        .padding(top = 10.dp, end = rightInset + 14.dp)
                         .zIndex(30f),
                     onNavigate = { tab ->
                         if (tab == "mods") {
@@ -327,7 +327,7 @@ if "val remainingStageText" not in download_dialog:
         "    val percent = (fraction * 100f).toInt()\n",
         """    val percent = (fraction * 100f).toInt()
     val remainingStageText = Regex(
-        val remainingStageText = Regex("([0-9]+(?:[.,][0-9]+)?)\\s*/\\s*([0-9]+(?:[.,][0-9]+)?)\\s*(?:MB|МБ)", RegexOption.IGNORE_CASE).find(message)?.let { match ->
+        val remainingStageText = Regex("([0-9]+(?:[.,][0-9]+)?)\\\\s*/\\\\s*([0-9]+(?:[.,][0-9]+)?)\\\\s*(?:MB|МБ)", RegexOption.IGNORE_CASE).find(message)?.let { match ->
     ).find(message)?.let { match ->
         val done = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0
         val total = match.groupValues[2].replace(',', '.').toDoubleOrNull() ?: 0.0
@@ -347,7 +347,7 @@ if "val remainingStageText" not in download_dialog:
     idx = download_dialog.find(before)
     # Insert it before the progress bar so the content remains visible on compact landscape displays.
     download_dialog = download_dialog[:idx] + """                if (remainingStageText != null) {
-                    Text(remainingStageText, color = BLDownloadMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(remainingStageText, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
 """ + download_dialog[idx:]
 write("ui/dialogs/NuxDownloadProgressDialog.kt", download_dialog)

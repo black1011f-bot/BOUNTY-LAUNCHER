@@ -1170,7 +1170,7 @@ checks = {
     "ui/components/GameLoadingOverlay.kt": ("bl_room_reference", "Загрузка мира...", "world-loading-sweep"),
     "ui/dialogs/NuxDownloadProgressDialog.kt": ("bl_room_reference", "bytesPerSecond", "onTogglePause", "Продолжить"),
     "core/download/InstallSession.kt": ("beginTransferPhase", "awaitTransferPermission", "targetVersionLabel"),
-    "core/download/MinecraftDownloader.kt": ("reportTransfer(targetFile", "awaitTransferPermission", "plannedAssetBytes"),
+    "core/download/MinecraftDownloader.kt": ("reportTransfer(part, part.length(), total)", "awaitTransferPermission", "plannedAssetBytes"),
     "ui/control/BLFeaturesOverlay.kt": ("onLogLine(line: String)", "PING  ", "detectDragGestures", "Socket()"),
     "ui/control/ControlOverlay.kt": ("!featurePrefs.photoModeEnabled",),
     "ui/control/ControlSkin.kt": ("0.43f) + 0.08f * k",),

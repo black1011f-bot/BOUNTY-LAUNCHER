@@ -268,7 +268,6 @@ edit("core/download/InstallSession.kt", patch_install_session)
 
 # 4) The downloader now reports actual bytes for each file and honours a pause request between reads.
 def patch_minecraft_downloader(source: str) -> str:
-    source = add_import(source, "kotlinx.coroutines.CancellationException")
     source = once(
         source,
         '            if (clientUrl != null && needsClientDownload) {\n                downloadFile(',
@@ -382,7 +381,7 @@ def patch_minecraft_downloader(source: str) -> str:
     last_error_pos = source.find("lastError = e", catch_pos) if catch_pos >= 0 else -1
     if last_error_pos >= 0:
         catch_line_start = source.rfind("\n", 0, last_error_pos) + 1
-        guard = "                    if (e is CancellationException || InstallSession.isCancellationRequested() || Thread.currentThread().isInterrupted) throw e\n"
+        guard = "                    if (e is java.util.concurrent.CancellationException || !InstallSession.active || Thread.currentThread().isInterrupted) throw e\n"
         preceding = source[max(catch_pos, catch_line_start - 260):catch_line_start]
         if "InstallSession.isCancellationRequested()" not in preceding:
             source = source[:catch_line_start] + guard + source[catch_line_start:]
@@ -636,6 +635,60 @@ private fun formatBytes(value: Long): String {
     return if (mb >= 1024.0) String.format(Locale.US, "%.2f GB", mb / 1024.0)
     else String.format(Locale.US, "%.0f MB", mb)
 }
+
+@Composable
+fun DownloadMiniBar(
+    instanceName: String,
+    progress: Float,
+    paused: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(15.dp)
+    Column(
+        modifier = modifier.widthIn(min = 180.dp, max = 360.dp)
+            .clip(shape)
+            .background(Color(0xD90A0A0A), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.24f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "ЗАГРУЗКА MINECRAFT",
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                if (paused) "ПАУЗА" else (progress.coerceIn(0f, 1f) * 100f).toInt().toString() + "%",
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Text(
+            instanceName,
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Box(
+            Modifier.fillMaxWidth().height(4.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF303741))
+        ) {
+            Box(
+                Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .background(Color.White)
+            )
+        }
+    }
+}
 '''
 download_path = JAVA / "ui/dialogs/NuxDownloadProgressDialog.kt"
 download_path.write_text(download_dialog, encoding="utf-8")
@@ -708,86 +761,31 @@ dashboard = add_permission_call(dashboard, "installInstance")
 dashboard = add_permission_call(dashboard, "downloadStarlingFiles")
 
 def add_download_dialog_telemetry(source: str) -> str:
-    """Attach live transfer state to the actual dialog call without depending on formatting."""
-    marker = "NuxDownloadProgressDialog("
-    if source.count(marker) != 1:
-        raise SystemExit("Expected one NuxDownloadProgressDialog call in DashboardScreen; found " + str(source.count(marker)))
-    call_start = source.index(marker)
-    opening = source.find("(", call_start)
-    depth = 0
-    state = "code"
-    escaped = False
-    closing = -1
-    index = opening
-    while index < len(source):
-        char = source[index]
-        nxt = source[index + 1] if index + 1 < len(source) else ""
-        if state == "code":
-            if char == '"':
-                state = "string"
-            elif char == "'":
-                state = "char"
-            elif char == "/" and nxt == "/":
-                state = "line"
-                index += 1
-            elif char == "/" and nxt == "*":
-                state = "block"
-                index += 1
-            elif char == "(":
-                depth += 1
-            elif char == ")":
-                depth -= 1
-                if depth == 0:
-                    closing = index
-                    break
-        elif state in ("string", "char"):
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif (state == "string" and char == '"') or (state == "char" and char == "'"):
-                state = "code"
-        elif state == "line":
-            if char == "\n":
-                state = "code"
-        elif state == "block":
-            if char == "*" and nxt == "/":
-                state = "code"
-                index += 1
-        index += 1
-    if closing < 0:
-        raise SystemExit("Could not match the NuxDownloadProgressDialog argument list.")
-
-    wanted = [
-        "versionLabel = InstallSession.targetVersionLabel",
-        "bytesRead = InstallSession.progress.bytesRead",
-        "bytesTotal = InstallSession.progress.bytesTotal",
-        "bytesPerSecond = InstallSession.progress.bytesPerSecond",
-        "transferFile = InstallSession.progress.transferFile",
-        "isPaused = InstallSession.progress.isPaused",
-        "onTogglePause = { InstallSession.togglePaused() }",
-    ]
-    arguments = source[opening + 1:closing]
-    missing = [arg for arg in wanted if not re.search(r"\b" + re.escape(arg.split(" = ", 1)[0]) + r"\s*=", arguments)]
-    if not missing:
-        return source
-
-    last = len(arguments.rstrip()) - 1
-    if last < 0:
-        raise SystemExit("NuxDownloadProgressDialog has no existing arguments to extend.")
-    if arguments.rstrip()[-1] != ",":
-        comma_at = opening + 1 + last + 1
-        source = source[:comma_at] + "," + source[comma_at:]
-        closing += 1
-
-    call_line_start = source.rfind("\n", 0, call_start) + 1
-    base_indent = source[call_line_start:call_start]
-    close_line_start = source.rfind("\n", opening, closing) + 1
-    close_prefix = source[close_line_start:closing]
-    insert_at = close_line_start if not close_prefix.strip() else closing
-    arg_indent = base_indent + "    "
-    addition = "\n".join(arg_indent + arg for arg in missing) + "\n"
-    return source[:insert_at] + addition + source[insert_at:]
+    """Adapt the legacy host callback to the current full-screen dialog API."""
+    pattern = re.compile(r"@Composable\s+private fun DownloadDialogHost\([^\n]*\n[\s\S]*?\n}\n")
+    replacement = """@Composable
+private fun DownloadDialogHost(name: String, state: InstallSession.Progress, paused: Boolean,
+    onDismiss: () -> Unit, onPauseResume: () -> Unit, onCancel: () -> Unit) {
+    NuxDownloadProgressDialog(
+        instanceName = name,
+        progress = state.progress,
+        message = state.message,
+        onDismissRequest = onDismiss,
+        onCancel = onCancel,
+        versionLabel = InstallSession.targetVersionLabel,
+        bytesRead = InstallSession.progress.bytesRead,
+        bytesTotal = InstallSession.progress.bytesTotal,
+        bytesPerSecond = InstallSession.progress.bytesPerSecond,
+        transferFile = InstallSession.progress.transferFile,
+        isPaused = paused,
+        onTogglePause = onPauseResume
+    )
+}
+"""
+    source, count = pattern.subn(lambda _: replacement, source, count=1)
+    if count != 1:
+        raise SystemExit("Could not adapt the single legacy DownloadDialogHost to the 1.0.49 dialog API.")
+    return source
 
 dashboard = add_download_dialog_telemetry(dashboard)
 write("ui/screens/DashboardScreen.kt", dashboard)
@@ -863,6 +861,8 @@ fun GameLoadingOverlay(
     )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val compact = maxHeight < 350.dp
+        val sweepTravel = maxWidth * 0.66f * sweep
         Image(
             painter = painterResource(R.drawable.bl_room_reference),
             contentDescription = null,
@@ -891,14 +891,14 @@ fun GameLoadingOverlay(
             Text(
                 "Загрузка мира...",
                 color = Color.White,
-                fontSize = if (maxHeight < 350.dp) 22.sp else 30.sp,
+                fontSize = if (compact) 22.sp else 30.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1
             )
             Text(
                 status,
                 color = Color.White.copy(alpha = 0.92f),
-                fontSize = if (maxHeight < 350.dp) 14.sp else 18.sp,
+                fontSize = if (compact) 14.sp else 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -912,7 +912,7 @@ fun GameLoadingOverlay(
                 Box(
                     Modifier.fillMaxWidth(0.30f).height(8.dp)
                         .align(Alignment.CenterStart)
-                        .offset(x = maxWidth * 0.66f * sweep)
+                        .offset(x = sweepTravel)
                         .clip(RoundedCornerShape(2.dp))
                         .background(Brush.horizontalGradient(listOf(Color(0xFFFF7777), Color(0xFFE02020), Color.Red)))
                 )

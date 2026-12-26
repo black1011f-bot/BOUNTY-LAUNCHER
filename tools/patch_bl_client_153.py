@@ -160,9 +160,9 @@ if skin_marker in wardrobe:
     closing = matching_brace(wardrobe, opening)
     if 'text = "MINECRAFT INSIDE"' not in wardrobe[row_pos:closing + 1]:
         raise SystemExit("Could not safely remove both skin-library website buttons.")
-    line_start = wardrobe.rfind("\\n", 0, row_pos) + 1
+    line_start = wardrobe.rfind("\n", 0, row_pos) + 1
     end = closing + 1
-    if end < len(wardrobe) and wardrobe[end] == "\\n":
+    if end < len(wardrobe) and wardrobe[end] == "\n":
         end += 1
     wardrobe = wardrobe[:line_start] + wardrobe[end:]
 elif 'text = "MINECRAFT INSIDE"' in wardrobe:

@@ -357,8 +357,8 @@ object BLAimLabWorldGenerator {
         return sections
     }
 
-    private fun writeChunk(chunk: Chunk): ByteArray = writeNbtRoot {
-        int("DataVersion", SOURCE_DATA_VERSION)
+    private fun writeChunk(chunk: Chunk, dataVersion: Int): ByteArray = writeNbtRoot {
+        int("DataVersion", dataVersion)
         compound("Level") {
             int("xPos", chunk.x)
             int("zPos", chunk.z)

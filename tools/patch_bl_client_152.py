@@ -320,12 +320,34 @@ def patch_minecraft_downloader(source: str) -> str:
                 InstallSession.progress.beginTransferPhase(plannedFabricBytes, "Fabric")''',
         "Fabric transfer plan"
     )
-    source = once(
-        source,
-        '                                    InstallSession.checkpointBlocking()\n                                    val read = input.read(buffer)\n                                    InstallSession.checkpointBlocking()\n                                    if (read < 0) break',
-        '                                    InstallSession.checkpointBlocking()\n                                    InstallSession.awaitTransferPermission()\n                                    val read = input.read(buffer)\n                                    InstallSession.awaitTransferPermission()\n                                    InstallSession.checkpointBlocking()\n                                    if (read < 0) break',
-        "download loop pause gate"
-    )
+    # Insert the pause gate by locating the real HTTP body read, not by indentation-sensitive text matching.
+    file_output_pos = source.find("FileOutputStream(partFile, append)")
+    body_stream_pos = source.find("body.byteStream().use { input ->", file_output_pos)
+    read_pos = source.find("val read = input.read(buffer)", body_stream_pos)
+    if file_output_pos < 0 or body_stream_pos < 0 or read_pos < 0:
+        raise SystemExit("Could not locate the resumable HTTP body read for pause control.")
+    read_line_start = source.rfind("\n", 0, read_pos) + 1
+    read_line_end = source.find("\n", read_pos)
+    if read_line_end < 0:
+        raise SystemExit("HTTP body read line is not terminated.")
+    read_line = source[read_line_start:read_line_end]
+    indent = read_line[:len(read_line) - len(read_line.lstrip())]
+    if read_line.strip() != "val read = input.read(buffer)":
+        raise SystemExit("HTTP body read line differs from the expected downloader statement.")
+    before = source[max(body_stream_pos, read_line_start - 160):read_line_start]
+    if "InstallSession.awaitTransferPermission()" not in before.splitlines()[-2:]:
+        source = source[:read_line_start] + indent + "InstallSession.awaitTransferPermission()\n" + source[read_line_start:]
+        read_pos += len(indent + "InstallSession.awaitTransferPermission()\n")
+        read_line_start += len(indent + "InstallSession.awaitTransferPermission()\n")
+        read_line_end += len(indent + "InstallSession.awaitTransferPermission()\n")
+    read_line_end = source.find("\n", read_pos)
+    after_start = read_line_end + 1
+    after = source[after_start:source.find("\n", after_start) if source.find("\n", after_start) >= 0 else len(source)]
+    if "InstallSession.awaitTransferPermission()" not in after:
+        source = source[:after_start] + indent + "InstallSession.awaitTransferPermission()\n" + source[after_start:]
+    if source.count("InstallSession.awaitTransferPermission()") < 2:
+        raise SystemExit("HTTP body read pause gates were not both inserted.")
+    print("Inserted pause/resume gates around the resumable HTTP body read.")
     source = once(
         source,
         '                                    bytesReceived += read\n                                    val now = System.currentTimeMillis()',

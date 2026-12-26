@@ -74,8 +74,8 @@ object BLAimLabWorldGenerator {
             throw IOException("Не удалось создать папку saves.")
         }
 
-        val destination = chooseWorldDirectory(saves, uuid)
         val uuid = canonicalUuid(playerUuid, playerName)
+        val destination = chooseWorldDirectory(saves, uuid)
         val inventory = createInventory(minecraftVersion, weaponId, extraId, armorId)
 
         if (destination.exists()) {

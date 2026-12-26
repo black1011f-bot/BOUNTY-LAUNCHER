@@ -109,16 +109,14 @@ try:
         except Exception as ffmpeg_error:
             # Keep the build recoverable if the optional animated reference is malformed.
             # The existing static loading background is used only as a last-resort fallback.
-            fallback = ROOT / "BL-CLIENT-ANDROID/assets/bl_loading_background.jpg"
+            fallback = ROOT / "BL-CLIENT-ANDROID/assets/bl_home_background.webp"
             try:
-                # The checked-in .jpg is base64 text, not a binary JPEG file.
-                fallback_text = "".join(fallback.read_text(encoding="ascii").split()).rstrip("=")
-                fallback_text += "=" * ((-len(fallback_text)) % 4)
-                fallback_bytes = base64.b64decode(fallback_text, validate=True)
-                if not fallback_bytes.startswith(b"\xff\xd8"):
-                    raise RuntimeError("Static fallback did not decode to a JPEG stream.")
+                # The old .jpg source is malformed; this checked-in static WEBP is verified.
+                fallback_bytes = fallback.read_bytes()
+                if not fallback_bytes.startswith(b"RIFF") or fallback_bytes[8:12] != b"WEBP":
+                    raise RuntimeError("Static fallback did not decode to a WEBP stream.")
                 save_first_frame(BytesIO(fallback_bytes))
-                print("::warning::Room reference decode failed; decoded the checked-in static loading background. Pillow: " + str(pillow_error) + "; FFmpeg: " + str(ffmpeg_error))
+                print("::warning::Room reference decode failed; used the verified static launcher background. Pillow: " + str(pillow_error) + "; FFmpeg: " + str(ffmpeg_error))
             except Exception as fallback_error:
                 raise RuntimeError(
                     "Room image decode failed. Pillow: " + str(pillow_error) +

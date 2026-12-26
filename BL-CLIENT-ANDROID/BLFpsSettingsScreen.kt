@@ -392,16 +392,8 @@ internal fun BLToggleRow(title: String, description: String, checked: Boolean, o
 
 @Composable
 internal fun BLBackAction(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        Modifier.clip(shape)
-            .background(BLFpsGlass.Button, shape)
-            .border(1.dp, BLFpsGlass.Border.copy(alpha = 0.4f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 9.dp)
-    ) {
-        Text("Назад", color = BLFpsGlass.ButtonText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-    }
+    // Section navigation is provided by the shared hamburger menu in DashboardScreen.
+    androidx.compose.foundation.layout.Spacer(Modifier.size(43.dp))
 }
 
 @Composable

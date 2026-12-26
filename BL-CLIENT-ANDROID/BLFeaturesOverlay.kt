@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import android.graphics.Typeface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -86,8 +90,17 @@ fun BLFeaturesOverlay() {
     val keys by BLFeaturesTelemetry.pressedKeys.collectAsState()
     var leftCps by remember { mutableIntStateOf(0) }
     var rightCps by remember { mutableIntStateOf(0) }
+    val font = remember(context) {
+        runCatching { FontFamily(Typeface.createFromAsset(context.assets, "fonts/Baloo2.ttf")) }
+            .getOrElse { FontFamily.Default }
+    }
 
     LaunchedEffect(prefs.cpsCounterEnabled) {
+        if (!prefs.cpsCounterEnabled) {
+            leftCps = 0
+            rightCps = 0
+            return@LaunchedEffect
+        }
         while (true) {
             val rates = BLFeaturesTelemetry.clickRates()
             leftCps = rates.first
@@ -99,6 +112,7 @@ fun BLFeaturesOverlay() {
     if (prefs.photoModeEnabled) return
     if (!prefs.cpsCounterEnabled && !prefs.keystrokesHudEnabled && !prefs.networkHudEnabled) return
 
+    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = font)) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val left = maxWidth * (prefs.hudXPercent / 100f)
         val top = maxHeight * (prefs.hudYPercent / 100f)
@@ -136,6 +150,7 @@ fun BLFeaturesOverlay() {
                 }
             }
         }
+    }
     }
 }
 

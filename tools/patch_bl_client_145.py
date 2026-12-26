@@ -87,7 +87,7 @@ if route not in dashboard:
 write(dashboard_rel, dashboard)
 
 # D. Make the same four switches available in the in-game BL-Menu.
-bmenu_rel = "BLClientBMenu.kt"
+bmenu_rel = JAVA + "/BLClientBMenu.kt"
 bmenu = read(bmenu_rel)
 bmenu = ensure_import(bmenu, "androidx.compose.material3.Switch")
 bmenu = ensure_import(bmenu, "androidx.compose.material3.SwitchDefaults")

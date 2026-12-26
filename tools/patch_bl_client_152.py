@@ -1173,7 +1173,7 @@ checks = {
     "core/download/MinecraftDownloader.kt": ("reportTransfer(part, part.length(), total)", "awaitTransferPermission", "plannedAssetBytes"),
     "ui/control/BLFeaturesOverlay.kt": ("onLogLine(line: String)", "PING  ", "detectDragGestures", "Socket()"),
     "ui/control/ControlOverlay.kt": ("!featurePrefs.photoModeEnabled",),
-    "ui/control/ControlSkin.kt": ("0.43f) + 0.08f * k",),
+    "ui/control/ControlSkin.kt": ("spec.system -> Color.White.copy(alpha = 0.72f)", "0.38f + 0.22f * opacity"),
     "ui/screens/BLLaunchExperience.kt": ("bl-splash-background-zoom", "backgroundScale"),
     "ui/screens/DashboardScreen.kt": ("bytesRead = state.bytesRead", "InstallSession.togglePaused()"),
     "core/download/DownloadKeepAliveService.kt": ("transfer", "state"),

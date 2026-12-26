@@ -496,8 +496,6 @@ object BLAimLabWorldGenerator {
         }
         val playerBytes = writeNbtRoot {
             int("DataVersion", dataVersion)
-            float("DataVersionMarker", 1f)
-            string("bountyAimLabPlayer", playerName.take(16))
             int("Dimension", 0)
             listDoubles("Pos", listOf(24.5, 64.0, 39.5))
             listDoubles("Motion", listOf(0.0, 0.0, 0.0))
@@ -543,8 +541,6 @@ object BLAimLabWorldGenerator {
                 float("flySpeed", 0.05f)
             }
             listCompounds("EnderItems", 0) {}
-            listCompounds("ShoulderEntityLeft", 0) {}
-            listCompounds("ShoulderEntityRight", 0) {}
         }
         val playerDataDirectory = File(world, "playerdata")
         if (!playerDataDirectory.mkdirs() && !playerDataDirectory.isDirectory) {
@@ -599,7 +595,8 @@ object BLAimLabWorldGenerator {
             endCompound()
         }
 
-        fun byte(name: String, value: Int) { header(1, name); out.writeByte(value) }\n        fun byte(name: String, value: Byte) { header(1, name); out.writeByte(value.toInt()) }
+        fun byte(name: String, value: Int) { header(1, name); out.writeByte(value) }
+        fun byte(name: String, value: Byte) { header(1, name); out.writeByte(value.toInt()) }
         fun short(name: String, value: Int) { header(2, name); out.writeShort(value) }
         fun int(name: String, value: Int) { header(3, name); out.writeInt(value) }
         fun long(name: String, value: Long) { header(4, name); out.writeLong(value) }

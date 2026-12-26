@@ -453,7 +453,11 @@ strings_path.write_text(strings, encoding="utf-8")
 icon_b64 = ROOT / "BL-CLIENT-ANDROID/assets/bl_client_test_icon.webp.b64"
 if not icon_b64.is_file():
     raise SystemExit("User-provided BL-CLIENT TEST icon source is missing.")
-icon_data = base64.b64decode(icon_b64.read_text(encoding="ascii").strip(), validate=True)
+icon_text = "".join(icon_b64.read_text(encoding="ascii").split())
+# Normalize redundant trailing padding in the checked-in base64 asset before strict decoding.
+icon_text = icon_text.rstrip("=")
+icon_text += "=" * ((-len(icon_text)) % 4)
+icon_data = base64.b64decode(icon_text, validate=True)
 if len(icon_data) < 4000 or not icon_data.startswith(b"RIFF") or icon_data[8:12] != b"WEBP":
     raise SystemExit("The provided test icon is not a valid WebP asset.")
 icon_dir = APP / "src/main/res/mipmap-nodpi"

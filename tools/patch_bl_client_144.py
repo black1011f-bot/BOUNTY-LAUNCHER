@@ -2,6 +2,7 @@
 """BL-CLIENT 1.0.41 TEST: repair root Compose theme nesting and add device/cutout adaptation."""
 from pathlib import Path
 import re
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -21,7 +22,7 @@ def add_import(source, line, anchor):
     if line not in source:
         if anchor not in source:
             raise SystemExit("Import anchor not found: " + anchor)
-        source = source.replace(anchor, anchor + line + "\n", 1)
+        source = source.replace(anchor, anchor + "\n" + line, 1)
     return source
 
 # A. Rebuild setContent from a stable semantic boundary. The 1.0.41.0 patch
@@ -166,6 +167,8 @@ home = home.replace(
         val designHeightDp = maxHeight.value / uiScale
         val compactLandscape = designWidthDp < 760f || designHeightDp < 360f
         val tabletLandscape = designWidthDp >= 1000f && designHeightDp >= 560f
+        val versionListMaxHeight = (maxHeight * (if (compactLandscape) 0.27f else 0.34f))
+            .coerceIn(if (compactLandscape) 82.dp else 110.dp, if (compactLandscape) 132.dp else 174.dp)
         val safeStart = startInset.coerceAtLeast(0.dp)
         val safeEnd = endInset.coerceAtLeast(0.dp)
         val topPanelWidth = if (compactLandscape) 0.58f else 0.52f
@@ -187,11 +190,7 @@ home = home.replace(
 )
 home = home.replace(
     """.heightIn(min = 84.dp, max = (maxHeight * 0.34f).coerceIn(110.dp, 174.dp)),""",
-    """.heightIn(
-                            min = 72.dp,
-                            max = (maxHeight * if (compactLandscape) 0.27f else 0.34f)
-                                .coerceIn(if (compactLandscape) 82.dp else 110.dp, if (compactLandscape) 132.dp else 174.dp)
-                        ),"""
+    """.heightIn(min = 72.dp, max = versionListMaxHeight),"""
 )
 home = home.replace(
     """modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 18.dp).zIndex(12f),""",
@@ -213,6 +212,62 @@ home = home.replace(
 )
 if "val compactLandscape" not in home or "safeStart + if (compactLandscape)" not in home:
     raise SystemExit("Responsive/cutout-safe home layout did not apply.")
+# Make the product-owned home wallpaper available as an Android drawable resource.
+background_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_home_background.webp"
+background_target = APP / "src/main/res/drawable-nodpi/bl_home_background.webp"
+if not background_source.is_file():
+    raise SystemExit("BOUNTY home background asset is missing.")
+background_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(background_source, background_target)
+
+home = home.replace(
+    """        val homeBackgroundPainter = try {
+            painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)
+        } catch (error: Exception) {
+            android.util.Log.e("BL-CLIENT", "Не удалось загрузить фон главного экрана", error)
+            null
+        }
+        if (homeBackgroundPainter != null) {
+            Image(
+                painter = homeBackgroundPainter,
+                contentDescription = "Фон BOUNTY CLIENT",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            // Безопасная подложка вместо аварийного завершения приложения.
+            Box(Modifier.fillMaxSize().background(Color(0xFF080A0E)))
+        }""",
+    """        Image(
+            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
+            contentDescription = "Фон BOUNTY CLIENT",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )""",
+    1
+)
+home = home.replace(
+    """.background(
+                    if (primary) Color.White
+                    else Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.045f))
+                    )
+                )""",
+    """.background(
+                    Brush.verticalGradient(
+                        if (primary) listOf(Color.White, Color.White)
+                        else listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.045f))
+                    )
+                )""",
+    1
+)
+if "val versionListMaxHeight" not in home or "max = versionListMaxHeight" not in home:
+    raise SystemExit("Adaptive version-list height patch did not apply.")
+if "homeBackgroundPainter = try" in home:
+    raise SystemExit("Compose painterResource try/catch removal failed.")
+if "Brush.verticalGradient(\n                        if (primary)" not in home:
+    raise SystemExit("Home glass button brush type patch did not apply.")
+
 home_path.write_text(home, encoding="utf-8")
 home_app.write_text(home, encoding="utf-8")
 
@@ -233,6 +288,8 @@ app_write("ui/components/NuxComponents.kt", components)
 main_check = app_read("MainActivity.kt")
 if main_check.count("setContent {") != 1 or "BLAccountTheme {" not in main_check:
     raise SystemExit("MainActivity root theme structure validation failed.")
+if "fillMaxSizeimport" in main_check or "DashboardScreenimport" in main_check:
+    raise SystemExit("MainActivity import line-boundary validation failed.")
 if "LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER" not in main_check or "WindowInsets.displayCutout" not in main_check:
     raise SystemExit("Android camera cutout safety validation failed.")
 if ".windowInsetsPadding(WindowInsets.displayCutout)" not in app_read("ui/components/NuxComponents.kt"):

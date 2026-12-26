@@ -707,6 +707,28 @@ if "fun requestDownloadNotificationPermission()" not in dashboard:
 dashboard = add_permission_call(dashboard, "installInstance")
 dashboard = add_permission_call(dashboard, "downloadStarlingFiles")
 
+download_host_old = '''    NuxDownloadProgressDialog(
+        instanceName = name,
+        progress = state.progress,
+        message = state.message,
+        onCancel = onCancel
+    )'''
+download_host_new = '''    NuxDownloadProgressDialog(
+        instanceName = name,
+        progress = state.progress,
+        message = state.message,
+        onCancel = onCancel,
+        versionLabel = InstallSession.targetVersionLabel,
+        bytesRead = InstallSession.progress.bytesRead,
+        bytesTotal = InstallSession.progress.bytesTotal,
+        bytesPerSecond = InstallSession.progress.bytesPerSecond,
+        transferFile = InstallSession.progress.transferFile,
+        isPaused = InstallSession.progress.isPaused,
+        onTogglePause = { InstallSession.togglePaused() }
+    )'''
+dashboard = once(dashboard, download_host_old, download_host_new, "download dialog byte telemetry and pause/resume controls")
+write("ui/screens/DashboardScreen.kt", dashboard)
+
 # 7) Replace the pre-Mojang overlay with the supplied Minecraft-room scene and an animated indeterminate bar.
 loading = r'''package com.israadev.nuxlauncher.ui.components
 

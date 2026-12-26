@@ -568,11 +568,14 @@ if toggle_marker not in text:
         raise SystemExit("BL-Menu state found, but its declaration could not be located.")
 
 overlay_anchor = """    val overlayCoversGame = showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
-overlay_replacement = """    val overlayCoversGame = showBLClientBMenu || showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
+overlay_replacement = f"""    val overlayCoversGame = {menu_state} || showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
 if text.count(overlay_anchor) == 1:
     text = text.replace(overlay_anchor, overlay_replacement, 1)
-elif "showBLClientBMenu || showInGameSettingsDialog" not in text:
-    raise SystemExit("B-Menu overlay anchor mismatch")
+elif f"{menu_state} || showInGameSettingsDialog" not in text:
+    pattern = re.compile(r"(?m)^(\\s*val overlayCoversGame = )")
+    text, count = pattern.subn(lambda match: match.group(1) + menu_state + " || ", text, count=1)
+    if count != 1:
+        raise SystemExit("Could not locate overlayCoversGame for BL-Menu.")
 
 menu_anchor = """        // Menu dalam game (ketuk gerigi atau angka FPS untuk membuka; keluar lewat tombol merah di dalamnya)
         GameMenuSheet("""
@@ -604,12 +607,17 @@ menu_replacement = """        // Separate BL-Client overlay; Minecraft vanilla H
             onExitRequest = { showExitConfirmDialog = true }
         )
 
-        // Menu dalam game (ketuk gerigi atau angka FPS untuk membuka; keluar lewat tombol merah di dalamnya)
+        // Menu dalam game (ketuk gerigi atau angka FPS для открытия)
         GameMenuSheet("""
+menu_replacement = menu_replacement.replace("showBLClientBMenu", menu_state)
 if text.count(menu_anchor) == 1:
     text = text.replace(menu_anchor, menu_replacement, 1)
-elif "BLClientBMenu(" not in text:
-    raise SystemExit("B-Menu UI insertion anchor mismatch")
+elif f"visible = {menu_state}" not in text or "BLClientBMenu(" not in text:
+    menu_call = menu_replacement[:menu_replacement.find("        // Menu dalam game")]
+    menu_position = text.find("GameMenuSheet(")
+    if menu_position < 0:
+        raise SystemExit("Could not locate GameMenuSheet for BL-Menu insertion.")
+    text = text[:menu_position] + menu_call + text[menu_position:]
 
 # No screenshot/banner is copied into the menu; the header uses the app launcher icon.
 

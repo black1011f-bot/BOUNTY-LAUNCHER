@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BOUNTY CLIENT 1.0.45 TEST — retry after BOUNTY TOOLS import repair.
+# Build BOUNTY CLIENT 1.0.46 TEST — persistent background downloads and live system notification.
 
 on:
   workflow_call:
@@ -76,6 +76,7 @@ on:
       - 'tools/patch_bl_client_145.py'
       - 'tools/patch_bl_client_146.py'
       - 'tools/patch_bl_client_147.py'
+      - 'tools/patch_bl_client_148.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -302,6 +303,9 @@ jobs:
 
       - name: Apply BOUNTY CLIENT 1.0.44 immersive MineUtils section
         run: python3 tools/patch_bl_client_147.py
+
+      - name: Apply BOUNTY CLIENT 1.0.46 persistent background download notifications
+        run: python3 tools/patch_bl_client_148.py
 
       - name: Verify stable release version
         shell: bash

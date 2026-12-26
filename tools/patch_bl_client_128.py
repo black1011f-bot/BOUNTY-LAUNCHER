@@ -69,7 +69,7 @@ launcher = read(launcher_path)
 launcher = replace_once(
     launcher,
     "fun launch(context: Context, instance: Instance, account: UserAccount) {",
-    "fun launch(context: Context, instance: Instance, account: UserAccount, additionalGameArgs: List<String> = emptyList()) {",
+    "fun launch(context: Context, instance: Instance, account: UserAccount) {\\n        launch(context, instance, account, emptyList())\\n    }\\n\\n    fun launch(context: Context, instance: Instance, account: UserAccount, additionalGameArgs: List<String>) {",
     "GameLauncher.launch signature"
 )
 launcher = replace_once(
@@ -161,7 +161,7 @@ route_block = """                            "aimlab" -> BLAimLabScreen(
                                             android.widget.Toast.LENGTH_LONG
                                         ).show()
                                     } else {
-                                        val numbers = Regex("\\d+").findAll(version).take(2).mapNotNull { it.value.toIntOrNull() }.toList()
+                                        val numbers = version.split('.').mapNotNull { it.toIntOrNull() }.take(2)
                                         val quickPlaySupported = numbers.size >= 2 &&
                                             (numbers[0] > 1 || (numbers[0] == 1 && numbers[1] >= 20))
                                         val extraArgs = if (quickPlaySupported) {

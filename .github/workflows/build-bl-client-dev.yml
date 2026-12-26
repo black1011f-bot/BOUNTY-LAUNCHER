@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BOUNTY CLIENT 1.0.46 TEST — persistent background downloads and live system notification.
+# Build BOUNTY CLIENT 1.0.47 TEST — isolated package ID for side-by-side installation.
 
 on:
   workflow_call:
@@ -307,6 +307,9 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.0.46 persistent background download notifications
         run: python3 tools/patch_bl_client_148.py
 
+      - name: Apply BOUNTY CLIENT 1.0.47 isolated side-by-side test package
+        run: python3 tools/patch_bl_client_149.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -391,8 +394,8 @@ jobs:
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
 
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
-          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-CLIENT'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient.test'"
+          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-CLIENT TEST'
           IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$VERSION"
           EXPECTED_VERSION_CODE=$((VERSION_MAJOR * 1000000 + VERSION_MINOR * 1000 + VERSION_PATCH))
           printf '%s\n' "$BADGING" | grep -F "versionCode='$EXPECTED_VERSION_CODE'"

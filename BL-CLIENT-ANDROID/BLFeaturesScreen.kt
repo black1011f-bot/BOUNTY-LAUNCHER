@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -219,12 +222,23 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
     var opacity by remember(config.hudOpacityPercent) { mutableIntStateOf(config.hudOpacityPercent) }
     GlassCard {
         Text("Предпросмотр", color = BLFeatureColors.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF080808)).border(1.dp, BLFeatureColors.Border.copy(alpha = 0.18f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
+                .background(Color(0xFF080808))
+                .border(1.dp, BLFeatureColors.Border.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.offset(
+                    x = maxWidth * (x / 100f),
+                    y = maxHeight * (y / 100f)
+                ).graphicsLayer {
+                    val factor = scale / 100f
+                    scaleX = factor
+                    scaleY = factor
+                    alpha = opacity / 100f
+                },
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text("CPS  8 | 6", color = Color.White, fontSize = 10.sp, modifier = Modifier.background(BLFeatureColors.Nested, RoundedCornerShape(8.dp)).padding(8.dp))
                 Text("W  A  S  D", color = Color.White, fontSize = 10.sp, modifier = Modifier.background(BLFeatureColors.Nested, RoundedCornerShape(8.dp)).padding(8.dp))
             }

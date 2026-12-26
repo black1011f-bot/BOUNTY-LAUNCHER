@@ -320,24 +320,43 @@ def patch_minecraft_downloader(source: str) -> str:
                 InstallSession.progress.beginTransferPhase(plannedFabricBytes, "Fabric")''',
         "Fabric transfer plan"
     )
-    # Temporary CI diagnostics for the actual downloader source after legacy branding patches.
-    file_output_pos = source.find("FileOutputStream(partFile, append)")
-    body_stream_pos = source.find("body.byteStream().use { input ->")
-    read_positions = [m.start() for m in re.finditer(r"val read = input\.read\(buffer\)", source)]
-    print("DOWNLOAD SOURCE DEBUG", {
-        "FileOutputStream": file_output_pos,
-        "bodyByteStream": body_stream_pos,
-        "inputReadPositions": read_positions,
-        "FileOutputStreamCount": source.count("FileOutputStream"),
-        "byteStreamCount": source.count("byteStream"),
-        "partFileCount": source.count("partFile"),
-        "downloadFileCount": source.count("internal fun downloadFile")
-    })
-    for debug_marker in ("FileOutputStream", "body.byteStream", "val read = input.read(buffer)"):
-        debug_pos = source.find(debug_marker)
-        if debug_pos >= 0:
-            print("DOWNLOAD SOURCE EXCERPT", debug_marker, repr(source[max(0, debug_pos - 100):debug_pos + 220]))
+    # Add pause checks around the actual HTTP body read, regardless of earlier downloader refactors.
+    body_stream_marker = "body.byteStream().use { input ->"
+    body_stream_pos = source.find(body_stream_marker)
+    if body_stream_pos < 0:
+        raise SystemExit("Could not locate the resumable HTTP response body stream.")
+    read_call_pos = source.find("input.read(", body_stream_pos + len(body_stream_marker))
+    if read_call_pos < 0:
+        raise SystemExit("Could not locate an input.read call inside the HTTP response body stream.")
+    read_line_start = source.rfind("\n", body_stream_pos, read_call_pos) + 1
+    read_line_end = source.find("\n", read_call_pos)
+    if read_line_end < 0:
+        read_line_end = len(source)
+    read_line = source[read_line_start:read_line_end]
+    indent = read_line[:len(read_line) - len(read_line.lstrip())]
+    if "input.read(" not in read_line:
+        raise SystemExit("Located HTTP read call does not belong to a single source line.")
+    previous_text = source[max(body_stream_pos, read_line_start - 180):read_line_start]
+    previous_lines = previous_text.splitlines()
+    if not any("InstallSession.awaitTransferPermission()" in line for line in previous_lines[-2:]):
+        insertion = indent + "InstallSession.awaitTransferPermission()\n"
+        source = source[:read_line_start] + insertion + source[read_line_start:]
+        read_call_pos += len(insertion)
+        read_line_start += len(insertion)
+        read_line_end += len(insertion)
+    read_line_end = source.find("\n", read_call_pos)
+    if read_line_end < 0:
+        read_line_end = len(source)
+    after_start = read_line_end + 1
+    next_line_end = source.find("\n", after_start)
+    if next_line_end < 0:
+        next_line_end = len(source)
+    next_line = source[after_start:next_line_end]
+    if "InstallSession.awaitTransferPermission()" not in next_line:
+        source = source[:after_start] + indent + "InstallSession.awaitTransferPermission()\n" + source[after_start:]
     if source.count("InstallSession.awaitTransferPermission()") < 2:
+        raise SystemExit("HTTP body read pause gates were not both inserted.")
+    print("Inserted pause/resume gates around the actual resumable HTTP input.read call.")    if source.count("InstallSession.awaitTransferPermission()") < 2:
         raise SystemExit("HTTP body read pause gates were not both inserted.")
     print("Inserted pause/resume gates around the resumable HTTP body read.")
     source = once(

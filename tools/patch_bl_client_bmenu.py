@@ -557,20 +557,20 @@ elif re.search(r"(?m)^\s*var showBLClientBMenu by remember", text):
     menu_state = "showBLClientBMenu"
 else:
     raise SystemExit("Could not locate a BL-Menu state variable in GameActivity.")
-toggle_marker = f"BLClientBMenuHotkey.setToggleHandler {{\\n            {menu_state} = !{menu_state}"
+toggle_marker = f"BLClientBMenuHotkey.setToggleHandler {{\n            {menu_state} = !{menu_state}"
 if toggle_marker not in text:
     lines = text.splitlines(True)
     for index, line in enumerate(lines):
         if line.strip().startswith(f"var {menu_state} by remember"):
             block = (
-                "    SideEffect {\\n"
-                "        BLClientBMenuHotkey.setToggleHandler {\\n"
-                f"            {menu_state} = !{menu_state}\\n"
-                "        }\\n"
-                "    }\\n"
-                "    DisposableEffect(Unit) {\\n"
-                "        onDispose { BLClientBMenuHotkey.setToggleHandler(null) }\\n"
-                "    }\\n"
+                "    SideEffect {\n"
+                "        BLClientBMenuHotkey.setToggleHandler {\n"
+                f"            {menu_state} = !{menu_state}\n"
+                "        }\n"
+                "    }\n"
+                "    DisposableEffect(Unit) {\n"
+                "        onDispose { BLClientBMenuHotkey.setToggleHandler(null) }\n"
+                "    }\n"
             )
             lines.insert(index + 1, block)
             text = "".join(lines)

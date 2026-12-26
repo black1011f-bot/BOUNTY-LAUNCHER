@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BOUNTY CLIENT 1.0.30: integrate the version-aware built-in BL-Aim Lab."""
+"""BOUNTY CLIENT 1.0.30: integrate BL-Aim Lab, its generated local world and quick-play launch."""
 from pathlib import Path
 import shutil
 
@@ -16,13 +16,22 @@ def write(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
 
-# 1. Copy the complete BOUNTY-owned Compose screen into the Android client.
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count == 0 and new in source:
+        return source
+    if count != 1:
+        raise SystemExit(f"Could not safely patch {label}: expected one anchor, found {count}.")
+    return source.replace(old, new, 1)
+
+# 1. Copy the Compose screen and the version-compatible vanilla Anvil/NBT world writer.
 screen_source = ROOT / "BL-CLIENT-ANDROID/BLAimLabScreen.kt"
 screen_target = JAVA / "ui/screens/BLAimLabScreen.kt"
 screen = read(screen_source)
 for token in (
     "fun BLAimLabScreen(",
     "availableMinecraftVersions",
+    "instanceGameDirectories",
     "AimGearCatalog",
     "FIVE_MINUTES",
     "INFINITE",
@@ -31,13 +40,83 @@ for token in (
     "aimScore",
     "mouseChange.pressed",
     "com.israadev.nuxlauncher.ui.i18n.Text",
-    "реальное создание блочной арены и выдача выбранного инвентаря в Minecraft-мире ещё не подключены."
+    "BLAimLabWorldGenerator.createOrUpdate",
+    "Создать и запустить"
 ):
     if token not in screen:
-        raise SystemExit("BL-Aim Lab screen is missing required behavior or honest status text: " + token)
+        raise SystemExit("BL-Aim Lab screen is missing required behavior: " + token)
 shutil.copy2(screen_source, screen_target)
 
-# 2. Ensure the shared hamburger contains the Aim Lab item and maps its label to a real route.
+world_source = ROOT / "BL-CLIENT-ANDROID/BLAimLabWorldGenerator.kt"
+world_target = JAVA / "core/aimlab/BLAimLabWorldGenerator.kt"
+world = read(world_source)
+for token in (
+    "object BLAimLabWorldGenerator",
+    "createOrUpdate",
+    "writeRegion",
+    "writePlayerData",
+    "WORLD_FOLDER",
+    "SOURCE_DATA_VERSION"
+):
+    if token not in world:
+        raise SystemExit("BL-Aim Lab world generator is missing required behavior: " + token)
+shutil.copy2(world_source, world_target)
+
+# 2. Add optional extra game arguments to the existing vanilla/Fabric/Forge launch path.
+# This is used only for vanilla Quick Play on supported game releases; normal launches pass an empty list.
+launcher_path = JAVA / "core/launch/GameLauncher.kt"
+launcher = read(launcher_path)
+launcher = replace_once(
+    launcher,
+    "fun launch(context: Context, instance: Instance, account: UserAccount) {",
+    "fun launch(context: Context, instance: Instance, account: UserAccount, additionalGameArgs: List<String> = emptyList()) {",
+    "GameLauncher.launch signature"
+)
+launcher = replace_once(
+    launcher,
+    "launchPreparedOffMain(appContext, instance, launchAccount)",
+    "launchPreparedOffMain(appContext, instance, launchAccount, additionalGameArgs)",
+    "launchPreparedOffMain call"
+)
+launcher = replace_once(
+    launcher,
+    "private suspend fun launchPreparedOffMain(appContext: Context, instance: Instance, account: UserAccount) {",
+    "private suspend fun launchPreparedOffMain(appContext: Context, instance: Instance, account: UserAccount, additionalGameArgs: List<String>) {",
+    "launchPreparedOffMain signature"
+)
+launcher = replace_once(
+    launcher,
+    "launchPrepared(appContext, instance, account)",
+    "launchPrepared(appContext, instance, account, additionalGameArgs)",
+    "launchPrepared call"
+)
+launcher = replace_once(
+    launcher,
+    "private fun launchPrepared(context: Context, instance: Instance, account: UserAccount): Intent {",
+    "private fun launchPrepared(context: Context, instance: Instance, account: UserAccount, additionalGameArgs: List<String>): Intent {",
+    "launchPrepared signature"
+)
+old_args = """            if (forgeLaunch != null) {
+                putStringArrayListExtra(GameActivity.EXTRA_EXTRA_JVM_ARGS, ArrayList(forgeLaunch.jvmArgs))
+                putStringArrayListExtra(GameActivity.EXTRA_EXTRA_GAME_ARGS, ArrayList(forgeLaunch.gameArgs))
+            }
+"""
+new_args = """            if (forgeLaunch != null) {
+                putStringArrayListExtra(GameActivity.EXTRA_EXTRA_JVM_ARGS, ArrayList(forgeLaunch.jvmArgs))
+            }
+            val combinedGameArgs = ArrayList<String>()
+            forgeLaunch?.gameArgs?.let { combinedGameArgs.addAll(it) }
+            combinedGameArgs.addAll(additionalGameArgs)
+            if (combinedGameArgs.isNotEmpty()) {
+                putStringArrayListExtra(GameActivity.EXTRA_EXTRA_GAME_ARGS, combinedGameArgs)
+            }
+"""
+launcher = replace_once(launcher, old_args, new_args, "additional game-argument forwarding")
+if "additionalGameArgs: List<String>" not in launcher or "combinedGameArgs.addAll(additionalGameArgs)" not in launcher:
+    raise SystemExit("Quick Play arguments are not forwarded to GameActivity.")
+write(launcher_path, launcher)
+
+# 3. Ensure the shared hamburger contains the Aim Lab item and maps its label to a real route.
 chrome_path = JAVA / "ui/screens/BLLauncherChrome.kt"
 chrome = read(chrome_path)
 item = 'BLQuickNavItem("Aim Lab", "aimlab", Icons.Outlined.GpsFixed)'
@@ -55,13 +134,57 @@ if route not in chrome:
     chrome = chrome.replace(anchor, anchor + route, 1)
 write(chrome_path, chrome)
 
-# 3. Connect Aim Lab to the existing DashboardScreen and pass the installed version catalog.
+# 4. Connect Aim Lab to DashboardScreen with installed Java instance directories and account identity.
 dashboard_path = JAVA / "ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_path)
 route_block = """                            "aimlab" -> BLAimLabScreen(
                                 onNavigateBack = { currentTab = "home" },
                                 currentMinecraftVersion = selectedInstance?.mcVersion,
-                                availableMinecraftVersions = instances.map { it.mcVersion }.distinct(),
+                                availableMinecraftVersions = instances
+                                    .filter { it.isDownloaded && !StarlingEngine.isEngine(it.loader) }
+                                    .map { it.mcVersion }
+                                    .distinct(),
+                                instanceGameDirectories = instances
+                                    .filter { it.isDownloaded && !StarlingEngine.isEngine(it.loader) }
+                                    .associate { it.mcVersion to InstanceManager.getInstanceGameDir(context, it) },
+                                playerUuid = currentAccount?.uuid.orEmpty(),
+                                playerName = currentAccount?.username ?: "Player",
+                                onLaunchArena = { worldFolder, version ->
+                                    val targetInstance = instances.firstOrNull {
+                                        it.mcVersion == version && it.isDownloaded && !StarlingEngine.isEngine(it.loader)
+                                    }
+                                    val account = currentAccount
+                                    if (targetInstance == null || account == null) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Выбери аккаунт и установленный экземпляр этой версии.",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    } else {
+                                        val numbers = Regex("\\d+").findAll(version).take(2).mapNotNull { it.value.toIntOrNull() }.toList()
+                                        val quickPlaySupported = numbers.size >= 2 &&
+                                            (numbers[0] > 1 || (numbers[0] == 1 && numbers[1] >= 20))
+                                        val extraArgs = if (quickPlaySupported) {
+                                            listOf("--quickPlaySingleplayer", worldFolder)
+                                        } else {
+                                            emptyList()
+                                        }
+                                        if (!quickPlaySupported) {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "Арена создана. В меню Minecraft открой «Одиночная игра» и выбери BOUNTY AIM LAB.",
+                                                android.widget.Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "Запускаю BOUNTY AIM LAB...",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                        GameLauncher.launch(context, targetInstance, account, extraArgs)
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
 """
@@ -76,15 +199,20 @@ else:
     dashboard = dashboard[:start] + route_block.rstrip() + dashboard[end:]
 if dashboard.count('"aimlab" -> BLAimLabScreen(') != 1:
     raise SystemExit("DashboardScreen must contain exactly one Aim Lab route.")
-if "availableMinecraftVersions = instances.map { it.mcVersion }.distinct()" not in dashboard:
-    raise SystemExit("Aim Lab must receive the installed Minecraft version list.")
+if "instanceGameDirectories = instances" not in dashboard or "GameLauncher.launch(context, targetInstance, account, extraArgs)" not in dashboard:
+    raise SystemExit("Aim Lab is not connected to the selected installed Minecraft instance.")
 write(dashboard_path, dashboard)
 
-# 4. Final integration assertions.
+# 5. Final integration assertions.
 chrome = read(chrome_path)
 dashboard = read(dashboard_path)
+launcher = read(launcher_path)
 if item not in chrome or route not in chrome:
     raise SystemExit("Aim Lab is not connected to the shared hamburger navigation.")
-if '"aimlab" -> BLAimLabScreen(' not in dashboard or "BLAimLabScreen(" not in screen_target.read_text(encoding="utf-8"):
-    raise SystemExit("Aim Lab navigation does not lead to the implemented screen.")
-print("BOUNTY CLIENT 1.0.30: version-aware BL-Aim Lab, gear catalog, 5-stage and endless modes integrated.")
+if '"aimlab" -> BLAimLabScreen(' not in dashboard:
+    raise SystemExit("Aim Lab screen route is missing.")
+if "BLAimLabWorldGenerator.createOrUpdate" not in screen_target.read_text(encoding="utf-8"):
+    raise SystemExit("Aim Lab cannot create a native local Minecraft save.")
+if "combinedGameArgs.addAll(additionalGameArgs)" not in launcher:
+    raise SystemExit("Quick Play arguments are not passed to the game.")
+print("BOUNTY CLIENT 1.0.30: Aim Lab trainer, local Anvil arena, version-filtered player inventory and Quick Play integration applied.")

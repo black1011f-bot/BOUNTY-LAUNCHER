@@ -707,26 +707,89 @@ if "fun requestDownloadNotificationPermission()" not in dashboard:
 dashboard = add_permission_call(dashboard, "installInstance")
 dashboard = add_permission_call(dashboard, "downloadStarlingFiles")
 
-download_host_old = '''    NuxDownloadProgressDialog(
-        instanceName = name,
-        progress = state.progress,
-        message = state.message,
-        onCancel = onCancel
-    )'''
-download_host_new = '''    NuxDownloadProgressDialog(
-        instanceName = name,
-        progress = state.progress,
-        message = state.message,
-        onCancel = onCancel,
-        versionLabel = InstallSession.targetVersionLabel,
-        bytesRead = InstallSession.progress.bytesRead,
-        bytesTotal = InstallSession.progress.bytesTotal,
-        bytesPerSecond = InstallSession.progress.bytesPerSecond,
-        transferFile = InstallSession.progress.transferFile,
-        isPaused = InstallSession.progress.isPaused,
-        onTogglePause = { InstallSession.togglePaused() }
-    )'''
-dashboard = once(dashboard, download_host_old, download_host_new, "download dialog byte telemetry and pause/resume controls")
+def add_download_dialog_telemetry(source: str) -> str:
+    """Attach live transfer state to the actual dialog call without depending on formatting."""
+    marker = "NuxDownloadProgressDialog("
+    if source.count(marker) != 1:
+        raise SystemExit("Expected one NuxDownloadProgressDialog call in DashboardScreen; found " + str(source.count(marker)))
+    call_start = source.index(marker)
+    opening = source.find("(", call_start)
+    depth = 0
+    state = "code"
+    escaped = False
+    closing = -1
+    index = opening
+    while index < len(source):
+        char = source[index]
+        nxt = source[index + 1] if index + 1 < len(source) else ""
+        if state == "code":
+            if char == '"':
+                state = "string"
+            elif char == "'":
+                state = "char"
+            elif char == "/" and nxt == "/":
+                state = "line"
+                index += 1
+            elif char == "/" and nxt == "*":
+                state = "block"
+                index += 1
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    closing = index
+                    break
+        elif state in ("string", "char"):
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif (state == "string" and char == '"') or (state == "char" and char == "'"):
+                state = "code"
+        elif state == "line":
+            if char == "\n":
+                state = "code"
+        elif state == "block":
+            if char == "*" and nxt == "/":
+                state = "code"
+                index += 1
+        index += 1
+    if closing < 0:
+        raise SystemExit("Could not match the NuxDownloadProgressDialog argument list.")
+
+    wanted = [
+        "versionLabel = InstallSession.targetVersionLabel",
+        "bytesRead = InstallSession.progress.bytesRead",
+        "bytesTotal = InstallSession.progress.bytesTotal",
+        "bytesPerSecond = InstallSession.progress.bytesPerSecond",
+        "transferFile = InstallSession.progress.transferFile",
+        "isPaused = InstallSession.progress.isPaused",
+        "onTogglePause = { InstallSession.togglePaused() }",
+    ]
+    arguments = source[opening + 1:closing]
+    missing = [arg for arg in wanted if not re.search(r"\\b" + re.escape(arg.split(" = ", 1)[0]) + r"\\s*=", arguments)]
+    if not missing:
+        return source
+
+    last = len(arguments.rstrip()) - 1
+    if last < 0:
+        raise SystemExit("NuxDownloadProgressDialog has no existing arguments to extend.")
+    if arguments.rstrip()[-1] != ",":
+        comma_at = opening + 1 + last + 1
+        source = source[:comma_at] + "," + source[comma_at:]
+        closing += 1
+
+    call_line_start = source.rfind("\\n", 0, call_start) + 1
+    base_indent = source[call_line_start:call_start]
+    close_line_start = source.rfind("\\n", opening, closing) + 1
+    close_prefix = source[close_line_start:closing]
+    insert_at = close_line_start if not close_prefix.strip() else closing
+    arg_indent = base_indent + "    "
+    addition = "\\n".join(arg_indent + arg for arg in missing) + "\\n"
+    return source[:insert_at] + addition + source[insert_at:]
+
+dashboard = add_download_dialog_telemetry(dashboard)
 write("ui/screens/DashboardScreen.kt", dashboard)
 
 # 7) Replace the pre-Mojang overlay with the supplied Minecraft-room scene and an animated indeterminate bar.
@@ -1197,7 +1260,16 @@ checks = {
     "ui/control/ControlOverlay.kt": ("!featurePrefs.photoModeEnabled",),
     "ui/control/ControlSkin.kt": ("spec.system -> Color.White.copy(alpha = 0.72f)", "0.38f + 0.22f * opacity"),
     "ui/screens/BLLaunchExperience.kt": ("bl-splash-background-zoom", "backgroundScale"),
-    "ui/screens/DashboardScreen.kt": ("NuxDownloadProgressDialog(", "progress = state.progress", "InstallSession.togglePaused()"),
+    "ui/screens/DashboardScreen.kt": (
+        "NuxDownloadProgressDialog(",
+        "progress = state.progress",
+        "bytesRead = InstallSession.progress.bytesRead",
+        "bytesTotal = InstallSession.progress.bytesTotal",
+        "bytesPerSecond = InstallSession.progress.bytesPerSecond",
+        "transferFile = InstallSession.progress.transferFile",
+        "isPaused = InstallSession.progress.isPaused",
+        "onTogglePause = { InstallSession.togglePaused() }"
+    ),
     "core/download/DownloadKeepAliveService.kt": ("transfer", "state"),
 }
 for rel, tokens in checks.items():

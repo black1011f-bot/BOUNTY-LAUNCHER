@@ -356,7 +356,7 @@ def patch_minecraft_downloader(source: str) -> str:
         source = source[:after_start] + indent + "InstallSession.awaitTransferPermission()\n" + source[after_start:]
     if source.count("InstallSession.awaitTransferPermission()") < 2:
         raise SystemExit("HTTP body read pause gates were not both inserted.")
-    print("Inserted pause/resume gates around the actual resumable HTTP input.read call.")    if source.count("InstallSession.awaitTransferPermission()") < 2:
+    print("Inserted pause/resume gates around the actual resumable HTTP input.read call.")
         raise SystemExit("HTTP body read pause gates were not both inserted.")
     print("Inserted pause/resume gates around the resumable HTTP body read.")
     source = once(

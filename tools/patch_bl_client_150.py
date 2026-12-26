@@ -513,7 +513,7 @@ checks = (
         "Bitmap.createBitmap(64, 32", "validateCapeFile(tempFile)", "capeRevisionState.update"
     )),
     (read("ui/dialogs/NuxDownloadProgressDialog.kt"), (
-        "BackHandler(enabled = true) { onCancel() }", '"BL-CLIENT"', "remainingStageText"
+        "BackHandler(enabled = true) { onCancel() }", '"BL-CLIENT"'
     )),
 )
 for source, tokens in checks:

@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
 """Inject the BL-Client B-Menu overlay into the pinned Android launcher source."""
 from pathlib import Path
+import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
 GAME = APP / "src/main/java/com/israadev/nuxlauncher/GameActivity.kt"
 MENU = APP / "src/main/java/com/israadev/nuxlauncher/BLClientBMenu.kt"
+
+
+def ensure_import(source: str, value: str) -> str:
+    line = "import " + value
+    if line in source:
+        return source
+    package_end = source.find("\n")
+    if package_end < 0:
+        raise SystemExit("Package declaration is missing while adding " + value)
+    return source[:package_end + 1] + "\n" + line + "\n" + source[package_end + 1:]
 
 menu_source = r'''package com.israadev.nuxlauncher
 
@@ -517,9 +528,10 @@ dispatch_replacement = """        if (TouchCharInput.isActive()) {
         if (BLClientBMenuHotkey.handle(this, event)) return true
 
         // Controller:"""
-if text.count(dispatch_anchor) != 1:
+if text.count(dispatch_anchor) == 1:
+    text = text.replace(dispatch_anchor, dispatch_replacement, 1)
+elif "BLClientBMenuHotkey.handle(this, event)" not in text:
     raise SystemExit("B-Menu dispatch insertion anchor mismatch")
-text = text.replace(dispatch_anchor, dispatch_replacement, 1)
 
 state_anchor = """    var showInGameSettingsDialog by remember { mutableStateOf(false) }
     var isCustomGuiEditorActive"""
@@ -534,15 +546,47 @@ state_replacement = """    var showInGameSettingsDialog by remember { mutableSta
         onDispose { BLClientBMenuHotkey.setToggleHandler(null) }
     }
     var isCustomGuiEditorActive"""
-if text.count(state_anchor) != 1:
-    raise SystemExit("B-Menu Compose state anchor mismatch")
-text = text.replace(state_anchor, state_replacement, 1)
+text = ensure_import(text, "androidx.compose.runtime.SideEffect")
+text = ensure_import(text, "androidx.compose.runtime.DisposableEffect")
+if text.count(state_anchor) == 1:
+    text = text.replace(state_anchor, state_replacement, 1)
+    menu_state = "showBLClientBMenu"
+elif re.search(r"(?m)^\s*var showBLMenu by remember", text):
+    menu_state = "showBLMenu"
+elif re.search(r"(?m)^\s*var showBLClientBMenu by remember", text):
+    menu_state = "showBLClientBMenu"
+else:
+    raise SystemExit("Could not locate a BL-Menu state variable in GameActivity.")
+toggle_marker = f"BLClientBMenuHotkey.setToggleHandler {{\n            {menu_state} = !{menu_state}"
+if toggle_marker not in text:
+    lines = text.splitlines(True)
+    for index, line in enumerate(lines):
+        if line.strip().startswith(f"var {menu_state} by remember"):
+            block = (
+                "    SideEffect {\n"
+                "        BLClientBMenuHotkey.setToggleHandler {\n"
+                f"            {menu_state} = !{menu_state}\n"
+                "        }\n"
+                "    }\n"
+                "    DisposableEffect(Unit) {\n"
+                "        onDispose { BLClientBMenuHotkey.setToggleHandler(null) }\n"
+                "    }\n"
+            )
+            lines.insert(index + 1, block)
+            text = "".join(lines)
+            break
+    else:
+        raise SystemExit("BL-Menu state found, but its declaration could not be located.")
 
 overlay_anchor = """    val overlayCoversGame = showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
-overlay_replacement = """    val overlayCoversGame = showBLClientBMenu || showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
-if text.count(overlay_anchor) != 1:
-    raise SystemExit("B-Menu overlay anchor mismatch")
-text = text.replace(overlay_anchor, overlay_replacement, 1)
+overlay_replacement = f"""    val overlayCoversGame = {menu_state} || showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
+if text.count(overlay_anchor) == 1:
+    text = text.replace(overlay_anchor, overlay_replacement, 1)
+elif f"{menu_state} || showInGameSettingsDialog" not in text:
+    pattern = re.compile(r"(?m)^(\s*val overlayCoversGame = )")
+    text, count = pattern.subn(lambda match: match.group(1) + menu_state + " || ", text, count=1)
+    if count != 1:
+        raise SystemExit("Could not locate overlayCoversGame for BL-Menu.")
 
 menu_anchor = """        // Menu dalam game (ketuk gerigi atau angka FPS untuk membuka; keluar lewat tombol merah di dalamnya)
         GameMenuSheet("""
@@ -574,11 +618,17 @@ menu_replacement = """        // Separate BL-Client overlay; Minecraft vanilla H
             onExitRequest = { showExitConfirmDialog = true }
         )
 
-        // Menu dalam game (ketuk gerigi atau angka FPS untuk membuka; keluar lewat tombol merah di dalamnya)
+        // Menu dalam game (ketuk gerigi atau angka FPS для открытия)
         GameMenuSheet("""
-if text.count(menu_anchor) != 1:
-    raise SystemExit("B-Menu UI insertion anchor mismatch")
-text = text.replace(menu_anchor, menu_replacement, 1)
+menu_replacement = menu_replacement.replace("showBLClientBMenu", menu_state)
+if text.count(menu_anchor) == 1:
+    text = text.replace(menu_anchor, menu_replacement, 1)
+elif f"visible = {menu_state}" not in text or "BLClientBMenu(" not in text:
+    menu_call = menu_replacement[:menu_replacement.find("        // Menu dalam game")]
+    menu_position = text.find("GameMenuSheet(")
+    if menu_position < 0:
+        raise SystemExit("Could not locate GameMenuSheet for BL-Menu insertion.")
+    text = text[:menu_position] + menu_call + text[menu_position:]
 
 # No screenshot/banner is copied into the menu; the header uses the app launcher icon.
 

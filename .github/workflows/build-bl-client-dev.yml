@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BL-CLIENT 1.0.41 TEST — global Dark Glass 5, Baloo 2, animated dialogs and RU/EN.
+# Build BL-CLIENT 1.0.42 TEST — BL-Features, Dark Glass 5, Baloo 2 and expanded performance telemetry.
 
 on:
   workflow_call:
@@ -17,6 +17,7 @@ on:
       - bl-client-1.0.39-crosshair-darkglass-test
       - bl-client-1.0.40-settings-darkglass-test
       - bl-client-1.0.41-darkglass-global-test
+      - bl-client-1.0.42-features-darkglass-test
     paths:
       - '.github/workflows/build-bl-client-dev.yml'
       - 'tools/brand_bl_java.py'
@@ -70,6 +71,7 @@ on:
       - 'tools/patch_bl_client_142.py.gz.b64'
       - 'tools/patch_bl_client_143.py'
       - 'tools/patch_bl_client_144.py'
+      - 'tools/patch_bl_client_145.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -285,6 +287,12 @@ jobs:
       - name: Fix 1.0.41 root theme, adapt phones/tablets and avoid camera cutouts
         run: python3 tools/patch_bl_client_144.py
 
+      - name: Rebuild BL-Menu after legacy UI patches
+        run: python3 tools/patch_bl_client_bmenu.py
+
+      - name: Apply BL-Features 1.0.42 and expanded performance telemetry
+        run: python3 tools/patch_bl_client_145.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -450,10 +458,10 @@ jobs:
           mkdir -p dist
           APK="dist/BL-CLIENT-Android-$VERSION.apk"
           cp "$APK_SOURCE" "$APK"
-          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.39-crosshair-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.40-settings-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.41-darkglass-global-test" ]; then
+          if [ "$GITHUB_REF_NAME" = "bl-client-1.0.31-home-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.32-eyes-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.33-versions-winter-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.34-darkglass-controls-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.35-stretch-darkclass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.36-mods-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.39-crosshair-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.40-settings-darkglass-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.41-darkglass-global-test" ] || [ "$GITHUB_REF_NAME" = "bl-client-1.0.42-features-darkglass-test" ]; then
             TAG="v$VERSION-test"
             TITLE="BL-Client $VERSION TEST"
-            NOTES="TEST BUILD — BL-CLIENT $VERSION for Android (Minecraft Java Edition). Global Dark Glass 5 across launcher screens, buttons, cards, menus and dialogs; Baloo 2 typography; animated and responsive Minecraft download and self-update dialogs; adaptive landscape layouts for phones/tablets; camera-cutout safe areas; Russian and English UI. Includes existing BL-CLIENT features. This test build uses a temporary signing certificate and may require uninstalling an older BL-CLIENT before installation. Back up worlds and client data before uninstalling. Not a stable release."
+            NOTES="TEST BUILD — BL-CLIENT $VERSION for Android (Minecraft Java Edition). BL-Features with shared launcher/in-game toggles, CPS and physical-keyboard HUD telemetry, configurable HUD placement and a GPU-aware Dark Glass performance monitor; global Dark Glass 5; Baloo 2 typography; animated dialogs; responsive phone/tablet layout; camera-cutout safe areas; Russian and English UI. Network ping is not reported until an actual Minecraft connection telemetry source is available. This test build uses a temporary signing certificate and may require uninstalling an older BL-CLIENT before installation. Back up worlds and client data before uninstalling. Not a stable release."
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
               gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --prerelease

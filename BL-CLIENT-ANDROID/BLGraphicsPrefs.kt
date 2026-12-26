@@ -3,6 +3,8 @@ package com.israadev.nuxlauncher.core.settings
 import android.content.Context
 import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 data class BLGraphicsConfig(
     val preset: String = "auto",
@@ -22,6 +24,8 @@ data class BLGraphicsConfig(
 
 object BLGraphicsPrefs {
     private const val PREFS = "bounty_client_graphics"
+    private val mutableConfig = MutableStateFlow<BLGraphicsConfig?>(null)
+    val changes = mutableConfig.asStateFlow()
 
     fun profile(context: Context, id: String): BLGraphicsConfig {
         val totalRamMb = SettingsManager.getTotalDeviceMemoryMb(context)
@@ -77,7 +81,7 @@ object BLGraphicsPrefs {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val preset = prefs.getString("preset", "auto") ?: "auto"
         val defaults = profile(context, preset)
-        return defaults.copy(
+        val loaded = defaults.copy(
             preset = preset,
             renderDistance = prefs.getInt("renderDistance", defaults.renderDistance).coerceIn(2, 32),
             simulationDistance = prefs.getInt("simulationDistance", defaults.simulationDistance).coerceIn(5, 32),
@@ -94,6 +98,8 @@ object BLGraphicsPrefs {
             biomeBlendRadius = prefs.getInt("biomeBlendRadius", defaults.biomeBlendRadius).coerceIn(0, 7),
             vsync = prefs.getBoolean("vsync", defaults.vsync)
         )
+        mutableConfig.value = loaded
+        return loaded
     }
 
     fun save(context: Context, config: BLGraphicsConfig) {
@@ -112,6 +118,7 @@ object BLGraphicsPrefs {
             .putInt("biomeBlendRadius", config.biomeBlendRadius.coerceIn(0, 7))
             .putBoolean("vsync", config.vsync)
             .apply()
+        mutableConfig.value = config
     }
 
     /**
@@ -236,7 +243,7 @@ object BLGraphicsPrefs {
             else -> "fancy"
         }
         val entityScale = values["entityDistanceScaling"]?.toFloatOrNull()
-        return old.copy(
+        val synced = old.copy(
             preset = "custom",
             renderDistance = values["renderDistance"]?.toIntOrNull()?.coerceIn(2, 32) ?: old.renderDistance,
             simulationDistance = values["simulationDistance"]?.toIntOrNull()?.coerceIn(5, 32) ?: old.simulationDistance,
@@ -254,6 +261,8 @@ object BLGraphicsPrefs {
             biomeBlendRadius = values["biomeBlendRadius"]?.toIntOrNull()?.coerceIn(0, 7) ?: old.biomeBlendRadius,
             vsync = values["enableVsync"]?.toBooleanStrictOrNull() ?: old.vsync
         )
+        mutableConfig.value = synced
+        return synced
     }
 
 }

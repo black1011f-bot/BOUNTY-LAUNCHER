@@ -34,7 +34,7 @@ def ensure_import(source: str, value: str) -> str:
     package_end = source.find("\n")
     if package_end < 0:
         raise SystemExit("Package declaration is missing while adding " + value)
-    return source[:package_end + 1] + "\n" + line + source[package_end + 1:]
+    return source[:package_end + 1] + "\n" + line + "\n" + source[package_end + 1:]
 
 version_file = ROOT / "BL_CLIENT_VERSION"
 version = version_file.read_text(encoding="utf-8").strip()
@@ -198,6 +198,7 @@ write(bmenu_rel, bmenu)
 game_rel = JAVA + "/GameActivity.kt"
 game = read(game_rel)
 game = ensure_import(game, "com.israadev.nuxlauncher.ui.control.BLFeaturesTelemetry")
+game = ensure_import(game, "androidx.compose.ui.zIndex")
 key_anchor = '''        if (BLClientBMenuHotkey.handle(this, event)) return true
 
         // Controller:'''

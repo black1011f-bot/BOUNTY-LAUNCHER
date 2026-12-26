@@ -74,6 +74,7 @@ private val BLQuickNavItems = listOf(
     BLQuickNavItem("Моды и текстурпаки", "mods", Icons.Outlined.Extension),
     BLQuickNavItem("Аккаунты", "accounts", Icons.Outlined.Person),
     BLQuickNavItem("Прицел", "crosshair", Icons.Outlined.Adjust),
+    BLQuickNavItem("Aim Lab", "aimlab", Icons.Outlined.GpsFixed),
     BLQuickNavItem("Настройки", "settings", Icons.Outlined.Settings),
     BLQuickNavItem("О клиенте", "about", Icons.Outlined.Info)
 )

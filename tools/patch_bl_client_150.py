@@ -238,9 +238,9 @@ if cape_start < 0 or cape_end < 0:
 cape_fn = r'''    suspend fun importCapeFromUri(context: Context, accountId: String, uri: Uri): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            val boundsStream = context.contentResolver.openInputStream(uri)
                 ?: throw IOException("Не удалось открыть выбранное изображение.")
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+            boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
                 bounds.outWidth > 12000 || bounds.outHeight > 12000
             ) {
                 throw IOException("Изображение повреждено или имеет неподдерживаемый размер.")

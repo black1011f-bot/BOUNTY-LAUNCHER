@@ -49,6 +49,7 @@ shutil.copy2(screen_source, screen_target)
 
 world_source = ROOT / "BL-CLIENT-ANDROID/BLAimLabWorldGenerator.kt"
 world_target = JAVA / "core/aimlab/BLAimLabWorldGenerator.kt"
+world_target.parent.mkdir(parents=True, exist_ok=True)
 world = read(world_source)
 for token in (
     "object BLAimLabWorldGenerator",

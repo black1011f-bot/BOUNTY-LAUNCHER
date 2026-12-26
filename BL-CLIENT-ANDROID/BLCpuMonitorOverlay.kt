@@ -103,7 +103,7 @@ internal fun BLCpuMonitorOverlay(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable(onClick = onOpenMenu),
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     androidx.compose.material3.Text(
@@ -128,17 +128,7 @@ internal fun BLCpuMonitorOverlay(
                         fontSize = 15.sp, fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                        .background(Color.White).clickable(onClick = onOpenMenu)
-                        .padding(horizontal = 9.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    androidx.compose.material3.Text(
-                        "MENU", color = Color(0xFF050505), fontSize = 9.sp, fontWeight = FontWeight.Black
-                    )
-                }
+
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

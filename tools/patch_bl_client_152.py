@@ -62,17 +62,68 @@ asset_text += "=" * ((-len(asset_text)) % 4)
 asset_bytes = base64.b64decode(asset_text, validate=True)
 if len(asset_bytes) < 4000 or not asset_bytes.startswith(b"RIFF") or asset_bytes[8:12] != b"WEBP":
     raise SystemExit("Minecraft room background is not a valid WebP image.")
+
 try:
-    from PIL import Image
-    image = Image.open(BytesIO(asset_bytes)).convert("RGB")
-    if image.width < 600 or image.height < 330:
-        raise SystemExit("Minecraft room background resolution is unexpectedly small.")
+    from PIL import Image, ImageFile
+    ImageFile.LOAD_TRUNCATED_IMAGES = True
     drawable = APP / "src/main/res/drawable-nodpi"
     drawable.mkdir(parents=True, exist_ok=True)
-    image.save(drawable / "bl_room_reference.webp", "WEBP", quality=78, method=6)
-except Exception as exc:
-    raise SystemExit("Could not decode Minecraft room reference: " + str(exc))
+    output = drawable / "bl_room_reference.webp"
 
+    def save_first_frame(source):
+        with Image.open(source) as opened:
+            # The supplied WEBP may be animated. Decode only frame zero so a
+            # damaged trailing animation frame cannot fail an otherwise valid image.
+            opened.seek(0)
+            opened.load()
+            frame = opened.convert("RGB")
+            try:
+                if frame.width < 600 or frame.height < 330:
+                    raise RuntimeError("Minecraft room background resolution is unexpectedly small.")
+                frame.save(output, "WEBP", quality=78, method=6)
+            finally:
+                frame.close()
+
+    try:
+        save_first_frame(BytesIO(asset_bytes))
+    except Exception as pillow_error:
+        temp_source = ROOT / ".bl_room_reference_input.webp"
+        temp_frame = ROOT / ".bl_room_reference_frame.png"
+        try:
+            import shutil
+            import subprocess
+            if not shutil.which("ffmpeg"):
+                raise RuntimeError("FFmpeg is not installed in the runner.")
+            temp_source.write_bytes(asset_bytes)
+            result = subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-i", str(temp_source),
+                 "-frames:v", "1", str(temp_frame)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True
+            )
+            if result.returncode != 0 or not temp_frame.is_file() or temp_frame.stat().st_size == 0:
+                raise RuntimeError((result.stderr or "FFmpeg could not decode frame zero.").strip())
+            save_first_frame(temp_frame)
+            print("Decoded the first Minecraft room frame with FFmpeg after Pillow rejected the animation stream.")
+        except Exception as ffmpeg_error:
+            # Keep the build recoverable if the optional animated reference is malformed.
+            # The existing static loading background is used only as a last-resort fallback.
+            fallback = ROOT / "BL-CLIENT-ANDROID/assets/bl_loading_background.jpg"
+            try:
+                save_first_frame(fallback)
+                print("::warning::Room reference decode failed; used the existing static loading background. Pillow: " + str(pillow_error) + "; FFmpeg: " + str(ffmpeg_error))
+            except Exception as fallback_error:
+                raise RuntimeError(
+                    "Room image decode failed. Pillow: " + str(pillow_error) +
+                    "; FFmpeg: " + str(ffmpeg_error) +
+                    "; static fallback: " + str(fallback_error)
+                )
+        finally:
+            temp_source.unlink(missing_ok=True)
+            temp_frame.unlink(missing_ok=True)
+except Exception as exc:
+    raise SystemExit("Could not prepare Minecraft room reference: " + str(exc))
 # 2) Test-only version identity. Keep the stable package and stable branch untouched.
 gradle_path = APP / "build.gradle.kts"
 gradle = gradle_path.read_text(encoding="utf-8")

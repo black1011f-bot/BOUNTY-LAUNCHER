@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BOUNTY CLIENT 1.0.48 TEST — icon base64 normalization and UI/HUD fixes.
+# Build BOUNTY CLIENT 1.0.49 TEST — launch/download, HUD, ping and interface cleanup.
 
 on:
   workflow_call:
@@ -80,6 +80,7 @@ on:
       - 'tools/patch_bl_client_150.py'
       - 'tools/patch_bl_client_151.py'
       - 'tools/patch_bl_client_152.py'
+      - 'tools/patch_bl_client_153.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -100,7 +101,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bounty-client-release-validation-v1
+  group: bounty-client-${{ github.ref }}-validation-v1
   cancel-in-progress: true
 
 jobs:
@@ -321,6 +322,9 @@ jobs:
 
       - name: Apply BOUNTY CLIENT 1.0.49 TEST UI, download pause, HUD and ping fixes
         run: python3 tools/patch_bl_client_152.py
+
+      - name: Remove Planet Minecraft, Minecraft Inside and BOUNTY TOOLS
+        run: python3 tools/patch_bl_client_153.py
 
       - name: Verify stable release version
         shell: bash

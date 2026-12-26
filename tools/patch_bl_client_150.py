@@ -218,7 +218,47 @@ nav_block = """            // Section navigation is a shared hamburger, replacin
 
 """
 dashboard = once(dashboard, nav_marker, nav_block + nav_marker, "shared non-home hamburger navigation")
+
+# The GUI layout editor has its own outer branch in DashboardScreen; add the same hamburger there.
+gui_route = """    if (currentTab == "gui_editor") {
+        CustomGuiEditorScreen(
+            onNavigateBack = { currentTab = "settings" },
+            modifier = Modifier.fillMaxSize()
+        )
+    } else {"""
+gui_replacement = """    if (currentTab == "gui_editor") {
+        val (_, editorRightInset) = rememberCameraSideInsets()
+        Box(Modifier.fillMaxSize()) {
+            CustomGuiEditorScreen(
+                onNavigateBack = { currentTab = "settings" },
+                modifier = Modifier.fillMaxSize()
+            )
+            BLNavigationMenu(
+                currentTab = currentTab,
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .padding(top = 10.dp, end = editorRightInset + 14.dp)
+                    .zIndex(30f),
+                onNavigate = { tab -> currentTab = tab },
+                onOpenAbout = { showAboutDialog = true }
+            )
+        }
+    } else {"""
+dashboard = once(dashboard, gui_route, gui_replacement, "GUI editor hamburger navigation")
 write("ui/screens/DashboardScreen.kt", dashboard)
+
+# In the launcher GUI editor, remove the old Back pill; keep the in-game Done button.
+editor = read("ui/screens/CustomGuiEditorScreen.kt")
+editor_marker = "// Top-Left: Kembali / Selesai In-Game Button"
+editor_start = editor.find("            Box(", editor.find(editor_marker))
+editor_close = editor.find("\\n            }\\n        }", editor_start)
+if editor_start < 0 or editor_close < 0:
+    raise SystemExit("GUI editor back-button bounds are missing.")
+editor_block = editor[editor_start:editor_close + len("\\n            }")]
+if "onNavigateBack()" not in editor_block:
+    raise SystemExit("GUI editor Back button anchor did not match expected behavior.")
+if "if (isIngame) {\\n" + editor_block not in editor:
+    editor = editor[:editor_start] + "            if (isIngame) {\\n" + editor_block + "\\n            }" + editor[editor_close + len("\\n            }"):]
+write("ui/screens/CustomGuiEditorScreen.kt", editor)
 
 # 6) Custom cape/photo import: accept normal images, crop/scale to the Minecraft 2:1 cape canvas,
 # validate the temporary file, and only then replace the user's previous cape.

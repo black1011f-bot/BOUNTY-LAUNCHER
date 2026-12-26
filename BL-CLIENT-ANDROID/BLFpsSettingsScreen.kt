@@ -92,6 +92,12 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
     val context = LocalContext.current
     val settings by SettingsManager.settings.collectAsState()
     var config by remember(context, instance?.id) { mutableStateOf(BLGraphicsPrefs.load(context)) }
+    val sharedGraphicsConfig by BLGraphicsPrefs.changes.collectAsState()
+    LaunchedEffect(sharedGraphicsConfig) {
+        sharedGraphicsConfig?.let { shared ->
+            if (shared != config) config = shared
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var optionsWriteJob by remember(instance?.id) { mutableStateOf<Job?>(null) }

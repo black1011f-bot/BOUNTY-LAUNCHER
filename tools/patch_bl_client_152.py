@@ -1175,7 +1175,7 @@ checks = {
     "ui/control/ControlOverlay.kt": ("!featurePrefs.photoModeEnabled",),
     "ui/control/ControlSkin.kt": ("spec.system -> Color.White.copy(alpha = 0.72f)", "0.38f + 0.22f * opacity"),
     "ui/screens/BLLaunchExperience.kt": ("bl-splash-background-zoom", "backgroundScale"),
-    "ui/screens/DashboardScreen.kt": ("bytesRead = state.bytesRead", "InstallSession.togglePaused()"),
+    "ui/screens/DashboardScreen.kt": ("NuxDownloadProgressDialog(", "progress = state.progress", "InstallSession.togglePaused()"),
     "core/download/DownloadKeepAliveService.kt": ("transfer", "state"),
 }
 for rel, tokens in checks.items():

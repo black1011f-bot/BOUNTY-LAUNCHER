@@ -250,13 +250,13 @@ write("ui/screens/DashboardScreen.kt", dashboard)
 editor = read("ui/screens/CustomGuiEditorScreen.kt")
 editor_marker = "// Top-Left: Kembali / Selesai In-Game Button"
 editor_start = editor.find("            Box(", editor.find(editor_marker))
-editor_close = editor.find("\\n            }\\n        }", editor_start)
+editor_close = editor.find("\n            }\n        }", editor_start)
 if editor_start < 0 or editor_close < 0:
     raise SystemExit("GUI editor back-button bounds are missing.")
 editor_block = editor[editor_start:editor_close + len("\\n            }")]
 if "onNavigateBack()" not in editor_block:
     raise SystemExit("GUI editor Back button anchor did not match expected behavior.")
-if "if (isIngame) {\\n" + editor_block not in editor:
+if "if (isIngame) {\n" + editor_block not in editor:
     editor = editor[:editor_start] + "            if (isIngame) {\\n" + editor_block + "\\n            }" + editor[editor_close + len("\\n            }"):]
 write("ui/screens/CustomGuiEditorScreen.kt", editor)
 

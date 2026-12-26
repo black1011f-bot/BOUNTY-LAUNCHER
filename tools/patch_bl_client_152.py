@@ -653,57 +653,59 @@ permission_fn = """    fun requestDownloadNotificationPermission() {
     }
 
 """
-if "fun requestDownloadNotificationPermission()" not in dashboard:
-    dashboard = once(dashboard, "    fun installInstance(inst: Instance, packFile: File? = null, packName: String = \"\") {", permission_fn + "    fun installInstance(inst: Instance, packFile: File? = null, packName: String = \"\") {", "download notification permission helper")
-dashboard = dashboard.replace(
-    "    fun installInstance(inst: Instance, packFile: File? = null, packName: String = \"\") {\n",
-    "    fun installInstance(inst: Instance, packFile: File? = null, packName: String = \"\") {\n        requestDownloadNotificationPermission()\n",
-    1
-)
-dashboard = dashboard.replace(
-    "    fun downloadStarlingFiles(inst: Instance) {\n",
-    "    fun downloadStarlingFiles(inst: Instance) {\n        requestDownloadNotificationPermission()\n",
-    1
-)
-host_pattern = re.compile(
-    r'private fun DownloadDialogHost\(name: String, state: InstallSession\.Progress, onCancel: \(\) -> Unit\) \{\s*'
-    r'NuxDownloadProgressDialog\([\s\S]*?\n    \)\n\}',
-    re.M
-)
-host_new = '''private fun DownloadDialogHost(name: String, state: InstallSession.Progress, onCancel: () -> Unit) {
-    NuxDownloadProgressDialog(
-        instanceName = name,
-        progress = state.progress,
-        message = state.message,
-        onCancel = onCancel,
-        versionLabel = InstallSession.targetVersionLabel,
-        bytesRead = state.bytesRead,
-        bytesTotal = state.bytesTotal,
-        bytesPerSecond = state.bytesPerSecond,
-        transferFile = state.transferFile,
-        isPaused = state.isPaused,
-        onTogglePause = { InstallSession.togglePaused() }
-    )
-}'''
-dashboard, host_count = host_pattern.subn(host_new, dashboard, count=1)
-if host_count != 1:
-    raise SystemExit("Could not update DownloadDialogHost with transfer telemetry.")
-dashboard = dashboard.replace(
-    'InstallSession.start(appContext, inst.name, runtimeMessage) {',
-    'InstallSession.start(appContext, inst.name, runtimeMessage, versionLabel = inst.mcVersion + " " + inst.loader) {',
-    1
-)
-dashboard = dashboard.replace(
-    'InstallSession.start(appContext, inst.name, "Menyiapkan daftar berkas Rust...") {',
-    'InstallSession.start(appContext, inst.name, "Menyiapkan daftar berkas Rust...", versionLabel = inst.mcVersion + " Rust") {',
-    1
-)
+def add_permission_call(source: str, function_name: str) -> str:
+    match = re.search(r"(?m)^[ \t]*(?:private\s+|internal\s+)?fun\s+" + re.escape(function_name) + r"\s*\(", source)
+    if match is None:
+        return source
+    opening_paren = source.find("(", match.start())
+    depth = 0
+    quote = None
+    escaped = False
+    closing_paren = -1
+    for index in range(opening_paren, len(source)):
+        char = source[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char in ('"', "'"):
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                closing_paren = index
+                break
+    if closing_paren < 0:
+        raise SystemExit("Unclosed parameter list for " + function_name)
+    body_open = source.find("{", closing_paren)
+    line_end = source.find("\n", closing_paren)
+    if body_open < 0 or (line_end >= 0 and body_open > source.find("\n\n", closing_paren) if "\n\n" in source[closing_paren:] else False):
+        raise SystemExit("Could not locate function body for " + function_name)
+    body_line_start = source.rfind("\n", 0, match.start()) + 1
+    base_indent = source[body_line_start:match.start()]
+    call = base_indent + "    requestDownloadNotificationPermission()"
+    body_end = source.find("\n", body_open)
+    existing_body = source[body_open:body_open + 220]
+    if "requestDownloadNotificationPermission()" in existing_body:
+        return source
+    if body_end < 0:
+        raise SystemExit("Function body has no line break for " + function_name)
+    return source[:body_end + 1] + call + "\n" + source[body_end + 1:]
 
-# A section that already has its own Back action must not get a second hamburger.
-menu_marker = "// Section navigation is a shared hamburger, replacing per-screen Back buttons."
-if menu_marker in dashboard:
-    dashboard = once(dashboard, 'if (currentTab != "home") {\n                BLNavigationMenu(', 'if (currentTab == "features") {\n                BLNavigationMenu(', "show hamburger only on Back-less BL-Features section")
-write("ui/screens/DashboardScreen.kt", dashboard)
+if "fun requestDownloadNotificationPermission()" not in dashboard:
+    install_match = re.search(r"(?m)^[ \t]*(?:private\s+|internal\s+)?fun\s+installInstance\s*\(", dashboard)
+    if install_match is None:
+        raise SystemExit("Could not locate installInstance function for notification permission.")
+    insert_at = dashboard.rfind("\n", 0, install_match.start()) + 1
+    dashboard = dashboard[:insert_at] + permission_fn + dashboard[insert_at:]
+dashboard = add_permission_call(dashboard, "installInstance")
+dashboard = add_permission_call(dashboard, "downloadStarlingFiles")
 
 # 7) Replace the pre-Mojang overlay with the supplied Minecraft-room scene and an animated indeterminate bar.
 loading = r'''package com.israadev.nuxlauncher.ui.components

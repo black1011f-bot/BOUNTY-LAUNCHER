@@ -166,25 +166,52 @@ private fun MenuPillButton(
 '''
 control = control[:menu_start] + menu_fn + control[menu_end:]
 
-# The CPU monitor replaces the legacy one-line FPS text in the same draggable system HUD slot.
+# The CPU monitor is already mounted by the 1.0.35 base patch. Keep that real integration,
+# normalize its callback/size, and fail only if the widget is genuinely missing.
 fps_text_anchor = "FpsText(btn, place, fpsMode == FpsMode.PINNED, fps, perfText, perfWarn, onFpsClick)"
-fps_monitor_call = "BLCpuMonitorOverlay(fps = fps(), modifier = place, onOpenMenu = onOpenMenu)"
+fps_monitor_call = """BLCpuMonitorOverlay(
+                                    fps = fps(),
+                                    modifier = place,
+                                    onOpenMenu = onFpsClick
+                                )"""
 if fps_text_anchor in control:
     control = once(control, fps_text_anchor, fps_monitor_call, "movable CPU performance monitor integration")
-elif fps_monitor_call not in control:
+elif "BLCpuMonitorOverlay(" not in control:
     raise SystemExit("Could not locate the movable system FPS HUD slot.")
-control = once(
-    control,
-    "private const val FPS_HUD_MIN_WIDTH_DP = 156",
-    "private const val FPS_HUD_MIN_WIDTH_DP = 226",
-    "CPU panel draggable width"
+control = control.replace("onOpenMenu = onFpsClick", "onOpenMenu = onOpenMenu")
+control = control.replace(
+    "private const val FPS_HUD_MIN_WIDTH_DP = 232",
+    "private const val FPS_HUD_MIN_WIDTH_DP = 226"
 )
-control = once(
-    control,
-    "private const val FPS_HUD_MIN_HEIGHT_DP = 26",
-    "private const val FPS_HUD_MIN_HEIGHT_DP = 58",
-    "CPU panel draggable height"
+control = control.replace(
+    "private const val FPS_HUD_MIN_HEIGHT_DP = 50",
+    "private const val FPS_HUD_MIN_HEIGHT_DP = 58"
 )
+if "private const val FPS_HUD_MIN_WIDTH_DP = 226" not in control:
+    raise SystemExit("CPU panel draggable width anchor missing.")
+if "private const val FPS_HUD_MIN_HEIGHT_DP = 58" not in control:
+    raise SystemExit("CPU panel draggable height anchor missing.")
+
+# Previous 1.0.35 removed the split BL/eye control render branch. Restore it as its own
+# system control, so it remains movable in CustomGuiEditorScreen independently of the CPU panel.
+control = control.replace(
+    "val hasPill = false",
+    "val hasPill = buttons.any { it.isMenuPill() }"
+)
+disabled_menu = """                    "MENU", "CLOSE" -> Unit"""
+active_menu = """                    "MENU", "CLOSE" -> PlacedAt(buttonsAsWindows, left, top) { place ->
+                        MenuPillButton(
+                            btn = btn,
+                            modifier = place,
+                            uiHidden = !controlsVisible,
+                            onMenu = onOpenMenu,
+                            onToggleUi = onToggleControls
+                        )
+                    }"""
+if disabled_menu in control:
+    control = once(control, disabled_menu, active_menu, "restore movable split BL menu button")
+elif '"MENU", "CLOSE" -> PlacedAt(' not in control:
+    raise SystemExit("Could not restore the system BL menu button renderer.")
 write("ui/control/ControlOverlay.kt", control)
 
 # 4) The CPU monitor is one movable system HUD button in Custom GUI Editor; BL opens the menu separately.
@@ -489,7 +516,7 @@ checks = (
         "FeatureKeyCap(\"SPACE\"", "BLFeaturesTelemetry.pressedKeys"
     )),
     (read("ui/control/BLCpuMonitorOverlay.kt"), ('"CPU"', '"TEMP"', '"APP RAM')),
-    (read("ui/control/ControlOverlay.kt"), ('drawText("BL"', "openMenu()", "toggleUi()")),
+    (read("ui/control/ControlOverlay.kt"), ('drawText("BL"', "openMenu()", "toggleUi()", '"MENU", "CLOSE" -> PlacedAt', "BLCpuMonitorOverlay(", "FPS_HUD_MIN_WIDTH_DP = 226", "FPS_HUD_MIN_HEIGHT_DP = 58")),
     (read("GameActivity.kt"), (
         "isKeyboardDevice(event) &&", "BLFeaturesTelemetry.clearPressedKeys()",
         "BLFeaturesTelemetry.onKeyEvent("

@@ -115,7 +115,7 @@ try:
                 fallback_text = "".join(fallback.read_text(encoding="ascii").split()).rstrip("=")
                 fallback_text += "=" * ((-len(fallback_text)) % 4)
                 fallback_bytes = base64.b64decode(fallback_text, validate=True)
-                if not fallback_bytes.startswith(b"\\xff\\xd8"):
+                if not fallback_bytes.startswith(b"\xff\xd8"):
                     raise RuntimeError("Static fallback did not decode to a JPEG stream.")
                 save_first_frame(BytesIO(fallback_bytes))
                 print("::warning::Room reference decode failed; decoded the checked-in static loading background. Pillow: " + str(pillow_error) + "; FFmpeg: " + str(ffmpeg_error))

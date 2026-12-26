@@ -1253,7 +1253,7 @@ write("core/download/DownloadKeepAliveService.kt", service)
 manifest = (APP / "src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 checks = {
     "ui/components/GameLoadingOverlay.kt": ("bl_room_reference", "Загрузка мира...", "world-loading-sweep"),
-    "ui/dialogs/NuxDownloadProgressDialog.kt": ("bl_room_reference", "bytesPerSecond", "onTogglePause", "Продолжить"),
+    "ui/dialogs/NuxDownloadProgressDialog.kt": ("bl_room_reference", "bytesPerSecond", "onTogglePause", "Продолжить", "fun DownloadMiniBar("),
     "core/download/InstallSession.kt": ("beginTransferPhase", "awaitTransferPermission", "targetVersionLabel"),
     "core/download/MinecraftDownloader.kt": ("reportTransfer(part, part.length(), total)", "awaitTransferPermission", "plannedAssetBytes"),
     "ui/control/BLFeaturesOverlay.kt": ("onLogLine(line: String)", "PING  ", "detectDragGestures", "Socket()"),
@@ -1268,8 +1268,7 @@ checks = {
         "bytesPerSecond = InstallSession.progress.bytesPerSecond",
         "transferFile = InstallSession.progress.transferFile",
         "isPaused = paused",
-        "onTogglePause = onPauseResume",
-        "fun DownloadMiniBar("
+        "onTogglePause = onPauseResume"
     ),
     "core/download/DownloadKeepAliveService.kt": ("transfer", "state"),
 }

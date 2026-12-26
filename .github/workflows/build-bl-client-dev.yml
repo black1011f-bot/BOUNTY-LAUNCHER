@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BOUNTY CLIENT 1.0.45 TEST — fullscreen BOUNTY TOOLS and validation.
+# Build BOUNTY CLIENT 1.0.45 TEST — retry after BOUNTY TOOLS import repair.
 
 on:
   workflow_call:

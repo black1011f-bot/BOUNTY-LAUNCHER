@@ -172,6 +172,18 @@ if fps_text_anchor in control:
     control = once(control, fps_text_anchor, fps_monitor_call, "movable CPU performance monitor integration")
 elif fps_monitor_call not in control:
     raise SystemExit("Could not locate the movable system FPS HUD slot.")
+control = once(
+    control,
+    "private const val FPS_HUD_MIN_WIDTH_DP = 156",
+    "private const val FPS_HUD_MIN_WIDTH_DP = 226",
+    "CPU panel draggable width"
+)
+control = once(
+    control,
+    "private const val FPS_HUD_MIN_HEIGHT_DP = 26",
+    "private const val FPS_HUD_MIN_HEIGHT_DP = 58",
+    "CPU panel draggable height"
+)
 write("ui/control/ControlOverlay.kt", control)
 
 # 4) The CPU monitor is one movable system HUD button in Custom GUI Editor; BL opens the menu separately.

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -139,7 +140,7 @@ fun BLFeaturesOverlay() {
 }
 
 @Composable
-private fun FeatureGlassCard(content: @Composable androidx.compose.foundation.layout.Column.() -> Unit) {
+private fun FeatureGlassCard(content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Column(
         modifier = Modifier.clip(shape).background(Color(0xEE141414))

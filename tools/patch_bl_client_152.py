@@ -322,8 +322,8 @@ def patch_minecraft_downloader(source: str) -> str:
     )
     source = once(
         source,
-        '                                    val read = input.read(buffer)\n                                    if (read < 0) break',
-        '                                    InstallSession.awaitTransferPermission()\n                                    val read = input.read(buffer)\n                                    if (read < 0) break',
+        '                                    InstallSession.checkpointBlocking()\n                                    val read = input.read(buffer)\n                                    InstallSession.checkpointBlocking()\n                                    if (read < 0) break',
+        '                                    InstallSession.checkpointBlocking()\n                                    InstallSession.awaitTransferPermission()\n                                    val read = input.read(buffer)\n                                    InstallSession.awaitTransferPermission()\n                                    InstallSession.checkpointBlocking()\n                                    if (read < 0) break',
         "download loop pause gate"
     )
     source = once(
@@ -334,9 +334,21 @@ def patch_minecraft_downloader(source: str) -> str:
     )
     source = once(
         source,
-        '                } catch (e: Exception) {\n                    lastError = e',
-        '                } catch (e: Exception) {\n                    if (e is CancellationException) throw e\n                    lastError = e',
+        '                    if (InstallSession.isCancellationRequested() || Thread.currentThread().isInterrupted) throw e\n                    lastError = e',
+        '                    if (e is CancellationException || InstallSession.isCancellationRequested() || Thread.currentThread().isInterrupted) throw e\n                    lastError = e',
         "do not retry a cancelled download"
+    )
+    source = once(
+        source,
+        '                        onProgress?.invoke(effectiveOffset, totalLength)\n                        var bytesReceived = 0L',
+        '                        InstallSession.progress.reportTransfer(targetFile, effectiveOffset, totalLength)\n                        onProgress?.invoke(effectiveOffset, totalLength)\n                        var bytesReceived = 0L',
+        "initial resumed-file byte report"
+    )
+    source = once(
+        source,
+        '                        onProgress?.invoke(actualLength, totalLength)\n                        commitPart()',
+        '                        InstallSession.progress.reportTransfer(targetFile, actualLength, totalLength)\n                        onProgress?.invoke(actualLength, totalLength)\n                        commitPart()',
+        "final file byte report"
     )
     if "InstallSession.progress.reportTransfer(targetFile" not in source or "InstallSession.awaitTransferPermission()" not in source:
         raise SystemExit("MinecraftDownloader transfer instrumentation validation failed.")

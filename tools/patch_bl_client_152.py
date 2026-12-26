@@ -357,33 +357,39 @@ def patch_minecraft_downloader(source: str) -> str:
     if source.count("InstallSession.awaitTransferPermission()") < 2:
         raise SystemExit("HTTP body read pause gates were not both inserted.")
     print("Inserted pause/resume gates around the resumable HTTP body read.")
-    body_stream_debug = source.find("body.byteStream().use { input ->")
-    print("HTTP DOWNLOAD LOOP BEFORE TELEMETRY", repr(source[max(0, body_stream_debug - 80):body_stream_debug + 1400]))
-    source = once(
-        source,
-        '                                    bytesReceived += read\n                                    val now = System.currentTimeMillis()',
-        '                                    bytesReceived += read\n                                    InstallSession.progress.reportTransfer(targetFile, effectiveOffset + bytesReceived, totalLength)\n                                    val now = System.currentTimeMillis()',
-        "download byte telemetry"
+    # Report actual transferred bytes from the current .part file. Its length includes bytes
+    # already present from a previous interrupted attempt, so resumed progress is accurate.
+    body_stream_pos = source.find("body.byteStream().use { input ->")
+    if body_stream_pos < 0:
+        raise SystemExit("HTTP response body stream disappeared before byte telemetry insertion.")
+    write_match = re.search(
+        r"(?m)^([ \t]*)output\.write\(buffer,\s*0,\s*[A-Za-z_][A-Za-z0-9_]*\)\s*$",
+        source[body_stream_pos:]
     )
-    source = once(
-        source,
-        '                    if (InstallSession.isCancellationRequested() || Thread.currentThread().isInterrupted) throw e\n                    lastError = e',
-        '                    if (e is CancellationException || InstallSession.isCancellationRequested() || Thread.currentThread().isInterrupted) throw e\n                    lastError = e',
-        "do not retry a cancelled download"
-    )
-    source = once(
-        source,
-        '                        onProgress?.invoke(effectiveOffset, totalLength)\n                        var bytesReceived = 0L',
-        '                        InstallSession.progress.reportTransfer(targetFile, effectiveOffset, totalLength)\n                        onProgress?.invoke(effectiveOffset, totalLength)\n                        var bytesReceived = 0L',
-        "initial resumed-file byte report"
-    )
-    source = once(
-        source,
-        '                        onProgress?.invoke(actualLength, totalLength)\n                        commitPart()',
-        '                        InstallSession.progress.reportTransfer(targetFile, actualLength, totalLength)\n                        onProgress?.invoke(actualLength, totalLength)\n                        commitPart()',
-        "final file byte report"
-    )
-    if "InstallSession.progress.reportTransfer(targetFile" not in source or "InstallSession.awaitTransferPermission()" not in source:
+    if write_match is None:
+        raise SystemExit("Could not locate the actual output.write in the HTTP response body stream.")
+    write_line_start = body_stream_pos + write_match.start()
+    write_line_end = source.find("\n", write_line_start)
+    if write_line_end < 0:
+        raise SystemExit("HTTP output.write line is not terminated.")
+    write_indent = write_match.group(1)
+    report_line = write_indent + "InstallSession.progress.reportTransfer(part, part.length(), total)\n"
+    if "InstallSession.progress.reportTransfer(part, part.length(), total)" not in source[body_stream_pos:]:
+        source = source[:write_line_end + 1] + report_line + source[write_line_end + 1:]
+
+    # Cancellation must leave the .part file intact instead of entering the mirror retry loop.
+    catch_pos = source.find("} catch (e: Exception)", body_stream_pos)
+    last_error_pos = source.find("lastError = e", catch_pos) if catch_pos >= 0 else -1
+    if last_error_pos >= 0:
+        catch_line_start = source.rfind("\n", 0, last_error_pos) + 1
+        guard = "                    if (e is CancellationException || InstallSession.isCancellationRequested() || Thread.currentThread().isInterrupted) throw e\n"
+        preceding = source[max(catch_pos, catch_line_start - 260):catch_line_start]
+        if "InstallSession.isCancellationRequested()" not in preceding:
+            source = source[:catch_line_start] + guard + source[catch_line_start:]
+
+    if "InstallSession.progress.reportTransfer(part, part.length(), total)" not in source or "InstallSession.awaitTransferPermission()" not in source:
+        raise SystemExit("MinecraftDownloader transfer instrumentation validation failed.")
+    if "InstallSession.progress.reportTransfer(part, part.length(), total)" not in source or "InstallSession.awaitTransferPermission()" not in source:
         raise SystemExit("MinecraftDownloader transfer instrumentation validation failed.")
     return source
 

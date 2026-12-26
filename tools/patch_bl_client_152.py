@@ -540,6 +540,29 @@ download_path.write_text(download_dialog, encoding="utf-8")
 
 # 6) Dashboard host: connect version, transfer telemetry and pause action to the full-screen progress UI.
 dashboard = read("ui/screens/DashboardScreen.kt")
+for imp in ("android.Manifest", "android.content.pm.PackageManager", "android.app.Activity", "androidx.core.content.ContextCompat"):
+    dashboard = add_import(dashboard, imp)
+permission_fn = """    fun requestDownloadNotificationPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1049)
+        }
+    }
+
+"""
+if "fun requestDownloadNotificationPermission()" not in dashboard:
+    dashboard = once(dashboard, "    fun installInstance(inst: Instance, packFile: File? = null, packName: String = \"\") {", permission_fn + "    fun installInstance(inst: Instance, packFile: File? = null, packName: String = \"\") {", "download notification permission helper")
+dashboard = dashboard.replace(
+    "    fun installInstance(inst: Instance, packFile: File? = null, packName: String = \"\") {\n",
+    "    fun installInstance(inst: Instance, packFile: File? = null, packName: String = \"\") {\n        requestDownloadNotificationPermission()\n",
+    1
+)
+dashboard = dashboard.replace(
+    "    fun downloadStarlingFiles(inst: Instance) {\n",
+    "    fun downloadStarlingFiles(inst: Instance) {\n        requestDownloadNotificationPermission()\n",
+    1
+)
 host_pattern = re.compile(
     r'private fun DownloadDialogHost\(name: String, state: InstallSession\.Progress, onCancel: \(\) -> Unit\) \{\s*'
     r'NuxDownloadProgressDialog\([\s\S]*?\n    \)\n\}',

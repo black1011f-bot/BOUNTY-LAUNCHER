@@ -89,7 +89,7 @@ object BLAimLabWorldGenerator {
         val staging = File(saves, ".bounty-aim-lab-${UUID.randomUUID()}")
         if (!staging.mkdirs()) throw IOException("Не удалось подготовить временную папку арены.")
         try {
-            writeLevelData(staging, minecraftVersion)
+            writeLevelData(staging, minecraftVersion, uuid)
             writeRegion(staging, worldDataVersion(minecraftVersion))
             writePlayerData(staging, uuid, minecraftVersion, playerName, inventory)
             writeSessionLock(staging)
@@ -134,6 +134,18 @@ object BLAimLabWorldGenerator {
         return File(directory, ".bounty-aim-lab").isFile
     }
 
+    private fun usesNewPlayerDataDirectory(version: String): Boolean {
+        val parts = Regex("\\d+").findAll(version).take(2).mapNotNull { it.value.toIntOrNull() }.toList()
+        return parts.size >= 2 && (parts[0] > 26 || (parts[0] == 26 && parts[1] >= 1))
+    }
+
+    private fun uuidToIntArray(uuid: UUID): IntArray = intArrayOf(
+        (uuid.mostSignificantBits ushr 32).toInt(),
+        uuid.mostSignificantBits.toInt(),
+        (uuid.leastSignificantBits ushr 32).toInt(),
+        uuid.leastSignificantBits.toInt()
+    )
+
     private fun canonicalUuid(raw: String, playerName: String): UUID {
         val compact = raw.trim().replace("-", "")
         if (compact.length == 32 && compact.all { it in "0123456789abcdefABCDEF" }) {
@@ -159,7 +171,7 @@ object BLAimLabWorldGenerator {
         }
     }
 
-    private fun writeLevelData(world: File, selectedVersion: String) {
+    private fun writeLevelData(world: File, selectedVersion: String, playerUuid: UUID) {
         val legacyDataVersion = worldDataVersion(selectedVersion)
         val savedVersionName = when (legacyDataVersion) {
             1139 -> "1.12"
@@ -169,7 +181,7 @@ object BLAimLabWorldGenerator {
         val bytes = writeNbtRoot {
             compound("Data") {
                 int("DataVersion", legacyDataVersion)
-                string("LevelName", DISPLAY_NAME)
+                if (usesNewPlayerDataDirectory(selectedVersion)) {\n                    intArray("singleplayer_uuid", uuidToIntArray(playerUuid))\n                }\n                string("LevelName", DISPLAY_NAME)
                 int("version", 19133)
                 long("LastPlayed", System.currentTimeMillis())
                 long("SizeOnDisk", 0L)
@@ -542,18 +554,24 @@ object BLAimLabWorldGenerator {
             }
             listCompounds("EnderItems", 0) {}
         }
-        val playerDataDirectory = File(world, "playerdata")
-        if (!playerDataDirectory.mkdirs() && !playerDataDirectory.isDirectory) {
-            throw IOException("Не удалось создать папку данных игрока в арене.")
+        val playerDataDirectories = if (usesNewPlayerDataDirectory(minecraftVersion)) {
+            listOf(File(world, "players/data"), File(world, "playerdata"))
+        } else {
+            listOf(File(world, "playerdata"))
         }
-        val playerFile = File(playerDataDirectory, "$uuid.dat")
-        val temporary = File(playerDataDirectory, "$uuid.dat.tmp")
-        FileOutputStream(temporary).use { file ->
-            GZIPOutputStream(file).use { it.write(playerBytes) }
-        }
-        if (!temporary.renameTo(playerFile)) {
-            temporary.delete()
-            throw IOException("Не удалось сохранить выбранное снаряжение игрока.")
+        playerDataDirectories.forEach { directory ->
+            if (!directory.mkdirs() && !directory.isDirectory) {
+                throw IOException("Не удалось создать папку данных игрока в арене.")
+            }
+            val playerFile = File(directory, "$uuid.dat")
+            val temporary = File(directory, "$uuid.dat.tmp")
+            FileOutputStream(temporary).use { file ->
+                GZIPOutputStream(file).use { it.write(playerBytes) }
+            }
+            if (!temporary.renameTo(playerFile)) {
+                temporary.delete()
+                throw IOException("Не удалось сохранить выбранное снаряжение игрока.")
+            }
         }
     }
 

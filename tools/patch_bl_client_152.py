@@ -1267,8 +1267,9 @@ checks = {
         "bytesTotal = InstallSession.progress.bytesTotal",
         "bytesPerSecond = InstallSession.progress.bytesPerSecond",
         "transferFile = InstallSession.progress.transferFile",
-        "isPaused = InstallSession.progress.isPaused",
-        "onTogglePause = { InstallSession.togglePaused() }"
+        "isPaused = paused",
+        "onTogglePause = onPauseResume",
+        "fun DownloadMiniBar("
     ),
     "core/download/DownloadKeepAliveService.kt": ("transfer", "state"),
 }

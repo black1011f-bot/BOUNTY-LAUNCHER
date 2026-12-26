@@ -51,7 +51,9 @@ class DownloadKeepAliveService : Service() {
         private const val NOTIFICATION_ID = 4109
         private const val WAKE_LOCK_TIMEOUT_MS = 6L * 60L * 60L * 1000L
 
-        fun start(context: Context) {
+        // Older download call sites pass optional progress metadata; this service now reads the shared InstallSession.
+        // Keep accepting those positional values for source compatibility while intentionally ignoring them.
+        fun start(context: Context, vararg legacyArgs: Any?) {
             try {
                 ContextCompat.startForegroundService(
                     context.applicationContext,

@@ -151,6 +151,7 @@ route_block = """                            "aimlab" -> BLAimLabScreen(
                                     .distinct(),
                                 instanceGameDirectories = instances
                                     .filter { it.isDownloaded && !StarlingEngine.isEngine(it.loader) }
+                                    .distinctBy { it.mcVersion }
                                     .associate { it.mcVersion to InstanceManager.getInstanceGameDir(context, it) },
                                 playerUuid = currentAccount?.uuid.orEmpty(),
                                 playerName = currentAccount?.username ?: "Player",

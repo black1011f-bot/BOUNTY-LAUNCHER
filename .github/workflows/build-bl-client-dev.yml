@@ -310,6 +310,9 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.0.47 isolated side-by-side test package
         run: python3 tools/patch_bl_client_149.py
 
+      - name: Apply BOUNTY CLIENT 1.0.48 TEST UI, HUD, input, cape and download fixes
+        run: python3 tools/patch_bl_client_150.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -395,7 +398,7 @@ jobs:
 
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient.test'"
-          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-CLIENT TEST'"
+          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-CLIENT TEST 1.0.48'"
           IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$VERSION"
           EXPECTED_VERSION_CODE=$((VERSION_MAJOR * 1000000 + VERSION_MINOR * 1000 + VERSION_PATCH))
           printf '%s\n' "$BADGING" | grep -F "versionCode='$EXPECTED_VERSION_CODE'"

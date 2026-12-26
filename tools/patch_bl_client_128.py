@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BOUNTY CLIENT 1.0.30: integrate the built-in local BL-Aim Lab mouse test."""
+"""BOUNTY CLIENT 1.0.30: integrate the version-aware built-in BL-Aim Lab."""
 from pathlib import Path
 import shutil
 
@@ -22,11 +22,16 @@ screen_target = JAVA / "ui/screens/BLAimLabScreen.kt"
 screen = read(screen_source)
 for token in (
     "fun BLAimLabScreen(",
-    "PointerType.Mouse",
-    "latestMouseMove",
-    "latestMouseClick",
-    "ПУТЬ МЫШИ",
-    "Генератор блочной Minecraft-арены и автоматический запуск одиночного мира пока не подключены."
+    "availableMinecraftVersions",
+    "AimGearCatalog",
+    "FIVE_MINUTES",
+    "INFINITE",
+    "Tracking",
+    "reactionTotalMs",
+    "aimScore",
+    "mouseChange.pressed",
+    "com.israadev.nuxlauncher.ui.i18n.Text",
+    "реальное создание блочной арены и выдача выбранного инвентаря в Minecraft-мире ещё не подключены."
 ):
     if token not in screen:
         raise SystemExit("BL-Aim Lab screen is missing required behavior or honest status text: " + token)
@@ -50,21 +55,29 @@ if route not in chrome:
     chrome = chrome.replace(anchor, anchor + route, 1)
 write(chrome_path, chrome)
 
-# 3. Connect the route to DashboardScreen, the same navigation stack used by all sections.
+# 3. Connect Aim Lab to the existing DashboardScreen and pass the installed version catalog.
 dashboard_path = JAVA / "ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_path)
-route_block = '''                            "aimlab" -> BLAimLabScreen(
+route_block = """                            "aimlab" -> BLAimLabScreen(
                                 onNavigateBack = { currentTab = "home" },
+                                currentMinecraftVersion = selectedInstance?.mcVersion,
+                                availableMinecraftVersions = instances.map { it.mcVersion }.distinct(),
                                 modifier = Modifier.fillMaxSize()
                             )
-'''
+"""
 anchor = '                            "mods" -> ModsScreen(\n'
 if '"aimlab" -> BLAimLabScreen(' not in dashboard:
     if dashboard.count(anchor) != 1:
         raise SystemExit("Could not safely locate the DashboardScreen route insertion point.")
     dashboard = dashboard.replace(anchor, route_block + anchor, 1)
+else:
+    start = dashboard.index('                            "aimlab" -> BLAimLabScreen(')
+    end = dashboard.index('\n                            "mods" -> ModsScreen(', start)
+    dashboard = dashboard[:start] + route_block.rstrip() + dashboard[end:]
 if dashboard.count('"aimlab" -> BLAimLabScreen(') != 1:
     raise SystemExit("DashboardScreen must contain exactly one Aim Lab route.")
+if "availableMinecraftVersions = instances.map { it.mcVersion }.distinct()" not in dashboard:
+    raise SystemExit("Aim Lab must receive the installed Minecraft version list.")
 write(dashboard_path, dashboard)
 
 # 4. Final integration assertions.
@@ -74,4 +87,4 @@ if item not in chrome or route not in chrome:
     raise SystemExit("Aim Lab is not connected to the shared hamburger navigation.")
 if '"aimlab" -> BLAimLabScreen(' not in dashboard or "BLAimLabScreen(" not in screen_target.read_text(encoding="utf-8"):
     raise SystemExit("Aim Lab navigation does not lead to the implemented screen.")
-print("BOUNTY CLIENT 1.0.30: BL-Aim Lab added to the hamburger and DashboardScreen; local physical-mouse test is connected.")
+print("BOUNTY CLIENT 1.0.30: version-aware BL-Aim Lab, gear catalog, 5-stage and endless modes integrated.")

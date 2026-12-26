@@ -538,6 +538,11 @@ state_replacement = """    var showInGameSettingsDialog by remember { mutableSta
 if text.count(state_anchor) == 1:
     text = text.replace(state_anchor, state_replacement, 1)
 elif "showBLClientBMenu" not in text:
+    print("B-Menu state diagnostics:")
+    print("\\n".join(line for line in text.splitlines() if any(token in line for token in (
+        "showInGameSettingsDialog", "CustomGuiEditor", "overlayCoversGame",
+        "GameMenuSheet(", "BLClientBMenu(", "var show", "var isCustomGui"
+    ))))
     raise SystemExit("B-Menu Compose state anchor mismatch")
 
 overlay_anchor = """    val overlayCoversGame = showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""

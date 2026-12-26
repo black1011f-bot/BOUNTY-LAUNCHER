@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -152,15 +155,12 @@ fun BLMineUtilsScreen(
         }
 
         if (progress in 1..99) {
-            androidx.compose.foundation.layout.Box(
-                Modifier.align(Alignment.TopStart)
-                    .fillMaxSize()
-            ) {
-                androidx.compose.foundation.layout.Box(
-                    Modifier.align(Alignment.TopStart)
-                        .fillMaxSize()
-                )
-            }
+            LinearProgressIndicator(
+                progress = { progress / 100f },
+                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(2.dp),
+                color = Color.White,
+                trackColor = Color.Transparent
+            )
         }
     }
 

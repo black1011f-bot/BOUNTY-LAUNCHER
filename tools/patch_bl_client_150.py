@@ -282,6 +282,7 @@ cape_fn = r'''    suspend fun importCapeFromUri(context: Context, accountId: Str
             val boundsStream = context.contentResolver.openInputStream(uri)
                 ?: throw IOException("Не удалось открыть выбранное изображение.")
             boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
                 bounds.outWidth > 12000 || bounds.outHeight > 12000
             ) {
                 throw IOException("Изображение повреждено или имеет неподдерживаемый размер.")

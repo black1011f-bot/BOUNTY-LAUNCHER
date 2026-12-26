@@ -383,9 +383,9 @@ if "private fun installThermalProtection()" not in game:
 
 game = replace_once(
     game,
-    '        SettingsManager.init(this)\n',
-    '        SettingsManager.init(this)\n        installThermalProtection()\n',
-    "install thermal protection"
+    '        gameComposeView = composeView\n        setContentView(composeView)\n        applyImmersiveFullscreen()\n        applyDeviceDisplayProfile()\n',
+    '        gameComposeView = composeView\n        setContentView(composeView)\n        applyImmersiveFullscreen()\n        applyDeviceDisplayProfile()\n        installThermalProtection()\n',
+    "install thermal protection after game surface setup"
 )
 if "override fun onDestroy()" not in game:
     anchor = '    override fun onCreate(savedInstanceState: Bundle?) {\n'

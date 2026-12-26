@@ -12,7 +12,7 @@ import androidx.compose.material.icons.outlined.Mouse
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import com.israadev.nuxlauncher.ui.i18n.Text
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +51,7 @@ fun BLAimLabScreen(
     var reactionSamples by remember { mutableIntStateOf(0) }
     var target by remember { mutableStateOf(Offset(0.5f, 0.5f)) }
     var targetSpawnTime by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val targetRadiusPx = with(LocalDensity.current) { 28.dp.toPx() }
 
     val latestMouseMove by rememberUpdatedState<(Float, Long) -> Unit> { distance, elapsedMs ->
         if (running && distance > 0.5f) {
@@ -63,7 +64,7 @@ fun BLAimLabScreen(
     val latestMouseClick by rememberUpdatedState<(Offset, Float, Float) -> Unit> { position, width, height ->
         if (running && width > 0f && height > 0f) {
             val distance = hypot(position.x - target.x * width, position.y - target.y * height)
-            if (distance <= 30f) hits += 1 else misses += 1
+            if (distance <= targetRadiusPx) hits += 1 else misses += 1
             reactionTotalMs += (SystemClock.elapsedRealtime() - targetSpawnTime).coerceAtLeast(0L)
             reactionSamples += 1
             target = Offset(

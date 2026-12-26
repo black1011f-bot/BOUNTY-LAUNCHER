@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BOUNTY CLIENT 1.0.44 test patch: immersive MineUtils web tools section."""
+"""BOUNTY CLIENT 1.0.45 test patch: immersive MineUtils web tools section."""
 from pathlib import Path
 import re
 
@@ -40,7 +40,7 @@ chrome = chrome_path.read_text(encoding="utf-8")
 chrome = once(
     chrome,
     '    BLQuickNavItem("BL-Features", "features"),\n',
-    '    BLQuickNavItem("BL-Features", "features"),\n    BLQuickNavItem("MineUtils", "mineutils"),\n',
+    '    BLQuickNavItem("BL-Features", "features"),\n    BLQuickNavItem("BOUNTY TOOLS", "mineutils"),\n',
     "MineUtils navigation item"
 )
 chrome_path.write_text(chrome, encoding="utf-8")
@@ -61,15 +61,15 @@ if route not in dashboard:
 dashboard_path.write_text(dashboard, encoding="utf-8")
 
 # Version this isolated test build; stable release and 1.0.43 test branch stay unchanged.
-(ROOT / "BL_CLIENT_VERSION").write_text("1.0.44\n", encoding="utf-8")
+(ROOT / "BL_CLIENT_VERSION").write_text("1.0.45\n", encoding="utf-8")
 gradle_path = APP / "build.gradle.kts"
 gradle = gradle_path.read_text(encoding="utf-8")
-gradle, count = re.subn(r"(?m)^(\s*versionCode\s*=\s*)\d+\s*$", r"\g<1>1000044", gradle)
+gradle, count = re.subn(r"(?m)^(\s*versionCode\s*=\s*)\d+\s*$", r"\g<1>1000045", gradle)
 if count != 1:
     raise SystemExit("Expected exactly one Gradle versionCode assignment")
-gradle = gradle.replace('?: "1.0.43"', '?: "1.0.44"')
-if "1.0.44" not in gradle:
-    raise SystemExit("Could not update Gradle versionName to 1.0.44")
+gradle = gradle.replace('?: "1.0.43"', '?: "1.0.45"')
+if "1.0.45" not in gradle:
+    raise SystemExit("Could not update Gradle versionName to 1.0.45")
 gradle_path.write_text(gradle, encoding="utf-8")
 
-print("BOUNTY CLIENT 1.0.44 TEST: MineUtils immersive horizontal WebView section integrated.")
+print("BOUNTY CLIENT 1.0.45 TEST: fullscreen landscape BOUNTY TOOLS with embedded Chunkbase and MineUtils, Dark Glass 5 controls, navigation, uploads and downloads.")

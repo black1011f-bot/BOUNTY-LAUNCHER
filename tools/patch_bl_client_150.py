@@ -326,9 +326,7 @@ if "val remainingStageText" not in download_dialog:
         download_dialog,
         "    val percent = (fraction * 100f).toInt()\n",
         """    val percent = (fraction * 100f).toInt()
-    val remainingStageText = Regex(
-        val remainingStageText = Regex("([0-9]+(?:[.,][0-9]+)?)\\\\s*/\\\\s*([0-9]+(?:[.,][0-9]+)?)\\\\s*(?:MB|МБ)", RegexOption.IGNORE_CASE).find(message)?.let { match ->
-    ).find(message)?.let { match ->
+    val remainingStageText = Regex("([0-9]+(?:[.,][0-9]+)?)\\\\s*/\\\\s*([0-9]+(?:[.,][0-9]+)?)\\\\s*(?:MB|МБ)", RegexOption.IGNORE_CASE).find(message)?.let { match ->
         val done = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0
         val total = match.groupValues[2].replace(',', '.').toDoubleOrNull() ?: 0.0
         val left = (total - done).coerceAtLeast(0.0)

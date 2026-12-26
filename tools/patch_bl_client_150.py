@@ -253,11 +253,11 @@ editor_start = editor.find("            Box(", editor.find(editor_marker))
 editor_close = editor.find("\n            }\n        }", editor_start)
 if editor_start < 0 or editor_close < 0:
     raise SystemExit("GUI editor back-button bounds are missing.")
-editor_block = editor[editor_start:editor_close + len("\\n            }")]
+editor_block = editor[editor_start:editor_close + len("\n            }")]
 if "onNavigateBack()" not in editor_block:
     raise SystemExit("GUI editor Back button anchor did not match expected behavior.")
 if "if (isIngame) {\n" + editor_block not in editor:
-    editor = editor[:editor_start] + "            if (isIngame) {\\n" + editor_block + "\\n            }" + editor[editor_close + len("\\n            }"):]
+    editor = editor[:editor_start] + "            if (isIngame) {\n" + editor_block + "\n            }" + editor[editor_close + len("\n            }"):]
 write("ui/screens/CustomGuiEditorScreen.kt", editor)
 
 # 6) Custom cape/photo import: accept normal images, crop/scale to the Minecraft 2:1 cape canvas,

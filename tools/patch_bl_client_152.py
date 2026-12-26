@@ -1064,11 +1064,13 @@ edit("ui/control/BLFeaturesOverlay.kt", patch_features_overlay)
 # 10) CPU/TEMP/RAM panel obeys Photo Mode while leaving touch controls visible.
 def patch_control_overlay(source: str) -> str:
     source = add_import(source, "com.israadev.nuxlauncher.core.settings.BLFeaturePrefs")
-    source = once(
-        source,
-        '    val density = LocalDensity.current\n',
-        '    val density = LocalDensity.current\n    val featurePrefs by BLFeaturePrefs.settings.collectAsState()\n',
-        "read Photo Mode in control overlay"
+    density_anchor = '    val density = LocalDensity.current\n'
+    if density_anchor not in source:
+        raise SystemExit("ControlOverlay density anchor is missing.")
+    source = source.replace(
+        density_anchor,
+        density_anchor + '    val featurePrefs by BLFeaturePrefs.settings.collectAsState()\n',
+        1
     )
     source = once(
         source,

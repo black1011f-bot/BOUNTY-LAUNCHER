@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BOUNTY CLIENT 1.0.48 TEST — isolated package ID and UI/HUD fixes.
+# Build BOUNTY CLIENT 1.0.48 TEST — icon base64 normalization and UI/HUD fixes.
 
 on:
   workflow_call:

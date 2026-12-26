@@ -1082,44 +1082,25 @@ def patch_control_overlay(source: str) -> str:
 
 edit("ui/control/ControlOverlay.kt", patch_control_overlay)
 
-# 11) Improve contrast for legacy touch buttons: dark translucent fill plus a visible silver edge.
+# 11) Strengthen the silver keycap border in the current BL renderer.
 def patch_control_skin(source: str) -> str:
-    source = source.replace(
-        'else -> Color.Black.copy(alpha = 0.20f * (0.4f + 0.6f * k))',
-        'else -> Color.Black.copy(alpha = 0.38f * (0.4f + 0.6f * k))'
-    )
-    ghost_draw = "drawRoundRect(color = ghost, cornerRadius = CornerRadius(radius))"
-    if ghost_draw not in source:
-        raise SystemExit("System button background draw call is missing.")
-    ghost_pos = source.find(ghost_draw)
-    if "val borderWidth = 1.2f.dp.toPx()" not in source:
-        line_end = source.find("\n", ghost_pos)
-        if line_end < 0:
-            raise SystemExit("System button background line is not terminated.")
-        border_block = '''
-        if (!selected) {
-            val borderWidth = 1.2f.dp.toPx()
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.38f),
-                topLeft = Offset(borderWidth / 2f, borderWidth / 2f),
-                size = Size(w - borderWidth, h - borderWidth),
-                cornerRadius = CornerRadius(max(radius - borderWidth / 2f, 0f)),
-                style = Stroke(width = borderWidth)
-            )
-        }'''
-        source = source[:line_end] + border_block + source[line_end:]
-    source = source.replace(
-        'Color.Black.copy(alpha = (if (spec.primary) 0.30f else 0.22f) * (0.4f + 0.6f * k)).faded(f)',
-        'Color.Black.copy(alpha = (if (spec.primary) 0.52f else 0.43f) * (0.4f + 0.6f * k)).faded(f)'
-    )
-    source = source.replace(
-        'Color.White.copy(alpha = (if (spec.primary) 0.22f else 0.16f) + 0.14f * k).faded(f)',
-        'Color.White.copy(alpha = (if (spec.primary) 0.50f else 0.43f) + 0.08f * k).faded(f)'
-    )
-    if "0.43f) + 0.08f * k" not in source:
-        raise SystemExit("Legacy control contrast update did not apply.")
+    system_edge = "spec.system -> Color.White.copy(alpha = 0.48f)"
+    regular_edge = "else -> Color(0xFFE9EDF1).copy(alpha = (0.22f + 0.18f * opacity) * fade)"
+    if system_edge in source:
+        source = source.replace(system_edge, "spec.system -> Color.White.copy(alpha = 0.72f)", 1)
+    elif "spec.system -> Color.White.copy(alpha = 0.72f)" not in source:
+        raise SystemExit("Current BL renderer system-button edge is missing.")
+    if regular_edge in source:
+        source = source.replace(
+            regular_edge,
+            "else -> Color(0xFFE9EDF1).copy(alpha = (0.38f + 0.22f * opacity) * fade)",
+            1
+        )
+    elif "0.38f + 0.22f * opacity" not in source:
+        raise SystemExit("Current BL renderer regular-button edge is missing.")
+    if "spec.system -> Color.White.copy(alpha = 0.72f)" not in source or "0.38f + 0.22f * opacity" not in source:
+        raise SystemExit("Legacy control contrast update did not apply to the active BL renderer.")
     return source
-
 edit("ui/control/ControlSkin.kt", patch_control_skin)
 
 # 12) Feed Minecraft's real connection log to the network HUD.

@@ -535,15 +535,37 @@ state_replacement = """    var showInGameSettingsDialog by remember { mutableSta
         onDispose { BLClientBMenuHotkey.setToggleHandler(null) }
     }
     var isCustomGuiEditorActive"""
+text = ensure_import(text, "androidx.compose.runtime.SideEffect")
+text = ensure_import(text, "androidx.compose.runtime.DisposableEffect")
 if text.count(state_anchor) == 1:
     text = text.replace(state_anchor, state_replacement, 1)
-elif "showBLClientBMenu" not in text:
-    print("B-Menu state diagnostics:")
-    print("\\n".join(line for line in text.splitlines() if any(token in line for token in (
-        "showInGameSettingsDialog", "CustomGuiEditor", "overlayCoversGame",
-        "GameMenuSheet(", "BLClientBMenu(", "var show", "var isCustomGui"
-    ))))
-    raise SystemExit("B-Menu Compose state anchor mismatch")
+    menu_state = "showBLClientBMenu"
+elif re.search(r"(?m)^\\s*var showBLMenu by remember", text):
+    menu_state = "showBLMenu"
+elif re.search(r"(?m)^\\s*var showBLClientBMenu by remember", text):
+    menu_state = "showBLClientBMenu"
+else:
+    raise SystemExit("Could not locate a BL-Menu state variable in GameActivity.")
+toggle_marker = f"BLClientBMenuHotkey.setToggleHandler {{\\n            {menu_state} = !{menu_state}"
+if toggle_marker not in text:
+    lines = text.splitlines(True)
+    for index, line in enumerate(lines):
+        if line.strip().startswith(f"var {menu_state} by remember"):
+            block = (
+                "    SideEffect {\\n"
+                "        BLClientBMenuHotkey.setToggleHandler {\\n"
+                f"            {menu_state} = !{menu_state}\\n"
+                "        }\\n"
+                "    }\\n"
+                "    DisposableEffect(Unit) {\\n"
+                "        onDispose { BLClientBMenuHotkey.setToggleHandler(null) }\\n"
+                "    }\\n"
+            )
+            lines.insert(index + 1, block)
+            text = "".join(lines)
+            break
+    else:
+        raise SystemExit("BL-Menu state found, but its declaration could not be located.")
 
 overlay_anchor = """    val overlayCoversGame = showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
 overlay_replacement = """    val overlayCoversGame = showBLClientBMenu || showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""

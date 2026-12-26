@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BL-CLIENT 1.0.42 TEST — BL-Features, Dark Glass 5, Baloo 2 and expanded performance telemetry.
+# Build BL-CLIENT 1.0.42 TEST — BL-Features, Dark Glass 5, Baloo 2, using the existing test signing cache.
 
 on:
   workflow_call:

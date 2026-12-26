@@ -438,3 +438,5 @@ for rel, tokens in checks.items():
             raise SystemExit("Feature integration validation failed in " + rel + ": " + token)
 
 print("BOUNTY CLIENT 1.0.43 TEST: Keyboard Panning, Android thermal protection with temporary in-memory render scaling, and offline per-version session history integrated.")
+
+# Rebuild trigger: 1.0.43 test signing validation is branch-specific.

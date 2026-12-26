@@ -78,6 +78,7 @@ on:
       - 'tools/patch_bl_client_147.py'
       - 'tools/patch_bl_client_148.py'
       - 'tools/patch_bl_client_150.py'
+      - 'tools/patch_bl_client_151.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'

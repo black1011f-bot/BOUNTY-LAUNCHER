@@ -1,5 +1,5 @@
 name: Build BL-CLIENT Android Release
-# Build BOUNTY CLIENT 1.0.43 TEST — Keyboard Panning, thermal protection and offline session history.
+# Build BOUNTY CLIENT 1.0.45 TEST — fullscreen BOUNTY TOOLS and validation.
 
 on:
   workflow_call:

@@ -120,7 +120,7 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Accept Android SDK licenses and install platform 37
+      - name: Install Android API 37.0 SDK platform for Gradle
         shell: bash
         run: |
           set -euo pipefail
@@ -131,7 +131,18 @@ jobs:
           fi
           test -x "$SDKM"
           yes | "$SDKM" --licenses >/dev/null || true
-          "$SDKM" "platforms;android-37" || echo "Android 37 will be resolved by Gradle if unavailable in the runner cache."
+
+          # SDK Manager publishes API 37 as android-37.0, while this AGP
+          # resolves compileSdk 37 from the conventional android-37 folder.
+          "$SDKM" "platforms;android-37.0"
+          PLATFORMS="$SDK_ROOT/platforms"
+          test -d "$PLATFORMS/android-37.0"
+          if [ ! -d "$PLATFORMS/android-37" ]; then
+            rm -f "$PLATFORMS/android-37"
+            ln -s android-37.0 "$PLATFORMS/android-37"
+          fi
+          test -d "$PLATFORMS/android-37"
+          echo "Android API 37 platform ready: $PLATFORMS/android-37"
 
       - name: Set up Python for icon processing
         uses: actions/setup-python@v7

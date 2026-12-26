@@ -48,6 +48,13 @@ for line, anchor in (
 ):
     main = add_import(main, line, anchor)
 
+# Import insertion changes every later character offset. Recalculate both splice
+# boundaries after imports; using the pre-import offsets cuts the Kotlin class body.
+set_start = main.find("        setContent {")
+cold_start = main.find("        // Catatan waktu start dingin:")
+if set_start < 0 or cold_start < 0 or cold_start <= set_start:
+    raise SystemExit("MainActivity splice boundaries became invalid after imports.")
+
 new_set_content = """        setContent {
             AmberLanguageHost {
                 NuxResponsiveTheme {
@@ -90,6 +97,10 @@ new_set_content = """        setContent {
 
 """
 main = main[:set_start] + new_set_content + main[cold_start:]
+if "setContent {" not in main or "override fun onResume()" not in main:
+    raise SystemExit("MainActivity rebuild lost its Activity lifecycle methods.")
+if main.count("setContent {") != 1:
+    raise SystemExit("MainActivity must contain exactly one setContent call.")
 
 # Android 9+ must not draw app controls in the camera cutout area. Insets are
 # still consumed by Compose for dialog windows and devices with edge-to-edge.

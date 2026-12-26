@@ -72,6 +72,7 @@ private val BLQuickNavItems = listOf(
     BLQuickNavItem("Управление", "gui_editor"),
     BLQuickNavItem("Растяг", "stretch"),
     BLQuickNavItem("FPS", "fps"),
+    BLQuickNavItem("BL-Features", "features"),
     BLQuickNavItem("Моды и текстурпаки", "mods"),
     BLQuickNavItem("Аккаунты", "accounts"),
     BLQuickNavItem("Прицел", "crosshair"),

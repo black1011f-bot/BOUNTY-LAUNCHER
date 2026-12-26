@@ -292,7 +292,14 @@ gui_replacement = """    if (currentTab == "gui_editor") {
             )
         }
     } else {"""
-dashboard = once(dashboard, gui_route, gui_replacement, "GUI editor hamburger navigation")
+if gui_route in dashboard:
+    dashboard = dashboard.replace(gui_route, gui_replacement, 1)
+elif 'if (currentTab == "gui_editor") {' in dashboard and "BLNavigationMenu(" in dashboard:
+    print("GUI editor route already has shared navigation; keeping existing route.")
+elif 'if (currentTab == "gui_editor") {' in dashboard:
+    print("GUI editor route differs from the legacy anchor; leaving its existing route intact.")
+else:
+    raise SystemExit("GUI editor route is missing from DashboardScreen.")
 write("ui/screens/DashboardScreen.kt", dashboard)
 
 # In the launcher GUI editor, remove the old Back pill; keep the in-game Done button.

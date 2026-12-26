@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
 """Inject the BL-Client B-Menu overlay into the pinned Android launcher source."""
 from pathlib import Path
+import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
 GAME = APP / "src/main/java/com/israadev/nuxlauncher/GameActivity.kt"
 MENU = APP / "src/main/java/com/israadev/nuxlauncher/BLClientBMenu.kt"
+
+
+def ensure_import(source: str, value: str) -> str:
+    line = "import " + value
+    if line in source:
+        return source
+    package_end = source.find("\n")
+    if package_end < 0:
+        raise SystemExit("Package declaration is missing while adding " + value)
+    return source[:package_end + 1] + "\n" + line + source[package_end + 1:]
 
 menu_source = r'''package com.israadev.nuxlauncher
 
@@ -540,9 +551,9 @@ text = ensure_import(text, "androidx.compose.runtime.DisposableEffect")
 if text.count(state_anchor) == 1:
     text = text.replace(state_anchor, state_replacement, 1)
     menu_state = "showBLClientBMenu"
-elif re.search(r"(?m)^\\s*var showBLMenu by remember", text):
+elif re.search(r"(?m)^\s*var showBLMenu by remember", text):
     menu_state = "showBLMenu"
-elif re.search(r"(?m)^\\s*var showBLClientBMenu by remember", text):
+elif re.search(r"(?m)^\s*var showBLClientBMenu by remember", text):
     menu_state = "showBLClientBMenu"
 else:
     raise SystemExit("Could not locate a BL-Menu state variable in GameActivity.")
@@ -572,7 +583,7 @@ overlay_replacement = f"""    val overlayCoversGame = {menu_state} || showInGame
 if text.count(overlay_anchor) == 1:
     text = text.replace(overlay_anchor, overlay_replacement, 1)
 elif f"{menu_state} || showInGameSettingsDialog" not in text:
-    pattern = re.compile(r"(?m)^(\\s*val overlayCoversGame = )")
+    pattern = re.compile(r"(?m)^(\s*val overlayCoversGame = )")
     text, count = pattern.subn(lambda match: match.group(1) + menu_state + " || ", text, count=1)
     if count != 1:
         raise SystemExit("Could not locate overlayCoversGame for BL-Menu.")

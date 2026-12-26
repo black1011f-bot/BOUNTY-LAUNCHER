@@ -320,31 +320,23 @@ def patch_minecraft_downloader(source: str) -> str:
                 InstallSession.progress.beginTransferPhase(plannedFabricBytes, "Fabric")''',
         "Fabric transfer plan"
     )
-    # Insert the pause gate by locating the real HTTP body read, not by indentation-sensitive text matching.
+    # Temporary CI diagnostics for the actual downloader source after legacy branding patches.
     file_output_pos = source.find("FileOutputStream(partFile, append)")
-    body_stream_pos = source.find("body.byteStream().use { input ->", file_output_pos)
-    read_pos = source.find("val read = input.read(buffer)", body_stream_pos)
-    if file_output_pos < 0 or body_stream_pos < 0 or read_pos < 0:
-        raise SystemExit("Could not locate the resumable HTTP body read for pause control.")
-    read_line_start = source.rfind("\n", 0, read_pos) + 1
-    read_line_end = source.find("\n", read_pos)
-    if read_line_end < 0:
-        raise SystemExit("HTTP body read line is not terminated.")
-    read_line = source[read_line_start:read_line_end]
-    indent = read_line[:len(read_line) - len(read_line.lstrip())]
-    if read_line.strip() != "val read = input.read(buffer)":
-        raise SystemExit("HTTP body read line differs from the expected downloader statement.")
-    before = source[max(body_stream_pos, read_line_start - 160):read_line_start]
-    if "InstallSession.awaitTransferPermission()" not in before.splitlines()[-2:]:
-        source = source[:read_line_start] + indent + "InstallSession.awaitTransferPermission()\n" + source[read_line_start:]
-        read_pos += len(indent + "InstallSession.awaitTransferPermission()\n")
-        read_line_start += len(indent + "InstallSession.awaitTransferPermission()\n")
-        read_line_end += len(indent + "InstallSession.awaitTransferPermission()\n")
-    read_line_end = source.find("\n", read_pos)
-    after_start = read_line_end + 1
-    after = source[after_start:source.find("\n", after_start) if source.find("\n", after_start) >= 0 else len(source)]
-    if "InstallSession.awaitTransferPermission()" not in after:
-        source = source[:after_start] + indent + "InstallSession.awaitTransferPermission()\n" + source[after_start:]
+    body_stream_pos = source.find("body.byteStream().use { input ->")
+    read_positions = [m.start() for m in re.finditer(r"val read = input\.read\(buffer\)", source)]
+    print("DOWNLOAD SOURCE DEBUG", {
+        "FileOutputStream": file_output_pos,
+        "bodyByteStream": body_stream_pos,
+        "inputReadPositions": read_positions,
+        "FileOutputStreamCount": source.count("FileOutputStream"),
+        "byteStreamCount": source.count("byteStream"),
+        "partFileCount": source.count("partFile"),
+        "downloadFileCount": source.count("internal fun downloadFile")
+    })
+    for debug_marker in ("FileOutputStream", "body.byteStream", "val read = input.read(buffer)"):
+        debug_pos = source.find(debug_marker)
+        if debug_pos >= 0:
+            print("DOWNLOAD SOURCE EXCERPT", debug_marker, repr(source[max(0, debug_pos - 100):debug_pos + 220]))
     if source.count("InstallSession.awaitTransferPermission()") < 2:
         raise SystemExit("HTTP body read pause gates were not both inserted.")
     print("Inserted pause/resume gates around the resumable HTTP body read.")

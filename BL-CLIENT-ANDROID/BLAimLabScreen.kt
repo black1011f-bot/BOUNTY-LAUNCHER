@@ -1,6 +1,7 @@
 package com.israadev.nuxlauncher.ui.screens
 
 import android.os.SystemClock
+import java.io.File
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,7 +33,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.israadev.nuxlauncher.ui.i18n.Text
+import com.israadev.nuxlauncher.core.aimlab.BLAimLabWorldGenerator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -127,6 +132,10 @@ fun BLAimLabScreen(
     onNavigateBack: () -> Unit,
     currentMinecraftVersion: String? = null,
     availableMinecraftVersions: List<String> = emptyList(),
+    instanceGameDirectories: Map<String, File> = emptyMap(),
+    playerUuid: String = "",
+    playerName: String = "Player",
+    onLaunchArena: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val versionOptions = remember(currentMinecraftVersion, availableMinecraftVersions) {
@@ -153,6 +162,9 @@ fun BLAimLabScreen(
     var extraId by remember { mutableStateOf("ender_pearl") }
     var armorId by remember { mutableStateOf("diamond_armor") }
     var versionMenuExpanded by remember { mutableStateOf(false) }
+    var arenaBusy by remember { mutableStateOf(false) }
+    var arenaStatus by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
     LaunchedEffect(selectedVersion) {
         if (weapons.none { it.id == weaponId }) weaponId = weapons.firstOrNull()?.id.orEmpty()
         if (extras.none { it.id == extraId }) extraId = extras.firstOrNull()?.id.orEmpty()
@@ -528,6 +540,67 @@ fun BLAimLabScreen(
                     color = AimMuted,
                     fontSize = 8.sp
                 )
+
+                DividerLine()
+                Text("МИР MINECRAFT", color = AimMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Создаст локальную блочную арену и положит выбранные предметы в инвентарь игрока для выбранной версии.",
+                    color = AimMuted,
+                    fontSize = 8.sp
+                )
+                Button(
+                    onClick = {
+                        val gameDirectory = instanceGameDirectories[selectedVersion] ?: return@Button
+                        arenaBusy = true
+                        arenaStatus = "Генерирую мир и подготавливаю инвентарь..."
+                        coroutineScope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    BLAimLabWorldGenerator.createOrUpdate(
+                                        gameDirectory = gameDirectory,
+                                        minecraftVersion = selectedVersion,
+                                        playerUuid = playerUuid,
+                                        playerName = playerName,
+                                        weaponId = selectedWeapon?.id ?: weaponId,
+                                        extraId = selectedExtra?.id ?: extraId,
+                                        armorId = selectedArmor?.id ?: armorId
+                                    )
+                                }
+                            }
+                            arenaBusy = false
+                            result.onSuccess { arena ->
+                                arenaStatus = if (arena.created) {
+                                    "Арена создана. Подготавливаю Minecraft..."
+                                } else {
+                                    "Арена найдена, выбранное снаряжение обновлено."
+                                }
+                                onLaunchArena(arena.directory.name, selectedVersion)
+                            }.onFailure { error ->
+                                arenaStatus = "Ошибка арены: ${error.localizedMessage ?: error.javaClass.simpleName}"
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = versionReady && !arenaBusy &&
+                        instanceGameDirectories.containsKey(selectedVersion) && playerUuid.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF050505),
+                        disabledContainerColor = AimPanel,
+                        disabledContentColor = AimMuted
+                    ),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        if (arenaBusy) "Создание арены..." else "Создать и запустить",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (arenaStatus.isNotBlank()) {
+                    Text(arenaStatus, color = AimText, fontSize = 8.sp)
+                }
             }
         }
 
@@ -540,7 +613,7 @@ fun BLAimLabScreen(
             Icon(Icons.Outlined.Mouse, contentDescription = null, tint = AimText, modifier = Modifier.size(16.dp))
             Text(
                 if (versionReady) {
-                    "Набор предметов отфильтрован для Minecraft $selectedVersion. Это встроенный локальный тест мыши; реальное создание блочной арены и выдача выбранного инвентаря в Minecraft-мире ещё не подключены."
+                    "Набор предметов и арена соответствуют Minecraft $selectedVersion. Мир сохраняется локально в saves/BOUNTY_AIM_LAB; для 1.20+ открывается напрямую, для 1.12–1.19 его нужно выбрать в «Одиночной игре»."
                 } else {
                     "Для Aim Lab выбери установленный экземпляр Minecraft версии 1.12.0 или новее. Версии ниже 1.12 не поддерживаются."
                 },

@@ -119,14 +119,14 @@ elif inside_chip in mods:
 
 # Disable the hidden web catalog route as a safeguard for old in-memory selections.
 source_block = '''    val showCommunityWebSource = mainMode == "browse" && !ownContentMode && !rustInstance && !worldsTab &&
-         (browseSource == SOURCE_PLANET_MINECRAFT || browseSource == SOURCE_MINECRAFT_INSIDE)
-     val sourceLabel = when {
-         browseSource == SOURCE_PLANET_MINECRAFT -> "Planet Minecraft"
-         browseSource == SOURCE_MINECRAFT_INSIDE -> "Minecraft Inside"
-         isCurseForge -> "CurseForge"
-         rustHorizon -> "Horizon"
-         else -> "Modrinth"
-     }'''
+        (browseSource == SOURCE_PLANET_MINECRAFT || browseSource == SOURCE_MINECRAFT_INSIDE)
+    val sourceLabel = when {
+        browseSource == SOURCE_PLANET_MINECRAFT -> "Planet Minecraft"
+        browseSource == SOURCE_MINECRAFT_INSIDE -> "Minecraft Inside"
+        isCurseForge -> "CurseForge"
+        rustHorizon -> "Horizon"
+        else -> "Modrinth"
+    }'''
 source_replacement = '''    val showCommunityWebSource = false
      val sourceLabel = if (isCurseForge) "CurseForge" else if (rustHorizon) "Horizon" else "Modrinth"'''
 if source_block in mods:

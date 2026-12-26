@@ -164,6 +164,14 @@ private fun MenuPillButton(
 }
 '''
 control = control[:menu_start] + menu_fn + control[menu_end:]
+
+# The CPU monitor replaces the legacy one-line FPS text in the same draggable system HUD slot.
+fps_text_anchor = "FpsText(btn, place, fpsMode == FpsMode.PINNED, fps, perfText, perfWarn, onFpsClick)"
+fps_monitor_call = "BLCpuMonitorOverlay(fps = fps(), modifier = place, onOpenMenu = onOpenMenu)"
+if fps_text_anchor in control:
+    control = once(control, fps_text_anchor, fps_monitor_call, "movable CPU performance monitor integration")
+elif fps_monitor_call not in control:
+    raise SystemExit("Could not locate the movable system FPS HUD slot.")
 write("ui/control/ControlOverlay.kt", control)
 
 # 4) The CPU monitor is one movable system HUD button in Custom GUI Editor; BL opens the menu separately.

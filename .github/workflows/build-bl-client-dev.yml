@@ -314,6 +314,9 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.0.48 TEST UI, HUD, input, cape and download fixes
         run: python3 tools/patch_bl_client_150.py
 
+      - name: Fix BOUNTY CLIENT 1.0.48 Compose compilation errors
+        run: python3 tools/patch_bl_client_151.py
+
       - name: Verify stable release version
         shell: bash
         run: |

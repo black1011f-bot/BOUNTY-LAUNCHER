@@ -517,9 +517,10 @@ dispatch_replacement = """        if (TouchCharInput.isActive()) {
         if (BLClientBMenuHotkey.handle(this, event)) return true
 
         // Controller:"""
-if text.count(dispatch_anchor) != 1:
+if text.count(dispatch_anchor) == 1:
+    text = text.replace(dispatch_anchor, dispatch_replacement, 1)
+elif "BLClientBMenuHotkey.handle(this, event)" not in text:
     raise SystemExit("B-Menu dispatch insertion anchor mismatch")
-text = text.replace(dispatch_anchor, dispatch_replacement, 1)
 
 state_anchor = """    var showInGameSettingsDialog by remember { mutableStateOf(false) }
     var isCustomGuiEditorActive"""
@@ -534,15 +535,17 @@ state_replacement = """    var showInGameSettingsDialog by remember { mutableSta
         onDispose { BLClientBMenuHotkey.setToggleHandler(null) }
     }
     var isCustomGuiEditorActive"""
-if text.count(state_anchor) != 1:
+if text.count(state_anchor) == 1:
+    text = text.replace(state_anchor, state_replacement, 1)
+elif "var showBLClientBMenu by remember" not in text:
     raise SystemExit("B-Menu Compose state anchor mismatch")
-text = text.replace(state_anchor, state_replacement, 1)
 
 overlay_anchor = """    val overlayCoversGame = showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
 overlay_replacement = """    val overlayCoversGame = showBLClientBMenu || showInGameSettingsDialog || showExitConfirmDialog || isCustomGuiEditorActive || showLoadingOverlay || streamerEditorOpen"""
-if text.count(overlay_anchor) != 1:
+if text.count(overlay_anchor) == 1:
+    text = text.replace(overlay_anchor, overlay_replacement, 1)
+elif "showBLClientBMenu || showInGameSettingsDialog" not in text:
     raise SystemExit("B-Menu overlay anchor mismatch")
-text = text.replace(overlay_anchor, overlay_replacement, 1)
 
 menu_anchor = """        // Menu dalam game (ketuk gerigi atau angka FPS untuk membuka; keluar lewat tombol merah di dalamnya)
         GameMenuSheet("""
@@ -576,9 +579,10 @@ menu_replacement = """        // Separate BL-Client overlay; Minecraft vanilla H
 
         // Menu dalam game (ketuk gerigi atau angka FPS untuk membuka; keluar lewat tombol merah di dalamnya)
         GameMenuSheet("""
-if text.count(menu_anchor) != 1:
+if text.count(menu_anchor) == 1:
+    text = text.replace(menu_anchor, menu_replacement, 1)
+elif "BLClientBMenu(" not in text:
     raise SystemExit("B-Menu UI insertion anchor mismatch")
-text = text.replace(menu_anchor, menu_replacement, 1)
 
 # No screenshot/banner is copied into the menu; the header uses the app launcher icon.
 

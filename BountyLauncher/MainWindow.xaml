@@ -180,7 +180,7 @@
 
         <Border Grid.Column="0" Background="#0D1116" BorderBrush="#202630" BorderThickness="0,0,1,0">
             <DockPanel LastChildFill="True" Margin="16,18,16,16">
-                <StackPanel DockPanel.Dock="Top">
+                <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="3,0,0,26">
                         <Border Width="43" Height="43" CornerRadius="12" Background="#F3F5F8"
                                 Padding="4" ClipToBounds="True">
@@ -242,13 +242,65 @@
                             <TextBlock Text="Настройки" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+
+                    <TextBlock Text="BL-CLIENT" Foreground="#667180" FontSize="9"
+                               FontWeight="Bold" Margin="9,24,0,8"/>
+                    <Button x:Name="NavContentButton" Style="{StaticResource NavButtonStyle}" Click="NavContentButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Игровые файлы" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavFeaturesButton" Style="{StaticResource NavButtonStyle}" Click="NavFeaturesButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="BL-Features" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavCrosshairButton" Style="{StaticResource NavButtonStyle}" Click="NavCrosshairButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7A8;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Прицел" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <TextBlock Text="ОФОРМЛЕНИЕ" Foreground="#667180" FontSize="9"
+                               FontWeight="Bold" Margin="9,24,0,8"/>
+                    <Button x:Name="NavThemesButton" Style="{StaticResource NavButtonStyle}" Click="NavThemesButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Темы" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavTexturesButton" Style="{StaticResource NavButtonStyle}" Click="NavTexturesButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B9;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Визуальные ресурсы" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <TextBlock Text="СПРАВКА" Foreground="#667180" FontSize="9"
+                               FontWeight="Bold" Margin="9,24,0,8"/>
+                    <Button x:Name="NavUpdatesButton" Style="{StaticResource NavButtonStyle}" Click="NavUpdatesButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Обновления" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavHelpButton" Style="{StaticResource NavButtonStyle}" Click="NavHelpButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE897;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Помощь" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
                     <Button x:Name="NavAboutButton" Style="{StaticResource NavButtonStyle}" Click="NavAboutButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
                             <TextBlock Text="О лаунчере" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                </StackPanel>
+                </StackPanel></ScrollViewer>
 
                 <Border DockPanel.Dock="Bottom" Background="#151A21" BorderBrush="#252D38"
                         BorderThickness="1" CornerRadius="11" Padding="12" Margin="0,14,0,0">
@@ -798,6 +850,12 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+                </Grid>
+
+                <Grid x:Name="PageExtra" Visibility="Collapsed">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="ExtraPageContent" Margin="0,0,8,18"/>
+                    </ScrollViewer>
                 </Grid>
             </Grid>
 

@@ -1048,6 +1048,19 @@ internal sealed class GameOverlayWindow : Window
             var gameIsForeground = foreground == _gameHwnd;
             var overlayIsForeground = _overlayHwnd != IntPtr.Zero && foreground == _overlayHwnd;
 
+            // Handle minimize before the focus early-return, otherwise the recording pause is skipped.
+            var gameMinimized = IsIconic(_gameHwnd);
+            if (_settings.CapturePauseOnMinimize && gameMinimized && _recordingService.IsRecording)
+            {
+                _resumeRecordingAfterMinimize = true;
+                _recordingService.Pause();
+            }
+            else if (_resumeRecordingAfterMinimize && !gameMinimized && !_menuOpen)
+            {
+                _resumeRecordingAfterMinimize = false;
+                _recordingService.Resume();
+            }
+
             if (!_menuOpen && !gameIsForeground)
             {
                 _pressedVirtualKeys.Clear();
@@ -1073,18 +1086,6 @@ internal sealed class GameOverlayWindow : Window
                 ApplyStretchProfile();
                 _stretchApplied = true;
                 return;
-            }
-
-            var gameMinimized = IsIconic(_gameHwnd);
-            if (_settings.CapturePauseOnMinimize && gameMinimized && _recordingService.IsRecording)
-            {
-                _resumeRecordingAfterMinimize = true;
-                _recordingService.Pause();
-            }
-            else if (_resumeRecordingAfterMinimize && !gameMinimized && !_menuOpen)
-            {
-                _resumeRecordingAfterMinimize = false;
-                _recordingService.Resume();
             }
 
             if (GetClientRect(_gameHwnd, out var gameClient))

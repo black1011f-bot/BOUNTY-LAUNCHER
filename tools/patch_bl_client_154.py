@@ -819,28 +819,9 @@ buttonDialog = buttonDialog.replace(
 )
 write("ui/screens/ControlButtonDialog.kt", buttonDialog)
 
-layoutManager = read("core/controls/ControlLayoutManager.kt")
-if "val normalized = loaded.map" not in layoutManager:
-    pattern = re.compile(r"(?m)^(?P<indent>[ \t]*)_buttons\.value = loaded$")
-    def migrate_cpu_line(match):
-        indent = match.group("indent")
-        return (
-            indent + "val normalized = loaded.map { button ->\n" +
-            indent + "    if (button.isSystem && button.systemAction == \"FPS\") {\n" +
-            indent + "        button.copy(\n" +
-            indent + "            widthDp = if (button.widthDp < 180) 226 else button.widthDp.coerceAtMost(360),\n" +
-            indent + "            heightDp = if (button.heightDp < 58) 58 else button.heightDp.coerceAtMost(180)\n" +
-            indent + "        )\n" +
-            indent + "    } else button\n" +
-            indent + "}\n" +
-            indent + "_buttons.value = normalized\n" +
-            indent + "if (normalized != loaded) save(context, normalized)"
-        )
-    layoutManager, migrated = pattern.subn(migrate_cpu_line, layoutManager, count=1)
-    if migrated != 1:
-        raise SystemExit("Could not locate loaded control-layout assignment for CPU size migration.")
+# The renderer clamps legacy CPU dimensions to a usable range, while the layout editor
+# stores the user's chosen size directly. Avoid rewriting the user's saved layout here.
 
-write("core/controls/ControlLayoutManager.kt", layoutManager)
 
 # 9) Photo Mode toggles Minecraft's real F1 HUD key and keeps only the BL menu pill accessible.
 game = read("GameActivity.kt")

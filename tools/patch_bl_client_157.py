@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BL-Client 1.0.53: reliable cancellation, temp-file cleanup, 16 KB back-compat and stable version."""
+"""BL-Client 1.0.53: stable release-only cancellation, ARM devices and 16 KB compatibility."""
 from pathlib import Path
 import re
 import os

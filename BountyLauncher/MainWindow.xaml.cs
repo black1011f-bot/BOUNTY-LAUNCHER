@@ -1521,6 +1521,7 @@ public partial class MainWindow : Window
 
         var previousGameDirectory = _gameDir;
         var previousVersion = _savedVersion;
+        var previousLauncher = _launcher;
         string? createdProfilePath = null;
         var importCompleted = false;
 
@@ -1536,6 +1537,8 @@ public partial class MainWindow : Window
         {
             EnsureGameDirectories();
             using var archive = ZipFile.OpenRead(archivePath);
+            if (archive.Entries.Count > 50000)
+                throw new InvalidDataException("В архиве слишком много элементов (лимит 50 000).");
             var manifestEntry = archive.GetEntry("modrinth.index.json")
                 ?? throw new InvalidDataException("В архиве отсутствует modrinth.index.json. Это не поддерживаемый Modrinth .mrpack.");
             using var manifestStream = manifestEntry.Open();
@@ -1546,8 +1549,9 @@ public partial class MainWindow : Window
                 ? nameElement.GetString() ?? "Modrinth pack"
                 : "Modrinth pack";
             var gameVersion = root.GetProperty("dependencies").GetProperty("minecraft").GetString();
-            if (string.IsNullOrWhiteSpace(gameVersion))
-                throw new InvalidDataException("В манифесте не указана версия Minecraft.");
+            if (string.IsNullOrWhiteSpace(gameVersion) ||
+                !Regex.IsMatch(gameVersion, "^[0-9A-Za-z._-]{1,64}$"))
+                throw new InvalidDataException("В манифесте указана недопустимая версия Minecraft.");
 
             var dependencies = root.GetProperty("dependencies");
             var fabricVersion = dependencies.TryGetProperty("fabric-loader", out var fabricElement)
@@ -1566,6 +1570,11 @@ public partial class MainWindow : Window
                 .Count(v => !string.IsNullOrWhiteSpace(v));
             if (loaderCount > 1)
                 throw new InvalidDataException("Модпак содержит несколько загрузчиков. BL-Launcher не будет смешивать их в одном профиле.");
+
+            var loaderVersionValue = fabricVersion ?? quiltVersion ?? forgeVersion ?? neoForgeVersion;
+            if (!string.IsNullOrWhiteSpace(loaderVersionValue) &&
+                !Regex.IsMatch(loaderVersionValue, "^[0-9A-Za-z._-]{1,64}$"))
+                throw new InvalidDataException("Манифест содержит недопустимую версию загрузчика.");
 
             var cleanName = Regex.Replace(packName, @"[^\p{L}\p{N} _.-]", "_").Trim(' ', '.');
             if (string.IsNullOrWhiteSpace(cleanName)) cleanName = "Modrinth pack";
@@ -1625,6 +1634,12 @@ public partial class MainWindow : Window
                     .Where(v => !string.IsNullOrWhiteSpace(v)).Cast<string>().ToList();
                 if (downloadList.Count == 0)
                     throw new InvalidDataException("Для файла " + relativePath + " отсутствует ссылка для загрузки.");
+                foreach (var downloadUrl in downloadList)
+                {
+                    if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var downloadUri) ||
+                        !string.Equals(downloadUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Модпак содержит небезопасную ссылку загрузки: " + relativePath);
+                }
 
                 long? expectedSize = item.TryGetProperty("fileSize", out var sizeElement) &&
                     sizeElement.TryGetInt64(out var parsedSize) && parsedSize >= 0
@@ -1732,7 +1747,7 @@ public partial class MainWindow : Window
                 {
                     if (Directory.Exists(createdProfilePath))
                         Directory.Delete(createdProfilePath, true);
-                    _launcher = null;
+                    _launcher = previousLauncher ?? new MinecraftLauncher(new MinecraftPath(previousGameDirectory));
                     _gameDir = previousGameDirectory;
                     _savedVersion = previousVersion;
                     _profile.SelectedGameDirectory = previousGameDirectory;

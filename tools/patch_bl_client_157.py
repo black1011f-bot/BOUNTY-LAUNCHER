@@ -355,7 +355,7 @@ write("core/download/MinecraftDownloader.kt", downloader)
 # 5) The Cancel button hides the dialog immediately and aborts all currently open Minecraft
 # HTTP calls. Completed verified artifacts remain available for the next download attempt.
 session = read("core/download/InstallSession.kt")
-session = add_import(session, "java.util.concurrent.atomic.AtomicLong")
+session = once(session, "import kotlinx.coroutines.SupervisorJob", "import java.util.concurrent.atomic.AtomicLong\nimport kotlinx.coroutines.SupervisorJob", "AtomicLong import")
 
 # Each install has its own generation. A cancelled old job cannot mistake a newly started
 # retry for its own active session or continue retrying a cancelled HTTP call.

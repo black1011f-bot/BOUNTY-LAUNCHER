@@ -24,6 +24,7 @@ kotlin {
             implementation(compose.animation)
             implementation(compose.ui)
             implementation(compose.material3)
+            implementation(compose.components.resources)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
         }
 
@@ -75,5 +76,32 @@ tasks.withType<ProcessResources>().configureEach {
             "bl_onest.ttf.b64",
             "bl_ru_ui.tsv"
         )
+    }
+}
+
+val generatedDesktopResources = layout.buildDirectory.dir("generated/desktop-resources")
+val copyBountyDesktopAssets by tasks.registering(Copy::class) {
+    from(rootProject.file("../BL-CLIENT-ANDROID/assets")) {
+        include(
+            "bl_home_background.webp",
+            "bl_client_icon.webp",
+            "bl_bmenu_logo.webp",
+            "bl_manrope.ttf",
+            "bl_onest.ttf.b64",
+            "bl_ru_ui.tsv"
+        )
+    }
+    into(generatedDesktopResources)
+}
+
+kotlin.sourceSets.named("jvmMain") {
+    resources.srcDir(generatedDesktopResources)
+}
+
+tasks.configureEach {
+    if (name.contains("ProcessResources", ignoreCase = true) &&
+        name.contains("jvm", ignoreCase = true)
+    ) {
+        dependsOn(copyBountyDesktopAssets)
     }
 }

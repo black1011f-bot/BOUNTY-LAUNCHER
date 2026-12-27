@@ -819,7 +819,7 @@ chat = once(
 
     /** Replace the current draft by routing backspaces and characters through the normal Minecraft input bridge. */
     fun insertText(value: String, keepHistoryPosition: Boolean = false) {
-        val next = value.replace('\n', ' ').replace('\r', ' ').take(256)
+        val next = value.replace('\\n', ' ').replace('\\r', ' ').take(256)
         val previousLength = smartDraft.length
         repeat(previousLength) { mListener?.onBackspace() }
         smartDraft.setLength(0)

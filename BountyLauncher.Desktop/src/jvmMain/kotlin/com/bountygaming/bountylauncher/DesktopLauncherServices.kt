@@ -180,6 +180,7 @@ class DesktopLauncherServices(
             maximumRamMb = desktopSettings.maximumRamMb
         )
         overlayController.startForGame(launched.process.pid())
+        DesktopWindowController.applyWhenReady(launched.process.pid(), desktopSettings.windowMode)
         val gameDirectory = File(paths.profileDirectory(profile.id), "minecraft")
         launched.process.onExit().thenRun {
             runCatching { BLGraphicsPrefs.readOptions(gameDirectory) }

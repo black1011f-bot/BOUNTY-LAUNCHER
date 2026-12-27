@@ -53,11 +53,11 @@ icon_end = brand.find("\n]", icon_start)
 if icon_start < 0 or icon_end < 0:
     raise SystemExit("The Android app icon candidate list is missing.")
 icon_candidates_block = brand[icon_start:icon_end]
-if 'ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp"' not in icon_candidates_block:
+if 'ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp"' not in icon_candidates_block:
     raise SystemExit("The dedicated BL-Client app icon is not the selected icon source.")
 if "BL-CLIENT-ANDROID/assets/bl_client_icon.webp" in icon_candidates_block or "bl_bmenu_logo" in icon_candidates_block:
     raise SystemExit("The broken BL asset or B-Menu artwork must not become the app icon.")
-if 'preferred_bl_icon = ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp"' not in brand:
+if 'preferred_bl_icon = ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp"' not in brand:
     raise SystemExit("The Android app icon validation does not point to the BL-Client logo.")
 
 # B. Remove the parallel B-Menu dialog injected by the older build step.

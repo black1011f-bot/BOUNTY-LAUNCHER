@@ -1,4 +1,4 @@
-name: BOUNTY CLIENT - Android storage and backup validation 1.0.55
+name: Bounty Launcher - Android unified validation 1.0.56
 # Build and validate the approved gyro and Smart Chat changes. Never publish a permanent release.
 # All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
@@ -252,7 +252,7 @@ jobs:
       - name: Apply BL-Client 1.0.53 cancellation and device compatibility fixes
         run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_157.py
 
-      - name: Validate BOUNTY CLIENT 1.0.55 feature patch syntax
+      - name: Validate Bounty Launcher 1.0.56 feature patch syntax
         run: python3 -m py_compile tools/patch_bl_client_158.py
 
       - name: Apply BOUNTY CLIENT 1.0.55 Gyroscope and Smart Chat
@@ -266,6 +266,11 @@ jobs:
 
       - name: Apply BOUNTY CLIENT 1.0.55 storage, launch and backup fixes
         run: python3 tools/patch_bl_client_159.py
+
+      - name: Apply Bounty Launcher translucent animated BL-Menu
+        run: |
+          python3 -m py_compile tools/patch_bmenu_glass.py
+          python3 tools/patch_bmenu_glass.py
 
       - name: Verify BOUNTY CLIENT feature version
         shell: bash

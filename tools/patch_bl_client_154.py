@@ -497,7 +497,7 @@ if "fun restoreInstance(inst: Instance)" not in dashboard:
     start_instance_pos = dashboard.find("fun startInstance(")
     if start_instance_pos < 0:
         raise SystemExit("Could not locate the current startInstance() declaration to add the Restore action.")
-    start_instance_pos = dashboard.rfind("\\n", 0, start_instance_pos) + 1
+    start_instance_pos = dashboard.rfind(chr(10), 0, start_instance_pos) + 1
     restore_function = r'''    fun restoreInstance(inst: Instance) {
         if (InstallSession.active) return
         val appContext = context.applicationContext

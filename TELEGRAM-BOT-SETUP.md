@@ -27,7 +27,7 @@
 .\scripts\telegram-set-webhook.ps1
 ```
 
-Скрипт спросит токен и webhook-секрет, затем подключит Telegram к Supabase Function и зарегистрирует команды `/start` и `/help`.
+Скрипт проверит, что токен принадлежит именно `@bl_projers_bot`, подключит webhook к Supabase, зарегистрирует `/start` и `/help`, уберёт старую кнопку Web App из меню бота (чтобы она не открывала сайт) и проверит итоговый адрес webhook.
 
 Адрес webhook:
 

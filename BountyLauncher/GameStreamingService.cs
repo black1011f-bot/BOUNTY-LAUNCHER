@@ -78,6 +78,8 @@ internal sealed class GameStreamingService : IDisposable
         Add(startInfo, "-loglevel");
         Add(startInfo, "warning");
         Add(startInfo, "-nostats");
+        Add(startInfo, "-progress");
+        Add(startInfo, "pipe:1");
         Add(startInfo, "-thread_queue_size");
         Add(startInfo, "512");
         Add(startInfo, "-f");
@@ -145,6 +147,15 @@ internal sealed class GameStreamingService : IDisposable
         process.OutputDataReceived += (_, args) => TrackFfmpegMessage(args.Data);
         process.Exited += (_, _) => HandleExit(process);
 
+        lock (_sync)
+        {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(GameStreamingService));
+            _process = process;
+            _lastError = null;
+            _statusText = "Запускаем FFmpeg…";
+        }
+
         try
         {
             if (!process.Start())
@@ -152,21 +163,17 @@ internal sealed class GameStreamingService : IDisposable
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             lock (_sync)
-            {
-                if (_disposed)
-                {
-                    try { process.Kill(true); } catch { }
-                    throw new ObjectDisposedException(nameof(GameStreamingService));
-                }
-                _process = process;
-                _lastError = null;
                 _statusText = "Подключаемся к RTMP-серверу…";
-            }
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
         catch
         {
-            process.Dispose();
+            lock (_sync)
+            {
+                if (ReferenceEquals(_process, process))
+                    _process = null;
+            }
+            try { process.Dispose(); } catch { }
             throw;
         }
     }
@@ -201,7 +208,9 @@ internal sealed class GameStreamingService : IDisposable
             if (line.Contains("error", StringComparison.OrdinalIgnoreCase) ||
                 line.Contains("failed", StringComparison.OrdinalIgnoreCase))
                 _lastError = line.Length > 500 ? line[..500] : line;
-            if (_process is { HasExited: false })
+            if (_process is { HasExited: false } &&
+                (line.StartsWith("frame=", StringComparison.OrdinalIgnoreCase) ||
+                 line.StartsWith("progress=continue", StringComparison.OrdinalIgnoreCase)))
                 _statusText = "Трансляция активна";
         }
         StateChanged?.Invoke(this, EventArgs.Empty);

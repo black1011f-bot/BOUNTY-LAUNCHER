@@ -686,9 +686,10 @@ public partial class MainWindow : Window
 
                 var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
                 AddButtonRow(instances, "Обычная папка Minecraft", "ВЫБРАТЬ", UseDefaultGameDirectory);
-                foreach (var instanceDir in Directory.Exists(Path.Combine(_minecraftRoot, "instances"))
+                IEnumerable<string> instanceDirectories = Directory.Exists(Path.Combine(_minecraftRoot, "instances"))
                     ? Directory.GetDirectories(Path.Combine(_minecraftRoot, "instances")).OrderBy(Path.GetFileName)
-                    : Array.Empty<string>())
+                    : Enumerable.Empty<string>();
+                foreach (var instanceDir in instanceDirectories)
                 {
                     var instanceName = Path.GetFileName(instanceDir);
                     AddButtonRow(instances, instanceName, "ВЫБРАТЬ", () => SwitchGameDirectory(instanceDir));

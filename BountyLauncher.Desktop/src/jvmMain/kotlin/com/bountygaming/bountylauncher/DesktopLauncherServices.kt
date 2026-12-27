@@ -159,6 +159,7 @@ class DesktopLauncherServices(
             playerNameFile.toPath(),
             java.nio.file.StandardCopyOption.REPLACE_EXISTING
         )
+        Unit
     }
 
     private fun saveProfiles(profiles: List<LauncherProfile>) {

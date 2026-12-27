@@ -317,7 +317,7 @@ if gui_start >= 0:
     gui_open = dashboard.find("{", gui_start)
     gui_close = matching_brace(dashboard, gui_open)
     after_close = gui_close + 1
-    if dashboard[after_close:after_close + 8] != " else {":
+    if not dashboard.startswith(" else {", after_close):
         raise SystemExit("Unexpected GUI editor route boundary; refusing to remove navigation unsafely.")
     gui_end = after_close + len(" else {")
     gui_route = '''    if (currentTab == "gui_editor") {

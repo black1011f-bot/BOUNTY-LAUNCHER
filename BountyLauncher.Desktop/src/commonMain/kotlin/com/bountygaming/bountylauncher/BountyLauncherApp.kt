@@ -39,6 +39,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -106,6 +108,9 @@ fun BountyLauncherApp(
     var microsoftLoginBusy by remember { mutableStateOf(false) }
     var microsoftLoginStatus by remember { mutableStateOf("") }
     var lastLaunchMessage by remember { mutableStateOf<String?>(null) }
+    var graphicsSettings by remember { mutableStateOf(LauncherGraphicsSettings()) }
+    var graphicsBusy by remember { mutableStateOf(false) }
+    var graphicsMessage by remember { mutableStateOf("") }
 
     fun reloadProfiles() {
         scope.launch {
@@ -168,6 +173,48 @@ fun BountyLauncherApp(
                 actionError = it.message ?: "Не удалось запустить Minecraft."
             }
             activeOperationProfileId = null
+        }
+    }
+
+    fun loadGraphicsSettings() {
+        scope.launch {
+            graphicsBusy = true
+            runCatching {
+                val profileSettings = selectedProfileId?.let { services.readGraphicsFromProfile(it) }
+                profileSettings ?: services.loadGraphicsSettings()
+            }.onSuccess {
+                graphicsSettings = it
+                graphicsMessage = "Настройки загружены."
+            }.onFailure {
+                actionError = it.message ?: "Не удалось загрузить графику."
+            }
+            graphicsBusy = false
+        }
+    }
+
+    fun saveGraphicsSettings(settings: LauncherGraphicsSettings) {
+        graphicsSettings = settings
+        scope.launch {
+            graphicsBusy = true
+            runCatching { services.saveGraphicsSettings(settings, selectedProfileId) }
+                .onSuccess { graphicsMessage = if (selectedProfileId == null) "Настройки сохранены для следующих профилей." else "Настройки записаны в профиль Minecraft." }
+                .onFailure { actionError = it.message ?: "Не удалось сохранить графические настройки." }
+            graphicsBusy = false
+        }
+    }
+
+    fun applyGraphicsPreset(preset: String) {
+        scope.launch {
+            graphicsBusy = true
+            runCatching {
+                services.applyGraphicsPreset(preset, selectedProfileId)
+                services.loadGraphicsSettings()
+            }.onSuccess {
+                graphicsSettings = it
+                graphicsMessage = "Профиль «$preset» применён."
+                actionError = null
+            }.onFailure { actionError = it.message ?: "Не удалось применить графический профиль." }
+            graphicsBusy = false
         }
     }
 
@@ -287,8 +334,12 @@ fun BountyLauncherApp(
         reloadProfiles()
         reloadAccounts()
         refreshCatalog()
+        loadGraphicsSettings()
         runCatching { services.loadOfflinePlayerName() }
             .onSuccess { playerName = it }
+    }
+    LaunchedEffect(selectedProfileId, currentPage) {
+        if (currentPage == LauncherPage.FPS) loadGraphicsSettings()
     }
 
     MaterialTheme(
@@ -346,6 +397,14 @@ fun BountyLauncherApp(
                                 onSelectProfile = { selectedProfileId = it },
                                 onOpenVersions = { currentPage = LauncherPage.VERSIONS },
                                 onOpenAccounts = { currentPage = LauncherPage.ACCOUNTS }
+                            )
+                            LauncherPage.FPS -> FpsPage(
+                                settings = graphicsSettings,
+                                busy = graphicsBusy,
+                                status = graphicsMessage,
+                                onChange = { graphicsSettings = it },
+                                onCommit = ::saveGraphicsSettings,
+                                onPreset = ::applyGraphicsPreset
                             )
                             LauncherPage.VERSIONS -> VersionsPage(
                                 profiles = profiles,
@@ -1245,6 +1304,264 @@ private fun ErrorBanner(message: String, onAction: () -> Unit) {
             Text(message, color = Color(0xFFFFC5C5), fontSize = 11.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = onAction) { Text("ПОВТОРИТЬ", color = Color.White, fontSize = 9.sp) }
         }
+    }
+}
+
+@Composable
+private fun FpsPage(
+    settings: LauncherGraphicsSettings,
+    busy: Boolean,
+    status: String,
+    onChange: (LauncherGraphicsSettings) -> Unit,
+    onCommit: (LauncherGraphicsSettings) -> Unit,
+    onPreset: (String) -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 920.dp
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(if (compact) 15.dp else 25.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("FPS", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Производительность и графика Minecraft Java Edition", color = BountyPalette.muted, fontSize = 12.sp)
+                if (status.isNotBlank()) Text(status, color = BountyPalette.dim, fontSize = 10.sp)
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(BountyPalette.panel).border(1.dp, BountyPalette.border, RoundedCornerShape(16.dp))
+                    .padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("ПРОФИЛЬ ПРОИЗВОДИТЕЛЬНОСТИ", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf("auto" to "Авто", "performance" to "Макс. FPS", "balanced" to "Баланс", "quality" to "Качество").forEach { (id, label) ->
+                        if (settings.preset == id) {
+                            Button(
+                                onClick = { onPreset(id) },
+                                enabled = !busy,
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
+                            ) { Text(label, fontSize = 10.sp) }
+                        } else {
+                            OutlinedButton(
+                                onClick = { onPreset(id) },
+                                enabled = !busy,
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)
+                            ) { Text(label, fontSize = 10.sp, color = BountyPalette.muted) }
+                        }
+                    }
+                }
+                Text(
+                    "Авто подбирает безопасные значения по памяти системы. Максимальный FPS увеличивает нагрузку и нагрев.",
+                    color = BountyPalette.dim, fontSize = 10.sp, lineHeight = 15.sp
+                )
+            }
+
+            val first = @Composable {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SettingsSlider(
+                        title = "Лимит FPS",
+                        value = settings.fpsLimit.toFloat(),
+                        display = "${settings.fpsLimit} FPS",
+                        range = 30f..260f,
+                        steps = 22,
+                        enabled = !busy,
+                        onValue = { onChange(settings.copy(fpsLimit = it.toInt().coerceIn(30, 260), preset = "custom")) },
+                        onFinish = { onCommit(settings.copy(preset = "custom")) }
+                    )
+                    SettingsSlider(
+                        title = "Дальность прорисовки",
+                        value = settings.renderDistance.toFloat(),
+                        display = "${settings.renderDistance} чанков",
+                        range = 2f..32f,
+                        steps = 29,
+                        enabled = !busy,
+                        onValue = { onChange(settings.copy(renderDistance = it.toInt().coerceIn(2, 32), preset = "custom")) },
+                        onFinish = { onCommit(settings.copy(renderDistance = settings.renderDistance, preset = "custom")) }
+                    )
+                    SettingsSlider(
+                        title = "Дистанция симуляции",
+                        value = settings.simulationDistance.toFloat(),
+                        display = "${settings.simulationDistance} чанков",
+                        range = 5f..32f,
+                        steps = 26,
+                        enabled = !busy,
+                        onValue = { onChange(settings.copy(simulationDistance = it.toInt().coerceIn(5, 32), preset = "custom")) },
+                        onFinish = { onCommit(settings.copy(simulationDistance = settings.simulationDistance, preset = "custom")) }
+                    )
+                }
+            }
+
+            val second = @Composable {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SettingsChoice(
+                        title = "Графика",
+                        options = listOf("Быстрая" to "fast", "Детальная" to "fancy"),
+                        selected = settings.graphicsPreset,
+                        enabled = !busy
+                    ) { onCommit(settings.copy(graphicsPreset = it, preset = "custom")) }
+                    SettingsChoice(
+                        title = "Облака",
+                        options = listOf("Выкл." to "off", "Быстрые" to "fast", "Детальные" to "fancy"),
+                        selected = settings.clouds,
+                        enabled = !busy
+                    ) { onCommit(settings.copy(clouds = it, preset = "custom")) }
+                    SettingsChoice(
+                        title = "Частицы",
+                        options = listOf("Все" to "0", "Меньше" to "1", "Минимум" to "2"),
+                        selected = settings.particles.toString(),
+                        enabled = !busy
+                    ) { onCommit(settings.copy(particles = it.toInt(), preset = "custom")) }
+                    SettingsSlider(
+                        title = "Уровни mipmap",
+                        value = settings.mipmapLevels.toFloat(),
+                        display = settings.mipmapLevels.toString(),
+                        range = 0f..4f,
+                        steps = 3,
+                        enabled = !busy,
+                        onValue = { onChange(settings.copy(mipmapLevels = it.toInt().coerceIn(0, 4), preset = "custom")) },
+                        onFinish = { onCommit(settings.copy(preset = "custom")) }
+                    )
+                }
+            }
+
+            if (compact) {
+                SettingsCard("ПАРАМЕТРЫ ДВИЖКА", first)
+                SettingsCard("КАЧЕСТВО ИЗОБРАЖЕНИЯ", second)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SettingsCard("ПАРАМЕТРЫ ДВИЖКА", first, Modifier.weight(1f))
+                    SettingsCard("КАЧЕСТВО ИЗОБРАЖЕНИЯ", second, Modifier.weight(1f))
+                }
+            }
+
+            SettingsCard("ДОПОЛНИТЕЛЬНЫЕ ПАРАМЕТРЫ", @Composable {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsSlider(
+                        title = "Дальность сущностей",
+                        value = settings.entityDistancePercent.toFloat(),
+                        display = "${settings.entityDistancePercent}%",
+                        range = 50f..200f,
+                        steps = 29,
+                        enabled = !busy,
+                        onValue = { onChange(settings.copy(entityDistancePercent = it.toInt().coerceIn(50, 200), preset = "custom")) },
+                        onFinish = { onCommit(settings.copy(preset = "custom")) }
+                    )
+                    SettingsSlider(
+                        title = "Смешивание биомов",
+                        value = settings.biomeBlendRadius.toFloat(),
+                        display = "${settings.biomeBlendRadius}",
+                        range = 0f..7f,
+                        steps = 6,
+                        enabled = !busy,
+                        onValue = { onChange(settings.copy(biomeBlendRadius = it.toInt().coerceIn(0, 7), preset = "custom")) },
+                        onFinish = { onCommit(settings.copy(preset = "custom")) }
+                    )
+                    SettingsToggle("Плавное освещение", settings.smoothLighting, !busy) {
+                        onCommit(settings.copy(smoothLighting = it, preset = "custom"))
+                    }
+                    SettingsToggle("Тени сущностей", settings.entityShadows, !busy) {
+                        onCommit(settings.copy(entityShadows = it, preset = "custom"))
+                    }
+                    SettingsToggle("Вертикальная синхронизация", settings.vsync, !busy) {
+                        onCommit(settings.copy(vsync = it, preset = "custom"))
+                    }
+                }
+            })
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = BountyPalette.white, strokeWidth = 2.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    title: String,
+    content: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(BountyPalette.panel)
+            .border(1.dp, BountyPalette.border, RoundedCornerShape(16.dp))
+            .padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Text(title, color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        content()
+    }
+}
+
+@Composable
+private fun SettingsSlider(
+    title: String,
+    value: Float,
+    display: String,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    enabled: Boolean,
+    onValue: (Float) -> Unit,
+    onFinish: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = BountyPalette.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(display, color = BountyPalette.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(
+            value = value.coerceIn(range),
+            onValueChange = onValue,
+            onValueChangeFinished = onFinish,
+            valueRange = range,
+            steps = steps,
+            enabled = enabled
+        )
+    }
+}
+
+@Composable
+private fun SettingsChoice(
+    title: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    enabled: Boolean,
+    onSelect: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, color = BountyPalette.text, fontSize = 11.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { (label, value) ->
+                if (selected == value) {
+                    Button(
+                        onClick = { onSelect(value) },
+                        enabled = enabled,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
+                    ) { Text(label, fontSize = 9.sp) }
+                } else {
+                    OutlinedButton(
+                        onClick = { onSelect(value) },
+                        enabled = enabled,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                    ) { Text(label, fontSize = 9.sp, color = BountyPalette.muted) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggle(title: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = BountyPalette.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 

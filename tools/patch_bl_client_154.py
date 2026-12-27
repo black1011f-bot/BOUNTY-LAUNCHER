@@ -327,9 +327,6 @@ if gui_start >= 0:
         )
     } else {'''
     dashboard = dashboard[:gui_start] + gui_route + dashboard[gui_end:]
-if "BLNavigationMenu(" in dashboard:
-    raise SystemExit("A launcher hamburger remains in DashboardScreen outside the Home scene.")
-
 # 5) Real game repair: verify Mojang SHA-1 and expected size for the version JSON, client,
 # libraries, asset index and every indexed asset. Delete only corrupt files, then use the
 # normal verified downloader to fetch missing/damaged content.

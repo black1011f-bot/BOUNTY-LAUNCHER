@@ -1,261 +1,759 @@
 <Window x:Class="BountyLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="BOUNTY LAUNCHER" Width="1440" Height="900"
-        MinWidth="1120" MinHeight="700" WindowStartupLocation="CenterScreen"
-        Background="#08090B" Foreground="#F7F8FA" FontFamily="Segoe UI"
-        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+        Title="Bounty Launcher" Icon="/Resources/BOUNTY-CLIENT.ico"
+        Width="1360" Height="860" MinWidth="560" MinHeight="460"
+        WindowStartupLocation="CenterScreen" Background="#090B0E"
+        Foreground="#F4F6F8" FontFamily="Segoe UI"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+        Closed="MainWindow_Closed">
     <Window.Resources>
-        <SolidColorBrush x:Key="Panel" Color="#15171B"/>
-        <SolidColorBrush x:Key="Panel2" Color="#1D2026"/>
-        <SolidColorBrush x:Key="Muted" Color="#A8AFBA"/>
-        <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#242831"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Setter Property="CaretBrush" Value="#FFFFFF"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="14,8"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="Height" Value="46"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TextBox">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="10">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="2"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="#242831"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="12,7"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Height" Value="46"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBox">
-                        <Grid>
-                            <Border x:Name="ComboBorder" Background="{TemplateBinding Background}" CornerRadius="10"/>
-                            <ContentPresenter Margin="12,0,34,0" VerticalAlignment="Center"
-                                Content="{TemplateBinding SelectionBoxItem}"
-                                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                TextElement.Foreground="#FFFFFF"/>
-                            <ToggleButton IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                                Focusable="False" ClickMode="Press" Background="Transparent" BorderThickness="0"
-                                HorizontalAlignment="Right" Width="38">
-                                <Path Data="M 0 0 L 5 5 L 10 0" Stroke="#E8EBF0" StrokeThickness="1.8"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </ToggleButton>
-                            <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
-                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
-                                <Border Background="#20242B" BorderBrush="#3B414C" BorderThickness="1"
-                                        CornerRadius="10" Padding="5" MinWidth="{TemplateBinding ActualWidth}">
-                                    <ScrollViewer MaxHeight="300">
-                                        <ItemsPresenter/>
-                                    </ScrollViewer>
-                                </Border>
-                            </Popup>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ComboBorder" Property="Background" Value="#2B303A"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ComboBorder" Property="Opacity" Value="0.5"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="ItemContainerStyle">
-                <Setter.Value>
-                    <Style TargetType="ComboBoxItem">
-                        <Setter Property="Foreground" Value="#FFFFFF"/>
-                        <Setter Property="Background" Value="Transparent"/>
-                        <Setter Property="Padding" Value="12,9"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ComboBoxItem">
-                                    <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsHighlighted" Value="True">
-                                            <Setter TargetName="ItemBorder" Property="Background" Value="#343B48"/>
-                                        </Trigger>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="ItemBorder" Property="Background" Value="#303744"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <SolidColorBrush x:Key="Panel" Color="#14181E"/>
+        <SolidColorBrush x:Key="PanelAlt" Color="#1B2028"/>
+        <SolidColorBrush x:Key="Line" Color="#2C333D"/>
+        <SolidColorBrush x:Key="Muted" Color="#9AA5B2"/>
         <Style TargetType="Button">
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Setter Property="Background" Value="#292E37"/>
+            <Setter Property="Foreground" Value="#F4F6F8"/>
+            <Setter Property="Background" Value="#252C35"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="16,10"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="15,10"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
-                                CornerRadius="11" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                RecognizesAccessKey="True"/>
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.82"/>
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.84"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.68"/>
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.70"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.35"/>
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.35"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#202630"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="CaretBrush" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#303946"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="#202630"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#303946"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#F4F6F8"/>
+            <Setter Property="Background" Value="#202630"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="#F4F6F8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="11,9"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#F4F6F8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,5,0,5"/>
+        </Style>
+        <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#AEB8C5"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="Margin" Value="0,2,0,2"/>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#EEF1F4"/>
+            <Setter Property="Foreground" Value="#101419"/>
+            <Setter Property="Padding" Value="22,13"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#AEB8C5"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="2,0,0,8"/>
+        </Style>
+        <Style x:Key="PageHeading" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#F6F7F9"/>
+            <Setter Property="FontSize" Value="25"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="28">
+    <Grid x:Name="WindowRootGrid">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="76"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,20">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="54" Height="54" CornerRadius="15" Background="#F4F5F7">
-                    <TextBlock Text="B" Foreground="#090A0C" FontSize="34" FontWeight="Black"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-                <StackPanel Margin="15,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="BOUNTY LAUNCHER" FontSize="25" FontWeight="Bold" Foreground="#FFFFFF"/>
-                    <TextBlock Text="MINECRAFT JAVA EDITION" FontSize="11" Foreground="#A8AFBA" Margin="1,4,0,0"/>
-                </StackPanel>
-            </StackPanel>
-            <Border Grid.Column="1" Background="#171A20" CornerRadius="10" Padding="15,9" VerticalAlignment="Center">
-                <TextBlock Text="WINDOWS  •  JAVA" Foreground="#D7DBE2" FontSize="11" FontWeight="SemiBold"/>
-            </Border>
-        </Grid>
-
-        <Border Grid.Row="1" Background="{StaticResource Panel}" CornerRadius="16" Padding="18" Margin="0,0,0,18">
-            <Grid>
+        <Border Grid.Row="0" Background="#0F1217" BorderBrush="#252C35" BorderThickness="0,0,0,1">
+            <Grid Margin="24,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.1*"/>
-                    <ColumnDefinition Width="0.95*"/><ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="0,0,14,0">
-                    <TextBlock Text="ИГРОВОЙ НИК" FontSize="11" Foreground="#C0C6D0" FontWeight="Bold" Margin="2,0,0,7"/>
-                    <TextBox x:Name="NickBox" Text="Player"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="42" Height="42" Background="#171C23" CornerRadius="11" Padding="5">
+                        <Image Source="/Resources/BOUNTY-CLIENT.png" Stretch="Uniform"/>
+                    </Border>
+                    <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Bounty Launcher" FontSize="18" FontWeight="Bold" Foreground="#F5F7F9"/>
+                        <TextBlock Text="MINECRAFT JAVA EDITION  •  WINDOWS" FontSize="9"
+                                   Foreground="#94A0AE" Margin="1,3,0,0"/>
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Margin="0,0,14,0">
-                    <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="11" Foreground="#C0C6D0" FontWeight="Bold" Margin="2,0,0,7"/>
-                    <ComboBox x:Name="VersionBox"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="HeaderAccountButton" Content="АККАУНТ" FontSize="10" Width="90" Height="42" Padding="8,0" Margin="0,0,8,0" ToolTip="Открыть аккаунты" Click="OpenAccountsPage_Click"/>
+                    <Button Content="☰" FontSize="20" Width="48" Height="42" Padding="0" Margin="0,0,12,0" ToolTip="Разделы Bounty Launcher" Click="ToggleNavigationMenu_Click"/>
+                    <Border x:Name="HeaderPlatformBadge" Background="#1B222B" CornerRadius="8" Padding="12,7" Margin="0,0,10,0">
+                        <TextBlock Text="WINDOWS x64" FontSize="10" FontWeight="Bold" Foreground="#C5CDD6"/>
+                    </Border>
+                    <TextBlock x:Name="HeaderVersionText" Text="1.0.56 WINDOWS" FontSize="10" Foreground="#8894A2"
+                               VerticalAlignment="Center" Margin="0,0,6,0"/>
                 </StackPanel>
-                <StackPanel Grid.Column="2" Margin="0,0,14,0">
-                    <TextBlock Text="ТИП АККАУНТА" FontSize="11" Foreground="#C0C6D0" FontWeight="Bold" Margin="2,0,0,7"/>
-                    <ComboBox x:Name="AccountModeBox" SelectionChanged="AccountModeBox_SelectionChanged">
-                        <ComboBoxItem Content="Офлайн-профиль"/>
-                        <ComboBoxItem Content="Microsoft аккаунт"/>
-                    </ComboBox>
-                </StackPanel>
-                <Button x:Name="AuthButton" Grid.Column="3" Content="ВОЙТИ MICROSOFT"
-                        Width="180" Height="46" Margin="0,20,0,0" Background="#F1F3F6"
-                        Foreground="#101216" Click="AuthButton_Click"/>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="1.08*"/><ColumnDefinition Width="0.92*"/></Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Background="{StaticResource Panel}" CornerRadius="18" Padding="25" Margin="0,0,16,0">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="ТВОЯ ИГРА. ТВОИ ПРАВИЛА." FontSize="24" FontWeight="Bold" Foreground="#FFFFFF"/>
-                        <TextBlock Text="Выбери версию, настрой память и запускай Minecraft."
-                                   Foreground="#B0B7C2" FontSize="13" Margin="0,7,0,0"/>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Visibility="Collapsed" Background="#0D1014" BorderBrush="#252C35" BorderThickness="0,0,1,0">
+                <DockPanel Margin="15,18,15,16">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="КЛИЕНТ" Foreground="#647181" FontSize="9"
+                                   FontWeight="Bold" Margin="13,2,0,12"/>
+                        <Button Style="{StaticResource NavButton}" Tag="home" Click="NavigateButton_Click" Content="Главная"/>
+                        <Button Style="{StaticResource NavButton}" Tag="versions" Click="NavigateButton_Click" Content="Версии игры"/>
+                        <Button Style="{StaticResource NavButton}" Tag="account" Click="NavigateButton_Click" Content="Аккаунт и скин"/>
+                        <Button Style="{StaticResource NavButton}" Tag="controls" Click="NavigateButton_Click" Content="Управление"/>
+                        <Button Style="{StaticResource NavButton}" Tag="graphics" Click="NavigateButton_Click" Content="Графика и растягивание"/>
+                        <Button Style="{StaticResource NavButton}" Tag="files" Click="NavigateButton_Click" Content="Файлы ПК"/>
                     </StackPanel>
-                    <Grid Grid.Row="1" Margin="0,24,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                            <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" FontSize="11" Foreground="#C0C6D0" FontWeight="Bold" Margin="2,0,0,7"/>
-                            <ComboBox x:Name="RamBox">
-                                <ComboBoxItem Content="2048 MB"/><ComboBoxItem Content="3072 MB"/>
-                                <ComboBoxItem Content="4096 MB" IsSelected="True"/><ComboBoxItem Content="6144 MB"/>
-                                <ComboBoxItem Content="8192 MB"/><ComboBoxItem Content="12288 MB"/>
-                            </ComboBox>
-                        </StackPanel>
-                        <Button x:Name="RefreshButton" Grid.Column="1" Content="ОБНОВИТЬ СПИСОК ВЕРСИЙ"
-                                Height="46" Margin="10,20,0,0" Click="RefreshVersionsButton_Click"/>
-                    </Grid>
-                    <StackPanel Grid.Row="2" Margin="0,25,0,0">
-                        <Button x:Name="LaunchButton" Content="УСТАНОВИТЬ ИГРУ / ЗАПУСТИТЬ"
-                                Height="58" Background="#F1F3F6" Foreground="#101216"
-                                FontSize="14" Click="LaunchButton_Click"/>
-                        <Button x:Name="CancelDownloadButton" Content="ОТМЕНИТЬ ЗАГРУЗКУ"
-                                Height="42" Margin="0,9,0,0" Background="#713B40"
-                                Foreground="#FFFFFF" IsEnabled="False"
-                                Click="CancelDownloadButton_Click"/>
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <Border Height="1" Background="#252C35" Margin="8,12,8,14"/>
+                        <Button Style="{StaticResource NavButton}" Tag="settings" Click="NavigateButton_Click" Content="Настройки"/>
+                        <TextBlock Text="Bounty Launcher" Foreground="#65717E" FontSize="9"
+                                   FontWeight="Bold" Margin="13,18,0,0"/>
+                        <TextBlock Text="Windows edition" Foreground="#65717E" FontSize="9"
+                                   Margin="13,4,0,0"/>
                     </StackPanel>
-                    <Border Grid.Row="3" Background="#1D2026" CornerRadius="13" Padding="18" Margin="0,22,0,0">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="ЗАГРУЗКА И СОСТОЯНИЕ" FontSize="11" Foreground="#C0C6D0" FontWeight="Bold"/>
-                            <ProgressBar x:Name="DownloadProgress" Height="9" Margin="0,15,0,12"
-                                         Minimum="0" Maximum="100" Background="#343A45" Foreground="#F2F4F7"/>
-                            <TextBlock x:Name="StatusText" Text="Подключаемся к каталогу Minecraft..."
-                                       Foreground="#F0F2F5" FontSize="13" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="AccountStatusText" Text="Режим: офлайн-профиль"
-                                       Foreground="#A8AFBA" FontSize="12" Margin="0,10,0,0"/>
-                        </StackPanel>
-                    </Border>
-                    <Button x:Name="OpenGameFolderButton" Grid.Row="4" Content="ОТКРЫТЬ ПАПКУ MINECRAFT"
-                            Height="43" Margin="0,18,0,0" Click="OpenGameFolderButton_Click"/>
-                </Grid>
+                </DockPanel>
             </Border>
 
-            <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="18" Padding="22">
-                <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid Grid.Column="1" Background="#090B0E">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Same single hamburger menu as Android 1.0.53, expanded for mouse use. -->
+                <Border x:Name="NavMenuPanel" Grid.RowSpan="2" Panel.ZIndex="50"
+                        Width="310" MaxHeight="710" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,8,22,0" Padding="10"
+                        Background="#F0121820" BorderBrush="#65717E" BorderThickness="1"
+                        CornerRadius="16" Visibility="Collapsed">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Margin="8,5,8,10">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="38" Height="38" CornerRadius="9" Background="#202832" Padding="5">
+                                    <Image Source="/Resources/BOUNTY-CLIENT.png" Stretch="Uniform"/>
+                                </Border>
+                                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Bounty Launcher" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <TextBlock Text="РАЗДЕЛЫ КЛИЕНТА" FontSize="9" FontWeight="Bold" Foreground="#AAB5C2" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Border Height="1" Background="#4A5664" Margin="0,12,0,0"/>
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <Button Style="{StaticResource NavButton}" Tag="home" Click="NavigateMenuItem_Click" Content="Главная"/>
+                                <Button Style="{StaticResource NavButton}" Tag="versions" Click="NavigateMenuItem_Click" Content="Версии"/>
+                                <Button Style="{StaticResource NavButton}" Tag="gui_editor" Click="NavigateMenuItem_Click" Content="Управление"/>
+                                <Button Style="{StaticResource NavButton}" Tag="stretch" Click="NavigateMenuItem_Click" Content="Растяг"/>
+                                <Button Style="{StaticResource NavButton}" Tag="fps" Click="NavigateMenuItem_Click" Content="FPS"/>
+                                <Button Style="{StaticResource NavButton}" Tag="features" Click="NavigateMenuItem_Click" Content="BL-Features"/>
+                                <Button Style="{StaticResource NavButton}" Tag="mods" Click="NavigateMenuItem_Click" Content="Моды и текстурпаки"/>
+                                <Button Style="{StaticResource NavButton}" Tag="accounts" Click="NavigateMenuItem_Click" Content="Аккаунты"/>
+                                <Button Style="{StaticResource NavButton}" Tag="crosshair" Click="NavigateMenuItem_Click" Content="Прицел"/>
+                                <Button Style="{StaticResource NavButton}" Tag="settings" Click="NavigateMenuItem_Click" Content="Настройки"/>
+                                <Button Style="{StaticResource NavButton}" Tag="about" Click="NavigateMenuItem_Click" Content="О клиенте"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Grid x:Name="MainPageHeader" Grid.Row="0" Margin="32,25,32,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="ТВОЙ ПЕРСОНАЖ" FontSize="22" FontWeight="Bold" Foreground="#FFFFFF"/>
-                        <TextBlock Text="Полноценный 3D-предпросмотр скина" Foreground="#B0B7C2" FontSize="13" Margin="0,5,0,0"/>
+                        <TextBlock x:Name="PageTitleText" Text="Главная" FontSize="28"
+                                   FontWeight="Bold" Foreground="#F5F7F9"/>
+                        <TextBlock x:Name="PageSubtitleText"
+                                   Text="Клиент Bounty Launcher — адаптация Android 1.0.53 под Windows, мышь и клавиатуру."
+                                   Foreground="#C0C9D3" FontSize="13" Margin="0,5,0,0"/>
                     </StackPanel>
-                    <Border Grid.Row="1" Background="#101216" CornerRadius="15" Margin="0,17,0,15" ClipToBounds="True">
-                        <Viewport3D x:Name="SkinViewport" ClipToBounds="True"/>
+                    <Border x:Name="PageDeviceBadge" Grid.Column="1" Background="#151A21" CornerRadius="8"
+                            Padding="12,8" VerticalAlignment="Center">
+                        <TextBlock Text="ПК / НОУТБУК" FontSize="9" FontWeight="Bold" Foreground="#CAD1D9"/>
                     </Border>
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="PNG • 64×64 или 64×32" Foreground="#B0B7C2" FontSize="11" VerticalAlignment="Center"/>
-                        <Button x:Name="SkinButton" Grid.Column="1" Content="ВЫБРАТЬ СКИН PNG"
-                                Height="44" Background="#303641" Click="SkinButton_Click"/>
-                    </Grid>
                 </Grid>
-            </Border>
+
+                <ScrollViewer x:Name="MainContentScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <Grid x:Name="ClientPagesRoot" Margin="32,0,32,28">
+
+                        <!-- HOME -->
+                        <Grid x:Name="PageHome" Visibility="Visible">
+                            <Image Source="pack://application:,,,/BountyLauncher;component/Resources/bl_home_background.webp"
+                                   Stretch="UniformToFill" Opacity="0.76" IsHitTestVisible="False"/>
+                            <Border x:Name="HomeDimScrim" Background="#FF060A10" IsHitTestVisible="False"/>
+                            <Border Background="#34000000" IsHitTestVisible="False"/>
+                            <Grid x:Name="HomeContentGrid" Margin="22,18,22,18">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0.95*"/>
+                                    <ColumnDefinition Width="1.05*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <StackPanel x:Name="HomeInstalledPanel" Grid.Column="1" Grid.Row="0" HorizontalAlignment="Right"
+                                            VerticalAlignment="Top" Width="560" Margin="0,14,10,0">
+                                    <TextBlock x:Name="HomeBrandText" Text="Bounty Launcher" FontSize="34" LineHeight="40"
+                                               FontWeight="Black" Foreground="#FFFFFF"
+                                               TextAlignment="Right" Margin="0,0,2,12"/>
+                                    <Border Background="#D90B1119" BorderBrush="#637180" BorderThickness="1"
+                                            CornerRadius="18" Padding="16">
+                                        <StackPanel>
+                                            <TextBlock Text="УСТАНОВЛЕННЫЕ ВЕРСИИ" FontSize="11"
+                                                       FontWeight="Bold" Foreground="#EAF0F6"
+                                                       Margin="2,0,0,12"/>
+                                            <ListBox x:Name="InstalledVersionsList" Height="250"
+                                                     Background="#99101822" Foreground="#FFFFFF"
+                                                     BorderThickness="0" FontSize="13"
+                                                     SelectionChanged="InstalledVersionsList_SelectionChanged"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                                            <TextBlock Text="Выбери уже установленную версию или добавь новую из официального каталога."
+                                                       Foreground="#D1D8E1" FontSize="12"
+                                                       TextWrapping="Wrap" Margin="2,12,2,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Button Content="ДОБАВИТЬ ВЕРСИЮ" Width="220" Height="44"
+                                            HorizontalAlignment="Right" Margin="0,12,0,0"
+                                            Click="OpenVersionsPage_Click"/>
+                                </StackPanel>
+
+                                <StackPanel x:Name="HomeActionsPanel" Grid.Column="0" Grid.Row="1" VerticalAlignment="Bottom"
+                                            HorizontalAlignment="Left" MaxWidth="560" Margin="0,0,10,8">
+                                    <TextBlock Text="MINECRAFT JAVA EDITION" FontSize="11"
+                                               FontWeight="Bold" Foreground="#E2E8EF" Margin="0,0,0,7"/>
+                                    <TextBlock x:Name="HomeSelectedVersionText" Text="Выбрана версия: загрузка каталога..."
+                                               FontSize="13" Foreground="#FFFFFF"
+                                               TextWrapping="Wrap" Margin="0,0,0,15"/>
+                                    <WrapPanel x:Name="HomeActionButtons" HorizontalAlignment="Left">
+                                        <Button x:Name="LaunchButton" Content="ИГРАТЬ"
+                                                Style="{StaticResource PrimaryButton}"
+                                                Width="180" Height="48" Margin="0,0,9,0"
+                                                Click="LaunchButton_Click"/>
+                                        <Button x:Name="HomeModsButton" Content="МОДЫ И ТЕКСТУРПАКИ" Width="205" Height="48"
+                                                Background="#D91A222C" Foreground="#FFFFFF"
+                                                Click="OpenModsPage_Click"/>
+                                    </WrapPanel>
+                                    <Button x:Name="CancelDownloadButton" Content="ОТМЕНИТЬ ЗАГРУЗКУ"
+                                            Width="190" Height="36" Margin="0,9,0,0"
+                                            Background="#753B43" IsEnabled="False" Visibility="Collapsed"
+                                            HorizontalAlignment="Left" Click="CancelDownloadButton_Click"/>
+                                    <Border Background="#E6111720" BorderBrush="#637180" BorderThickness="1"
+                                            CornerRadius="12" Padding="14" Margin="0,16,0,0">
+                                        <StackPanel>
+                                            <ProgressBar x:Name="DownloadProgress" Height="7" Minimum="0"
+                                                         Maximum="100" Value="0"
+                                                         Background="#303844" Foreground="#E8EDF2"/>
+                                            <TextBlock x:Name="StatusText"
+                                                       Text="Подключаемся к официальному каталогу Minecraft..."
+                                                       Foreground="#FFFFFF" FontSize="12"
+                                                       TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                            <TextBlock x:Name="AccountStatusText" Text="Режим: офлайн-профиль"
+                                                       Foreground="#D2DAE3" FontSize="11" Margin="0,7,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+
+                        <!-- VERSIONS -->
+                        <Grid x:Name="PageVersions" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Официальный каталог Minecraft Java Edition. Фильтруй версии, выбирай нужную и создавай отдельные игровые профили."
+                                           Foreground="#D0D7E0" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,18"/>
+                                <UniformGrid x:Name="VersionFiltersGrid" Columns="2" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="ТИП ВЕРСИИ" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="VersionCategoryBox" SelectedIndex="0" SelectionChanged="VersionFilters_Changed">
+                                            <ComboBoxItem Content="Все"/>
+                                            <ComboBoxItem Content="Release"/>
+                                            <ComboBoxItem Content="Snapshot"/>
+                                            <ComboBoxItem Content="Beta"/>
+                                            <ComboBoxItem Content="Alpha"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Margin="8,0,0,0">
+                                        <TextBlock Text="ПОИСК ПО ВЕРСИЯМ" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="VersionSearchBox" Height="42" ToolTip="Например: 1.20.4 или 24w14a" TextChanged="VersionFilters_Changed"/>
+                                    </StackPanel>
+                                </UniformGrid>
+                                <Border Background="{StaticResource Panel}" CornerRadius="15" Padding="20">
+                                    <StackPanel>
+                                        <TextBlock Text="ВЕРСИЯ MINECRAFT" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="VersionBox" Height="48" SelectionChanged="VersionBox_SelectionChanged"/>
+                                        <Button x:Name="RefreshButton" Content="ОБНОВИТЬ СПИСОК ВЕРСИЙ"
+                                                Margin="0,13,0,0" Height="43"
+                                                HorizontalAlignment="Left" Width="245"
+                                                Click="RefreshVersionsButton_Click"/>
+                                        <Button Content="УПРАВЛЕНИЕ СБОРКАМИ"
+                                                Margin="0,9,0,0" Height="43"
+                                                HorizontalAlignment="Left" Width="245"
+                                                Click="OpenBuildManagerButton_Click"/>
+                                        <TextBlock Text="Создавай отдельные профили Minecraft, устанавливай разные версии и запускай каждую в собственной папке."
+                                                   Foreground="#9AA5B2" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- ACCOUNT -->
+                        <Grid x:Name="PageAccount" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Профиль запуска Minecraft и внешний вид персонажа."
+                                           Foreground="#AAB5C2" FontSize="12" Margin="0,0,0,18"/>
+                                <Grid x:Name="AccountLayoutGrid">
+                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1*"/>
+                                        <ColumnDefinition Width="1*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="AccountProfilePanel" Grid.Column="0" Background="{StaticResource Panel}" CornerRadius="15"
+                                            Padding="20" Margin="0,0,9,0">
+                                        <StackPanel>
+                                            <TextBlock Text="НИКНЕЙМ" Style="{StaticResource FieldLabel}"/>
+                                            <TextBox x:Name="NickBox" Text="Player"/>
+                                            <TextBlock Text="ТИП АККАУНТА" Style="{StaticResource FieldLabel}" Margin="2,18,0,7"/>
+                                            <ComboBox x:Name="AccountModeBox" SelectionChanged="AccountModeBox_SelectionChanged">
+                                                <ComboBoxItem Content="Офлайн-профиль"/>
+                                                <ComboBoxItem Content="Microsoft аккаунт"/>
+                                            </ComboBox>
+                                            <Button x:Name="AuthButton" Content="ВОЙТИ ЧЕРЕЗ MICROSOFT"
+                                                    Height="44" Margin="0,13,0,0"
+                                                    Background="#E9EDF1" Foreground="#101419"
+                                                    Click="AuthButton_Click"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border x:Name="AccountSkinPanel" Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="15"
+                                            Padding="20" Margin="9,0,0,0">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="СКИН ПЕРСОНАЖА" FontSize="12" FontWeight="Bold"/>
+                                                <TextBlock Text="3D-предпросмотр Minecraft skin" Foreground="#9AA5B2"
+                                                           FontSize="10" Margin="0,5,0,0"/>
+                                            </StackPanel>
+                                            <Border Grid.Row="1" Background="#0D1116" CornerRadius="12"
+                                                    Margin="0,15,0,15" MinHeight="250">
+                                                <Viewport3D x:Name="SkinViewport" ClipToBounds="True"/>
+                                            </Border>
+                                            <WrapPanel Grid.Row="2" HorizontalAlignment="Center"
+                                                        Margin="0,0,0,10">
+                                                <Button x:Name="SkinRotate360Button" Content="360°" Height="34" Padding="12,6"
+                                                        Click="SkinRotate360Button_Click"/>
+                                                <Button Content="СПЕРЕДИ" Height="34" Padding="10,6" Margin="6,0,0,0"
+                                                        Click="SkinFrontButton_Click"/>
+                                                <Button Content="СВЕРХУ" Height="34" Padding="10,6" Margin="6,0,0,0"
+                                                        Click="SkinTopButton_Click"/>
+                                                <Button Content="СНИЗУ" Height="34" Padding="10,6" Margin="6,0,0,0"
+                                                        Click="SkinBottomButton_Click"/>
+                                            </WrapPanel>
+                                            <Button x:Name="SkinButton" Grid.Row="3" Content="ВЫБРАТЬ PNG-СКИН"
+                                                    HorizontalAlignment="Right" Height="42"
+                                                    Click="SkinButton_Click"/>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- CONTROLS -->
+                        <Grid x:Name="PageControls" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Внутриигровой BL-Menu и компактный HUD для физических клавиатуры и мыши."
+                                           Foreground="#AAB5C2" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,18"/>
+                                <UniformGrid x:Name="ControlsFeatureGrid" Columns="2">
+                                    <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="20" Margin="0,0,9,12">
+                                        <StackPanel>
+                                            <TextBlock Text="KEYBOARD HUD" FontWeight="Bold" FontSize="14"/>
+                                            <TextBlock Text="WASD, Space, Shift, Ctrl и нажатые клавиши."
+                                                       Foreground="#9AA5B2" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="20" Margin="9,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock Text="MOUSE HUD" FontWeight="Bold" FontSize="14"/>
+                                            <TextBlock Text="ЛКМ, ПКМ, средняя кнопка, боковые кнопки и колёсико."
+                                                       Foreground="#9AA5B2" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="20" Margin="0,0,9,0">
+                                        <StackPanel>
+                                            <TextBlock Text="CPU HUD" FontWeight="Bold" FontSize="14"/>
+                                            <TextBlock Text="Загрузка процессора игрового процесса в Windows."
+                                                       Foreground="#9AA5B2" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="20" Margin="9,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="BL-MENU" FontWeight="Bold" FontSize="14"/>
+                                            <TextBlock Text="Открывается клавишей Esc или P во время игры. Все меню адаптировано под ПК."
+                                                       Foreground="#9AA5B2" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button Content="НАСТРОИТЬ КЛАВИШИ MINECRAFT"
+                                            Height="42" Width="260"
+                                            Click="OpenKeyboardSettingsButton_Click"/>
+                                </StackPanel>
+                                <Border Background="#151B22" CornerRadius="12" Padding="17" Margin="0,16,0,0">
+                                    <TextBlock Text="В HUD оставлены только Keyboard, Mouse и CPU. Прицел, CPS, Network и прочие Android-оверлеи в Windows-порт не входят."
+                                               Foreground="#C5CDD6" FontSize="11" TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- GRAPHICS -->
+                        <Grid x:Name="PageGraphics" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Размер окна, режим без рамки и соотношение сторон Minecraft."
+                                           Foreground="#AAB5C2" FontSize="12" Margin="0,0,0,18"/>
+                                <Border Background="{StaticResource Panel}" CornerRadius="15" Padding="20">
+                                    <StackPanel>
+                                        <Button Content="НАСТРОЙКИ ГРАФИКИ MINECRAFT"
+                                                Height="44" HorizontalAlignment="Left" Width="270"
+                                                Margin="0,0,0,18"
+                                                Click="OpenGraphicsSettingsButton_Click"/>
+                                        <TextBlock Text="ПРЕСЕТ ОКНА / РАСТЯГИВАНИЯ" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="StretchPresetBox" SelectedIndex="0">
+                                            <ComboBoxItem Content="Растянуть на весь экран"/>
+                                            <ComboBoxItem Content="Сохранять пропорции"/>
+                                            <ComboBoxItem Content="Окно 1920 × 1080 (16:9)"/>
+                                            <ComboBoxItem Content="Окно 1600 × 900 (16:9)"/>
+                                            <ComboBoxItem Content="Окно 1920 × 1200 (16:10)"/>
+                                            <ComboBoxItem Content="Окно 1440 × 1080 (4:3)"/>
+                                        </ComboBox>
+                                        <Button Content="СОХРАНИТЬ ПРЕСЕТ ДЛЯ СЛЕДУЮЩЕГО ЗАПУСКА"
+                                                Height="46" HorizontalAlignment="Left" Margin="0,14,0,0"
+                                                Click="SaveStretchPresetButton_Click"/>
+                                        <TextBlock Text="Режим «Растянуть на весь экран» переводит окно Minecraft в borderless и занимает область монитора. Оконные пресеты применяются к окну игры; доступный размер ограничивается разрешением дисплея."
+                                                   Foreground="#9AA5B2" FontSize="10" TextWrapping="Wrap" Margin="0,16,0,0"/>
+                                        <Border Background="#10151B" BorderBrush="#303A46" BorderThickness="1"
+                                                CornerRadius="10" Padding="14" Margin="0,18,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="GPU SCALING — МАСШТАБИРОВАНИЕ ДРАЙВЕРОМ"
+                                                           Foreground="#DDE3EA" FontSize="10" FontWeight="Bold"/>
+                                                <TextBlock x:Name="GpuStretchStatusText"
+                                                           Text="Проверяем поддержку драйвера..."
+                                                           Foreground="#AAB5C2" FontSize="10"
+                                                           TextWrapping="Wrap" Margin="0,9,0,0"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                                    <Button Content="ВКЛЮЧИТЬ GPU SCALING"
+                                                            Click="EnableGpuStretchButton_Click"
+                                                            Background="#E9EDF1" Foreground="#101419"/>
+                                                    <Button Content="ВЫКЛЮЧИТЬ"
+                                                            Click="DisableGpuStretchButton_Click"
+                                                            Margin="8,0,0,0"/>
+                                                </StackPanel>
+                                                <TextBlock Text="Используются официальные интерфейсы NVIDIA NVAPI, Intel IGCL и AMD ADLX. Доступность зависит от GPU, подключения монитора и версии драйвера."
+                                                           Foreground="#8793A1" FontSize="9"
+                                                           TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- FILES -->
+                        <Grid x:Name="PageFiles" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Папки Minecraft и Bounty Launcher в Windows. Открываются в Проводнике."
+                                           Foreground="#AAB5C2" FontSize="12" Margin="0,0,0,18"/>
+                                <Border Background="{StaticResource Panel}" CornerRadius="15" Padding="20">
+                                    <StackPanel>
+                                        <TextBlock Text="ПАПКА MINECRAFT" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock x:Name="GameFolderPathText" TextWrapping="Wrap" Foreground="#DDE2E8" FontSize="11"/>
+                                        <Button x:Name="OpenGameFolderButton" Content="ОТКРЫТЬ ПАПКУ ИГРЫ"
+                                                HorizontalAlignment="Left" Margin="0,10,0,18"
+                                                Click="OpenGameFolderButton_Click"/>
+                                        <TextBlock Text="СКРИНШОТЫ" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock x:Name="ScreenshotsFolderPathText" TextWrapping="Wrap" Foreground="#DDE2E8" FontSize="11"/>
+                                        <Button Content="ОТКРЫТЬ SCREENSHOTS" Tag="screenshots"
+                                                HorizontalAlignment="Left" Margin="0,8,0,18"
+                                                Click="OpenWindowsFolderButton_Click"/>
+                                        <TextBlock Text="ЛОГИ" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock x:Name="LogsFolderPathText" TextWrapping="Wrap" Foreground="#DDE2E8" FontSize="11"/>
+                                        <Button Content="ОТКРЫТЬ LOGS" Tag="logs"
+                                                HorizontalAlignment="Left" Margin="0,8,0,18"
+                                                Click="OpenWindowsFolderButton_Click"/>
+                                        <TextBlock Text="ДАННЫЕ Bounty Launcher" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock x:Name="ClientFolderPathText" TextWrapping="Wrap" Foreground="#DDE2E8" FontSize="11"/>
+                                        <Button Content="ОТКРЫТЬ ПАПКУ КЛИЕНТА" Tag="client"
+                                                HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                Click="OpenWindowsFolderButton_Click"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- SETTINGS -->
+                        <Grid x:Name="PageSettings" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Параметры Windows-порта и папки приложения."
+                                           Foreground="#AAB5C2" FontSize="12" Margin="0,0,0,18"/>
+                                <Border Background="{StaticResource Panel}" CornerRadius="15" Padding="20">
+                                    <StackPanel>
+                                        <TextBlock Text="ВЫДЕЛЕНИЕ ОПЕРАТИВНОЙ ПАМЯТИ" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="RamBox" SelectedIndex="2">
+                                            <ComboBoxItem Content="2048 MB"/>
+                                            <ComboBoxItem Content="3072 MB"/>
+                                            <ComboBoxItem Content="4096 MB"/>
+                                            <ComboBoxItem Content="6144 MB"/>
+                                            <ComboBoxItem Content="8192 MB"/>
+                                            <ComboBoxItem Content="12288 MB"/>
+                                            <ComboBoxItem Content="16384 MB"/>
+                                        </ComboBox>
+                                        <Button Content="НАСТРОЙКИ ЗВУКА MINECRAFT" Height="42"
+                                                HorizontalAlignment="Left" Margin="0,14,0,0"
+                                                Click="OpenSoundSettingsButton_Click"/>
+                                        <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,14,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="ОБНОВЛЕНИЯ Bounty Launcher" Style="{StaticResource FieldLabel}"/>
+                                                <TextBlock x:Name="WindowsUpdateVersionText" Text="Версия Windows-клиента: 1.0.56"
+                                                           Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold"/>
+                                                <TextBlock x:Name="WindowsUpdateStatusText" Text="Нажми «Проверить обновления», чтобы проверить официальный Windows-релиз."
+                                                           Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button x:Name="CheckWindowsUpdateButton" Content="ПРОВЕРИТЬ ОБНОВЛЕНИЯ"
+                                                            Height="38" Click="CheckWindowsUpdateButton_Click"/>
+                                                    <Button x:Name="GetWindowsUpdateButton" Content="ОТКРЫТЬ ОБНОВЛЕНИЕ"
+                                                            Height="38" Margin="8,0,0,0" Visibility="Collapsed"
+                                                            Click="GetWindowsUpdateButton_Click"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="ПАПКА ДАННЫХ КЛИЕНТА" Style="{StaticResource FieldLabel}" Margin="2,18,0,7"/>
+                                        <TextBlock x:Name="ClientDataLocationText" TextWrapping="Wrap" Foreground="#DDE2E8" FontSize="11"/>
+                                        <Button Content="ОТКРЫТЬ ПАПКУ" Tag="client"
+                                                HorizontalAlignment="Left" Margin="0,10,0,0"
+                                                Click="OpenWindowsFolderButton_Click"/>
+                                        <Button Content="ПЕРЕЙТИ К ФАЙЛАМ ПК" HorizontalAlignment="Left" Margin="0,14,0,0"
+                                                Click="OpenFilesPage_Click"/>
+                                        <Button Content="ПОВТОРИТЬ ПЕРВОЕ ЗНАКОМСТВО" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                                Click="ReplayFirstRunGuideButton_Click"/>
+                                        <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,22,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="ОФОРМЛЕНИЕ Bounty Launcher" Style="{StaticResource FieldLabel}"/>
+                                                <TextBlock Text="Чёрно-белая палитра используется по умолчанию. Настрой масштаб и поведение интерфейса Windows."
+                                                           Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                                <CheckBox x:Name="UiAnimationsCheckBox" Content="Плавные переходы между разделами"
+                                                          IsChecked="True" Checked="AppearanceToggle_Changed" Unchecked="AppearanceToggle_Changed"/>
+                                                <CheckBox x:Name="OutlineCardsCheckBox" Content="Контуры карточек"
+                                                          IsChecked="True" Checked="AppearanceToggle_Changed" Unchecked="AppearanceToggle_Changed"/>
+                                                <TextBlock x:Name="UiScaleValueText" Text="Масштаб интерфейса: 100%" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                                                <Slider x:Name="UiScaleSlider" Minimum="80" Maximum="130" Value="100"
+                                                        ValueChanged="AppearanceSlider_ValueChanged"/>
+                                                <TextBlock x:Name="PanelOpacityValueText" Text="Непрозрачность панелей: 100%" Style="{StaticResource FieldLabel}" Margin="0,10,0,0"/>
+                                                <Slider x:Name="PanelOpacitySlider" Minimum="45" Maximum="100" Value="100"
+                                                        ValueChanged="AppearanceSlider_ValueChanged"/>
+                                                <TextBlock x:Name="HomeDimValueText" Text="Затемнение главного экрана: 38%" Style="{StaticResource FieldLabel}" Margin="0,10,0,0"/>
+                                                <Slider x:Name="HomeDimSlider" Minimum="0" Maximum="90" Value="38"
+                                                        ValueChanged="AppearanceSlider_ValueChanged"/>
+                                                <Button Content="СОХРАНИТЬ ОФОРМЛЕНИЕ" Height="42" Margin="0,14,0,0"
+                                                        HorizontalAlignment="Left" Click="SaveAppearanceSettingsButton_Click"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+
+                        <!-- FPS -->
+                        <Grid x:Name="PageFps" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="FPS и графические параметры Minecraft."
+                                           Foreground="#D0D7E0" FontSize="13" Margin="0,0,0,18"/>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="24" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="ПРОИЗВОДИТЕЛЬНОСТЬ" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Профили производительности, лимит FPS, дальность прорисовки, дальность симуляции, облака, частицы, mipmap и V-Sync."
+                                                   Foreground="#C0C9D3" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,18"/>
+                                        <Button Content="ОТКРЫТЬ ПОЛНЫЕ НАСТРОЙКИ FPS И ГРАФИКИ"
+                                                Height="48" HorizontalAlignment="Left"
+                                                Click="OpenGraphicsSettingsButton_Click"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="20">
+                                    <TextBlock Text="Изменения записываются в профиль Bounty Launcher и в options.txt выбранной папки Minecraft. Настройки применяются игрой после перезапуска, если конкретный параметр не поддерживает горячее обновление."
+                                               Foreground="#C0C9D3" FontSize="12" TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- BL-FEATURES -->
+                        <Grid x:Name="PageFeatures" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Встроенные игровые инструменты Bounty Launcher для Windows."
+                                           Foreground="#D0D7E0" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,18"/>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="22">
+                                    <StackPanel>
+                                        <TextBlock Text="ИГРОВЫЕ ИНДИКАТОРЫ" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="На ПК доступны три самостоятельных индикатора. Каждый можно включать отдельно и размещать независимо."
+                                                   Foreground="#C0C9D3" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,14"/>
+                                        <CheckBox x:Name="KeyboardHudCheck" Content="Keyboard HUD"
+                                                  Foreground="#FFFFFF" FontSize="14" Margin="0,8,0,5"/>
+                                        <TextBlock Text="Отображает WASD, Space, Shift, Ctrl и нажатые физические клавиши."
+                                                   Foreground="#AEB8C5" FontSize="11" TextWrapping="Wrap" Margin="24,0,0,10"/>
+                                        <CheckBox x:Name="MouseHudCheck" Content="Mouse HUD"
+                                                  Foreground="#FFFFFF" FontSize="14" Margin="0,8,0,5"/>
+                                        <TextBlock Text="Отображает ЛКМ, ПКМ, среднюю кнопку, боковые кнопки и прокрутку колёсика."
+                                                   Foreground="#AEB8C5" FontSize="11" TextWrapping="Wrap" Margin="24,0,0,12"/>
+                                        <CheckBox x:Name="CpuHudCheck" Content="CPU HUD"
+                                                  Foreground="#FFFFFF" FontSize="14" Margin="0,8,0,5"/>
+                                        <TextBlock Text="Показывает нагрузку процессора процесса Minecraft."
+                                                   Foreground="#AEB8C5" FontSize="11" TextWrapping="Wrap" Margin="24,0,0,14"/>
+                                        <Button Content="СОХРАНИТЬ НАСТРОЙКИ HUD" Height="44"
+                                                HorizontalAlignment="Left" Click="SaveFeatureSettingsButton_Click"/>
+                                        <TextBlock x:Name="FeatureStatusText" Text="Настройки HUD хранятся отдельно и применяются при следующем запуске Minecraft."
+                                                   Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="22" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="РАСПОЛОЖЕНИЕ И ВИД HUD" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Настрой положение индикаторов, общий размер и прозрачность. Настройки сохраняются между запусками клиента."
+                                                   Foreground="#C0C9D3" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,15"/>
+                                        <TextBlock Text="KEYBOARD HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}"/>
+                                        <Slider x:Name="KeyboardHudXSlider" Minimum="0" Maximum="90" Value="3" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="KEYBOARD HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="KeyboardHudYSlider" Minimum="0" Maximum="90" Value="72" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="MOUSE HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="MouseHudXSlider" Minimum="0" Maximum="90" Value="3" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="MOUSE HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="MouseHudYSlider" Minimum="0" Maximum="90" Value="47" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="CPU HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="CpuHudXSlider" Minimum="0" Maximum="90" Value="76" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="CPU HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="CpuHudYSlider" Minimum="0" Maximum="90" Value="3" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="РАЗМЕР HUD" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="HudScaleSlider" Minimum="60" Maximum="160" Value="100" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="ПРОЗРАЧНОСТЬ HUD" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="HudOpacitySlider" Minimum="25" Maximum="100" Value="92" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="20" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="PHOTO MODE И СТАТИСТИКА СЕАНСОВ" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Photo Mode доступен из BL-MENU во время игры. Время игровых сеансов сохраняется локально в файле session-stats.json."
+                                                   Foreground="#C0C9D3" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- MODS AND TEXTURE PACKS -->
+                        <Grid x:Name="PageMods" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Моды и текстурпаки"
+                                           Foreground="#FFFFFF" FontSize="24" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="22">
+                                    <StackPanel>
+                                        <TextBlock Text="ЧИСТЫЙ MINECRAFT JAVA" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="В Windows-версии Bounty Launcher игровые функции реализуются непосредственно в клиенте. Эта сборка не скачивает и не устанавливает сторонние моды, текстурпаки или дополнительные игровые файлы."
+                                                   Foreground="#C0C9D3" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- CROSSHAIR -->
+                        <Grid x:Name="PageCrosshair" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Прицел"
+                                           Foreground="#FFFFFF" FontSize="24" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="22">
+                                    <StackPanel>
+                                        <TextBlock Text="ОГРАНИЧЕНИЕ WINDOWS-ПОРТА" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="В этой версии оставлены только три игровых индикатора: Keyboard, Mouse и CPU. Дополнительный прицельный HUD не включён, чтобы не добавлять четвёртый оверлей."
+                                                   Foreground="#C0C9D3" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- ABOUT -->
+                        <Grid x:Name="PageAbout" Visibility="Collapsed">
+                            <StackPanel>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="24">
+                                    <StackPanel>
+                                        <TextBlock Text="Bounty Launcher" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Windows edition · 1.0.56" FontSize="14" Foreground="#C0C9D3" Margin="0,6,0,0"/>
+                                        <TextBlock Text="ПК-адаптация структуры и возможностей Bounty Launcher Android 1.0.53. Интерфейс автоматически перестраивается под небольшие экраны ноутбуков и большие мониторы, мышь и физическую клавиатуру."
+                                                   Foreground="#C0C9D3" FontSize="13" TextWrapping="Wrap" Margin="0,18,0,0"/>
+                                        <TextBlock Text="Minecraft Java Edition · Windows x64" Foreground="#AAB5C2" FontSize="12" Margin="0,15,0,0"/>
+                                        <Button Content="ОТКРЫТЬ ФАЙЛЫ КЛИЕНТА" HorizontalAlignment="Left" Margin="0,18,0,0"
+                                                Click="OpenFilesPage_Click"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
         </Grid>
-
-        <TextBlock Grid.Row="3" Text="BOUNTY GAMING  •  BOUNTY LAUNCHER"
-                   Foreground="#828A96" FontSize="10" HorizontalAlignment="Center" Margin="0,13,0,0"/>
     </Grid>
 </Window>

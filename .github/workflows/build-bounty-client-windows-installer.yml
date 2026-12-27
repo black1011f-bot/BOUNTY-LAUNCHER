@@ -1,0 +1,16 @@
+name: Legacy installer workflow (superseded)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Installer is built by the main Windows workflow
+        run: |
+          echo "The Bounty Launcher Windows workflow now builds both the portable EXE and Setup installer in one verified artifact."
+          echo "Run 'Build Bounty Launcher Windows port' and download artifact 'Bounty-Launcher-Windows-1.0.54'."

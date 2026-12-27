@@ -1,0 +1,180 @@
+name: Build Bounty Launcher Windows port
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - bl-client-windows-port-1.0.53
+    paths:
+      - "BountyLauncher/**"
+      - "BountyLauncher.Native/**"
+      - "tools/build_windows_icon.py"
+      - "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp.b64"
+      - ".github/workflows/build-bounty-client-windows-port.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bounty-launcher-windows-port-1-0-56
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Windows port branch
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install icon conversion dependency
+        run: python -m pip install --disable-pip-version-check Pillow
+
+      - name: Generate the original Bounty Launcher Windows icon
+        run: python tools/build_windows_icon.py
+
+      - name: Set up MSVC x64 compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Download official AMD, NVIDIA and Intel SDKs
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/GPUOpen-LibrariesAndSDKs/ADLX.git "$env:RUNNER_TEMP\ADLX"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download AMD ADLX SDK.' }
+          git clone --depth 1 https://github.com/NVIDIA/nvapi.git "$env:RUNNER_TEMP\nvapi"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download NVIDIA NVAPI SDK.' }
+          git clone --depth 1 https://github.com/intel/drivers.gpu.control-library.git "$env:RUNNER_TEMP\IGCL"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download Intel IGCL SDK.' }
+
+          $required = @(
+            "$env:RUNNER_TEMP\ADLX\SDK\ADLXHelper\Windows\C\ADLXHelper.c",
+            "$env:RUNNER_TEMP\ADLX\SDK\Platform\Windows\WinAPIs.c",
+            "$env:RUNNER_TEMP\nvapi\nvapi.h",
+            "$env:RUNNER_TEMP\IGCL\include\igcl_api.h",
+            "$env:RUNNER_TEMP\IGCL\Source\cApiWrapper.cpp"
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path $file)) { throw "Required GPU SDK file is missing: $file" }
+          }
+
+      - name: Compile AMD ADLX bridge
+        shell: pwsh
+        run: |
+          $out = "BountyLauncher.Native\bin\Release"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $adlx = "$env:RUNNER_TEMP\ADLX\SDK"
+          cl /nologo /O2 /MD /TC /c /I "$adlx" /I "$adlx\Include" /I "$adlx\Platform\Windows" "BountyLauncher.Native\gpu_scaling.c" /Fo"$out\gpu_scaling_amd.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'AMD GPU scaling bridge compilation failed.' }
+          cl /nologo /O2 /MD /TC /c /I "$adlx" /I "$adlx\Include" /I "$adlx\Platform\Windows" "$adlx\ADLXHelper\Windows\C\ADLXHelper.c" /Fo"$out\adlx_helper.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'AMD ADLX helper compilation failed.' }
+          cl /nologo /O2 /MD /TC /c /I "$adlx" /I "$adlx\Include" /I "$adlx\Platform\Windows" "$adlx\Platform\Windows\WinAPIs.c" /Fo"$out\adlx_winapis.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'AMD ADLX Windows API wrapper compilation failed.' }
+
+      - name: Compile NVIDIA NVAPI and Intel IGCL bridges
+        shell: pwsh
+        run: |
+          $out = "BountyLauncher.Native\bin\Release"
+          $igclInclude = "$env:RUNNER_TEMP\IGCL\include"
+          cl /nologo /O2 /MD /EHsc /std:c++17 /c /I "$env:RUNNER_TEMP\nvapi" "BountyLauncher.Native\nvidia_gpu_scaling.cpp" /Fo"$out\gpu_scaling_nvidia.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'NVIDIA NVAPI bridge compilation failed.' }
+          cl /nologo /O2 /MD /EHsc /std:c++17 /c /I "$igclInclude" "BountyLauncher.Native\intel_gpu_scaling.cpp" /Fo"$out\gpu_scaling_intel.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'Intel IGCL bridge compilation failed.' }
+          cl /nologo /O2 /MD /EHsc /std:c++17 /c /I "$igclInclude" "$env:RUNNER_TEMP\IGCL\Source\cApiWrapper.cpp" /Fo"$out\igcl_c_api_wrapper.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'Intel IGCL runtime wrapper compilation failed.' }
+
+      - name: Link GPU driver scaling module
+        shell: pwsh
+        run: |
+          $out = "BountyLauncher.Native\bin\Release"
+          $objects = @(
+            "$out\gpu_scaling_amd.obj",
+            "$out\adlx_helper.obj",
+            "$out\adlx_winapis.obj",
+            "$out\gpu_scaling_nvidia.obj",
+            "$out\gpu_scaling_intel.obj",
+            "$out\igcl_c_api_wrapper.obj"
+          )
+          foreach ($object in $objects) {
+            if (-not (Test-Path $object)) { throw "Native object file is missing: $object" }
+          }
+          link /NOLOGO /DLL /OUT:"$out\bl-gpu-scaling-helper.dll" $objects User32.lib Advapi32.lib
+          if ($LASTEXITCODE -ne 0) { throw 'Could not link the combined GPU scaling module.' }
+          if (-not (Test-Path "$out\bl-gpu-scaling-helper.dll")) { throw 'GPU scaling DLL was not produced.' }
+
+      - name: Restore
+        run: dotnet restore BountyLauncher/BountyLauncher.csproj
+
+      - name: Build
+        run: dotnet build BountyLauncher/BountyLauncher.csproj -c Release --no-restore
+
+      - name: Publish self-contained Windows x64 application
+        run: dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish
+
+      - name: Verify executable, icon and embedded GPU resources
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path publish -Filter '*.exe' -File | Select-Object -First 1
+          if (-not $exe) { throw 'Publish did not produce a Windows executable.' }
+          if ($exe.Length -lt 20000000) { throw "Windows executable is unexpectedly small: $($exe.Length) bytes" }
+          if (-not (Test-Path 'BountyLauncher/Resources/BOUNTY-CLIENT.ico')) { throw 'Windows ICO resource was not generated.' }
+          if (-not (Test-Path 'BountyLauncher/Resources/BOUNTY-CLIENT.png')) { throw 'PNG app icon resource was not generated.' }
+          if (-not (Test-Path 'BountyLauncher.Native/bin/Release/bl-gpu-scaling-helper.dll')) { throw 'GPU scaling helper is missing.' }
+
+          $managed = Get-ChildItem -Path 'BountyLauncher/bin' -Filter 'BountyLauncher.dll' -File -Recurse | Select-Object -First 1
+          if (-not $managed) { throw 'Managed Bounty Launcher assembly was not built.' }
+          $embedded = [System.Reflection.Assembly]::LoadFile($managed.FullName).GetManifestResourceNames()
+          $required = @(
+            'BountyLauncher.bl-gpu-scaling-helper.dll',
+            'BountyLauncher.ADLX-LICENSE.txt',
+            'BountyLauncher.NVAPI-LICENSE.txt',
+            'BountyLauncher.IGCL-LICENSE.txt'
+          )
+          foreach ($resource in $required) {
+            if ($embedded -notcontains $resource) { throw "Embedded resource is missing: $resource" }
+          }
+
+          Copy-Item $exe.FullName 'BountyLauncher-Windows-1.0.56.exe' -Force
+          Get-FileHash 'BountyLauncher-Windows-1.0.56.exe' -Algorithm SHA256
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup compiler ISCC.exe was not found.' }
+          "ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+        id: inno
+
+      - name: Compile Bounty Launcher installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "installer-output" | Out-Null
+          & "${{ steps.inno.outputs.ISCC_PATH }}" "/O$env:GITHUB_WORKSPACE\installer-output" "BountyLauncher/setup/BOUNTY-CLIENT.iss"
+          if ($LASTEXITCODE -ne 0) { throw 'Bounty Launcher setup compilation failed.' }
+          $setup = "installer-output/Bounty-Launcher-Setup-1.0.56.exe"
+          if (-not (Test-Path $setup)) { throw 'Bounty Launcher Setup.exe was not created.' }
+          if ((Get-Item $setup).Length -lt 20000000) { throw 'Bounty Launcher installer is unexpectedly small.' }
+          Get-FileHash $setup -Algorithm SHA256
+
+      - name: Upload portable build and installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bounty-Launcher-Windows-1.0.56
+          path: |
+            BountyLauncher-Windows-1.0.56.exe
+            installer-output/Bounty-Launcher-Setup-1.0.56.exe
+          if-no-files-found: error
+          compression-level: 0

@@ -3,15 +3,34 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>BOUNTY-LAUNCHER</AssemblyName>
+    <AssemblyName>BountyLauncher</AssemblyName>
     <RootNamespace>BountyLauncher</RootNamespace>
-    <ApplicationIcon>Resources\BOUNTY-LAUNCHER.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\BOUNTY-CLIENT.ico</ApplicationIcon>
+    <Version>1.0.56</Version>
+    <Product>Bounty Launcher</Product>
+    <Company>Bounty Gaming</Company>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Description>Bounty Launcher Windows desktop launcher for Minecraft Java Edition</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CmlLib.Core" Version="4.1.0" />
     <PackageReference Include="CmlLib.Core.Auth.Microsoft" Version="3.2.2" />
-    <Resource Include="Resources\BOUNTY-LAUNCHER.ico" />
+    <Resource Include="Resources\BOUNTY-CLIENT.ico" />
+    <Resource Include="Resources\BOUNTY-CLIENT.png" />
+    <Resource Include="..\BL-CLIENT-ANDROID\assets\bl_home_background.webp" Link="Resources\bl_home_background.webp" />
+    <Resource Include="..\BL-CLIENT-ANDROID\assets\bl_client_icon.webp" Link="Resources\bl_client_icon.webp" />
+    <EmbeddedResource Include="..\BountyLauncher.Native\bin\Release\bl-gpu-scaling-helper.dll"
+                      LogicalName="BountyLauncher.bl-gpu-scaling-helper.dll"
+                      Condition="Exists('..\BountyLauncher.Native\bin\Release\bl-gpu-scaling-helper.dll')" />
+    <EmbeddedResource Include="..\BountyLauncher.Native\ADLX-LICENSE.txt"
+                      LogicalName="BountyLauncher.ADLX-LICENSE.txt" />
+    <EmbeddedResource Include="..\BountyLauncher.Native\NVAPI-LICENSE.txt"
+                      LogicalName="BountyLauncher.NVAPI-LICENSE.txt" />
+    <EmbeddedResource Include="..\BountyLauncher.Native\IGCL-LICENSE.txt"
+                      LogicalName="BountyLauncher.IGCL-LICENSE.txt" />
   </ItemGroup>
 </Project>

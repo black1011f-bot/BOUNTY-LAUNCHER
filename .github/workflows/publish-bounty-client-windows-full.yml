@@ -1,0 +1,102 @@
+name: Publish BOUNTY CLIENT Windows full port
+
+on:
+  push:
+    branches:
+      - bl-client-windows-port-1.0.53
+    paths:
+      - ".github/workflows/publish-bounty-client-windows-full.yml"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the verified Windows build artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+
+          $zip = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full"
+          Invoke-WebRequest -Headers $headers -Uri "https://api.github.com/repos/black1011f-bot/BOUNTY-LAUNCHER/actions/artifacts/17984737865/zip" -OutFile $zip
+
+          $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($zipHash -ne "5c733b090bc67b1ea27e7294aded634b94650a7fae6e3556fff389f417d27b8b") {
+            throw "Actions artifact ZIP checksum mismatch. Release publication stopped."
+          }
+
+          Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+          $exe = Get-ChildItem -LiteralPath $extract -Filter "BOUNTY-CLIENT-Windows-1.0.53.exe" -File -Recurse | Select-Object -First 1
+          if (-not $exe) { throw "Windows EXE is missing from the verified artifact." }
+
+          $exeHash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($exeHash -ne "2f14325ddbcb7448cd59d509cce48e378a245ac2c7715f2a89e945b989f4ab9b") {
+            throw "Windows EXE checksum mismatch. Release publication stopped."
+          }
+          if ($exe.Length -ne 72706077) {
+            throw "Unexpected Windows EXE size: $($exe.Length) bytes."
+          }
+
+          Write-Host "Verified Windows executable: $($exe.FullName)"
+          Write-Host "EXE SHA256: $exeHash"
+          Write-Host "EXE bytes: $($exe.Length)"
+
+      - name: Publish the full Windows prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full\BOUNTY-CLIENT-Windows-1.0.53.exe"
+          if (-not (Test-Path $exe)) {
+            $found = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "BOUNTY-CLIENT-Windows-1.0.53.exe" -File -Recurse | Select-Object -First 1
+            if (-not $found) { throw "Verified executable cannot be found for upload." }
+            $exe = $found.FullName
+          }
+
+          $notes = @'
+          BOUNTY CLIENT 1.0.53 — full native Windows x64 port, based on the Android 1.0.53 feature baseline.
+
+          Windows-native implementation:
+          - Native desktop launcher UI, Windows paths and Explorer integration.
+          - Minecraft Java Edition version catalogue with Release, Snapshot, Beta and Alpha filters.
+          - Separate named Vanilla game instances with install, rename, delete and launch actions.
+          - Download progress and cancellation for instance installation.
+          - Microsoft account and offline profile launch paths.
+          - Per-client graphics profiles and Minecraft options.txt integration.
+          - PC keybinding editor writing Minecraft key mappings to options.txt.
+          - In-game BL-MENU adapted for keyboard and mouse, configurable hotkey, display/stretch presets and Windows Game Bar recording shortcut.
+          - Only Keyboard, Mouse and CPU HUD indicators; Photo Mode and session statistics.
+          - NVIDIA, AMD and Intel GPU scaling integration where supported by the installed driver.
+
+          This is a Windows prerelease. The CI build and embedded resources are verified, but Minecraft gameplay, display scaling and vendor-specific GPU behavior still need testing on the target PC and its graphics driver.
+          '@
+          $notesPath = Join-Path $env:RUNNER_TEMP "bounty-client-windows-release-notes.md"
+          Set-Content -LiteralPath $notesPath -Value $notes -Encoding UTF8
+
+          gh release create v1.0.53-windows-full $exe --repo black1011f-bot/BOUNTY-LAUNCHER --title "BOUNTY CLIENT 1.0.53 — Windows Full Port" --notes-file $notesPath --target $env:GITHUB_SHA --prerelease
+          if ($LASTEXITCODE -ne 0) { throw "Could not create the full Windows GitHub release or upload its EXE." }
+
+          $superseded = @'
+          SUPERSEDED: use the full Windows port release instead.
+
+          [BOUNTY CLIENT 1.0.53 — Windows Full Port](https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/tag/v1.0.53-windows-full)
+
+          This earlier build was a partial Windows preview and is retained only for history.
+          '@
+          $supersededPath = Join-Path $env:RUNNER_TEMP "superseded-windows-release.md"
+          Set-Content -LiteralPath $supersededPath -Value $superseded -Encoding UTF8
+          gh release edit v1.0.53-windows --repo black1011f-bot/BOUNTY-LAUNCHER --notes-file $supersededPath
+          if ($LASTEXITCODE -ne 0) { throw "The full release is published, but the earlier partial release could not be marked as superseded." }

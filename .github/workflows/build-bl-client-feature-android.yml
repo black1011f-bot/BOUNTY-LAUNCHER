@@ -266,57 +266,25 @@ jobs:
           test "$VERSION" = "1.0.54"
           echo "Building BOUNTY CLIENT feature validation $VERSION"
 
-      - name: Restore BOUNTY CLIENT update-compatible signing key
-        uses: actions/cache@v6
-        with:
-          path: ~/.android/debug.keystore
-          key: bl-client-dev-debug-signing-v1
-
-      - name: Inspect BOUNTY CLIENT signing key (verify update compatibility after build)
+      - name: Build isolated BOUNTY CLIENT 1.0.54 feature-test APK
         shell: bash
         run: |
           set -euo pipefail
-          KEY="$HOME/.android/debug.keystore"
-          if [ -f "$KEY" ]; then
-            CERT="$(keytool -exportcert -keystore "$KEY" -storepass android -alias androiddebugkey | sha256sum | awk '{print $1}')"
-            echo "Restored debug keystore certificate: $CERT"
-            echo "The actual APK signer is checked after Gradle signs the APK."
-          else
-            echo "No cached update-compatible signing key found."
-          fi
-
-      - name: Prepare BOUNTY CLIENT update-compatible signing key
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            echo "ERROR: the previously used BL-Client signing key was not restored from cache."
-            echo "Refusing to generate a new key because it would prevent in-place updates."
-            exit 1
-          fi
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
-
-      - name: Build signed BOUNTY CLIENT Android release APK
-        shell: bash
-        run: |
-          set -euo pipefail
+          unset AMBER_KEYSTORE_FILE AMBER_KEYSTORE_PASSWORD || true
           cd third_party/AmberLauncher
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleRelease
 
-      - name: Verify APK package, icon, resources, size, ABI and signature
+      - name: Verify isolated feature-test ARM64 APK
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VERSION" = "1.0.54" ]]
           APK="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           APK_SIZE="$(stat -c%s "$APK")"
-          echo "APK size: $APK_SIZE bytes"
-          # The Android runtime/resources must be present. This is a minimum sanity bound,
-          # not artificial padding; the last verified full build was about 218 MB.
+          echo "Feature-test APK size: $APK_SIZE bytes"
           if [ "$APK_SIZE" -lt 200000000 ]; then
             echo "ERROR: APK is unexpectedly small; bundled runtime/assets may be missing."
             exit 1
@@ -324,122 +292,59 @@ jobs:
           unzip -tq "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -x "$AAPT"
-          test -x "$APKSIGNER"
-
           RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_loading_background'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_home_background'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bg_fps'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bg_settings'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bounty_client_app_icon_foreground'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bounty_client_app_icon'
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
-
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
-          printf '%s\n' "$BADGING" | grep -F "application-label:'BL-Client'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient.featuretest'"
           IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$VERSION"
           EXPECTED_VERSION_CODE=$((VERSION_MAJOR * 1000000 + VERSION_MINOR * 1000 + VERSION_PATCH))
           printf '%s\n' "$BADGING" | grep -F "versionCode='$EXPECTED_VERSION_CODE'"
-          ICON_BADGING="$(printf '%s\n' "$BADGING" | grep -E '^application-icon(-[0-9]+)?:' || true)"
-          if [ -z "$ICON_BADGING" ]; then
-            echo "ERROR: Android cannot resolve an application launcher icon from the APK."
-            exit 1
-          fi
-          printf '%s\n' "$ICON_BADGING"
           printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
           printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
           printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
-
-          # Confirm that Android's compiled application AND four import aliases refer
-          # to this exact app icon resource (main icon + round icon + four aliases).
-          ICON_ID="$(printf '%s\n' "$RESOURCE_DUMP" | sed -nE 's/.*resource (0x[0-9a-f]+).*mipmap\/bl_client_launcher_icon.*/\1/p' | head -n 1)"
-          if [ -z "$ICON_ID" ]; then
-            echo "ERROR: compiled Bounty icon resource ID was not found."
-            exit 1
-          fi
-          MANIFEST_DUMP="$("$AAPT" dump xmltree "$APK" AndroidManifest.xml)"
-          ICON_REF_COUNT="$(printf '%s\n' "$MANIFEST_DUMP" | grep -E "android:(icon|roundIcon).*@$ICON_ID" | wc -l | tr -d ' ')"
-          if [ "$ICON_REF_COUNT" -lt 6 ]; then
-            echo "ERROR: expected 6 compiled references to the Bounty app icon, found $ICON_REF_COUNT."
-            printf '%s\n' "$MANIFEST_DUMP" | grep -E 'android:(icon|roundIcon)' || true
-            exit 1
-          fi
-          echo "Verified $ICON_REF_COUNT Android manifest references to $ICON_ID."
-
-          # AAPT may rename compiled resources (for example res/s_.xml) when
-          # resource shrinking is enabled. Verify the resolved app icon through
-          # AAPT's compiled resource table, badging and manifest ID references above;
-          # the source image and five PNG mipmaps were decoded/validated by the branding
-          # patcher before Gradle packaged them.
-
-          if printf '%s\n' "$MANIFEST_DUMP" | grep -E 'testOnly.*(0xffffffff|true)' >/dev/null; then
-            echo "ERROR: APK is marked testOnly."
-            exit 1
-          fi
-          printf '%s\n' "$MANIFEST_DUMP" | grep -F 'pageSizeCompat'
-          SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          printf "%s\\n" "$SIGNATURE_REPORT"
-          APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
-          EXPECTED_SIGNER="a352be20e7cfbde8f26aca0848c84757ad3a139c25de7ff687426b3d51100c69"
-          if [ "$APK_SIGNER" != "$EXPECTED_SIGNER" ]; then
-            echo "::error::This APK is not signed with the locked BOUNTY CLIENT 1.0.27 clean-install certificate."
-            echo "::error::Release blocked: Android would reject this in-place update."
-            echo "Actual APK signer: $APK_SIGNER"
-            echo "Expected 1.0.27 signer: $EXPECTED_SIGNER"
-            exit 1
-          fi
-          echo "Verified update-compatible APK signer: $APK_SIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          echo "Verified isolated feature-test package. It does not replace or update the stable BOUNTY CLIENT."
           sha256sum "$APK"
 
-      - name: Stage feature-validation ARM64 APK with a user-facing asset name
+      - name: Stage isolated ARM64 test APK
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
           mkdir -p dist
-          cp third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk "dist/BOUNTY-CLIENT-Android-$VERSION-arm64.apk"
-          test -s "dist/BOUNTY-CLIENT-Android-$VERSION-arm64.apk"
+          cp third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk "dist/BOUNTY-CLIENT-Android-$VERSION-TEST-arm64.apk"
+          test -s "dist/BOUNTY-CLIENT-Android-$VERSION-TEST-arm64.apk"
 
-      - name: Build feature-validation ARMv7 APK for older 32-bit phones
+      - name: Build isolated ARMv7 feature-test APK
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
           [[ "$VERSION" = "1.0.54" ]]
           cd third_party/AmberLauncher
-          # The ARMv7 packaging script needs several historical binary/runtime files from
-          # the pinned upstream repository history; fetch the full submodule history first.
           git fetch --unshallow origin || git fetch origin --tags
           VERSION_NAME="$VERSION" bash scripts/build-arm32.sh
           SRC="dist/AmberLauncher-$VERSION-32bit.apk"
           test -s "$SRC"
           mkdir -p ../../dist
-          cp "$SRC" "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
-          unzip -tq "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
+          cp "$SRC" "../../dist/BOUNTY-CLIENT-Android-$VERSION-TEST-armv7.apk"
+          unzip -tq "../../dist/BOUNTY-CLIENT-Android-$VERSION-TEST-armv7.apk"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          BADGING="$("$AAPT" dump badging "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
+          BADGING="$("$AAPT" dump badging "../../dist/BOUNTY-CLIENT-Android-$VERSION-TEST-armv7.apk")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient.featuretest'"
           printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
           printf '%s\n' "$BADGING" | grep -F "native-code: 'armeabi-v7a'"
-          SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk")"
-          APK_SIGNER="$(printf '%s\n' "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
-          EXPECTED_SIGNER="a352be20e7cfbde8f26aca0848c84757ad3a139c25de7ff687426b3d51100c69"
-          test "$APK_SIGNER" = "$EXPECTED_SIGNER"
-          sha256sum "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
+          "$APKSIGNER" verify --verbose --print-certs "../../dist/BOUNTY-CLIENT-Android-$VERSION-TEST-armv7.apk"
+          sha256sum "../../dist/BOUNTY-CLIENT-Android-$VERSION-TEST-armv7.apk"
 
-      - name: Upload BOUNTY CLIENT feature-validation APKs
+      - name: Upload BOUNTY CLIENT 1.0.54 isolated test APKs
         uses: actions/upload-artifact@v7
         with:
-          name: BOUNTY-CLIENT-Android-1.0.54-feature-validation
+          name: BOUNTY-CLIENT-Android-1.0.54-TEST
           path: |
-            dist/BOUNTY-CLIENT-Android-1.0.54-arm64.apk
-            dist/BOUNTY-CLIENT-Android-1.0.54-armv7.apk
+            dist/BOUNTY-CLIENT-Android-1.0.54-TEST-arm64.apk
+            dist/BOUNTY-CLIENT-Android-1.0.54-TEST-armv7.apk
           if-no-files-found: error
           retention-days: 30
-

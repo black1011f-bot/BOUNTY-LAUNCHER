@@ -10,7 +10,7 @@
     <AssemblyName>BountyLauncher</AssemblyName>
     <RootNamespace>BountyLauncher</RootNamespace>
     <ApplicationIcon>Resources\BOUNTY-CLIENT.ico</ApplicationIcon>
-    <Version>1.0.54</Version>
+    <Version>1.0.55</Version>
     <Product>Bounty Launcher</Product>
     <Company>Bounty Gaming</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>

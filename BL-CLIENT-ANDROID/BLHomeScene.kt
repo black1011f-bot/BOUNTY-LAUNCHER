@@ -88,41 +88,15 @@ fun BLHomeScene(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
-        // Фон занимает весь экран; мягкое затемнение оставляет изображение заметным и
-        // одновременно делает подписи и стеклянные элементы читаемыми.
-        val homeBackgroundPainter = try {
-            painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)
-        } catch (error: Exception) {
-            android.util.Log.e("BL-CLIENT", "Не удалось загрузить фон главного экрана", error)
-            null
-        }
-        if (homeBackgroundPainter != null) {
-            Image(
-                painter = homeBackgroundPainter,
-                contentDescription = "Фон BOUNTY CLIENT",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            // Безопасная подложка вместо аварийного завершения приложения.
-            Box(Modifier.fillMaxSize().background(Color(0xFF080A0E)))
-        }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
-                    0f to Color.Black.copy(alpha = 0.24f),
-                    0.40f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.13f)
-                )
-            )
-        )
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Общий анимированный фон рисуется DashboardScreen под всеми разделами.
+        // Здесь не создаём непрозрачный слой и не перекрываем видео отдельной картинкой.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.04f),
-                    0.60f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.34f)
+                    0f to Color(0x120A1320),
+                    0.55f to Color.Transparent,
+                    1f to Color(0x1C0A1320)
                 )
             )
         )
@@ -138,7 +112,7 @@ fun BLHomeScene(
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Text(
-                text = "BL-Client",
+                text = "BOUNTY LAUNCHER",
                 color = Color.White,
                 fontSize = 31.sp,
                 lineHeight = 35.sp,
@@ -225,7 +199,7 @@ fun BLHomeScene(
                     ) { onNavigate("accounts") }
                     .onGloballyPositioned { guideController?.capture("profile", it.boundsInRoot()) },
                 shape = RoundedCornerShape(12.dp),
-                color = Color.Black.copy(alpha = 0.28f),
+                color = Color(0x754F647D),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.54f)),
                 shadowElevation = 7.dp
             ) {
@@ -337,19 +311,18 @@ private fun HomeGlassButton(
             .clip(shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         shape = shape,
-        color = if (primary) Color.White else Color.Black.copy(alpha = if (enabled) 0.31f else 0.18f),
+        color = if (primary) Color(0x885B7897) else Color(0x66485E77).copy(alpha = if (enabled) 1f else 0.55f),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (primary) Color.White else Color.White.copy(alpha = if (enabled) 0.62f else 0.24f)
+            if (primary) Color.White.copy(alpha = 0.78f) else Color.White.copy(alpha = if (enabled) 0.62f else 0.24f)
         ),
         shadowElevation = if (primary) 12.dp else 7.dp
     ) {
         Box(
             modifier = Modifier
                 .background(
-                    if (primary) Color.White
-                    else Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.045f))
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = if (primary) 0.28f else 0.17f), Color.White.copy(alpha = 0.055f))
                     )
                 )
                 .heightIn(min = if (compact) 39.dp else 53.dp)
@@ -358,7 +331,7 @@ private fun HomeGlassButton(
         ) {
             Text(
                 text = label,
-                color = if (primary) Color(0xFF101114) else Color.White.copy(alpha = if (enabled) 1f else 0.55f),
+                color = Color.White.copy(alpha = if (enabled) 1f else 0.55f),
                 fontSize = if (compact) 11.sp else 13.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.15.sp,

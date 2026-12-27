@@ -197,7 +197,8 @@ public partial class MainWindow : Window
         StretchWidth = _profile.StretchWidth,
         StretchHeight = _profile.StretchHeight,
         KeepAspectRatio = _profile.KeepAspectRatio,
-        BorderlessFullscreen = _profile.BorderlessFullscreen
+        BorderlessFullscreen = _profile.BorderlessFullscreen,
+        CapturePauseOnMinimize = _profile.CapturePauseOnMinimize
     };
 
     private void PersistOverlaySettings(GameOverlaySettings settings)

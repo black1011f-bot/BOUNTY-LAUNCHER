@@ -36,6 +36,7 @@ internal sealed class GameOverlaySettings
     public int StretchHeight { get; set; } = 1080;
     public bool KeepAspectRatio { get; set; } = true;
     public bool BorderlessFullscreen { get; set; }
+    public bool CapturePauseOnMinimize { get; set; } = true;
 }
 
 internal sealed class GameOverlayWindow : Window

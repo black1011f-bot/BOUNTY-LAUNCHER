@@ -757,10 +757,14 @@ internal sealed class GameOverlayWindow : Window
 
     private Canvas BuildCrosshair()
     {
+        var size = Math.Clamp(_settings.CrosshairSize, 8, 64);
+        var thickness = Math.Clamp(_settings.CrosshairThickness, 1, 8);
+        var gap = Math.Clamp(_settings.CrosshairGap, 0, 24);
+        var canvasSize = Math.Max(68, size + gap * 2 + thickness + 4);
         var canvas = new Canvas
         {
-            Width = 68,
-            Height = 68,
+            Width = canvasSize,
+            Height = canvasSize,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
@@ -768,10 +772,7 @@ internal sealed class GameOverlayWindow : Window
             Visibility = _settings.CrosshairEnabled ? Visibility.Visible : Visibility.Collapsed
         };
 
-        var size = Math.Clamp(_settings.CrosshairSize, 8, 64);
-        var thickness = Math.Clamp(_settings.CrosshairThickness, 1, 8);
-        var gap = Math.Clamp(_settings.CrosshairGap, 0, 24);
-        var center = 34.0;
+        var center = canvasSize / 2.0;
         var white = Brushes.White;
 
         if (_settings.CrosshairStyle == "Точка")
@@ -1055,8 +1056,15 @@ internal sealed class GameOverlayWindow : Window
         key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or
             Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
 
-    private static string FormatPressedKey(Key key) => key switch
+    private static string FormatPressedKey(Key key)
     {
+        if (key >= Key.D0 && key <= Key.D9)
+            return ((int)key - (int)Key.D0).ToString();
+        if (key >= Key.NumPad0 && key <= Key.NumPad9)
+            return "NUM " + ((int)key - (int)Key.NumPad0).ToString();
+
+        return key switch
+        {
         Key.Space => "SPACE",
         Key.Return => "ENTER",
         Key.Back => "BACK",
@@ -1081,7 +1089,8 @@ internal sealed class GameOverlayWindow : Window
         Key.OemMinus => "-",
         Key.OemPlus => "=",
         _ => key.ToString().ToUpperInvariant()
-    };
+        };
+    }
 
     private IntPtr MouseHookCallback(int code, IntPtr wParam, IntPtr lParam)
     {
@@ -1205,6 +1214,11 @@ internal sealed class GameOverlayWindow : Window
     private static string FormatKey(string key)
     {
         if (string.IsNullOrWhiteSpace(key)) return "?";
+        if (key.Length == 2 && key[0] == 'D' && char.IsDigit(key[1]))
+            return key[1].ToString();
+        if (key.StartsWith("NumPad", StringComparison.OrdinalIgnoreCase))
+            return "NUM " + key["NumPad".Length..];
+
         return key.ToUpperInvariant()
             .Replace("LEFTSHIFT", "L-SHIFT", StringComparison.Ordinal)
             .Replace("RIGHTSHIFT", "R-SHIFT", StringComparison.Ordinal)

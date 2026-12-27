@@ -17,7 +17,9 @@
     <PackageReference Include="ScreenRecorderLib" Version="7.0.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <Resource Include="Resources\BL-Launcher.ico" />
-    <EmbeddedResource Include="..\BountyLauncher.Native\bin\$(Configuration)\bl-adlx-helper.dll" LogicalName="BountyLauncher.bl-adlx-helper.dll" Condition="Exists('..\BountyLauncher.Native\bin\$(Configuration)\bl-adlx-helper.dll')" />
+    <EmbeddedResource Include="..\BountyLauncher.Native\bin\$(Configuration)\bl-gpu-scaling-helper.dll" LogicalName="BountyLauncher.bl-gpu-scaling-helper.dll" Condition="Exists('..\BountyLauncher.Native\bin\$(Configuration)\bl-gpu-scaling-helper.dll')" />
     <EmbeddedResource Include="..\BountyLauncher.Native\ADLX-LICENSE.txt" LogicalName="BountyLauncher.ADLX-LICENSE.txt" />
+    <EmbeddedResource Include="..\BountyLauncher.Native\NVAPI-LICENSE.txt" LogicalName="BountyLauncher.NVAPI-LICENSE.txt" />
+    <EmbeddedResource Include="..\BountyLauncher.Native\IGCL-LICENSE.txt" LogicalName="BountyLauncher.IGCL-LICENSE.txt" />
   </ItemGroup>
 </Project>

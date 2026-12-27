@@ -769,10 +769,7 @@ public partial class MainWindow : Window
                     ? Directory.GetDirectories(Path.Combine(_minecraftRoot, "instances")).OrderBy(Path.GetFileName)
                     : Enumerable.Empty<string>();
                 foreach (var instanceDir in instanceDirectories)
-                {
-                    var instanceName = Path.GetFileName(instanceDir);
-                    AddButtonRow(instances, instanceName, "ВЫБРАТЬ", () => SwitchGameDirectory(instanceDir));
-                }
+                    AddInstanceProfileRow(instances, instanceDir);
 
                 var loaders = AddPageCard(root, "Загрузчики модов", "Установи загрузчик для выбранной версии Minecraft Java. Затем добавляй совместимые .jar-файлы в папку mods.");
                 AddButtonRow(loaders, "Установить Fabric", "УСТАНОВИТЬ", () => InstallFabricButton_Click(this, new RoutedEventArgs()));
@@ -2170,6 +2167,138 @@ public partial class MainWindow : Window
             _gameDir = _minecraftRoot;
             _launcher = new MinecraftLauncher(new MinecraftPath(_minecraftRoot));
             MessageBox.Show(ex.Message, "BL-Launcher — создание профиля",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void AddInstanceProfileRow(Panel host, string directory)
+    {
+        var name = Path.GetFileName(directory);
+        var version = "Версия не выбрана";
+        var loader = "Vanilla / неизвестно";
+        var metadataPath = Path.Combine(directory, "bl-launcher-instance.json");
+        try
+        {
+            if (File.Exists(metadataPath))
+            {
+                using var document = JsonDocument.Parse(File.ReadAllText(metadataPath));
+                var root = document.RootElement;
+                if (root.TryGetProperty("name", out var nameElement))
+                    name = nameElement.GetString() ?? name;
+                if (root.TryGetProperty("minecraft", out var versionElement))
+                    version = versionElement.GetString() ?? version;
+                if (root.TryGetProperty("loader", out var loaderElement))
+                    loader = loaderElement.GetString() ?? loader;
+            }
+        }
+        catch
+        {
+            // A damaged optional profile label must not block opening the game directory.
+        }
+
+        var grid = new Grid { Margin = new Thickness(0, 7, 0, 7) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        info.Children.Add(new TextBlock
+        {
+            Text = name,
+            Foreground = Brushes.White,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold
+        });
+        info.Children.Add(new TextBlock
+        {
+            Text = $"Minecraft {version} • {loader}" + (string.Equals(
+                Path.GetFullPath(directory), Path.GetFullPath(_gameDir), StringComparison.OrdinalIgnoreCase)
+                ? " • АКТИВНЫЙ"
+                : string.Empty),
+            Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)),
+            FontSize = 10,
+            Margin = new Thickness(0, 3, 10, 0)
+        });
+        grid.Children.Add(info);
+
+        var selectButton = new Button
+        {
+            Content = "ВЫБРАТЬ",
+            Height = 34,
+            MinWidth = 94,
+            Margin = new Thickness(5, 0, 5, 0),
+            Padding = new Thickness(10, 0, 10, 0),
+            Background = new SolidColorBrush(Color.FromRgb(42, 50, 62)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontSize = 9,
+            FontWeight = FontWeights.Bold
+        };
+        selectButton.Click += (_, _) => SwitchGameDirectory(directory);
+        Grid.SetColumn(selectButton, 1);
+        grid.Children.Add(selectButton);
+
+        var deleteButton = new Button
+        {
+            Content = "УДАЛИТЬ",
+            Height = 34,
+            MinWidth = 86,
+            Margin = new Thickness(5, 0, 0, 0),
+            Padding = new Thickness(10, 0, 10, 0),
+            Background = new SolidColorBrush(Color.FromRgb(71, 37, 42)),
+            Foreground = new SolidColorBrush(Color.FromRgb(255, 215, 218)),
+            BorderThickness = new Thickness(0),
+            FontSize = 9,
+            FontWeight = FontWeights.Bold
+        };
+        deleteButton.Click += (_, _) => DeleteGameProfile(directory);
+        Grid.SetColumn(deleteButton, 2);
+        grid.Children.Add(deleteButton);
+
+        host.Children.Add(grid);
+        AddDivider(host);
+    }
+
+    private void DeleteGameProfile(string directory)
+    {
+        if (_busy)
+        {
+            StatusText.Text = "Нельзя удалять профиль во время установки или загрузки.";
+            return;
+        }
+
+        try
+        {
+            var full = Path.GetFullPath(directory);
+            var active = Path.GetFullPath(_gameDir);
+            if (string.Equals(full, active, StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("Нельзя удалить активный профиль. Сначала переключись на другой профиль Minecraft.",
+                    "BL-Launcher — профили", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var instancesRoot = Path.GetFullPath(Path.Combine(_minecraftRoot, "instances"))
+                .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(instancesRoot, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(full))
+                throw new InvalidOperationException("Можно удалять только отдельные профили из папки instances.");
+
+            var confirm = MessageBox.Show(
+                $"Удалить профиль «{Path.GetFileName(full)}» вместе со всеми его файлами, мирами и модами?\n\nЭто действие нельзя отменить.",
+                "BL-Launcher — удаление профиля",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            Directory.Delete(full, true);
+            _profile.InstanceVersions.Remove(full);
+            SaveSettings();
+            ShowPage("content");
+            StatusText.Text = "Профиль удалён: " + Path.GetFileName(full);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher — удаление профиля",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }

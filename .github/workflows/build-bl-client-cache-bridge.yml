@@ -1,5 +1,5 @@
 name: Publish BL-Client Stable Release
-# Build, verify, and publish stable BL-Client 1.0.52 with the gray BOUNTY CLIENT app icon.
+# Build, verify, and publish stable BL-Client 1.0.53 for ARM64 and ARMv7 (never DEV).
 # All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
 on:
@@ -250,6 +250,16 @@ jobs:
 
       - name: Apply BL-Client 1.0.53 cancellation and device compatibility fixes
         run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_157.py
+
+      - name: Verify install compatibility settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="third_party/AmberLauncher/app/src/main/AndroidManifest.xml"
+          grep -F 'android:glEsVersion="0x00030000" android:required="false"' "$MANIFEST"
+          grep -F 'android:pageSizeCompat="enabled"' "$MANIFEST"
+          grep -F "minSdk = 26" third_party/AmberLauncher/app/build.gradle.kts
+          echo "Install filters allow older GLES phones; runtime renderer checks remain responsible for game support."
 
       - name: Verify stable release version
         shell: bash

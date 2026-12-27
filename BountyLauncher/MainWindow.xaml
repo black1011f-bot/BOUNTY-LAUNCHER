@@ -135,7 +135,7 @@
                     <Border x:Name="HeaderPlatformBadge" Background="#1B222B" CornerRadius="8" Padding="12,7" Margin="0,0,10,0">
                         <TextBlock Text="WINDOWS x64" FontSize="10" FontWeight="Bold" Foreground="#C5CDD6"/>
                     </Border>
-                    <TextBlock x:Name="HeaderVersionText" Text="1.0.55 WINDOWS" FontSize="10" Foreground="#8894A2"
+                    <TextBlock x:Name="HeaderVersionText" Text="1.0.56 WINDOWS" FontSize="10" Foreground="#8894A2"
                                VerticalAlignment="Center" Margin="0,0,6,0"/>
                 </StackPanel>
             </Grid>
@@ -572,7 +572,7 @@
                                         <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,14,0,0">
                                             <StackPanel>
                                                 <TextBlock Text="ОБНОВЛЕНИЯ Bounty Launcher" Style="{StaticResource FieldLabel}"/>
-                                                <TextBlock x:Name="WindowsUpdateVersionText" Text="Версия Windows-клиента: 1.0.55"
+                                                <TextBlock x:Name="WindowsUpdateVersionText" Text="Версия Windows-клиента: 1.0.56"
                                                            Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold"/>
                                                 <TextBlock x:Name="WindowsUpdateStatusText" Text="Нажми «Проверить обновления», чтобы проверить официальный Windows-релиз."
                                                            Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
@@ -741,7 +741,7 @@
                                 <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="24">
                                     <StackPanel>
                                         <TextBlock Text="Bounty Launcher" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF"/>
-                                        <TextBlock Text="Windows edition · 1.0.55" FontSize="14" Foreground="#C0C9D3" Margin="0,6,0,0"/>
+                                        <TextBlock Text="Windows edition · 1.0.56" FontSize="14" Foreground="#C0C9D3" Margin="0,6,0,0"/>
                                         <TextBlock Text="ПК-адаптация структуры и возможностей Bounty Launcher Android 1.0.53. Интерфейс автоматически перестраивается под небольшие экраны ноутбуков и большие мониторы, мышь и физическую клавиатуру."
                                                    Foreground="#C0C9D3" FontSize="13" TextWrapping="Wrap" Margin="0,18,0,0"/>
                                         <TextBlock Text="Minecraft Java Edition · Windows x64" Foreground="#AAB5C2" FontSize="12" Margin="0,15,0,0"/>

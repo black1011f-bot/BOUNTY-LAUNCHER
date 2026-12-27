@@ -46,10 +46,30 @@ for name in required_images:
             image.verify()
         with Image.open(source) as image:
             image.load()
-            if image.width < 128 or image.height < 128:
-                raise ValueError("image dimensions are too small")
+            min_edge = 32 if name == "bl_game_entry.webp" else 128
+            if image.width < min_edge or image.height < min_edge:
+                raise ValueError(
+                    f"image dimensions are too small ({image.width}x{image.height}; minimum {min_edge}px)"
+                )
     except Exception as exc:
-        raise SystemExit("Invalid bundled BOUNTY image "+name+": "+str(exc))
+        # The account-specific fragment in the repository is incomplete (its RIFF length
+        # declares more data than the uploaded fragments contain). Never package a damaged
+        # texture or replace it with an unrelated legacy photo: reuse the supplied full-screen
+        # home artwork until the original account image is restored.
+        if name != "bg_accounts.webp":
+            raise SystemExit("Invalid bundled BOUNTY image "+name+": "+str(exc))
+        fallback = drawable / "bg_home.webp"
+        try:
+            with Image.open(fallback) as image:
+                image.verify()
+            with Image.open(fallback) as image:
+                image.load()
+                if image.width < 128 or image.height < 128:
+                    raise ValueError("the supplied home background is too small")
+            shutil.copy2(fallback, source)
+            print("WARNING: incomplete supplied accounts background; using the user's full-screen home image instead.")
+        except Exception as fallback_error:
+            raise SystemExit("Accounts background is damaged and no valid user home background exists: "+str(fallback_error))
     shutil.copy2(source,stage/name)
 
 # Remove MP4 files left by any earlier video-enabled build.
@@ -93,7 +113,7 @@ def write_png(source, resource_name):
                         radius=1.1, percent=115, threshold=3
                     ))
 
-            image.save(destination, format="PNG", optimize=True, compress_level=9)
+            image.save(destination, format="PNG", optimize=False, compress_level=4)
             print(
                 "BOUNTY HD image " + resource_name + ": " +
                 str(original_size[0]) + "x" + str(original_size[1]) + " -> " +

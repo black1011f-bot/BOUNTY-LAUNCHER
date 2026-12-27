@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.io.File
 
 private object DesktopPagePalette {
     val panel = Color(0xFF14181E)
@@ -190,7 +189,7 @@ fun DesktopProfileFoldersPage(
     onOpen: (String) -> Unit
 ) {
     val profileRoot = if (storage != null && !profileId.isNullOrBlank()) {
-        File(File(storage.instances, fileSafeSegment(profileId)), "minecraft").absolutePath
+        "${storage.instances.trimEnd('/', '\\')}/${fileSafeSegment(profileId)}/minecraft"
     } else null
     val folders = if (profileRoot != null) {
         listOf(

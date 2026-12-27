@@ -154,6 +154,10 @@ class DesktopMinecraftInstaller(
             }
         }
 
+        val profileDirectory = paths.profileDirectory(profileId)
+        profileDirectory.mkdirs()
+        File(profileDirectory, "minecraft-version.txt").writeText(versionId, Charsets.UTF_8)
+
         val installed = InstalledMinecraftVersion(
             id = versionId,
             mainClass = mainClass,
@@ -166,6 +170,13 @@ class DesktopMinecraftInstaller(
         )
         report(onProgress, 1f, "Minecraft $versionId установлен.")
         installed
+    }
+
+    fun isInstalled(profileId: String, versionId: String): Boolean {
+        val profileDirectory = paths.profileDirectory(profileId)
+        val marker = File(profileDirectory, "minecraft-version.txt")
+        return marker.isFile && marker.readText(Charsets.UTF_8).trim() == versionId &&
+            paths.isVersionInstalled(versionId)
     }
 
     private suspend fun report(callback: (InstallationProgress) -> Unit, fraction: Float, message: String) {

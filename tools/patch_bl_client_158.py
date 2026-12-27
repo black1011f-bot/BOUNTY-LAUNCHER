@@ -608,7 +608,23 @@ new_gyro_ui = '''                            SettingsGroup("Gyro") {
                                 }
                             }
 '''
-settings = once(settings, old_gyro_ui, new_gyro_ui, "replace legacy gyro controls with full profiles")
+gyro_match = re.search(r'(?m)^([ \t]*)SettingsGroup\("Gyro"\)\s*\{', settings)
+if not gyro_match:
+    raise SystemExit("Could not locate SettingsGroup(Gyro) in SettingsScreen.kt.")
+gyro_open = settings.find("{", gyro_match.start())
+gyro_depth = 0
+gyro_end = -1
+for index in range(gyro_open, len(settings)):
+    if settings[index] == "{":
+        gyro_depth += 1
+    elif settings[index] == "}":
+        gyro_depth -= 1
+        if gyro_depth == 0:
+            gyro_end = index
+            break
+if gyro_end < 0:
+    raise SystemExit("Unclosed SettingsGroup(Gyro) block in SettingsScreen.kt.")
+settings = settings[:gyro_match.start()] + new_gyro_ui.rstrip("\n") + settings[gyro_end + 1:]
 write("ui/screens/SettingsScreen.kt", settings)
 
 # 6) Surface a manual activation button only when CUSTOM mode is selected.

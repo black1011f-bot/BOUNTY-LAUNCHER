@@ -606,6 +606,28 @@ write("ui/screens/SettingsScreen.kt", settings)
 activity = read("GameActivity.kt")
 activity = once(
     activity,
+    '''    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+''',
+    '''    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE) || event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) {
+            GyroLook.setAimingPressed((event.buttonState and MotionEvent.BUTTON_SECONDARY) != 0)
+        }
+''',
+    "track physical mouse right-button aim while playing"
+)
+activity = once(
+    activity,
+    '''    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+''',
+    '''    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE) || event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) {
+            GyroLook.setAimingPressed((event.buttonState and MotionEvent.BUTTON_SECONDARY) != 0)
+        }
+''',
+    "track physical mouse right-button aim in touch dispatch"
+)
+activity = once(
+    activity,
     '''    val gyroLook = remember {
         GyroLook(context) { ZLBridgeStates.cursorMode.value == CURSOR_DISABLED && !MenuMouse.overlayOpen }
     }

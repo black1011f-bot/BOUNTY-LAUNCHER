@@ -96,7 +96,8 @@ internal val LocalBackgroundDimPercent = compositionLocalOf { 0 }
 @Composable
 fun BountyLauncherApp(
     services: LauncherServices,
-    homeBackground: ImageBitmap?
+    homeBackground: ImageBitmap?,
+    videoBackground: @Composable () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var currentPage by remember { mutableStateOf(LauncherPage.HOME) }
@@ -621,7 +622,7 @@ fun BountyLauncherApp(
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 }
-                LauncherVideoBackground(Modifier.fillMaxSize())
+                videoBackground()
                 Box(Modifier.fillMaxSize().background(Color(0x183A6076)))
 
                 Column(Modifier.fillMaxSize()) {

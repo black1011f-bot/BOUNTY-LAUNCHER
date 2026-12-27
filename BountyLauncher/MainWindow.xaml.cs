@@ -1220,13 +1220,14 @@ public partial class MainWindow : Window
         try
         {
             var path = Path.Combine(ConfigFolder, "game-overlay.json");
-            var settings = File.Exists(path)
-                ? JsonSerializer.Deserialize<GameOverlaySettings>(File.ReadAllText(path)) ?? new GameOverlaySettings()
-                : new GameOverlaySettings();
-            KeyboardMouseHudCheck.IsChecked = settings.ShowKeyboardMouse;
+            var settings = GameOverlayWindow.LoadSettings(path);
+            KeyboardHudCheck.IsChecked = settings.ShowKeyboard;
+            MouseHudCheck.IsChecked = settings.ShowMouse;
             CpuHudCheck.IsChecked = settings.ShowCpu;
-            KeyboardMouseHudXSlider.Value = settings.KeysXPercent;
-            KeyboardMouseHudYSlider.Value = settings.KeysYPercent;
+            KeyboardHudXSlider.Value = settings.KeysXPercent;
+            KeyboardHudYSlider.Value = settings.KeysYPercent;
+            MouseHudXSlider.Value = settings.MouseXPercent;
+            MouseHudYSlider.Value = settings.MouseYPercent;
             CpuHudXSlider.Value = settings.CpuXPercent;
             CpuHudYSlider.Value = settings.CpuYPercent;
             HudScaleSlider.Value = settings.HudScalePercent;
@@ -1244,14 +1245,16 @@ public partial class MainWindow : Window
         try
         {
             var path = Path.Combine(ConfigFolder, "game-overlay.json");
-            var settings = File.Exists(path)
-                ? JsonSerializer.Deserialize<GameOverlaySettings>(File.ReadAllText(path)) ?? new GameOverlaySettings()
-                : new GameOverlaySettings();
+            var settings = GameOverlayWindow.LoadSettings(path);
 
-            settings.ShowKeyboardMouse = KeyboardMouseHudCheck.IsChecked == true;
+            settings.ShowKeyboard = KeyboardHudCheck.IsChecked == true;
+            settings.ShowMouse = MouseHudCheck.IsChecked == true;
+            settings.ShowKeyboardMouse = settings.ShowKeyboard || settings.ShowMouse;
             settings.ShowCpu = CpuHudCheck.IsChecked == true;
-            settings.KeysXPercent = (int)Math.Round(KeyboardMouseHudXSlider.Value);
-            settings.KeysYPercent = (int)Math.Round(KeyboardMouseHudYSlider.Value);
+            settings.KeysXPercent = (int)Math.Round(KeyboardHudXSlider.Value);
+            settings.KeysYPercent = (int)Math.Round(KeyboardHudYSlider.Value);
+            settings.MouseXPercent = (int)Math.Round(MouseHudXSlider.Value);
+            settings.MouseYPercent = (int)Math.Round(MouseHudYSlider.Value);
             settings.CpuXPercent = (int)Math.Round(CpuHudXSlider.Value);
             settings.CpuYPercent = (int)Math.Round(CpuHudYSlider.Value);
             settings.HudScalePercent = (int)Math.Round(HudScaleSlider.Value);

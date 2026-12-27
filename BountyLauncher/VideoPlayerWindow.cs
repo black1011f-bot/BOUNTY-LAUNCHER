@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,6 +12,7 @@ namespace BountyLauncher;
 
 internal sealed class VideoPlayerWindow : Window
 {
+    private readonly string _sourceFilePath;
     private readonly MediaElement _media;
     private readonly Slider _timeline = null!;
     private readonly TextBlock _timeLabel;
@@ -23,6 +25,7 @@ internal sealed class VideoPlayerWindow : Window
     {
         if (!File.Exists(filePath))
             throw new FileNotFoundException("Видео не найдено.", filePath);
+        _sourceFilePath = Path.GetFullPath(filePath);
 
         Title = "BL-Launcher — видеоплеер";
         Width = 1120;
@@ -80,11 +83,29 @@ internal sealed class VideoPlayerWindow : Window
         {
             _isPlaying = false;
             _playButton.Content = "ВОСПРОИЗВЕСТИ";
-            MessageBox.Show(
-                "Windows не смог открыть этот видеоформат или кодек.\n\n" + e.ErrorException?.Message,
-                "BL-Launcher — ошибка видео",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+            var fallback = MessageBox.Show(
+                "Встроенный проигрыватель Windows не поддерживает этот формат или кодек.\n\nОткрыть файл в системном проигрывателе по умолчанию?\n\n" +
+                e.ErrorException?.Message,
+                "BL-Launcher — видео",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (fallback == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = _sourceFilePath,
+                        UseShellExecute = true
+                    });
+                    Close();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.Message, "BL-Launcher — запуск видео",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
         };
 
         var videoFrame = new Border

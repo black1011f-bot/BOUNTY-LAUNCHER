@@ -759,6 +759,7 @@ public partial class MainWindow : Window
 
                 var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
                 AddButtonRow(instances, "Обычная папка Minecraft", "ВЫБРАТЬ", UseDefaultGameDirectory);
+                AddButtonRow(instances, "Создать чистый профиль Vanilla", "СОЗДАТЬ", () => CreateVanillaProfileButton_Click(this, new RoutedEventArgs()));
                 IEnumerable<string> instanceDirectories = Directory.Exists(Path.Combine(_minecraftRoot, "instances"))
                     ? Directory.GetDirectories(Path.Combine(_minecraftRoot, "instances")).OrderBy(Path.GetFileName)
                     : Enumerable.Empty<string>();
@@ -2015,6 +2016,141 @@ public partial class MainWindow : Window
             using var source = entry.Open();
             using var output = File.Create(destination);
             source.CopyTo(output);
+        }
+    }
+
+    private string? PromptProfileName()
+    {
+        string? value = null;
+        var dialog = new Window
+        {
+            Title = "Новый профиль Minecraft",
+            Width = 430,
+            Height = 210,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStyle = WindowStyle.ToolWindow,
+            Background = new SolidColorBrush(Color.FromRgb(17, 21, 27)),
+            Foreground = Brushes.White,
+            ShowInTaskbar = false
+        };
+        var body = new StackPanel { Margin = new Thickness(22) };
+        body.Children.Add(new TextBlock
+        {
+            Text = "Название профиля",
+            FontSize = 17,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.White
+        });
+        var nameBox = new TextBox
+        {
+            Text = "Мой Minecraft",
+            Margin = new Thickness(0, 12, 0, 12),
+            Height = 42
+        };
+        body.Children.Add(nameBox);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = new Button
+        {
+            Content = "ОТМЕНА",
+            MinWidth = 100,
+            Height = 36,
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = new SolidColorBrush(Color.FromRgb(38, 45, 55)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0)
+        };
+        cancel.Click += (_, _) => { dialog.DialogResult = false; dialog.Close(); };
+        var create = new Button
+        {
+            Content = "СОЗДАТЬ",
+            MinWidth = 100,
+            Height = 36,
+            Background = Brushes.White,
+            Foreground = new SolidColorBrush(Color.FromRgb(12, 15, 20)),
+            BorderThickness = new Thickness(0),
+            FontWeight = FontWeights.Bold
+        };
+        create.Click += (_, _) =>
+        {
+            value = nameBox.Text.Trim();
+            dialog.DialogResult = true;
+            dialog.Close();
+        };
+        actions.Children.Add(cancel);
+        actions.Children.Add(create);
+        body.Children.Add(actions);
+        dialog.Content = body;
+        dialog.Loaded += (_, _) =>
+        {
+            nameBox.Focus();
+            nameBox.SelectAll();
+        };
+        dialog.ShowDialog();
+        return value;
+    }
+
+    private void CreateVanillaProfileButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            StatusText.Text = "Дождись завершения текущей загрузки.";
+            return;
+        }
+
+        var requestedName = PromptProfileName();
+        if (string.IsNullOrWhiteSpace(requestedName)) return;
+
+        var safeName = Regex.Replace(requestedName, @"[^\p{L}\p{N} _.-]", "_").Trim(' ', '.');
+        if (string.IsNullOrWhiteSpace(safeName))
+        {
+            MessageBox.Show("Укажи название, которое содержит хотя бы одну букву или цифру.",
+                "BL-Launcher — профиль", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var versionsRoot = Path.Combine(_minecraftRoot, "instances");
+        Directory.CreateDirectory(versionsRoot);
+        var target = Path.Combine(versionsRoot, safeName);
+        if (Directory.Exists(target))
+        {
+            MessageBox.Show("Профиль с таким названием уже существует. Выбери другое название.",
+                "BL-Launcher — профиль", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(target);
+            _gameDir = target;
+            _launcher = new MinecraftLauncher(new MinecraftPath(target));
+            _savedVersion = VersionBox.SelectedItem?.ToString() ?? _savedVersion;
+            if (string.IsNullOrWhiteSpace(_savedVersion))
+                _savedVersion = _versionCatalog
+                    .Where(v => v.Type.Equals("release", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(v => v.ReleaseTime)
+                    .Select(v => v.Name)
+                    .FirstOrDefault();
+
+            _profile.SelectedGameDirectory = target;
+            _profile.Version = _savedVersion;
+            if (!string.IsNullOrWhiteSpace(_savedVersion))
+                _profile.InstanceVersions[target] = _savedVersion;
+
+            EnsureGameDirectories();
+            SaveSettings();
+            _ = InitializeLauncherAsync();
+            ShowPage("home");
+            StatusText.Text = $"Профиль «{safeName}» создан. Игровые файлы будут установлены при первом запуске.";
+        }
+        catch (Exception ex)
+        {
+            try { if (Directory.Exists(target)) Directory.Delete(target, true); } catch { }
+            _gameDir = _minecraftRoot;
+            _launcher = new MinecraftLauncher(new MinecraftPath(_minecraftRoot));
+            MessageBox.Show(ex.Message, "BL-Launcher — создание профиля",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

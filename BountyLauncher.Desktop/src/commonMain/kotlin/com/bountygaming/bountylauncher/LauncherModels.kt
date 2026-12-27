@@ -132,7 +132,13 @@ data class LauncherSessionStats(
 
 data class LauncherDesktopSettings(
     val maximumRamMb: Int = 4096,
-    val windowMode: String = "native"
+    val windowMode: String = "native",
+    val uiAnimations: Boolean = true,
+    val outlineOn: Boolean = true,
+    val uiScalePercent: Int = 100,
+    val panelOpacityPercent: Int = 100,
+    val backgroundDimPercent: Int = 35,
+    val onboardingCompleted: Boolean = false
 )
 
 data class LauncherKeyBinding(

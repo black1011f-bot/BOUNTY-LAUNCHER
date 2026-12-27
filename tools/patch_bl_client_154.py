@@ -776,7 +776,23 @@ write("ui/control/ControlOverlay.kt", controlOverlay)
 # The layout editor can resize the CPU system widget; old 84x26 defaults are migrated once
 # to a usable 226x58 starting size. After migration, the player may reduce or increase it.
 buttonDialog = read("ui/screens/ControlButtonDialog.kt")
-width_label = re.compile(r'(?m)^(\\s*)label = "(?:Lebar tombol|Ширина кнопки|Button width):",
+width_label = next(
+    (
+        line for line in buttonDialog.splitlines()
+        if 'label = "' in line and any(label in line for label in ("Lebar tombol:", "Ширина кнопки:", "Button width:"))
+    ),
+    None
+)
+if width_label is None:
+    if 'label = if (button.isSystem && button.systemAction == "FPS") "Ширина CPU-монитора:"' not in buttonDialog:
+        raise SystemExit("Could not locate CPU width label anchor in ControlButtonDialog.")
+else:
+    indent = width_label[:len(width_label) - len(width_label.lstrip())]
+    buttonDialog = buttonDialog.replace(
+        width_label,
+        indent + 'label = if (button.isSystem && button.systemAction == "FPS") "Ширина CPU-монитора:" else "Ширина кнопки:",',
+        1
+    )
 buttonDialog = once(
     buttonDialog,
     'range = ControlLimits.MIN_SIZE_DP.toFloat()..ControlLimits.MAX_WIDTH_DP.toFloat(),',

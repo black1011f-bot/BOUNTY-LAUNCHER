@@ -22,7 +22,7 @@ jobs:
   build:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - name: Checkout exact BL-Client release PR head and pinned Java launcher
         uses: actions/checkout@v7
@@ -251,6 +251,9 @@ jobs:
       - name: Apply 1.0.52 single live Stretch switch
         run: python3 tools/patch_bl_client_156.py
 
+      - name: Apply BL-Client 1.0.53 cancellation and device compatibility fixes
+        run: python3 tools/patch_bl_client_157.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -374,6 +377,7 @@ jobs:
             echo "ERROR: APK is marked testOnly."
             exit 1
           fi
+          printf '%s\n' "$MANIFEST_DUMP" | grep -F 'pageSizeCompat'
           SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
           printf "%s\\n" "$SIGNATURE_REPORT"
           APK_SIGNER="$(printf "%s\\n" "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
@@ -388,11 +392,41 @@ jobs:
           echo "Verified update-compatible APK signer: $APK_SIGNER"
           sha256sum "$APK"
 
+      - name: Build ARMv7 APK for older 32-bit phones
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          [[ "$VERSION" = "1.0.53" ]]
+          cd third_party/AmberLauncher
+          # The ARMv7 packaging script needs several historical binary/runtime files from
+          # the pinned upstream repository history; fetch the full submodule history first.
+          git fetch --unshallow origin || git fetch origin --tags
+          VERSION_NAME="$VERSION" bash scripts/build-arm32.sh
+          SRC="dist/AmberLauncher-$VERSION-32bit.apk"
+          test -s "$SRC"
+          mkdir -p ../../dist
+          cp "$SRC" "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
+          unzip -tq "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          BADGING="$("$AAPT" dump badging "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk")"
+          printf '%s\\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient'"
+          printf '%s\\n' "$BADGING" | grep -F "versionName='$VERSION'"
+          printf '%s\\n' "$BADGING" | grep -F "native-code: 'armeabi-v7a'"
+          SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk")"
+          APK_SIGNER="$(printf '%s\\n' "$SIGNATURE_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')"
+          EXPECTED_SIGNER="a352be20e7cfbde8f26aca0848c84757ad3a139c25de7ff687426b3d51100c69"
+          test "$APK_SIGNER" = "$EXPECTED_SIGNER"
+          sha256sum "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
+
       - name: Upload BOUNTY CLIENT Android release APK
         uses: actions/upload-artifact@v7
         with:
           name: BOUNTY-CLIENT-Android-Release
-          path: third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
+          path: |
+            dist/BOUNTY-CLIENT-Android-1.0.53-armv7.apk
+            third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -404,19 +438,19 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
-          APK_SOURCE="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
-          mkdir -p dist
-          APK="dist/BOUNTY-CLIENT-Android-$VERSION.apk"
-          cp "$APK_SOURCE" "$APK"
+          APK64="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
+          APK32="dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
+          test -s "$APK64"
+          test -s "$APK32"
           TAG="v$VERSION"
-          NOTES="BL-Client $VERSION for Android — Minecraft Java Edition. Stable, directly installable ARM64 APK. Built with the same signing certificate as the installed BOUNTY CLIENT line, with a higher Android versionCode for in-place updates. Verified package identity, version, minimum/target SDK, ARM64 ABI, launcher icon resources, APK integrity and signature by GitHub Actions."
+          NOTES="BL-Client $VERSION — stable Android release, not a DEV build. 64-bit ARM (arm64-v8a): recommended for modern phones. 32-bit ARM (armeabi-v7a): for older 32-bit phones. Both APKs use the same BL-Client package ID and update-compatible signing certificate. Minimum Android 8.0 (API 26). Select the APK matching the phone CPU architecture; x86 devices are not supported."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" "$APK64" "$APK32" --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "BL-Client $VERSION" --notes "$NOTES"
           else
-            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$RELEASE_TARGET" --title "BL-Client $VERSION" --notes "$NOTES"
+            gh release create "$TAG" "$APK64" "$APK32" --repo "$GITHUB_REPOSITORY" --target "$RELEASE_TARGET" --title "BL-Client $VERSION" --notes "$NOTES"
           fi
-          echo "Published stable BL-Client APK: $APK"
+          echo "Published stable BL-Client $VERSION for ARM64 and ARMv7."
 
 # Revalidate 1.0.28 after switching all backgrounds to static images.
 

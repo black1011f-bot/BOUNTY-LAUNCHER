@@ -154,14 +154,17 @@ safe_old = '''        val homeBackgroundPainter = try {
 if safe_old in s:
     s = once(s, safe_old, old, "static home background replacement")
 elif old not in s:
-    # Some earlier home-scene revisions include an explanatory comment in the
-    # fallback Box. Replace the whole painter block using stable outer anchors.
-    start = s.find("        val homeBackgroundPainter = try {")
-    end_anchor = "        Box(\n            Modifier.fillMaxSize().background(\n                Brush.horizontalGradient("
-    end = s.find(end_anchor, start)
-    if start < 0 or end < 0:
-        raise SystemExit("static home background: safe painter section boundaries not found")
-    s = s[:start] + old + "\n" + s[end:]
+    # BOUNTY 1.1.0 intentionally removes the standalone home image;
+    # the shared video is rendered once behind DashboardScreen.
+    if "painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)" not in s:
+        print("BOUNTY 1.1.0 home has no static wallpaper block; keep shared video.")
+    else:
+        start = s.find("        val homeBackgroundPainter = try {")
+        end_anchor = "        Box(\n            Modifier.fillMaxSize().background(\n                Brush.horizontalGradient("
+        end = s.find(end_anchor, start)
+        if start < 0 or end < 0:
+            raise SystemExit("static home background: safe painter section boundaries not found")
+        s = s[:start] + old + "\n" + s[end:]
 if "homeVideoReady" in s or "HomeVideoLayer(" in s:
     raise SystemExit("video code remains in BLHomeScene.kt")
 write(home, s)
@@ -333,33 +336,8 @@ anchor = '''            if (currentTab != "home") {
                         .background(scrim)
                 )
             }'''
-insert = '''            val bountySectionBackground = when (currentTab) {
-                "fps", "graphics" -> R.drawable.bg_fps
-                "accounts" -> R.drawable.bg_accounts
-                "mods", "instance_content" -> R.drawable.bg_mods
-                "settings", "recording_stream" -> R.drawable.bg_settings
-                "crosshair" -> R.drawable.bg_crosshair
-                else -> 0
-            }
-            if (currentTab != "home" && bountySectionBackground != 0) {
-                Image(
-                    painter = painterResource(bountySectionBackground),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Black.copy(alpha = 0.20f),
-                                Color.Black.copy(alpha = 0.14f),
-                                Color.Black.copy(alpha = 0.30f)
-                            )
-                        )
-                    )
-                )
-            }
+insert = '''            // BOUNTY Launcher 1.1.0: the shared silent anime video is the only screen background.
+            // Keep only the lightweight readability scrim; never replace the video with section artwork.
             if (currentTab != "home") {
                 Box(
                     modifier = Modifier

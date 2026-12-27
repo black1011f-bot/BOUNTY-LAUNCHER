@@ -433,7 +433,7 @@ internal sealed class GameOverlayWindow : Window
             Margin = new Thickness(3, 0, 0, 28)
         });
         nav.Children.Add(CreateMenuNavButton("Главная", () => ShowMenuPage("home")));
-        nav.Children.Add(CreateMenuNavButton("Игровой HUD", () => ShowMenuPage("hud")));
+        nav.Children.Add(CreateMenuNavButton("Управление", () => ShowMenuPage("hud")));
         nav.Children.Add(CreateMenuNavButton("Окно игры", () => ShowMenuPage("display")));
         nav.Children.Add(CreateMenuNavButton("Запись экрана", () => ShowMenuPage("recording")));
         nav.Children.Add(new Border
@@ -442,35 +442,7 @@ internal sealed class GameOverlayWindow : Window
             Background = new SolidColorBrush(Color.FromRgb(42, 50, 62)),
             Margin = new Thickness(4, 18, 8, 15)
         });
-        nav.Children.Add(new TextBlock
-        {
-            Text = "СЕССИЯ",
-            Foreground = new SolidColorBrush(Color.FromRgb(108, 120, 137)),
-            FontSize = 9,
-            FontWeight = FontWeights.Bold,
-            Margin = new Thickness(4, 0, 0, 8)
-        });
-        nav.Children.Add(CreateMenuNavButton("Открыть BL-Launcher", () =>
-        {
-            CloseMenu(false);
-            _openLauncher();
-        }));
-        nav.Children.Add(CreateMenuNavButton("Папка Minecraft", () =>
-        {
-            CloseMenu(false);
-            _openGameFolder();
-        }));
-        nav.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(42, 50, 62)), Margin = new Thickness(4, 18, 8, 15) });
-        nav.Children.Add(CreateMenuNavButton("Завершить игру", () =>
-        {
-            CloseMenu(false);
-            try
-            {
-                if (_gameProcess is not null && !_gameProcess.HasExited)
-                    _gameProcess.CloseMainWindow();
-            }
-            catch { }
-        }));
+        nav.Children.Add(CreateMenuNavButton("Ещё", () => ShowMenuPage("session")));
         sidebar.Child = nav;
         shell.Children.Add(sidebar);
 
@@ -581,7 +553,7 @@ internal sealed class GameOverlayWindow : Window
             });
             var actions = AddMenuCard("БЫСТРЫЕ ДЕЙСТВИЯ");
             AddMenuAction(actions, "ПРОДОЛЖИТЬ ИГРУ", "Вернуться в активное окно Minecraft.", () => CloseMenu());
-            AddMenuAction(actions, "НАСТРОИТЬ HUD", "Клавиатура, мышь, CPU и прицел.", () => ShowMenuPage("hud"));
+            AddMenuAction(actions, "УПРАВЛЕНИЕ И HUD", "Клавиатура, мышь, CPU и прицел.", () => ShowMenuPage("hud"));
             AddMenuAction(actions, "BL-LAUNCHER", "Открыть настройки и остальные разделы клиента.", () =>
             {
                 CloseMenu(false);
@@ -600,7 +572,7 @@ internal sealed class GameOverlayWindow : Window
         }
         else if (page == "hud")
         {
-            AddMenuHeading("Игровой HUD", "Только те элементы, которые остаются на экране во время игры.");
+            AddMenuHeading("Управление и HUD", "Игровые индикаторы, прицел и переход к настройкам управления.");
             var toggles = AddMenuCard("ИНДИКАТОРЫ");
             _keysToggleButton = CreateMenuButton("", ToggleKeyboardMouseHud);
             _cpuToggleButton = CreateMenuButton("", ToggleCpuHud);

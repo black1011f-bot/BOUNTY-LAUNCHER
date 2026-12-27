@@ -1,8 +1,8 @@
 (() => {
   "use strict";
 
-  // Укажи username бота без символа @ после его создания через @BotFather.
-  const BOT_USERNAME = "BOT_USERNAME_HERE";
+  // Username Telegram-бота для выдачи установочных файлов.
+  const BOT_USERNAME = "bl_projers_bot";
 
   const buttons = document.querySelectorAll("[data-download-product]");
   const usernameIsConfigured =

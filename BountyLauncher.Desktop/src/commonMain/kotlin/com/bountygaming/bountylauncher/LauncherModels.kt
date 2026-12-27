@@ -123,6 +123,28 @@ data class MicrosoftLoginChallenge(
     val interval: Long
 )
 
+data class LauncherDesktopSettings(
+    val maximumRamMb: Int = 4096,
+    val windowMode: String = "native"
+)
+
+data class LauncherKeyBinding(
+    val id: String,
+    val label: String,
+    val key: String
+)
+
+data class LauncherStoragePaths(
+    val root: String,
+    val gameRoot: String,
+    val versions: String,
+    val libraries: String,
+    val assets: String,
+    val runtimes: String,
+    val instances: String,
+    val logs: String
+)
+
 interface LauncherServices {
     suspend fun loadProfiles(): List<LauncherProfile>
     suspend fun fetchVersionCatalog(): List<MojangVersion>
@@ -155,6 +177,13 @@ interface LauncherServices {
     suspend fun saveGraphicsSettings(settings: LauncherGraphicsSettings, profileId: String?)
     suspend fun applyGraphicsPreset(preset: String, profileId: String?)
     suspend fun readGraphicsFromProfile(profileId: String): LauncherGraphicsSettings?
+    suspend fun loadDesktopSettings(): LauncherDesktopSettings
+    suspend fun saveDesktopSettings(settings: LauncherDesktopSettings)
+    suspend fun loadKeyBindings(profileId: String?): List<LauncherKeyBinding>
+    suspend fun saveKeyBindings(profileId: String?, bindings: List<LauncherKeyBinding>)
+    suspend fun loadStoragePaths(): LauncherStoragePaths
+    suspend fun chooseStorageDirectory(): LauncherStoragePaths
+    suspend fun openDirectory(path: String)
     suspend fun loadSoundSettings(): LauncherSoundSettings
     suspend fun saveSoundSettings(settings: LauncherSoundSettings, profileId: String?)
     suspend fun loadOverlaySettings(): LauncherOverlaySettings

@@ -6,8 +6,8 @@ A Bounty Gaming desktop launcher for Minecraft Java Edition. The Windows edition
 
 The Windows branch publishes two files through the **Build Bounty Launcher Windows port** GitHub Actions workflow:
 
-- `BountyLauncher-Windows-1.0.55.exe` — portable, self-contained Windows x64 executable.
-- `Bounty-Launcher-Setup-1.0.55.exe` — Windows installer.
+- `BountyLauncher-Windows-1.0.56.exe` — portable, self-contained Windows x64 executable.
+- `Bounty-Launcher-Setup-1.0.56.exe` — Windows installer.
 
 The installer and portable executable are built from the same published application. The .NET runtime is included; users do not need to install .NET separately. The first Minecraft installation still requires an internet connection to download official game libraries, assets and a compatible Java runtime.
 

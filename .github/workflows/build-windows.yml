@@ -1,20 +1,20 @@
-name: Build BOUNTY LAUNCHER for Windows
+name: Build BL-Launcher for Windows
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
+      - bl-launcher-windows
     paths:
       - 'BountyLauncher/**'
       - '.github/workflows/build-windows.yml'
+      - 'README.md'
 
 permissions:
   contents: write
 
 jobs:
   build:
-    # Use GitHub-hosted Windows. The previous custom runner label was unavailable.
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -39,17 +39,17 @@ jobs:
         run: |
           $exe = Get-ChildItem -Path publish -Filter '*.exe' -File | Select-Object -First 1
           if (-not $exe) { throw 'Publish did not produce an EXE file.' }
-          Copy-Item $exe.FullName 'BOUNTY-LAUNCHER-Windows.exe' -Force
-          if ((Get-Item 'BOUNTY-LAUNCHER-Windows.exe').Length -lt 1000000) {
+          Copy-Item $exe.FullName 'BL-Launcher-Windows.exe' -Force
+          if ((Get-Item 'BL-Launcher-Windows.exe').Length -lt 1000000) {
             throw 'EXE output is unexpectedly small.'
           }
-          Get-FileHash 'BOUNTY-LAUNCHER-Windows.exe' -Algorithm SHA256
+          Get-FileHash 'BL-Launcher-Windows.exe' -Algorithm SHA256
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BOUNTY-LAUNCHER-Windows-x64
-          path: BOUNTY-LAUNCHER-Windows.exe
+          name: BL-Launcher-Windows-x64
+          path: BL-Launcher-Windows.exe
           if-no-files-found: error
           compression-level: 0
 
@@ -58,10 +58,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view bounty-launcher-windows-v1.0 1>$null 2>$null
+          gh release view bl-launcher-windows 1>$null 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create bounty-launcher-windows-v1.0 --title "BOUNTY LAUNCHER Windows" --notes "Automated self-contained Windows x64 build." --target $env:GITHUB_SHA
-            if ($LASTEXITCODE -ne 0) { throw 'Could not create Windows release.' }
+            gh release create bl-launcher-windows --title "BL-Launcher for Windows" --notes "BL-Launcher — native Windows Minecraft Java Edition launcher." --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create BL-Launcher Windows release.' }
           }
-          gh release upload bounty-launcher-windows-v1.0 BOUNTY-LAUNCHER-Windows.exe --clobber
-          if ($LASTEXITCODE -ne 0) { throw 'Could not upload the EXE release asset.' }
+          gh release upload bl-launcher-windows BL-Launcher-Windows.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Could not upload the BL-Launcher EXE release asset.' }

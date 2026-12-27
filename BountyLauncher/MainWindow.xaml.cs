@@ -29,9 +29,9 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _installCts;
 
     private readonly string _gameDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BL-Launcher", "game");
     private string ConfigFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BOUNTY-LAUNCHER");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BL-Launcher");
     private string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
     private string SkinFile => Path.Combine(ConfigFolder, "skin.png");
     private string? _savedVersion;
@@ -47,12 +47,88 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ShowPage("home");
         Directory.CreateDirectory(ConfigFolder);
         _loginHandler = JELoginHandlerBuilder.BuildDefault();
         LoadSettings();
+        RefreshHomeSummary();
         BuildSkinPreview(null);
         Loaded += async (_, _) => await InitializeLauncherAsync();
     }
+
+
+    private void ShowPage(string page)
+    {
+        PageHome.Visibility = page == "home" ? Visibility.Visible : Visibility.Collapsed;
+        PageVersions.Visibility = page == "versions" ? Visibility.Visible : Visibility.Collapsed;
+        PageAccounts.Visibility = page == "accounts" ? Visibility.Visible : Visibility.Collapsed;
+        PageSkins.Visibility = page == "skins" ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
+
+        PageTitleText.Text = page switch
+        {
+            "versions" => "Версии",
+            "accounts" => "Аккаунты",
+            "skins" => "Скины",
+            "settings" => "Настройки",
+            _ => "Главная"
+        };
+
+        SetNavActive(page);
+        if (page == "home") RefreshHomeSummary();
+    }
+
+    private void SetNavActive(string page)
+    {
+        var buttons = new (Button Button, string Page)[]
+        {
+            (NavHomeButton, "home"),
+            (NavVersionsButton, "versions"),
+            (NavAccountsButton, "accounts"),
+            (NavSkinsButton, "skins"),
+            (NavSettingsButton, "settings")
+        };
+
+        foreach (var item in buttons)
+        {
+            var active = item.Page == page;
+            item.Button.Background = new SolidColorBrush(active
+                ? Color.FromRgb(43, 50, 61)
+                : Color.FromRgb(17, 21, 27));
+            item.Button.Foreground = new SolidColorBrush(active
+                ? Colors.White
+                : Color.FromRgb(154, 164, 178));
+        }
+    }
+
+    private void RefreshHomeSummary()
+    {
+        if (SelectedVersionText is not null)
+            SelectedVersionText.Text = VersionBox?.SelectedItem?.ToString() ?? "Выбери версию";
+
+        if (HomeAccountSummary is not null)
+            HomeAccountSummary.Text = _microsoftSession is not null
+                ? "Microsoft • " + _microsoftSession.Username
+                : "Офлайн • " + (string.IsNullOrWhiteSpace(NickBox?.Text) ? "Player" : NickBox.Text.Trim());
+
+        if (HomeRamSummary is not null)
+            HomeRamSummary.Text = (RamBox?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
+    }
+
+    private void VersionBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        RefreshHomeSummary();
+        if (IsLoaded) SaveSettings();
+    }
+
+    private void NavHomeButton_Click(object sender, RoutedEventArgs e) => ShowPage("home");
+    private void NavVersionsButton_Click(object sender, RoutedEventArgs e) => ShowPage("versions");
+    private void NavAccountsButton_Click(object sender, RoutedEventArgs e) => ShowPage("accounts");
+    private void NavSkinsButton_Click(object sender, RoutedEventArgs e) => ShowPage("skins");
+    private void NavSettingsButton_Click(object sender, RoutedEventArgs e) => ShowPage("settings");
+    private void GoVersionsButton_Click(object sender, RoutedEventArgs e) => ShowPage("versions");
+    private void GoAccountsButton_Click(object sender, RoutedEventArgs e) => ShowPage("accounts");
+    private void GoSettingsButton_Click(object sender, RoutedEventArgs e) => ShowPage("settings");
 
     private void LoadSettings()
     {
@@ -133,13 +209,14 @@ public partial class MainWindow : Window
             }
 
             StatusText.Text = $"Каталог загружен. Доступно версий: {VersionBox.Items.Count}.";
+            RefreshHomeSummary();
             SaveSettings();
             if (File.Exists(SkinFile)) LoadSkinPreview(SkinFile);
         }
         catch (Exception ex)
         {
             StatusText.Text = "Не удалось загрузить версии. Проверь подключение к интернету.";
-            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER — ошибка каталога",
+            MessageBox.Show(ex.Message, "BL-Launcher — ошибка каталога",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -173,9 +250,10 @@ public partial class MainWindow : Window
         }
         else
         {
-            AuthButton.Content = "ВОЙТИ MICROSOFT";
+            AuthButton.Content = "ВОЙТИ ЧЕРЕЗ MICROSOFT";
             AccountStatusText.Text = "Режим: офлайн-профиль";
         }
+        RefreshHomeSummary();
     }
 
     private async void AuthButton_Click(object sender, RoutedEventArgs e)
@@ -194,6 +272,7 @@ public partial class MainWindow : Window
             AccountStatusText.Text = "Microsoft: " + _microsoftSession.Username;
             AuthButton.Content = "СМЕНИТЬ АККАУНТ";
             StatusText.Text = "Аккаунт Microsoft подключён.";
+            RefreshHomeSummary();
             SaveSettings();
 
             await TryLoadOfficialSkinAsync(_microsoftSession.UUID);
@@ -205,7 +284,8 @@ public partial class MainWindow : Window
             NickBox.IsEnabled = true;
             AccountStatusText.Text = "Режим: офлайн-профиль";
             StatusText.Text = "Не удалось войти через Microsoft.";
-            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER — вход Microsoft",
+            RefreshHomeSummary();
+            MessageBox.Show(ex.Message, "BL-Launcher — вход Microsoft",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -253,7 +333,7 @@ public partial class MainWindow : Window
         var version = VersionBox.SelectedItem?.ToString();
         if (string.IsNullOrWhiteSpace(version) || _launcher is null)
         {
-            MessageBox.Show("Сначала загрузи список версий Minecraft.", "BOUNTY LAUNCHER");
+            MessageBox.Show("Сначала загрузи список версий Minecraft.", "BL-Launcher");
             return;
         }
 
@@ -263,7 +343,7 @@ public partial class MainWindow : Window
             if (_microsoftSession is null)
             {
                 MessageBox.Show("Сначала войди через Microsoft. Нужен аккаунт с Minecraft: Java Edition.",
-                    "BOUNTY LAUNCHER");
+                    "BL-Launcher");
                 return;
             }
             session = _microsoftSession;
@@ -274,7 +354,7 @@ public partial class MainWindow : Window
             if (!Regex.IsMatch(nick, "^[A-Za-z0-9_]{3,16}$"))
             {
                 MessageBox.Show("Офлайн-ник должен содержать 3–16 латинских букв, цифр или символов _.",
-                    "BOUNTY LAUNCHER");
+                    "BL-Launcher");
                 return;
             }
             session = MSession.CreateOfflineSession(nick);
@@ -319,7 +399,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "Не удалось запустить Minecraft.";
-            MessageBox.Show(ex.ToString(), "BOUNTY LAUNCHER — ошибка запуска",
+            MessageBox.Show(ex.ToString(), "BL-Launcher — ошибка запуска",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -386,7 +466,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER — скин",
+            MessageBox.Show(ex.Message, "BL-Launcher — скин",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -550,7 +630,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER");
+            MessageBox.Show(ex.Message, "BL-Launcher");
         }
     }
 }

@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>BOUNTY-LAUNCHER</AssemblyName>
+    <AssemblyName>BL-Launcher</AssemblyName>
     <RootNamespace>BountyLauncher</RootNamespace>
     <ApplicationIcon>Resources\BOUNTY-LAUNCHER.ico</ApplicationIcon>
   </PropertyGroup>

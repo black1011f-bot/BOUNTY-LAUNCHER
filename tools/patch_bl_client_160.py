@@ -99,10 +99,10 @@ replace_once(
     "                    MaterialTheme {",
     """                MaterialTheme(
                     colorScheme = darkColorScheme(
-                        primary = Color(0xFF9BB9D6),
-                        onPrimary = Color(0xFF101820),
-                        secondary = Color(0xFFB7C7DA),
-                        onSecondary = Color(0xFF101820),
+                        primary = Color(0xB85B7897),
+                        onPrimary = Color.White,
+                        secondary = Color(0xAA6D8AA8),
+                        onSecondary = Color.White,
                         background = Color.Transparent,
                         onBackground = Color.White,
                         surface = Color(0xB04D637D),
@@ -113,7 +113,7 @@ replace_once(
                         onPrimaryContainer = Color.White,
                         secondaryContainer = Color(0x885B7897),
                         onSecondaryContainer = Color.White,
-                        surfaceTint = Color(0xFF9BB9D6)
+                        surfaceTint = Color(0xAA6D8AA8)
                     )
                 ) {""",
     "global translucent glass Material theme"

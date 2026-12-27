@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1192,7 +1193,7 @@ private fun InstalledProfilesCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier,
+        modifier.revealOnScroll(),
         color = Color(0xAE496477),
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
@@ -2072,6 +2073,8 @@ private fun SettingsCard(
         modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current.coerceIn(45, 100) / 100f))
+            .animateContentSize(tween(190))
+            .revealOnScroll()
             .then(if (LocalCardOutlines.current) Modifier.border(1.dp, BountyPalette.border, RoundedCornerShape(16.dp)) else Modifier)
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)

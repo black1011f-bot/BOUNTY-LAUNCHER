@@ -1,6 +1,7 @@
 package com.bountygaming.bountylauncher
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
@@ -26,7 +27,8 @@ fun main() {
         ) {
             BountyLauncherApp(
                 services = services,
-                homeBackground = homeBackground
+                homeBackground = homeBackground,
+                videoBackground = { LauncherVideoBackground(Modifier.fillMaxSize()) }
             )
         }
     }

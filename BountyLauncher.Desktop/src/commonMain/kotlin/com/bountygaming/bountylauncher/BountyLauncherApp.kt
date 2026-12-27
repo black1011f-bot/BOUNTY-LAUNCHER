@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,8 @@ fun BountyLauncherApp(
     var soundSettings by remember { mutableStateOf(LauncherSoundSettings()) }
     var soundBusy by remember { mutableStateOf(false) }
     var soundMessage by remember { mutableStateOf("") }
+    var overlaySettings by remember { mutableStateOf(LauncherOverlaySettings()) }
+    val overlaySnapshot by services.overlaySnapshot().collectAsState()
 
     fun reloadProfiles() {
         scope.launch {
@@ -176,6 +179,30 @@ fun BountyLauncherApp(
                 actionError = it.message ?: "Не удалось запустить Minecraft."
             }
             activeOperationProfileId = null
+        }
+    }
+
+    fun loadOverlaySettings() {
+        scope.launch {
+            runCatching { services.loadOverlaySettings() }
+                .onSuccess { overlaySettings = it }
+                .onFailure { actionError = it.message ?: "Не удалось загрузить HUD настройки." }
+        }
+    }
+
+    fun saveOverlaySettings(settings: LauncherOverlaySettings) {
+        overlaySettings = settings
+        scope.launch {
+            runCatching { services.saveOverlaySettings(settings) }
+                .onFailure { actionError = it.message ?: "Не удалось сохранить HUD настройки." }
+        }
+    }
+
+    fun togglePhotoMode() {
+        scope.launch {
+            runCatching { services.togglePhotoMode() }
+                .onSuccess { overlaySettings = services.loadOverlaySettings() }
+                .onFailure { actionError = it.message ?: "Не удалось переключить Photo Mode." }
         }
     }
 
@@ -366,6 +393,7 @@ fun BountyLauncherApp(
         refreshCatalog()
         loadGraphicsSettings()
         loadSoundSettings()
+        loadOverlaySettings()
         runCatching { services.loadOfflinePlayerName() }
             .onSuccess { playerName = it }
     }
@@ -443,6 +471,12 @@ fun BountyLauncherApp(
                                 status = soundMessage,
                                 onChange = { soundSettings = it },
                                 onCommit = ::saveSoundSettings
+                            )
+                            LauncherPage.FEATURES -> FeaturesPage(
+                                settings = overlaySettings,
+                                snapshot = overlaySnapshot,
+                                onChange = ::saveOverlaySettings,
+                                onPhotoMode = ::togglePhotoMode
                             )
                             LauncherPage.VERSIONS -> VersionsPage(
                                 profiles = profiles,
@@ -1342,6 +1376,145 @@ private fun ErrorBanner(message: String, onAction: () -> Unit) {
             Text(message, color = Color(0xFFFFC5C5), fontSize = 11.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = onAction) { Text("ПОВТОРИТЬ", color = Color.White, fontSize = 9.sp) }
         }
+    }
+}
+
+@Composable
+private fun FeaturesPage(
+    settings: LauncherOverlaySettings,
+    snapshot: LauncherOverlaySnapshot,
+    onChange: (LauncherOverlaySettings) -> Unit,
+    onPhotoMode: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("BL-Features", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Три разрешённых индикатора и режим фотографии Minecraft", color = BountyPalette.muted, fontSize = 12.sp)
+
+        SettingsCard("ИГРОВЫЕ ИНДИКАТОРЫ", @Composable {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsToggle("Keyboard HUD — WASD, Space, Shift, Ctrl", settings.showKeyboard, true) {
+                    onChange(settings.copy(showKeyboard = it))
+                }
+                SettingsToggle("Mouse HUD — ЛКМ, СКМ, ПКМ и боковые кнопки", settings.showMouse, true) {
+                    onChange(settings.copy(showMouse = it))
+                }
+                SettingsToggle("CPU HUD — загрузка процессора и RAM ПК", settings.showCpu, true) {
+                    onChange(settings.copy(showCpu = it))
+                }
+            }
+        })
+
+        SettingsCard("PHOTO MODE", @Composable {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Photo Mode скрывает Bounty HUD и переключает штатный Minecraft HUD клавишей F1.",
+                    color = BountyPalette.muted,
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp
+                )
+                Button(
+                    onClick = onPhotoMode,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BountyPalette.white,
+                        contentColor = BountyPalette.ink
+                    )
+                ) {
+                    Text(if (settings.photoMode) "ВЫЙТИ ИЗ PHOTO MODE" else "ВКЛЮЧИТЬ PHOTO MODE", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        })
+
+        SettingsCard("РАСПОЛОЖЕНИЕ И ВИД", @Composable {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSlider(
+                    "Масштаб HUD", settings.scalePercent.toFloat(), "${settings.scalePercent}%",
+                    60f..160f, 19, true,
+                    { onChange(settings.copy(scalePercent = it.toInt())) },
+                    { onChange(settings.copy(scalePercent = settings.scalePercent)) }
+                )
+                SettingsSlider(
+                    "Прозрачность HUD", settings.opacityPercent.toFloat(), "${settings.opacityPercent}%",
+                    25f..100f, 14, true,
+                    { onChange(settings.copy(opacityPercent = it.toInt())) },
+                    { onChange(settings.copy(opacityPercent = settings.opacityPercent)) }
+                )
+                Text("Положение Keyboard HUD", color = BountyPalette.text, fontSize = 11.sp)
+                SettingsSlider(
+                    "По горизонтали", settings.keyboardXPercent.toFloat(), "${settings.keyboardXPercent}%",
+                    0f..90f, 17, true,
+                    { onChange(settings.copy(keyboardXPercent = it.toInt())) },
+                    { onChange(settings.copy(keyboardXPercent = settings.keyboardXPercent)) }
+                )
+                SettingsSlider(
+                    "По вертикали", settings.keyboardYPercent.toFloat(), "${settings.keyboardYPercent}%",
+                    0f..90f, 17, true,
+                    { onChange(settings.copy(keyboardYPercent = it.toInt())) },
+                    { onChange(settings.copy(keyboardYPercent = settings.keyboardYPercent)) }
+                )
+                Text("Положение Mouse HUD", color = BountyPalette.text, fontSize = 11.sp)
+                SettingsSlider(
+                    "По горизонтали", settings.mouseXPercent.toFloat(), "${settings.mouseXPercent}%",
+                    0f..90f, 17, true,
+                    { onChange(settings.copy(mouseXPercent = it.toInt())) },
+                    { onChange(settings.copy(mouseXPercent = settings.mouseXPercent)) }
+                )
+                SettingsSlider(
+                    "По вертикали", settings.mouseYPercent.toFloat(), "${settings.mouseYPercent}%",
+                    0f..90f, 17, true,
+                    { onChange(settings.copy(mouseYPercent = it.toInt())) },
+                    { onChange(settings.copy(mouseYPercent = settings.mouseYPercent)) }
+                )
+                Text("Положение CPU HUD", color = BountyPalette.text, fontSize = 11.sp)
+                SettingsSlider(
+                    "По горизонтали", settings.cpuXPercent.toFloat(), "${settings.cpuXPercent}%",
+                    0f..90f, 17, true,
+                    { onChange(settings.copy(cpuXPercent = it.toInt())) },
+                    { onChange(settings.copy(cpuXPercent = settings.cpuXPercent)) }
+                )
+                SettingsSlider(
+                    "По вертикали", settings.cpuYPercent.toFloat(), "${settings.cpuYPercent}%",
+                    0f..90f, 17, true,
+                    { onChange(settings.copy(cpuYPercent = it.toInt())) },
+                    { onChange(settings.copy(cpuYPercent = settings.cpuYPercent)) }
+                )
+            }
+        })
+
+        SettingsCard("ТЕКУЩАЯ СЕССИЯ", @Composable {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (snapshot.running) "Minecraft запущен · PID ${snapshot.gamePid}" else "Игра не запущена",
+                    color = BountyPalette.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text("CPU: ${snapshot.cpuPercent}% · RAM PC: ${snapshot.memoryMb?.let { "$it MB" } ?: "—"}", color = BountyPalette.muted, fontSize = 11.sp)
+                Text(
+                    "Время сессии: ${snapshot.sessionSeconds / 60} мин ${snapshot.sessionSeconds % 60} сек",
+                    color = BountyPalette.muted,
+                    fontSize = 11.sp
+                )
+                Text(
+                    "Нажатые клавиши: ${snapshot.pressedKeys.sorted().joinToString(" ") .ifBlank { "—" }}",
+                    color = BountyPalette.dim,
+                    fontSize = 10.sp
+                )
+                Text(
+                    "Кнопки мыши: ${snapshot.pressedMouse.sorted().joinToString(" ") .ifBlank { "—" }}",
+                    color = BountyPalette.dim,
+                    fontSize = 10.sp
+                )
+                Text(
+                    "Считываются только состояния разрешённых игровых кнопок; текст ввода не записывается.",
+                    color = BountyPalette.dim,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp
+                )
+            }
+        })
     }
 }
 

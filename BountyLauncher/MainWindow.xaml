@@ -613,6 +613,25 @@
                                                    Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
                                     </StackPanel>
                                 </Border>
+                                <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="22" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="РАСПОЛОЖЕНИЕ И ВИД HUD" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Настрой положение индикаторов, общий размер и прозрачность. Настройки сохраняются между запусками клиента."
+                                                   Foreground="#C0C9D3" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,15"/>
+                                        <TextBlock Text="KEYBOARD / MOUSE HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}"/>
+                                        <Slider x:Name="KeyboardMouseHudXSlider" Minimum="0" Maximum="90" Value="3" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="KEYBOARD / MOUSE HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="KeyboardMouseHudYSlider" Minimum="0" Maximum="90" Value="72" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="CPU HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="CpuHudXSlider" Minimum="0" Maximum="90" Value="76" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="CPU HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="CpuHudYSlider" Minimum="0" Maximum="90" Value="3" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="РАЗМЕР HUD" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="HudScaleSlider" Minimum="60" Maximum="160" Value="100" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="ПРОЗРАЧНОСТЬ HUD" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="HudOpacitySlider" Minimum="25" Maximum="100" Value="92" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                    </StackPanel>
+                                </Border>
                                 <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="20" Margin="0,14,0,0">
                                     <StackPanel>
                                         <TextBlock Text="PHOTO MODE И СТАТИСТИКА СЕАНСОВ" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>

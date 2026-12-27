@@ -3,6 +3,8 @@ package com.israadev.nuxlauncher.core.settings
 import android.content.Context
 import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 data class BLGraphicsConfig(
     val preset: String = "auto",
@@ -22,6 +24,8 @@ data class BLGraphicsConfig(
 
 object BLGraphicsPrefs {
     private const val PREFS = "bounty_client_graphics"
+    private val mutableConfig = MutableStateFlow<BLGraphicsConfig?>(null)
+    val changes = mutableConfig.asStateFlow()
 
     fun profile(context: Context, id: String): BLGraphicsConfig {
         val totalRamMb = SettingsManager.getTotalDeviceMemoryMb(context)
@@ -77,7 +81,7 @@ object BLGraphicsPrefs {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val preset = prefs.getString("preset", "auto") ?: "auto"
         val defaults = profile(context, preset)
-        return defaults.copy(
+        val loaded = defaults.copy(
             preset = preset,
             renderDistance = prefs.getInt("renderDistance", defaults.renderDistance).coerceIn(2, 32),
             simulationDistance = prefs.getInt("simulationDistance", defaults.simulationDistance).coerceIn(5, 32),
@@ -94,6 +98,8 @@ object BLGraphicsPrefs {
             biomeBlendRadius = prefs.getInt("biomeBlendRadius", defaults.biomeBlendRadius).coerceIn(0, 7),
             vsync = prefs.getBoolean("vsync", defaults.vsync)
         )
+        mutableConfig.value = loaded
+        return loaded
     }
 
     fun save(context: Context, config: BLGraphicsConfig) {
@@ -112,7 +118,73 @@ object BLGraphicsPrefs {
             .putInt("biomeBlendRadius", config.biomeBlendRadius.coerceIn(0, 7))
             .putBoolean("vsync", config.vsync)
             .apply()
+        mutableConfig.value = config
     }
+
+    /**
+     * Writes the saved profile to the selected Java instance, preserving every unrelated
+     * Minecraft/loader option. A temporary file avoids leaving a truncated options.txt
+     * if Android interrupts the write.
+     */
+    fun writeOptions(gameDir: File, config: BLGraphicsConfig): Boolean = runCatching {
+        val file = File(gameDir, "options.txt")
+        val parent = file.parentFile ?: return@runCatching false
+        if (!parent.exists() && !parent.mkdirs()) return@runCatching false
+
+        val fast = config.graphicsPreset == "fast"
+        val cloudValue = when (config.clouds) {
+            "off" -> "false"
+            "fast" -> "fast"
+            else -> "true"
+        }
+        val values = linkedMapOf(
+            "maxFps" to config.fpsLimit.coerceIn(30, 260).toString(),
+            "renderDistance" to config.renderDistance.coerceIn(2, 32).toString(),
+            "simulationDistance" to config.simulationDistance.coerceIn(5, 32).toString(),
+            "graphicsMode" to if (fast) "0" else "1",
+            "graphicsPreset" to if (fast) "fast" else "fancy",
+            "fancyGraphics" to (!fast).toString(),
+            "clouds" to (config.clouds != "off").toString(),
+            "renderClouds" to cloudValue,
+            "particles" to config.particles.coerceIn(0, 2).toString(),
+            "entityShadows" to config.entityShadows.toString(),
+            "ao" to config.smoothLighting.toString(),
+            "mipmapLevels" to config.mipmapLevels.coerceIn(0, 4).toString(),
+            "entityDistanceScaling" to String.format(
+                Locale.US, "%.2f",
+                config.entityDistancePercent.coerceIn(50, 200) / 100f
+            ),
+            "biomeBlendRadius" to config.biomeBlendRadius.coerceIn(0, 7).toString(),
+            "enableVsync" to config.vsync.toString()
+        )
+
+        val existing = if (file.isFile) file.readLines(Charsets.UTF_8) else emptyList()
+        val written = HashSet<String>()
+        val output = existing.map { line ->
+            val colon = line.indexOf(':')
+            if (colon <= 0) line
+            else {
+                val key = line.substring(0, colon).trim()
+                val value = values[key]
+                if (value == null) line else {
+                    written.add(key)
+                    "$key:$value"
+                }
+            }
+        }.toMutableList()
+
+        values.forEach { (key, value) ->
+            if (key !in written) output.add("$key:$value")
+        }
+
+        val temp = File(parent, "options.txt.bl-client.tmp")
+        temp.writeText(output.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+        if (!temp.renameTo(file)) {
+            file.writeText(temp.readText(Charsets.UTF_8), Charsets.UTF_8)
+            temp.delete()
+        }
+        file.isFile && file.length() > 0L
+    }.getOrDefault(false)
 
     fun applyToOptions(context: Context, setOption: (String, String) -> Unit) {
         val c = load(context)
@@ -171,7 +243,7 @@ object BLGraphicsPrefs {
             else -> "fancy"
         }
         val entityScale = values["entityDistanceScaling"]?.toFloatOrNull()
-        return old.copy(
+        val synced = old.copy(
             preset = "custom",
             renderDistance = values["renderDistance"]?.toIntOrNull()?.coerceIn(2, 32) ?: old.renderDistance,
             simulationDistance = values["simulationDistance"]?.toIntOrNull()?.coerceIn(5, 32) ?: old.simulationDistance,
@@ -189,6 +261,8 @@ object BLGraphicsPrefs {
             biomeBlendRadius = values["biomeBlendRadius"]?.toIntOrNull()?.coerceIn(0, 7) ?: old.biomeBlendRadius,
             vsync = values["enableVsync"]?.toBooleanStrictOrNull() ?: old.vsync
         )
+        mutableConfig.value = synced
+        return synced
     }
 
 }

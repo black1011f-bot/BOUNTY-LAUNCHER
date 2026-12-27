@@ -74,10 +74,15 @@ for required in (
     'config.renderDistance',
     'config.graphicsPreset',
     'settings.resolutionRatio',
-    'BLGraphicsPrefs.save(context, config)',
 ):
     if required not in fps:
         raise SystemExit("Unified FPS screen is missing: " + required)
+if not any(marker in fps for marker in (
+    'BLGraphicsPrefs.save(context, config)',
+    'BLGraphicsPrefs.save(context, updated)',
+    'BLGraphicsPrefs.save(context, synced)',
+)):
+    raise SystemExit("Unified FPS screen must persist and restore the active graphics profile.")
 for required in (
     'val fpsLimit: Int',
     'setOption("maxFps"',

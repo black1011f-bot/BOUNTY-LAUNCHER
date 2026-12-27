@@ -25,6 +25,12 @@ internal sealed class GameOverlaySettings
     public string StretchAspect { get; set; } = "16:9";
     public bool BorderlessFullscreen { get; set; } = true;
     public int HudLayout { get; set; } = 0;
+    public int KeysXPercent { get; set; } = 3;
+    public int KeysYPercent { get; set; } = 72;
+    public int CpuXPercent { get; set; } = 76;
+    public int CpuYPercent { get; set; } = 3;
+    public int HudScalePercent { get; set; } = 100;
+    public int HudOpacityPercent { get; set; } = 92;
 }
 
 internal sealed class GameOverlayWindow : Window
@@ -666,19 +672,61 @@ internal sealed class GameOverlayWindow : Window
 
     private void ApplyHudLayoutFromSettings()
     {
-        var left = _settings.HudLayout is 0 or 2;
-        var top = _settings.HudLayout is 1 or 2;
-        _keysPanel.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        _keysPanel.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-        _cpuPanel.HorizontalAlignment = left ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        _cpuPanel.VerticalAlignment = top ? VerticalAlignment.Bottom : VerticalAlignment.Top;
-        _keysPanel.Margin = new Thickness(18);
-        _cpuPanel.Margin = new Thickness(18);
+        _settings.KeysXPercent = Math.Clamp(_settings.KeysXPercent, 0, 90);
+        _settings.KeysYPercent = Math.Clamp(_settings.KeysYPercent, 0, 90);
+        _settings.CpuXPercent = Math.Clamp(_settings.CpuXPercent, 0, 90);
+        _settings.CpuYPercent = Math.Clamp(_settings.CpuYPercent, 0, 90);
+        _settings.HudScalePercent = Math.Clamp(_settings.HudScalePercent, 60, 160);
+        _settings.HudOpacityPercent = Math.Clamp(_settings.HudOpacityPercent, 25, 100);
+
+        ApplyHudPanelPosition(_keysPanel, _settings.KeysXPercent, _settings.KeysYPercent);
+        ApplyHudPanelPosition(_cpuPanel, _settings.CpuXPercent, _settings.CpuYPercent);
+    }
+
+    private void ApplyHudPanelPosition(Border panel, int xPercent, int yPercent)
+    {
+        panel.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.VerticalAlignment = VerticalAlignment.Top;
+        panel.RenderTransformOrigin = new Point(0, 0);
+
+        var scale = _settings.HudScalePercent / 100.0;
+        var opacity = _settings.HudOpacityPercent / 100.0;
+        panel.RenderTransform = new ScaleTransform(scale, scale);
+        panel.Opacity = opacity;
+
+        var overlayWidth = Math.Max(1, ActualWidth > 0 ? ActualWidth : Width);
+        var overlayHeight = Math.Max(1, ActualHeight > 0 ? ActualHeight : Height);
+        var panelWidth = panel.ActualWidth > 0 ? panel.ActualWidth : panel.DesiredSize.Width;
+        var panelHeight = panel.ActualHeight > 0 ? panel.ActualHeight : panel.DesiredSize.Height;
+        var maxLeft = Math.Max(0, overlayWidth - panelWidth * scale - 14);
+        var maxTop = Math.Max(0, overlayHeight - panelHeight * scale - 14);
+        var left = maxLeft * Math.Clamp(xPercent, 0, 90) / 90.0;
+        var top = maxTop * Math.Clamp(yPercent, 0, 90) / 90.0;
+        panel.Margin = new Thickness(left, top, 0, 0);
     }
 
     private void CycleHudLayout()
     {
         _settings.HudLayout = (_settings.HudLayout + 1) % 4;
+        switch (_settings.HudLayout)
+        {
+            case 0:
+                _settings.KeysXPercent = 3; _settings.KeysYPercent = 72;
+                _settings.CpuXPercent = 76; _settings.CpuYPercent = 3;
+                break;
+            case 1:
+                _settings.KeysXPercent = 3; _settings.KeysYPercent = 3;
+                _settings.CpuXPercent = 76; _settings.CpuYPercent = 72;
+                break;
+            case 2:
+                _settings.KeysXPercent = 76; _settings.KeysYPercent = 3;
+                _settings.CpuXPercent = 3; _settings.CpuYPercent = 72;
+                break;
+            default:
+                _settings.KeysXPercent = 76; _settings.KeysYPercent = 72;
+                _settings.CpuXPercent = 3; _settings.CpuYPercent = 3;
+                break;
+        }
         ApplyHudLayoutFromSettings();
         SaveSettings();
         ShowMenuPage("controls");
@@ -868,6 +916,7 @@ internal sealed class GameOverlayWindow : Window
                 Height = height;
                 SetWindowPos(_overlayHwnd, new IntPtr(-1), topLeft.X, topLeft.Y, width, height,
                     SwpNoActivate | SwpShowWindow);
+                ApplyHudLayoutFromSettings();
             }
 
             var foreground = GetForegroundWindow();

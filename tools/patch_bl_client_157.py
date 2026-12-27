@@ -136,79 +136,200 @@ if "internal object MinecraftDownloadCallRegistry" not in downloader:
 download_start = downloader.find("    internal fun downloadFile(")
 if download_start < 0:
     raise SystemExit("Could not locate downloadFile().")
-attempt_anchor = "            for (attempt in 1..retries) {\n                try {"
-attempt_replacement = "            for (attempt in 1..retries) {\n                var activeCall: okhttp3.Call? = null\n                try {"
-download_tail = once(downloader[download_start:], attempt_anchor, attempt_replacement, "track a call per download attempt")
-downloader = downloader[:download_start] + download_tail
 
-execute_anchor = "                    val response = (if (useHttp1) http1Client else client).newCall(request).execute()"
-execute_replacement = '''                    activeCall = (if (useHttp1) http1Client else client).newCall(request)
-                    MinecraftDownloadCallRegistry.register(activeCall!!)
-                    InstallSession.awaitTransferPermission()
-                    val response = activeCall!!.execute()
-                    InstallSession.awaitTransferPermission()'''
-if execute_anchor not in downloader:
-    raise SystemExit("Could not locate synchronous OkHttp execution inside downloadFile().")
-downloader = once(downloader, execute_anchor, execute_replacement, "register/cancel the OkHttp call")
+# Replace the complete synchronous downloader with a cancellation-aware implementation.
+download_open = downloader.find("{", download_start)
+download_close = matching_brace(downloader, download_open)
+download_method = r'''    internal fun downloadFile(
+        url: String,
+        targetFile: File,
+        expectedSize: Long = 0L,
+        onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
+        retries: Int = 3,
+        expectedSha1: String? = null
+    ) {
+        val candidateUrls = getMirrorUrls(url).filter { it.startsWith("https://", ignoreCase = true) }
+        if (candidateUrls.isEmpty()) {
+            throw IOException("Alamat unduhan ditolak karena tidak memakai HTTPS: $url")
+        }
+        val wantedSha1 = expectedSha1?.trim()?.lowercase()
+            ?.takeIf { hash -> hash.length == 40 && hash.all { it in '0'..'9' || it in 'a'..'f' } }
+        var lastError: Exception? = null
+        val tempFile = File(targetFile.parentFile, "${targetFile.name}.part_${System.nanoTime()}")
+        var useHttp1 = false
 
-# Cancellation must not enter the mirror retry loop. The enclosing finally unregisters the
-# call and the outer finally removes only the incomplete .part file; verified files stay intact.
-last_error = downloader.find("lastError = e", download_start)
-if last_error < 0:
-    raise SystemExit("Could not locate downloadFile retry error handling.")
-catch_pos = downloader.rfind("} catch (e: Exception)", download_start, last_error)
-if catch_pos < 0:
-    raise SystemExit("Could not locate downloadFile's retry catch block.")
-catch_open = downloader.find("{", catch_pos)
-catch_close = matching_brace(downloader, catch_open)
-catch_body = downloader[catch_open:catch_close]
-guard_pattern = re.compile(
-    r"(?m)^[ \t]*if \(e is java\.util\.concurrent\.CancellationException \|\| !InstallSession\.active \|\| Thread\.currentThread\(\)\.isInterrupted\) throw e[ \t]*$"
-)
-guard = '''                    if (e is java.util.concurrent.CancellationException || !InstallSession.active || Thread.currentThread().isInterrupted) {
-                        throw java.util.concurrent.CancellationException("Загрузка отменена.").also { it.initCause(e) }
-                    }'''
-if guard_pattern.search(catch_body):
-    catch_body = guard_pattern.sub(guard, catch_body, count=1)
-elif "Загрузка отменена." not in catch_body:
-    insert_at = catch_body.find("\n")
-    catch_body = catch_body[:insert_at + 1] + guard + "\n" + catch_body[insert_at + 1:]
-downloader = downloader[:catch_open] + catch_body + downloader[catch_close:]
+        try {
+            for (candidateUrl in candidateUrls) {
+                for (attempt in 1..retries) {
+                    var activeCall: okhttp3.Call? = null
+                    try {
+                        InstallSession.awaitTransferPermission()
+                        val request = Request.Builder()
+                            .url(candidateUrl)
+                            .header("User-Agent", "BL-Client/1.0 (Android)")
+                            .build()
+                        activeCall = (if (useHttp1) http1Client else client).newCall(request)
+                        MinecraftDownloadCallRegistry.register(activeCall)
+                        val response = activeCall.execute()
+                        response.use { res ->
+                            if (!res.isSuccessful) {
+                                throw IOException("Failed to download $candidateUrl: ${res.code}")
+                            }
+                            val body = res.body ?: throw IOException("Empty body for $candidateUrl")
+                            val totalLength = if (body.contentLength() > 0) body.contentLength() else expectedSize
+                            targetFile.parentFile?.mkdirs()
+                            val digest = if (wantedSha1 != null) MessageDigest.getInstance("SHA-1") else null
+                            var bytesCopied = 0L
+                            var lastReportTime = 0L
+                            FileOutputStream(tempFile).use { output ->
+                                body.byteStream().use { input ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    while (true) {
+                                        InstallSession.awaitTransferPermission()
+                                        val read = input.read(buffer)
+                                        if (read == -1) break
+                                        output.write(buffer, 0, read)
+                                        digest?.update(buffer, 0, read)
+                                        bytesCopied += read
+                                        if (onProgress != null) {
+                                            val now = System.currentTimeMillis()
+                                            if (now - lastReportTime >= 100L) {
+                                                lastReportTime = now
+                                                onProgress.invoke(bytesCopied, totalLength)
+                                            }
+                                        }
+                                    }
+                                    output.flush()
+                                }
+                            }
+                            InstallSession.awaitTransferPermission()
+                            onProgress?.invoke(bytesCopied, totalLength)
+                            if (digest != null) {
+                                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                                if (actual != wantedSha1) {
+                                    throw HashMismatchException("Isi unduhan tidak cocok dengan sidik jari resmi: $candidateUrl")
+                                }
+                            }
+                        }
 
-# Add finally to unregister the socket call irrespective of success, failure, or cancellation.
-last_error = downloader.find("lastError = e", download_start)
-catch_pos = downloader.rfind("} catch (e: Exception)", download_start, last_error)
-catch_open = downloader.find("{", catch_pos)
-catch_close = matching_brace(downloader, catch_open)
-if "MinecraftDownloadCallRegistry.unregister(activeCall)" not in downloader[catch_close:catch_close + 260]:
-    downloader = (
-        downloader[:catch_close + 1]
-        + '''
-                finally {
-                    activeCall?.let { MinecraftDownloadCallRegistry.unregister(it) }
-                }'''
-        + downloader[catch_close + 1:]
-    )
-
-# Ensure every exit removes incomplete .part_ data. Complete verified files are not touched.
-loop_anchor = "        for (candidateUrl in candidateUrls) {"
-if "        try {\n" + loop_anchor not in downloader[download_start:]:
-    downloader = once(
-        downloader,
-        loop_anchor,
-        "        try {\n" + loop_anchor,
-        "wrap all mirrors in temp-file cleanup"
-    )
-final_throw = '        throw lastError ?: IOException("Failed to download $url")'
-final_cleanup = '''        throw lastError ?: IOException("Failed to download $url")
+                        InstallSession.awaitTransferPermission()
+                        if (tempFile.isFile && tempFile.length() > 0L) {
+                            if (targetFile.exists() && !targetFile.delete()) {
+                                throw IOException("Tidak dapat mengganti berkas lama: ${targetFile.name}")
+                            }
+                            if (tempFile.renameTo(targetFile)) {
+                                return
+                            }
+                            tempFile.copyTo(targetFile, overwrite = true)
+                            if (!tempFile.delete()) tempFile.deleteOnExit()
+                            return
+                        }
+                        throw IOException("Unduhan kosong: $candidateUrl")
+                    } catch (e: Exception) {
+                        if (e is java.util.concurrent.CancellationException ||
+                            !InstallSession.active ||
+                            Thread.currentThread().isInterrupted
+                        ) {
+                            throw java.util.concurrent.CancellationException("Загрузка отменена.").also { it.initCause(e) }
+                        }
+                        lastError = e
+                        try { tempFile.delete() } catch (_: Exception) {}
+                        if (e is HashMismatchException) break
+                        useHttp1 = true
+                        if (attempt < retries) Thread.sleep(100L * attempt)
+                    } finally {
+                        activeCall?.let { MinecraftDownloadCallRegistry.unregister(it) }
+                    }
+                }
+            }
+            throw lastError ?: IOException("Failed to download $url")
         } finally {
+            // A cancellation removes only this incomplete temporary file. Completed files already
+            // moved to their official destination remain available for the next install attempt.
             try {
                 if (tempFile.exists()) tempFile.delete()
             } catch (_: Exception) {
-                // Cleanup is best-effort; the next download also removes stale .part_ files.
+                // Best-effort cleanup.
             }
-        }'''
-downloader = once(downloader, final_throw, final_cleanup, "delete incomplete temporary files")
+        }
+    }'''
+downloader = downloader[:download_start] + download_method + downloader[download_close + 1:]
+
+# Propagate cancellation out of parallel workers instead of counting cancellation as a missing file.
+lib_old = '''                                    } catch (e: Exception) {
+                                        e.printStackTrace()
+                                        failedRequired.incrementAndGet()'''
+lib_new = '''                                    } catch (e: Exception) {
+                                        if (e is java.util.concurrent.CancellationException) throw e
+                                        e.printStackTrace()
+                                        failedRequired.incrementAndGet()'''
+if lib_old in downloader:
+    downloader = once(downloader, lib_old, lib_new, "propagate library cancellation")
+elif "if (e is java.util.concurrent.CancellationException) throw e" not in downloader:
+    raise SystemExit("Could not locate the library download catch block.")
+
+asset_old = '''                                            } catch (e: Exception) {
+                                                if (failedAssets.incrementAndGet() <= MAX_LOGGED_FAILURES) {'''
+asset_new = '''                                            } catch (e: Exception) {
+                                                if (e is java.util.concurrent.CancellationException) throw e
+                                                if (failedAssets.incrementAndGet() <= MAX_LOGGED_FAILURES) {'''
+if asset_old in downloader:
+    downloader = once(downloader, asset_old, asset_new, "propagate asset cancellation")
+elif "if (e is java.util.concurrent.CancellationException) throw e" not in downloader:
+    raise SystemExit("Could not locate the asset download catch block.")
+
+fabric_old = '''                                            } catch (_: Exception) {}'''
+fabric_new = '''                                            } catch (e: Exception) {
+                                                if (e is java.util.concurrent.CancellationException) throw e
+                                            }'''
+if fabric_old in downloader:
+    downloader = once(downloader, fabric_old, fabric_new, "propagate Fabric cancellation")
+
+# downloadInstanceInternal() and repair must not convert structured cancellation into ordinary failure.
+internal_start = downloader.find("    private suspend fun downloadInstanceInternal(")
+internal_end = downloader.find("\n    private fun isLibraryAllowed", internal_start)
+if internal_start < 0 or internal_end < 0:
+    raise SystemExit("Could not locate downloadInstanceInternal() bounds.")
+internal_body = downloader[internal_start:internal_end]
+internal_body = re.sub(
+    r"} catch \(e: Exception\) \{\s*Result\.failure\(e\)\s*}",
+    "} catch (e: Exception) {\n            if (e is java.util.concurrent.CancellationException) throw e\n            Result.failure(e)\n        }",
+    internal_body,
+    count=1
+)
+if "if (e is java.util.concurrent.CancellationException) throw e" not in internal_body:
+    raise SystemExit("Could not add cancellation propagation to downloadInstanceInternal().")
+downloader = downloader[:internal_start] + internal_body + downloader[internal_end:]
+
+# The restore function wraps a downloader call too; allow cancellation to bubble out of it.
+repair_start = downloader.find("    suspend fun verifyAndRepairInstance(")
+if repair_start >= 0:
+    repair_end = downloader.find("\n    private suspend fun downloadInstanceInternal", repair_start)
+    repair_body = downloader[repair_start:repair_end]
+    old_repair_catch = '''        } catch (e: Exception) {
+            LauncherLog.e("Восстановление", "Проверка/восстановление " + instance.mcVersion + " завершилась ошибкой", e)
+            Result.failure(e)
+        }
+'''
+    new_repair_catch = '''        } catch (e: Exception) {
+            if (e is java.util.concurrent.CancellationException) throw e
+            LauncherLog.e("Восстановление", "Проверка/восстановление " + instance.mcVersion + " завершилась ошибкой", e)
+            Result.failure(e)
+        }
+'''
+    if old_repair_catch in repair_body:
+        repair_body = once(repair_body, old_repair_catch, new_repair_catch, "propagate repair cancellation")
+    elif "if (e is java.util.concurrent.CancellationException) throw e" not in repair_body:
+        raise SystemExit("Could not add cancellation propagation to verifyAndRepairInstance().")
+    downloader = downloader[:repair_start] + repair_body + downloader[repair_end:]
+
+if "MinecraftDownloadCallRegistry.register(activeCall)" not in downloader:
+    raise SystemExit("Active OkHttp call registration is missing.")
+if "MinecraftDownloadCallRegistry.unregister(it)" not in downloader:
+    raise SystemExit("Active OkHttp call cleanup is missing.")
+if "part_${System.nanoTime()}" not in downloader or "if (tempFile.exists()) tempFile.delete()" not in downloader:
+    raise SystemExit("Incomplete temporary-file cleanup is missing.")
+write("core/download/MinecraftDownloader.kt", downloader)
 
 # 4) CancellationException must propagate through parallel library/asset downloads rather
 # than being counted as an ordinary failed file while the rest of the install keeps running.

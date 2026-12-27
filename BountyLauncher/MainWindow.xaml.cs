@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         public string Nickname { get; set; } = "Player";
         public string? Version { get; set; }
         public string? SelectedGameDirectory { get; set; }
+        public Dictionary<string, string> InstanceVersions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public string Ram { get; set; } = "4096 MB";
         public int AccountMode { get; set; }
         public int RenderDistance { get; set; } = 8;
@@ -432,6 +433,7 @@ public partial class MainWindow : Window
             var settings = JsonSerializer.Deserialize<LauncherSettings>(File.ReadAllText(SettingsFile));
             if (settings is null) return;
             _profile = settings;
+            _profile.InstanceVersions ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (!string.IsNullOrWhiteSpace(settings.SelectedGameDirectory))
             {
                 try
@@ -454,6 +456,8 @@ public partial class MainWindow : Window
 
             NickBox.Text = settings.Nickname;
             _savedVersion = settings.Version;
+            if (_profile.InstanceVersions.TryGetValue(_gameDir, out var savedInstanceVersion))
+                _savedVersion = savedInstanceVersion;
             AccountModeBox.SelectedIndex = Math.Clamp(settings.AccountMode, 0, 1);
             SelectCombo(RenderDistanceBox, settings.RenderDistance);
             SelectCombo(SimulationDistanceBox, settings.SimulationDistance);
@@ -487,10 +491,14 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(ConfigFolder);
             _profile.Nickname = NickBox.Text.Trim();
             var selectedVersion = VersionBox.SelectedItem?.ToString();
-            if (!string.IsNullOrWhiteSpace(_savedVersion))
-                _profile.Version = _savedVersion;
-            else if (!string.IsNullOrWhiteSpace(selectedVersion))
-                _profile.Version = selectedVersion;
+            var versionToSave = !string.IsNullOrWhiteSpace(selectedVersion)
+                ? selectedVersion
+                : _savedVersion;
+            if (!string.IsNullOrWhiteSpace(versionToSave))
+            {
+                _profile.Version = versionToSave;
+                _profile.InstanceVersions[_gameDir] = versionToSave;
+            }
             _profile.SelectedGameDirectory = _gameDir;
             _profile.Ram = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             _profile.AccountMode = AccountModeBox.SelectedIndex;
@@ -1495,6 +1503,7 @@ public partial class MainWindow : Window
             _savedVersion = launchVersion;
             _profile.SelectedGameDirectory = targetDir;
             _profile.Version = launchVersion;
+            _profile.InstanceVersions[targetDir] = launchVersion;
             _savedVersion = launchVersion;
             VersionBox.SelectedIndex = -1;
             SaveSettings();
@@ -1645,8 +1654,10 @@ public partial class MainWindow : Window
 
             _gameDir = full;
             _launcher = null;
-            _savedVersion = null;
-            _profile.Version = null;
+            _savedVersion = _profile.InstanceVersions.TryGetValue(full, out var savedVersion)
+                ? savedVersion
+                : null;
+            _profile.Version = _savedVersion;
             VersionBox.SelectedIndex = -1;
             _profile.SelectedGameDirectory = full;
             SaveSettings();
@@ -1665,8 +1676,10 @@ public partial class MainWindow : Window
     {
         _gameDir = _minecraftRoot;
         _launcher = null;
-        _savedVersion = null;
-        _profile.Version = null;
+        _savedVersion = _profile.InstanceVersions.TryGetValue(_gameDir, out var savedVersion)
+            ? savedVersion
+            : null;
+        _profile.Version = _savedVersion;
         VersionBox.SelectedIndex = -1;
         _profile.SelectedGameDirectory = _gameDir;
         SaveSettings();

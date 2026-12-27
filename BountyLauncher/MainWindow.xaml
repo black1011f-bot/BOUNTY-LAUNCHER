@@ -649,11 +649,15 @@
                                 <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="22">
                                     <StackPanel>
                                         <TextBlock Text="ИГРОВЫЕ ИНДИКАТОРЫ" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
-                                        <TextBlock Text="На ПК оставлены только Keyboard / Mouse HUD и CPU HUD. Сенсорные элементы Android здесь не используются."
+                                        <TextBlock Text="На ПК доступны три самостоятельных индикатора. Каждый можно включать отдельно и размещать независимо."
                                                    Foreground="#C0C9D3" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,14"/>
-                                        <CheckBox x:Name="KeyboardMouseHudCheck" Content="Keyboard + Mouse HUD"
+                                        <CheckBox x:Name="KeyboardHudCheck" Content="Keyboard HUD"
                                                   Foreground="#FFFFFF" FontSize="14" Margin="0,8,0,5"/>
-                                        <TextBlock Text="Показывает физические клавиши WASD, Space, Shift, Ctrl, кнопки мыши и колёсико."
+                                        <TextBlock Text="Отображает WASD, Space, Shift, Ctrl и нажатые физические клавиши."
+                                                   Foreground="#AEB8C5" FontSize="11" TextWrapping="Wrap" Margin="24,0,0,10"/>
+                                        <CheckBox x:Name="MouseHudCheck" Content="Mouse HUD"
+                                                  Foreground="#FFFFFF" FontSize="14" Margin="0,8,0,5"/>
+                                        <TextBlock Text="Отображает ЛКМ, ПКМ, среднюю кнопку, боковые кнопки и прокрутку колёсика."
                                                    Foreground="#AEB8C5" FontSize="11" TextWrapping="Wrap" Margin="24,0,0,12"/>
                                         <CheckBox x:Name="CpuHudCheck" Content="CPU HUD"
                                                   Foreground="#FFFFFF" FontSize="14" Margin="0,8,0,5"/>
@@ -670,10 +674,14 @@
                                         <TextBlock Text="РАСПОЛОЖЕНИЕ И ВИД HUD" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
                                         <TextBlock Text="Настрой положение индикаторов, общий размер и прозрачность. Настройки сохраняются между запусками клиента."
                                                    Foreground="#C0C9D3" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,15"/>
-                                        <TextBlock Text="KEYBOARD / MOUSE HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}"/>
-                                        <Slider x:Name="KeyboardMouseHudXSlider" Minimum="0" Maximum="90" Value="3" TickFrequency="5" IsSnapToTickEnabled="False"/>
-                                        <TextBlock Text="KEYBOARD / MOUSE HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
-                                        <Slider x:Name="KeyboardMouseHudYSlider" Minimum="0" Maximum="90" Value="72" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="KEYBOARD HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}"/>
+                                        <Slider x:Name="KeyboardHudXSlider" Minimum="0" Maximum="90" Value="3" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="KEYBOARD HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="KeyboardHudYSlider" Minimum="0" Maximum="90" Value="72" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="MOUSE HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="MouseHudXSlider" Minimum="0" Maximum="90" Value="3" TickFrequency="5" IsSnapToTickEnabled="False"/>
+                                        <TextBlock Text="MOUSE HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <Slider x:Name="MouseHudYSlider" Minimum="0" Maximum="90" Value="47" TickFrequency="5" IsSnapToTickEnabled="False"/>
                                         <TextBlock Text="CPU HUD — ПО ГОРИЗОНТАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
                                         <Slider x:Name="CpuHudXSlider" Minimum="0" Maximum="90" Value="76" TickFrequency="5" IsSnapToTickEnabled="False"/>
                                         <TextBlock Text="CPU HUD — ПО ВЕРТИКАЛИ" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>

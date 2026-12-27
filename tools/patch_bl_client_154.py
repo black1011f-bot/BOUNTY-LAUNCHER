@@ -820,29 +820,26 @@ buttonDialog = buttonDialog.replace(
 write("ui/screens/ControlButtonDialog.kt", buttonDialog)
 
 layoutManager = read("core/controls/ControlLayoutManager.kt")
-old_loaded = '''                    } else {
-                        _buttons.value = loaded
-                    }
-'''
-new_loaded = '''                    } else {
-                        val normalized = loaded.map { button ->
-                            if (button.isSystem && button.systemAction == "FPS") {
-                                button.copy(
-                                    widthDp = if (button.widthDp < 180) 226 else button.widthDp.coerceAtMost(360),
-                                    heightDp = if (button.heightDp < 58) 58 else button.heightDp.coerceAtMost(180)
-                                )
-                            } else button
-                        }
-                        _buttons.value = normalized
-                        if (normalized != loaded) save(context, normalized)
-                    }
-'''
-layoutManager = once(layoutManager, old_loaded, new_loaded, "migrate saved CPU monitor layout size")
-# New default layouts also start with a full-width CPU monitor rather than the old tiny FPS label.
-layoutManager = layoutManager.replace(
-    'id = "sys_fps", name = "FPS",\n                xPercent = 11f, yPercent = 9f, widthDp = 84, heightDp = 26,',
-    'id = "sys_fps", name = "FPS",\n                xPercent = 11f, yPercent = 9f, widthDp = 226, heightDp = 58,'
-)
+if "val normalized = loaded.map" not in layoutManager:
+    pattern = re.compile(r"(?m)^(?P<indent>[ \t]*)_buttons\.value = loaded$")
+    def migrate_cpu_line(match):
+        indent = match.group("indent")
+        return (
+            indent + "val normalized = loaded.map { button ->\n" +
+            indent + "    if (button.isSystem && button.systemAction == \"FPS\") {\n" +
+            indent + "        button.copy(\n" +
+            indent + "            widthDp = if (button.widthDp < 180) 226 else button.widthDp.coerceAtMost(360),\n" +
+            indent + "            heightDp = if (button.heightDp < 58) 58 else button.heightDp.coerceAtMost(180)\n" +
+            indent + "        )\n" +
+            indent + "    } else button\n" +
+            indent + "}\n" +
+            indent + "_buttons.value = normalized\n" +
+            indent + "if (normalized != loaded) save(context, normalized)"
+        )
+    layoutManager, migrated = pattern.subn(migrate_cpu_line, layoutManager, count=1)
+    if migrated != 1:
+        raise SystemExit("Could not locate loaded control-layout assignment for CPU size migration.")
+
 write("core/controls/ControlLayoutManager.kt", layoutManager)
 
 # 9) Photo Mode toggles Minecraft's real F1 HUD key and keeps only the BL menu pill accessible.

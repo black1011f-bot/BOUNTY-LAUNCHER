@@ -169,9 +169,16 @@ class DesktopLauncherServices(
             else -> DesktopPlayer.offline(storedAccount.username)
         }
 
-        val launched = gameLauncher.launchInstalled(profile, player, installed) { progress ->
-            onProgress(0.72f + progress.fraction * 0.28f, progress.message)
-        }
+        val desktopSettings = loadDesktopSettings()
+        val launched = gameLauncher.launchInstalled(
+            profile = profile,
+            player = player,
+            installed = installed,
+            onProgress = { progress ->
+                onProgress(0.72f + progress.fraction * 0.28f, progress.message)
+            },
+            maximumRamMb = desktopSettings.maximumRamMb
+        )
         overlayController.startForGame(launched.process.pid())
         val gameDirectory = File(paths.profileDirectory(profile.id), "minecraft")
         launched.process.onExit().thenRun {

@@ -2794,7 +2794,9 @@ public partial class MainWindow : Window
             RefreshHomeSummary();
             SaveSettings();
 
-            await TryLoadOfficialSkinAsync(_microsoftSession.UUID);
+            var authenticatedUuid = _microsoftSession.UUID;
+            if (!string.IsNullOrWhiteSpace(authenticatedUuid))
+                await TryLoadOfficialSkinAsync(authenticatedUuid);
         }
         catch (Exception ex)
         {

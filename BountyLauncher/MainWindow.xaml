@@ -224,7 +224,7 @@
                                    Text="Клиент Bounty Launcher — адаптация Android 1.0.53 под Windows, мышь и клавиатуру."
                                    Foreground="#C0C9D3" FontSize="13" Margin="0,5,0,0"/>
                     </StackPanel>
-                    <Border Grid.Column="1" Background="#151A21" CornerRadius="8"
+                    <Border x:Name="PageDeviceBadge" Grid.Column="1" Background="#151A21" CornerRadius="8"
                             Padding="12,8" VerticalAlignment="Center">
                         <TextBlock Text="ПК / НОУТБУК" FontSize="9" FontWeight="Bold" Foreground="#CAD1D9"/>
                     </Border>
@@ -319,7 +319,7 @@
                             <StackPanel>
                                 <TextBlock Text="Официальный каталог Minecraft Java Edition. Фильтруй версии, выбирай нужную и создавай отдельные игровые профили."
                                            Foreground="#D0D7E0" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,18"/>
-                                <UniformGrid Columns="2" Margin="0,0,0,12">
+                                <UniformGrid x:Name="VersionFiltersGrid" Columns="2" Margin="0,0,0,12">
                                     <StackPanel Margin="0,0,8,0">
                                         <TextBlock Text="ТИП ВЕРСИИ" Style="{StaticResource FieldLabel}"/>
                                         <ComboBox x:Name="VersionCategoryBox" SelectedIndex="0" SelectionChanged="VersionFilters_Changed">
@@ -423,7 +423,7 @@
                             <StackPanel>
                                 <TextBlock Text="Внутриигровой BL-Menu и компактный HUD для физических клавиатуры и мыши."
                                            Foreground="#AAB5C2" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,18"/>
-                                <UniformGrid Columns="2">
+                                <UniformGrid x:Name="ControlsFeatureGrid" Columns="2">
                                     <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="20" Margin="0,0,9,12">
                                         <StackPanel>
                                             <TextBlock Text="KEYBOARD HUD" FontWeight="Bold" FontSize="14"/>
@@ -572,7 +572,7 @@
                                         <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,14,0,0">
                                             <StackPanel>
                                                 <TextBlock Text="ОБНОВЛЕНИЯ Bounty Launcher" Style="{StaticResource FieldLabel}"/>
-                                                <TextBlock x:Name="WindowsUpdateVersionText" Text="Версия Windows-клиента: 1.0.53"
+                                                <TextBlock x:Name="WindowsUpdateVersionText" Text="Версия Windows-клиента: 1.0.55"
                                                            Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold"/>
                                                 <TextBlock x:Name="WindowsUpdateStatusText" Text="Нажми «Проверить обновления», чтобы проверить официальный Windows-релиз."
                                                            Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
@@ -741,8 +741,8 @@
                                 <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="24">
                                     <StackPanel>
                                         <TextBlock Text="Bounty Launcher" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF"/>
-                                        <TextBlock Text="Windows edition · 1.0.53" FontSize="14" Foreground="#C0C9D3" Margin="0,6,0,0"/>
-                                        <TextBlock Text="ПК-адаптация структуры и возможностей Bounty Launcher Android 1.0.53. Интерфейс рассчитан на широкие экраны, мышь и физическую клавиатуру."
+                                        <TextBlock Text="Windows edition · 1.0.55" FontSize="14" Foreground="#C0C9D3" Margin="0,6,0,0"/>
+                                        <TextBlock Text="ПК-адаптация структуры и возможностей Bounty Launcher Android 1.0.53. Интерфейс автоматически перестраивается под небольшие экраны ноутбуков и большие мониторы, мышь и физическую клавиатуру."
                                                    Foreground="#C0C9D3" FontSize="13" TextWrapping="Wrap" Margin="0,18,0,0"/>
                                         <TextBlock Text="Minecraft Java Edition · Windows x64" Foreground="#AAB5C2" FontSize="12" Margin="0,15,0,0"/>
                                         <Button Content="ОТКРЫТЬ ФАЙЛЫ КЛИЕНТА" HorizontalAlignment="Left" Margin="0,18,0,0"

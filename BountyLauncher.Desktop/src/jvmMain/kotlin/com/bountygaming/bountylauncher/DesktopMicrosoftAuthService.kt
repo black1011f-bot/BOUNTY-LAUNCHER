@@ -1,0 +1,499 @@
+package com.bountygaming.bountylauncher
+
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+data class MicrosoftDeviceCode(
+    val deviceCode: String,
+    val userCode: String,
+    val verificationUri: String,
+    val expiresIn: Long,
+    val interval: Long
+)
+
+object MicrosoftAuthService {
+    // ID aplikasi Azure dari konfigurasi build (lihat docs/microsoft-login.md); bawaannya sama dengan yang dulu ditanam di sini.
+    private val CLIENT_ID: String = DesktopMicrosoftConfig.clientId
+    private const val SCOPE = "XboxLive.signin offline_access openid profile email"
+    private const val TENANT = "/consumers"
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+    private val gson = Gson()
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    // Mencegah multiple concurrent polling sessions
+    private val isCurrentlyPolling = AtomicBoolean(false)
+
+    // Token Minecraft berlaku sekitar 24 jam. Diperbarui bila sudah lebih tua dari ini supaya
+    // masih berlaku sepanjang sesi bermain (mis. untuk masuk ke server).
+    private const val SESSION_MAX_AGE_MS = 8L * 60L * 60L * 1000L
+
+    /** True bila akun Microsoft ini punya refresh token dan token Minecraft-nya sudah (hampir) kedaluwarsa. */
+    fun needsRefresh(account: DesktopMicrosoftAccount): Boolean {
+        if (account.safeAccountType != "microsoft") return false
+        if (account.safeRefreshToken.isBlank() || account.safeRefreshToken == "0") return false
+        val issued = account.tokenIssuedAt ?: return true
+        val age = System.currentTimeMillis() - issued
+        return age < 0L || age > SESSION_MAX_AGE_MS
+    }
+
+    /** Galat jaringan diganti pesan yang bisa dipahami; galat lain dibiarkan apa adanya. */
+    private fun friendly(e: Exception): Exception =
+        if (e is IOException) Exception("Не удалось подключиться к Microsoft. Проверь интернет-соединение и повтори попытку.") else e
+
+    private suspend fun notifyStatus(callback: (String) -> Unit, message: String) {
+        withContext(Dispatchers.Main.immediate) { callback(message) }
+    }
+
+    /**
+     * Memulai alur Microsoft Device Code Authorization
+     */
+    suspend fun startDeviceCodeFlow(): Result<MicrosoftDeviceCode> = withContext(Dispatchers.IO) {
+        try {
+            if (CLIENT_ID.isBlank()) {
+                return@withContext Result.failure(
+                    Exception("Microsoft Client ID не настроен. Укажи AMBER_MS_CLIENT_ID или сохрани Client ID в настройках Bounty Launcher.")
+                )
+            }
+            val formBody = FormBody.Builder()
+                .add("client_id", CLIENT_ID)
+                .add("scope", SCOPE)
+                .build()
+
+            val request = Request.Builder()
+                .url("https://login.microsoftonline.com$TENANT/oauth2/v2.0/devicecode")
+                .post(formBody)
+                .build()
+
+            httpClient.newCall(request).execute().use { response ->
+                val bodyStr = response.body?.string() ?: ""
+                if (!response.isSuccessful) {
+                    System.err.println("[MicrosoftAuth] " + "devicecode HTTP ${response.code}: $bodyStr")
+                    return@withContext Result.failure(Exception("Gagal memulai login Microsoft (kode ${response.code}). Coba lagi nanti."))
+                }
+
+                val json = JsonParser.parseString(bodyStr).asJsonObject
+                val deviceCode = json.get("device_code")?.asString ?: ""
+                val userCode = json.get("user_code")?.asString ?: ""
+                val verificationUri = json.get("verification_uri")?.asString ?: "https://microsoft.com/link"
+                val expiresIn = json.get("expires_in")?.asLong ?: 900L
+                val interval = json.get("interval")?.asLong ?: 5L
+
+                Result.success(
+                    MicrosoftDeviceCode(
+                        deviceCode = deviceCode,
+                        userCode = userCode,
+                        verificationUri = verificationUri,
+                        expiresIn = expiresIn,
+                        interval = interval
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(friendly(e))
+        }
+    }
+
+    /**
+     * Melakukan polling ke server Microsoft sampai user mengizinkan di browser/WebView
+     */
+    suspend fun pollForToken(
+        deviceCode: MicrosoftDeviceCode,
+        isCancelled: () -> Boolean,
+        onStatusUpdate: (String) -> Unit
+    ): Result<Pair<String, String>> = withContext(Dispatchers.IO) {
+        val startTime = System.currentTimeMillis()
+        val timeoutMs = deviceCode.expiresIn * 1000L
+        var pollIntervalMs = (if (deviceCode.interval <= 0) 5L else deviceCode.interval) * 1000L
+        var consecutiveNetworkFailures = 0
+
+        while (System.currentTimeMillis() - startTime < timeoutMs) {
+            if (isCancelled()) {
+                return@withContext Result.failure(Exception("Вход отменён пользователем."))
+            }
+
+            delay(pollIntervalMs)
+
+            if (isCancelled()) {
+                return@withContext Result.failure(Exception("Login dibatalkan oleh pengguna."))
+            }
+
+            try {
+                val formBody = FormBody.Builder()
+                    .add("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
+                    .add("client_id", CLIENT_ID)
+                    .add("device_code", deviceCode.deviceCode)
+                    .add("tenant", TENANT)
+                    .build()
+
+                val request = Request.Builder()
+                    .url("https://login.microsoftonline.com$TENANT/oauth2/v2.0/token")
+                    .post(formBody)
+                    .build()
+
+                httpClient.newCall(request).execute().use { response ->
+                    val bodyStr = response.body?.string() ?: ""
+                    val json = runCatching { JsonParser.parseString(bodyStr).asJsonObject }.getOrNull()
+
+                    consecutiveNetworkFailures = 0
+
+                    if (response.isSuccessful && json != null) {
+                        val accessToken = json.get("access_token")?.asString
+                        val refreshToken = json.get("refresh_token")?.asString ?: ""
+                        if (!accessToken.isNullOrBlank()) {
+                            notifyStatus(onStatusUpdate, "Token berhasil diterima! Menghubungkan ke Xbox Live...")
+                            return@withContext Result.success(Pair(accessToken, refreshToken))
+                        }
+                    }
+
+                    if (json != null && json.has("error")) {
+                        val err = json.get("error").asString
+                        val desc = json.get("error_description")?.asString ?: err
+
+                        when (err) {
+                            "authorization_pending" -> {
+                                notifyStatus(onStatusUpdate, "Menunggu otorisasi di halaman web...")
+                                // Lanjut polling normal
+                            }
+                            "slow_down" -> {
+                                pollIntervalMs += 2000L
+                                notifyStatus(onStatusUpdate, "Memperlambat frekuensi polling...")
+                            }
+                            // Microsoft v2.0 memakai "expired_token"; "code_expired" nama lama dari v1.
+                            "code_expired", "expired_token" -> {
+                                return@withContext Result.failure(Exception("Код входа истёк. Начни авторизацию заново."))
+                            }
+                            "bad_verification_code" -> {
+                                return@withContext Result.failure(Exception("Kode login tidak dikenali. Silakan mulai ulang."))
+                            }
+                            "authorization_declined" -> {
+                                return@withContext Result.failure(Exception("Login ditolak di halaman Microsoft. Silakan mulai ulang."))
+                            }
+                            "invalid_grant" -> {
+                                if (desc.contains("AADSTS70000") || desc.contains("already been used")) {
+                                    return@withContext Result.failure(
+                                        Exception("Kode otorisasi telah digunakan atau kedaluwarsa. Silakan klik Login untuk mendapatkan kode baru.")
+                                    )
+                                } else {
+                                    return@withContext Result.failure(Exception("Otorisasi ditolak ($err): $desc"))
+                                }
+                            }
+                            else -> {
+                                return@withContext Result.failure(Exception("Microsoft OAuth Error: $desc"))
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // Jangan batalkan polling hanya karena fluktuasi jaringan sementara
+                consecutiveNetworkFailures++
+                if (consecutiveNetworkFailures >= 6) {
+                    return@withContext Result.failure(Exception("Koneksi jaringan terputus berulang kali saat polling. Silakan periksa koneksi internet."))
+                }
+            }
+        }
+
+        Result.failure(Exception("Время ожидания входа истекло. Попробуй ещё раз."))
+    }
+
+    /**
+     * Menukarkan Token Microsoft menjadi Profil & Token Minecraft Java
+     * Mengadopsi arsitektur tangguh Zalith Launcher (XBL fallback, penanganan XErr XSTS lengkap)
+     */
+    suspend fun completeMinecraftAuth(
+        msAccessToken: String,
+        msRefreshToken: String,
+        onStatusUpdate: (String) -> Unit
+    ): Result<DesktopMicrosoftAccount> = withContext(Dispatchers.IO) {
+        try {
+            // =========================================================
+            // 1. Authenticate with Xbox Live (XBL) dengan Fallback RpsTicket
+            // =========================================================
+            notifyStatus(onStatusUpdate, "Autentikasi dengan Xbox Live...")
+
+            fun doXblRequest(rpsTicket: String): Pair<Int, String> {
+                val xblPayload = JsonObject().apply {
+                    val props = JsonObject().apply {
+                        addProperty("AuthMethod", "RPS")
+                        addProperty("SiteName", "user.auth.xboxlive.com")
+                        addProperty("RpsTicket", rpsTicket)
+                    }
+                    add("Properties", props)
+                    addProperty("RelyingParty", "http://auth.xboxlive.com")
+                    addProperty("TokenType", "JWT")
+                }
+
+                val xblReq = Request.Builder()
+                    .url("https://user.auth.xboxlive.com/user/authenticate")
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .header("x-xbl-contract-version", "1")
+                    .post(xblPayload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+
+                return httpClient.newCall(xblReq).execute().use { response ->
+                    Pair(response.code, response.body?.string() ?: "")
+                }
+            }
+
+            // Pertama coba dengan prefix "d=" (standar MSA)
+            var (xblCode, xblBody) = doXblRequest("d=$msAccessToken")
+
+            // Jika menerima HTTP 400 Bad Request, coba tanpa prefix "d=" (sesuai dokumentasi & implementasi Zalith)
+            if (xblCode == 400) {
+                val fallbackRes = doXblRequest(msAccessToken)
+                xblCode = fallbackRes.first
+                xblBody = fallbackRes.second
+            }
+
+            if (xblCode !in 200..299) {
+                System.err.println("[MicrosoftAuth] " + "XBL HTTP $xblCode: $xblBody")
+                if (xblCode == 429) {
+                    return@withContext Result.failure(Exception("Terlalu banyak percobaan login. Tunggu beberapa menit lalu coba lagi."))
+                }
+                return@withContext Result.failure(Exception("Gagal autentikasi Xbox Live (kode $xblCode). Coba lagi nanti."))
+            }
+
+            val xblJson = JsonParser.parseString(xblBody).asJsonObject
+            val xblToken = xblJson.get("Token")?.asString ?: ""
+            val claims = xblJson.getAsJsonObject("DisplayClaims")
+            val xui = claims?.getAsJsonArray("xui")
+            val userHash = xui?.get(0)?.asJsonObject?.get("uhs")?.asString ?: ""
+
+            if (xblToken.isBlank() || userHash.isBlank()) {
+                return@withContext Result.failure(Exception("Gagal memperoleh token Xbox Live atau UserHash."))
+            }
+
+            // =========================================================
+            // 2. Authenticate with Xbox Secure Token Service (XSTS)
+            // =========================================================
+            notifyStatus(onStatusUpdate, "Meminta otorisasi XSTS Minecraft...")
+            val xstsPayload = JsonObject().apply {
+                val props = JsonObject().apply {
+                    addProperty("SandboxId", "RETAIL")
+                    val tokensArray = com.google.gson.JsonArray().apply { add(xblToken) }
+                    add("UserTokens", tokensArray)
+                }
+                add("Properties", props)
+                addProperty("RelyingParty", "rp://api.minecraftservices.com/")
+                addProperty("TokenType", "JWT")
+            }
+
+            val xstsReq = Request.Builder()
+                .url("https://xsts.auth.xboxlive.com/xsts/authorize")
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .header("x-xbl-contract-version", "1")
+                .post(xstsPayload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+
+            var xstsToken = ""
+            httpClient.newCall(xstsReq).execute().use { response ->
+                val bodyStr = response.body?.string() ?: ""
+
+                if (!response.isSuccessful) {
+                    val xErrJson = runCatching { JsonParser.parseString(bodyStr).asJsonObject }.getOrNull()
+                    val xErr = xErrJson?.get("XErr")?.asString ?: ""
+
+                    when (xErr) {
+                        "2148916227" -> return@withContext Result.failure(Exception("Akun ini telah dilarang/diblokir dari Xbox Live."))
+                        "2148916229" -> return@withContext Result.failure(Exception("Akun dibatasi oleh kontrol orang tua (Restricted)."))
+                        "2148916233" -> return@withContext Result.failure(Exception("Akun Microsoft ini belum memiliki profil Xbox. Silakan buat gamertag di xbox.com terlebih dahulu."))
+                        "2148916234" -> return@withContext Result.failure(Exception("Akun belum menyetujui Ketentuan Layanan Xbox Live."))
+                        "2148916235" -> return@withContext Result.failure(Exception("Layanan Xbox Live tidak tersedia di negara/wilayah akun Anda."))
+                        "2148916236" -> return@withContext Result.failure(Exception("Akun memerlukan verifikasi bukti usia dewasa (Proof of Age)."))
+                        "2148916237" -> return@withContext Result.failure(Exception("Batas waktu bermain harian Xbox Live telah tercapai."))
+                        "2148916238" -> return@withContext Result.failure(Exception("Akun di bawah umur (Child Account). Harus ditautkan ke akun keluarga (Family Safety) oleh orang tua."))
+                        else -> {
+                            System.err.println("[MicrosoftAuth] " + "XSTS HTTP ${response.code} XErr=$xErr: $bodyStr")
+                            if (response.code == 429) {
+                                return@withContext Result.failure(Exception("Terlalu banyak percobaan login. Tunggu beberapa menit lalu coba lagi."))
+                            }
+                            return@withContext Result.failure(Exception("Otorisasi XSTS gagal (kode ${xErr.ifBlank { response.code.toString() }}). Coba lagi nanti."))
+                        }
+                    }
+                }
+
+                val json = JsonParser.parseString(bodyStr).asJsonObject
+                xstsToken = json.get("Token")?.asString ?: ""
+            }
+
+            if (xstsToken.isBlank()) {
+                return@withContext Result.failure(Exception("Gagal memperoleh token XSTS."))
+            }
+
+            // =========================================================
+            // 3. Login with Xbox to Mojang Minecraft Services
+            // =========================================================
+            notifyStatus(onStatusUpdate, "Menghubungkan ke Mojang Minecraft Services...")
+            val mojangPayload = JsonObject().apply {
+                addProperty("identityToken", "XBL3.0 x=$userHash;$xstsToken")
+                addProperty("ensureLegacyEnabled", true)
+            }
+
+            val mojangReq = Request.Builder()
+                .url("https://api.minecraftservices.com/authentication/login_with_xbox")
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .post(mojangPayload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+
+            var mcAccessToken = ""
+            httpClient.newCall(mojangReq).execute().use { response ->
+                val bodyStr = response.body?.string() ?: ""
+                if (!response.isSuccessful) {
+                    System.err.println("[MicrosoftAuth] " + "login_with_xbox HTTP ${response.code}: $bodyStr")
+                    // Mojang hanya menerima aplikasi (Client ID) yang sudah terdaftar dan disetujui.
+                    if (response.code == 403 && bodyStr.contains("Invalid app registration", ignoreCase = true)) {
+                        return@withContext Result.failure(
+                            Exception("Mojang menolak aplikasi launcher ini (Invalid app registration, kode 403). Client ID login belum disetujui; hubungi pengembang launcher.")
+                        )
+                    }
+                    return@withContext Result.failure(
+                        Exception(
+                            when {
+                                response.code == 429 -> "Terlalu banyak percobaan login. Tunggu beberapa menit lalu coba lagi."
+                                response.code >= 500 -> "Server Minecraft sedang bermasalah (kode ${response.code}). Coba lagi beberapa menit lagi."
+                                else -> "Layanan Minecraft menolak login (kode ${response.code}). Coba lagi nanti. Bila terus berulang, laporkan ke pengembang launcher."
+                            }
+                        )
+                    )
+                }
+                val json = JsonParser.parseString(bodyStr).asJsonObject
+                mcAccessToken = json.get("access_token")?.asString ?: ""
+            }
+
+            if (mcAccessToken.isBlank()) {
+                return@withContext Result.failure(Exception("Layanan Minecraft tidak mengembalikan token akses."))
+            }
+
+            // =========================================================
+            // 4. Fetch Minecraft Profile
+            // =========================================================
+            notifyStatus(onStatusUpdate, "Mengambil profil pemain Minecraft Java...")
+            val profileReq = Request.Builder()
+                .url("https://api.minecraftservices.com/minecraft/profile")
+                .header("Authorization", "Bearer $mcAccessToken")
+                .get()
+                .build()
+
+            httpClient.newCall(profileReq).execute().use { response ->
+                val bodyStr = response.body?.string() ?: ""
+                if (response.code == 404) {
+                    return@withContext Result.failure(
+                        Exception("Akun ini belum punya profil Minecraft Java. Pastikan Minecraft: Java Edition (atau Game Pass PC) sudah dimiliki, lalu buat nama pemain di minecraft.net/profile.")
+                    )
+                }
+                if (!response.isSuccessful) {
+                    System.err.println("[MicrosoftAuth] " + "profile HTTP ${response.code}: $bodyStr")
+                    return@withContext Result.failure(Exception("Gagal mengambil profil Minecraft (kode ${response.code})."))
+                }
+
+                val json = JsonParser.parseString(bodyStr).asJsonObject
+                val profileId = json.get("id")?.asString ?: UUID.randomUUID().toString()
+                val profileName = json.get("name")?.asString ?: "Player"
+
+                var skinUrl: String? = null
+                val skinsArray = json.getAsJsonArray("skins")
+                if (skinsArray != null && skinsArray.size() > 0) {
+                    val firstSkin = skinsArray.get(0).asJsonObject
+                    if (firstSkin.has("url")) {
+                        skinUrl = firstSkin.get("url").asString
+                    }
+                }
+
+                val account = DesktopMicrosoftAccount(
+                    id = "ms_$profileId",
+                    username = profileName,
+                    uuid = profileId,
+                    accessToken = mcAccessToken,
+                    refreshToken = msRefreshToken.ifBlank { "0" },
+                    isOffline = false,
+                    accountType = "microsoft",
+                    xuid = userHash,
+                    skinUrl = skinUrl,
+                    tokenIssuedAt = System.currentTimeMillis()
+                )
+
+                Result.success(account)
+            }
+        } catch (e: Exception) {
+            Result.failure(friendly(e))
+        }
+    }
+
+    /**
+     * Memperbarui sesi akun Microsoft yang sudah tersimpan menggunakan refresh_token
+     */
+    suspend fun refreshMicrosoftAccount(account: DesktopMicrosoftAccount): Result<DesktopMicrosoftAccount> = withContext(Dispatchers.IO) {
+        if (account.safeRefreshToken.isBlank() || account.safeRefreshToken == "0") {
+            return@withContext Result.failure(Exception("Tidak ada refresh token tersimpan."))
+        }
+
+        try {
+            val formBody = FormBody.Builder()
+                .add("grant_type", "refresh_token")
+                .add("client_id", CLIENT_ID)
+                .add("scope", SCOPE)
+                .add("refresh_token", account.safeRefreshToken)
+                .add("tenant", TENANT)
+                .build()
+
+            val request = Request.Builder()
+                .url("https://login.microsoftonline.com$TENANT/oauth2/v2.0/token")
+                .post(formBody)
+                .build()
+
+            var newAccessToken = ""
+            var newRefreshToken = account.safeRefreshToken
+
+            httpClient.newCall(request).execute().use { response ->
+                val bodyStr = response.body?.string() ?: ""
+                if (!response.isSuccessful) {
+                    System.err.println("[MicrosoftAuth] " + "refresh HTTP ${response.code}: $bodyStr")
+                    return@withContext Result.failure(Exception("Gagal memperbarui sesi Microsoft (kode ${response.code}). Silakan login ulang."))
+                }
+                val json = JsonParser.parseString(bodyStr).asJsonObject
+                newAccessToken = json.get("access_token")?.asString ?: ""
+                val ref = json.get("refresh_token")?.asString
+                if (!ref.isNullOrBlank()) newRefreshToken = ref
+            }
+
+            if (newAccessToken.isBlank()) {
+                return@withContext Result.failure(Exception("Token pembaruan kosong."))
+            }
+
+            // Data lokal (skin kustom, jubah, model skin, id) dipertahankan; hanya token dan profil yang baru.
+            completeMinecraftAuth(newAccessToken, newRefreshToken) { _ -> }.map { fresh ->
+                fresh.copy(
+                    id = account.id.ifBlank { fresh.id },
+                    email = account.email,
+                    isActivated = account.isActivated,
+                    tier = account.tier,
+                    photoUrl = account.photoUrl,
+                    skinModel = account.skinModel,
+                    customSkinPath = account.customSkinPath,
+                    customCapePath = account.customCapePath
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(friendly(e))
+        }
+    }
+}

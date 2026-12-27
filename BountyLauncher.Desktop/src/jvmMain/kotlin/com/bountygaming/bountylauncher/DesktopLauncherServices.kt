@@ -130,7 +130,32 @@ class DesktopLauncherServices(
         val installed = installer.install(profile.versionId, profile.id) { progress ->
             onProgress(progress.fraction * 0.72f, progress.message)
         }
-        val launched = gameLauncher.launchInstalled(profile, DesktopPlayer.offline(playerName), installed) { progress ->
+
+        val selectedId = accountStore.loadSelectedAccountId()
+        val storedAccount = accountStore.loadAccounts().firstOrNull { it.id == selectedId }
+        val player = when {
+            storedAccount == null -> DesktopPlayer.offline(playerName)
+            storedAccount.safeAccountType == "microsoft" -> {
+                val current = if (MicrosoftAuthService.needsRefresh(storedAccount)) {
+                    val refreshed = MicrosoftAuthService.refreshMicrosoftAccount(storedAccount).getOrElse { throw it }
+                    accountStore.addOrUpdate(refreshed)
+                    refreshed
+                } else storedAccount
+                require(current.safeAccessToken != "0") {
+                    "Сессия Microsoft не содержит токен Minecraft. Войди в аккаунт заново."
+                }
+                DesktopPlayer(
+                    username = current.username,
+                    uuid = current.uuid.replace("-", ""),
+                    accessToken = current.safeAccessToken,
+                    userType = "msa",
+                    xuid = current.xuid
+                )
+            }
+            else -> DesktopPlayer.offline(storedAccount.username)
+        }
+
+        val launched = gameLauncher.launchInstalled(profile, player, installed) { progress ->
             onProgress(0.72f + progress.fraction * 0.28f, progress.message)
         }
         val updated = loadProfiles().map {

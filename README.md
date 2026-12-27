@@ -37,7 +37,7 @@ GitHub Actions builds a self-contained Windows x64 executable and publishes it a
 
 An offline profile is not a Microsoft account and does not grant a Minecraft licence. It works only where offline-mode accounts are allowed. Servers that require an authenticated Microsoft session, Realms, and other premium services require a Microsoft account that owns Minecraft: Java Edition.
 
-The first launch needs an internet connection to download Minecraft libraries, assets, and the required Java runtime. The launcher executable does not contain Minecraft game files. A separate Windows overlay displays configurable keyboard/mouse inputs, Minecraft-process CPU usage and the crosshair. BL-Menu opens with a configurable hotkey (default: P). Video files open through the Windows default media player. The Windows overlay shows only configurable keystrokes/mouse input and system CPU load. BL-Menu is opened with a configurable in-game hotkey (default: P). Microsoft sign-in may require the Microsoft Edge WebView2 Runtime.
+The first launch needs an internet connection to download Minecraft libraries, assets, and the required Java runtime. The launcher executable does not contain Minecraft game files. A separate Windows overlay displays configurable keyboard/mouse inputs, Minecraft-process CPU usage and the crosshair. BL-Menu opens with a configurable hotkey (default: P). Supported video formats play in a dedicated WPF window using the Windows media codecs. Microsoft sign-in may require the Microsoft Edge WebView2 Runtime.
 
 ## Third-party software
 

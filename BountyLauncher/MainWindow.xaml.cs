@@ -474,7 +474,7 @@ public partial class MainWindow : Window
                 AddToggleRow(stretch, "Сохранять соотношение сторон", "Не допускать геометрического искажения изображения.", _profile.KeepAspectRatio, value => UpdateProfile(s => s.KeepAspectRatio = value));
                 AddDivider(stretch);
                 AddToggleRow(stretch, "Оконный режим без рамки", "Подготовить запуск в borderless fullscreen.", _profile.BorderlessFullscreen, value => UpdateProfile(s => s.BorderlessFullscreen = value));
-                AddPageNote(root, "Эта страница пока сохраняет профиль экрана. Реальное масштабирование, выбор режима окна и растягивание игрового изображения будут связаны с рендерером на пятом этапе.");
+                AddPageNote(root, "Профиль применяется к настоящему окну Minecraft: изменяет размер, размещение, соотношение сторон и оконный режим без рамки. Геометрия пикселей внутри 3D-рендера Minecraft отдельно от окна не подменяется.");
                 break;
 
             case "recording":
@@ -546,7 +546,7 @@ public partial class MainWindow : Window
                 AddSliderRow(crosshair, "Толщина", "Толщина линий.", 1, 8, _profile.CrosshairThickness, value => UpdateProfile(s => s.CrosshairThickness = value), " px");
                 AddSliderRow(crosshair, "Зазор", "Расстояние между линиями и центром.", 0, 24, _profile.CrosshairGap, value => UpdateProfile(s => s.CrosshairGap = value), " px");
                 AddSliderRow(crosshair, "Прозрачность", "Непрозрачность прицела.", 10, 100, _profile.CrosshairOpacity, value => UpdateProfile(s => s.CrosshairOpacity = value), "%");
-                AddPageNote(root, "Параметры прицела сохраняются. Его отрисовка поверх игрового окна относится к следующему этапу — переносу HUD.");
+                AddPageNote(root, "Прицел отрисовывается отдельным Windows-оверлеем поверх активного окна Minecraft. Для отображения поверх игры используется оконный или borderless-режим.");
                 break;
 
             case "themes":
@@ -797,7 +797,7 @@ public partial class MainWindow : Window
             Foreground = Brushes.White,
             ShowInTaskbar = false
         };
-        var panel = new StackPanel { Margin = new Thickness(22), VerticalAlignment = VerticalAlignment.Center };
+        var panel = new StackPanel { Margin = new Thickness(22), VerticalAlignment = VerticalAlignment.Center, Focusable = true };
         panel.Children.Add(new TextBlock
         {
             Text = title,
@@ -890,12 +890,12 @@ public partial class MainWindow : Window
 
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            var player = new VideoPlayerWindow(dialog.FileName)
             {
-                FileName = dialog.FileName,
-                UseShellExecute = true
-            });
-            StatusText.Text = "Видео открыто в проигрывателе Windows по умолчанию.";
+                Owner = this
+            };
+            player.Show();
+            StatusText.Text = "Видео запущено в окне BL-Launcher.";
         }
         catch (Exception ex)
         {

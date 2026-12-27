@@ -46,6 +46,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,11 +64,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-private object BountyPalette {
+internal object BountyPalette {
     val background = Color(0xFF080A0D)
     val panel = Color(0xFF14181E)
     val panelRaised = Color(0xFF1D232B)
@@ -78,6 +82,11 @@ private object BountyPalette {
     val ink = Color(0xFF101419)
     val danger = Color(0xFFE56B6B)
 }
+
+internal val LocalUiAnimations = compositionLocalOf { true }
+internal val LocalCardOutlines = compositionLocalOf { true }
+internal val LocalPanelOpacityPercent = compositionLocalOf { 100 }
+internal val LocalBackgroundDimPercent = compositionLocalOf { 0 }
 
 @Composable
 fun BountyLauncherApp(
@@ -533,6 +542,18 @@ fun BountyLauncherApp(
         if (!overlaySnapshot.running) refreshSessionStats()
     }
 
+    val systemDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = systemDensity.density * (desktopSettings.uiScalePercent.coerceIn(80, 130) / 100f),
+        fontScale = systemDensity.fontScale
+    )
+    CompositionLocalProvider(
+        LocalDensity provides scaledDensity,
+        LocalUiAnimations provides desktopSettings.uiAnimations,
+        LocalCardOutlines provides desktopSettings.outlineOn,
+        LocalPanelOpacityPercent provides desktopSettings.panelOpacityPercent,
+        LocalBackgroundDimPercent provides desktopSettings.backgroundDimPercent
+    ) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = BountyPalette.white,
@@ -579,7 +600,19 @@ fun BountyLauncherApp(
                             )
                         }
 
-                        when (currentPage) {
+                        val animationsEnabled = desktopSettings.uiAnimations
+                        AnimatedContent(
+                            targetState = currentPage,
+                            transitionSpec = {
+                                if (animationsEnabled) {
+                                    fadeIn(tween(190)) + slideInHorizontally { it / 24 } togetherWith fadeOut(tween(140))
+                                } else {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                }
+                            },
+                            label = "bounty-launcher-page"
+                        ) { activePage ->
+                        when (activePage) {
                             LauncherPage.HOME -> HomePage(
                                 profiles = profiles,
                                 selectedProfileId = selectedProfileId,
@@ -697,7 +730,8 @@ fun BountyLauncherApp(
                                 storage = storagePaths,
                                 onOpenDirectory = ::openDirectory
                             )
-                            else -> PortStatusPage(page = currentPage)
+                            else -> PortStatusPage(page = activePage)
+                        }
                         }
                     }
                 }
@@ -762,6 +796,7 @@ fun BountyLauncherApp(
                 }
             }
         }
+    }
     }
 }
 
@@ -993,9 +1028,9 @@ private fun HomePage(
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = 0.54f),
-                        0.52f to Color.Black.copy(alpha = 0.14f),
-                        1f to Color.Black.copy(alpha = 0.42f)
+                        0f to Color.Black.copy(alpha = (0.54f + LocalBackgroundDimPercent.current.coerceIn(0, 90) / 170f).coerceAtMost(0.94f)),
+                        0.52f to Color.Black.copy(alpha = (0.14f + LocalBackgroundDimPercent.current.coerceIn(0, 90) / 180f).coerceAtMost(0.82f)),
+                        1f to Color.Black.copy(alpha = (0.42f + LocalBackgroundDimPercent.current.coerceIn(0, 90) / 170f).coerceAtMost(0.94f))
                     )
                 )
             )
@@ -1749,6 +1784,12 @@ private fun SettingsPage(
                 if (status.isNotBlank()) Text(status, color = BountyPalette.dim, fontSize = 10.sp)
                 if (desktopStatus.isNotBlank()) Text(desktopStatus, color = BountyPalette.dim, fontSize = 10.sp)
             }
+            DesktopAppearanceCard(
+                settings = desktopSettings,
+                busy = desktopBusy,
+                onChange = onDesktopSettingsChange,
+                onSave = onSaveDesktopSettings
+            )
             DesktopSettingsStorageCard(
                 settings = desktopSettings,
                 storage = storagePaths,
@@ -1985,8 +2026,8 @@ private fun SettingsCard(
     Column(
         modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(BountyPalette.panel)
-            .border(1.dp, BountyPalette.border, RoundedCornerShape(16.dp))
+            .background(BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current.coerceIn(45, 100) / 100f))
+            .then(if (LocalCardOutlines.current) Modifier.border(1.dp, BountyPalette.border, RoundedCornerShape(16.dp)) else Modifier)
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {

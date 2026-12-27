@@ -116,7 +116,111 @@ fun BountyLauncherApp(
     var soundBusy by remember { mutableStateOf(false) }
     var soundMessage by remember { mutableStateOf("") }
     var overlaySettings by remember { mutableStateOf(LauncherOverlaySettings()) }
+    var desktopSettings by remember { mutableStateOf(LauncherDesktopSettings()) }
+    var storagePaths by remember { mutableStateOf<LauncherStoragePaths?>(null) }
+    var keyBindings by remember { mutableStateOf<List<LauncherKeyBinding>>(emptyList()) }
+    var controlsStatus by remember { mutableStateOf("") }
+    var desktopSettingsStatus by remember { mutableStateOf("") }
+    var storageBusy by remember { mutableStateOf(false) }
     val overlaySnapshot by services.overlaySnapshot().collectAsState()
+
+    fun loadDesktopSettings() {
+        scope.launch {
+            runCatching { services.loadDesktopSettings() }
+                .onSuccess { desktopSettings = it }
+                .onFailure { desktopSettingsStatus = it.message ?: "Не удалось загрузить параметры Windows." }
+        }
+    }
+
+    fun saveDesktopSettings() {
+        scope.launch {
+            storageBusy = true
+            runCatching { services.saveDesktopSettings(desktopSettings) }
+                .onSuccess {
+                    desktopSettingsStatus = "Настройки сохранены. Память и режим окна применятся при следующем запуске Minecraft."
+                }
+                .onFailure { desktopSettingsStatus = it.message ?: "Не удалось сохранить параметры Windows." }
+            storageBusy = false
+        }
+    }
+
+    fun refreshStoragePaths() {
+        scope.launch {
+            runCatching { services.loadStoragePaths() }
+                .onSuccess { storagePaths = it }
+                .onFailure { desktopSettingsStatus = it.message ?: "Не удалось прочитать папки приложения." }
+        }
+    }
+
+    fun chooseStorageDirectory() {
+        if (overlaySnapshot.running || storageBusy) return
+        scope.launch {
+            storageBusy = true
+            runCatching { services.chooseStorageDirectory() }
+                .onSuccess {
+                    storagePaths = it
+                    profiles = services.loadProfiles().sortedByDescending { profile -> profile.createdAt }
+                    installedProfileIds = profiles.filter { profile ->
+                        runCatching { services.isProfileInstalled(profile.id, profile.versionId) }.getOrDefault(false)
+                    }.map { it.id }.toSet()
+                    desktopSettingsStatus = "Папка хранения изменена. Исходная папка оставлена как резервная копия."
+                }
+                .onFailure { desktopSettingsStatus = it.message ?: "Не удалось сменить папку хранения." }
+            storageBusy = false
+        }
+    }
+
+    fun openDirectory(path: String) {
+        scope.launch {
+            runCatching { services.openDirectory(path) }
+                .onFailure { desktopSettingsStatus = it.message ?: "Не удалось открыть папку." }
+        }
+    }
+
+    fun refreshKeyBindings() {
+        scope.launch {
+            runCatching { services.loadKeyBindings(selectedProfileId) }
+                .onSuccess {
+                    keyBindings = it
+                    controlsStatus = if (selectedProfileId == null) "Выбери профиль Minecraft."
+                        else "Настройки клавиш загружены."
+                }
+                .onFailure { controlsStatus = it.message ?: "Не удалось прочитать клавиши." }
+        }
+    }
+
+    fun saveKeyBindings() {
+        if (selectedProfileId == null) {
+            controlsStatus = "Сначала выбери профиль Minecraft."
+            return
+        }
+        scope.launch {
+            storageBusy = true
+            runCatching { services.saveKeyBindings(selectedProfileId, keyBindings) }
+                .onSuccess { controlsStatus = "Клавиши сохранены в options.txt выбранного профиля." }
+                .onFailure { controlsStatus = it.message ?: "Не удалось сохранить клавиши." }
+            storageBusy = false
+        }
+    }
+
+    fun resetKeyBindings() {
+        keyBindings = listOf(
+            LauncherKeyBinding("key_key.forward", "Движение вперёд", "W"),
+            LauncherKeyBinding("key_key.left", "Движение влево", "A"),
+            LauncherKeyBinding("key_key.back", "Движение назад", "S"),
+            LauncherKeyBinding("key_key.right", "Движение вправо", "D"),
+            LauncherKeyBinding("key_key.jump", "Прыжок", "Space"),
+            LauncherKeyBinding("key_key.sneak", "Присесть", "Shift"),
+            LauncherKeyBinding("key_key.sprint", "Бег", "Ctrl"),
+            LauncherKeyBinding("key_key.inventory", "Инвентарь", "E"),
+            LauncherKeyBinding("key_key.drop", "Выбросить предмет", "Q"),
+            LauncherKeyBinding("key_key.chat", "Чат", "T"),
+            LauncherKeyBinding("key_key.playerlist", "Список игроков", "Tab"),
+            LauncherKeyBinding("key_key.attack", "Атака", "Mouse1"),
+            LauncherKeyBinding("key_key.use", "Использовать предмет", "Mouse2")
+        )
+        controlsStatus = "Стандартные клавиши восстановлены в редакторе. Нажми «Сохранить клавиши»."
+    }
 
     fun reloadProfiles() {
         scope.launch {
@@ -394,11 +498,14 @@ fun BountyLauncherApp(
         loadGraphicsSettings()
         loadSoundSettings()
         loadOverlaySettings()
+        loadDesktopSettings()
+        refreshStoragePaths()
         runCatching { services.loadOfflinePlayerName() }
             .onSuccess { playerName = it }
     }
     LaunchedEffect(selectedProfileId, currentPage) {
         if (currentPage == LauncherPage.FPS) loadGraphicsSettings()
+        if (currentPage == LauncherPage.CONTROLS) refreshKeyBindings()
     }
 
     MaterialTheme(
@@ -469,6 +576,14 @@ fun BountyLauncherApp(
                                 settings = soundSettings,
                                 busy = soundBusy,
                                 status = soundMessage,
+                                desktopSettings = desktopSettings,
+                                storagePaths = storagePaths,
+                                desktopStatus = desktopSettingsStatus,
+                                desktopBusy = storageBusy || overlaySnapshot.running,
+                                onDesktopSettingsChange = { desktopSettings = it },
+                                onSaveDesktopSettings = ::saveDesktopSettings,
+                                onChooseStorage = ::chooseStorageDirectory,
+                                onOpenDirectory = ::openDirectory,
                                 onChange = { soundSettings = it },
                                 onCommit = ::saveSoundSettings
                             )
@@ -528,6 +643,32 @@ fun BountyLauncherApp(
                                 onSelectAccount = ::selectAccount,
                                 onDeleteAccount = ::deleteAccount,
                                 actionError = actionError
+                            )
+                            LauncherPage.CONTROLS -> DesktopControlsPage(
+                                bindings = keyBindings,
+                                profileName = profiles.firstOrNull { it.id == selectedProfileId }?.name,
+                                enabled = !storageBusy && !overlaySnapshot.running && selectedProfileId != null,
+                                status = controlsStatus,
+                                onBindingChange = { changed -> keyBindings = keyBindings.map { if (it.id == changed.id) changed else it } },
+                                onSave = ::saveKeyBindings,
+                                onReset = ::resetKeyBindings
+                            )
+                            LauncherPage.STRETCH -> DesktopStretchPage(
+                                settings = desktopSettings,
+                                enabled = !storageBusy && !overlaySnapshot.running,
+                                status = desktopSettingsStatus,
+                                onChange = { desktopSettings = it },
+                                onSave = ::saveDesktopSettings
+                            )
+                            LauncherPage.MODS -> DesktopProfileFoldersPage(
+                                profileId = selectedProfileId,
+                                storage = storagePaths,
+                                onOpen = ::openDirectory
+                            )
+                            LauncherPage.CROSSHAIR -> DesktopCrosshairPage()
+                            LauncherPage.ABOUT -> DesktopAboutPage(
+                                storage = storagePaths,
+                                onOpenDirectory = ::openDirectory
                             )
                             else -> PortStatusPage(page = currentPage)
                         }
@@ -1523,6 +1664,14 @@ private fun SettingsPage(
     settings: LauncherSoundSettings,
     busy: Boolean,
     status: String,
+    desktopSettings: LauncherDesktopSettings,
+    storagePaths: LauncherStoragePaths?,
+    desktopStatus: String,
+    desktopBusy: Boolean,
+    onDesktopSettingsChange: (LauncherDesktopSettings) -> Unit,
+    onSaveDesktopSettings: () -> Unit,
+    onChooseStorage: () -> Unit,
+    onOpenDirectory: (String) -> Unit,
     onChange: (LauncherSoundSettings) -> Unit,
     onCommit: (LauncherSoundSettings) -> Unit
 ) {
@@ -1536,7 +1685,17 @@ private fun SettingsPage(
                 Text("Настройки", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("Общие параметры и микшер звука Minecraft", color = BountyPalette.muted, fontSize = 12.sp)
                 if (status.isNotBlank()) Text(status, color = BountyPalette.dim, fontSize = 10.sp)
+                if (desktopStatus.isNotBlank()) Text(desktopStatus, color = BountyPalette.dim, fontSize = 10.sp)
             }
+            DesktopSettingsStorageCard(
+                settings = desktopSettings,
+                storage = storagePaths,
+                busy = desktopBusy,
+                onSettingsChange = onDesktopSettingsChange,
+                onSaveSettings = onSaveDesktopSettings,
+                onChooseStorage = onChooseStorage,
+                onOpenDirectory = onOpenDirectory
+            )
             SettingsCard("МИКШЕР ЗВУКА", @Composable {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsSlider("Общая громкость", settings.master.toFloat(), "${settings.master}%", 0f..100f, 19, !busy,

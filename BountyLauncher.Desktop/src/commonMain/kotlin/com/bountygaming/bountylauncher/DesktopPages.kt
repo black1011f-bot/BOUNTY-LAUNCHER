@@ -22,6 +22,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,16 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private object DesktopPagePalette {
-    val panel = Color(0xFF14181E)
-    val border = Color(0xFF303844)
-    val text = Color(0xFFF4F6F8)
-    val muted = Color(0xFFA8B2BE)
-    val dim = Color(0xFF778391)
-    val white = Color(0xFFFFFFFF)
-    val ink = Color(0xFF101419)
-}
 
 @Composable
 fun DesktopControlsPage(
@@ -58,24 +50,24 @@ fun DesktopControlsPage(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Управление", color = DesktopPagePalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Управление", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text(
             profileName?.let { "Клавиши сохраняются отдельно в options.txt профиля «$it»." }
                 ?: "Сначала создай или выбери профиль Minecraft.",
-            color = DesktopPagePalette.muted,
+            color = BountyPalette.muted,
             fontSize = 12.sp
         )
         Surface(
             Modifier.widthIn(max = 920.dp).fillMaxWidth(),
-            color = DesktopPagePalette.panel,
+            color = BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current / 100f),
             shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DesktopPagePalette.border)
+            border = if (LocalCardOutlines.current) androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border) else null
         ) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Text("КЛАВИАТУРА И МЫШЬ", color = DesktopPagePalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("КЛАВИАТУРА И МЫШЬ", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "Изменения записываются в настройки выбранного профиля Minecraft. Укажи клавишу (например W, Space, Shift, F1) или кнопку мыши (Mouse1/Mouse2).",
-                    color = DesktopPagePalette.muted,
+                    color = BountyPalette.muted,
                     fontSize = 11.sp,
                     lineHeight = 17.sp
                 )
@@ -85,7 +77,7 @@ fun DesktopControlsPage(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(binding.label, color = DesktopPagePalette.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        Text(binding.label, color = BountyPalette.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
                         OutlinedTextField(
                             value = binding.key,
                             onValueChange = { onBindingChange(binding.copy(key = it)) },
@@ -93,7 +85,7 @@ fun DesktopControlsPage(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
                             modifier = Modifier.widthIn(min = 150.dp, max = 230.dp),
-                            textStyle = TextStyle(color = DesktopPagePalette.text, fontSize = 11.sp)
+                            textStyle = TextStyle(color = BountyPalette.text, fontSize = 11.sp)
                         )
                     }
                 }
@@ -101,13 +93,13 @@ fun DesktopControlsPage(
                     Button(
                         onClick = onSave,
                         enabled = enabled,
-                        colors = ButtonDefaults.buttonColors(containerColor = DesktopPagePalette.white, contentColor = DesktopPagePalette.ink)
+                        colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
                     ) { Text("СОХРАНИТЬ КЛАВИШИ", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                     OutlinedButton(onClick = onReset, enabled = enabled) {
-                        Text("ПО УМОЛЧАНИЮ", color = DesktopPagePalette.muted, fontSize = 10.sp)
+                        Text("ПО УМОЛЧАНИЮ", color = BountyPalette.muted, fontSize = 10.sp)
                     }
                 }
-                if (status.isNotBlank()) Text(status, color = DesktopPagePalette.dim, fontSize = 10.sp)
+                if (status.isNotBlank()) Text(status, color = BountyPalette.dim, fontSize = 10.sp)
             }
         }
     }
@@ -132,21 +124,21 @@ fun DesktopStretchPage(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Растягивание и окно игры", color = DesktopPagePalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Растягивание и окно игры", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text(
             "Настройка применяется к окну Minecraft Java Edition после запуска. Для режима без рамки используется рабочая область монитора; исходные стиль и размер окна сохраняются для возврата.",
-            color = DesktopPagePalette.muted,
+            color = BountyPalette.muted,
             fontSize = 12.sp,
             lineHeight = 18.sp
         )
         Surface(
             Modifier.widthIn(max = 900.dp).fillMaxWidth(),
-            color = DesktopPagePalette.panel,
+            color = BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current / 100f),
             shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DesktopPagePalette.border)
+            border = androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border)
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("РЕЖИМ ОКНА", color = DesktopPagePalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("РЕЖИМ ОКНА", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 modes.forEach { (label, value) ->
                     if (settings.windowMode == value) {
                         Button(
@@ -154,7 +146,7 @@ fun DesktopStretchPage(
                             enabled = enabled,
                             modifier = Modifier.fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = DesktopPagePalette.white, contentColor = DesktopPagePalette.ink)
+                            colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
                         ) { Text(label, fontSize = 11.sp) }
                     } else {
                         OutlinedButton(
@@ -162,18 +154,18 @@ fun DesktopStretchPage(
                             enabled = enabled,
                             modifier = Modifier.fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                        ) { Text(label, color = DesktopPagePalette.muted, fontSize = 11.sp) }
+                        ) { Text(label, color = BountyPalette.muted, fontSize = 11.sp) }
                     }
                 }
                 Button(
                     onClick = onSave,
                     enabled = enabled,
-                    colors = ButtonDefaults.buttonColors(containerColor = DesktopPagePalette.white, contentColor = DesktopPagePalette.ink)
+                    colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
                 ) { Text("СОХРАНИТЬ РЕЖИМ", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                if (status.isNotBlank()) Text(status, color = DesktopPagePalette.dim, fontSize = 10.sp)
+                if (status.isNotBlank()) Text(status, color = BountyPalette.dim, fontSize = 10.sp)
                 Text(
                     "Это управление размером и стилем окна Windows. Оно не подменяет аппаратное масштабирование видеодрайвера NVIDIA, AMD или Intel.",
-                    color = DesktopPagePalette.dim,
+                    color = BountyPalette.dim,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
                 )
@@ -208,23 +200,23 @@ fun DesktopProfileFoldersPage(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Файлы Minecraft", color = DesktopPagePalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Файлы Minecraft", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text(
             "Папки принадлежат выбранному профилю и создаются при открытии, если их ещё нет. Миры, resource packs и datapacks поддерживаются самим Minecraft. Моды и шейдеры требуют отдельного совместимого загрузчика; этот экран не устанавливает сторонние файлы.",
-            color = DesktopPagePalette.muted,
+            color = BountyPalette.muted,
             fontSize = 12.sp,
             lineHeight = 18.sp
         )
         if (profileRoot == null) {
             Surface(
                 Modifier.fillMaxWidth(),
-                color = DesktopPagePalette.panel,
+                color = BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current / 100f),
                 shape = RoundedCornerShape(14.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, DesktopPagePalette.border)
+                border = androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border)
             ) {
                 Text(
                     "Выбери профиль в разделе «Версии», чтобы открыть его игровые папки.",
-                    color = DesktopPagePalette.muted,
+                    color = BountyPalette.muted,
                     modifier = Modifier.padding(18.dp),
                     fontSize = 12.sp
                 )
@@ -233,16 +225,16 @@ fun DesktopProfileFoldersPage(
             folders.forEach { (title, path, detail) ->
                 Surface(
                     Modifier.fillMaxWidth(),
-                    color = DesktopPagePalette.panel,
+                    color = BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current / 100f),
                     shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DesktopPagePalette.border)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border)
                 ) {
                     Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(title, color = DesktopPagePalette.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(detail, color = DesktopPagePalette.muted, fontSize = 10.sp)
-                        Text(path, color = DesktopPagePalette.dim, fontSize = 9.sp)
+                        Text(title, color = BountyPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(detail, color = BountyPalette.muted, fontSize = 10.sp)
+                        Text(path, color = BountyPalette.dim, fontSize = 9.sp)
                         OutlinedButton(onClick = { onOpen(path) }) {
-                            Text("ОТКРЫТЬ ПАПКУ", color = DesktopPagePalette.text, fontSize = 9.sp)
+                            Text("ОТКРЫТЬ ПАПКУ", color = BountyPalette.text, fontSize = 9.sp)
                         }
                     }
                 }
@@ -257,18 +249,18 @@ fun DesktopCrosshairPage() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Прицел", color = DesktopPagePalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Прицел", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Surface(
             Modifier.widthIn(max = 900.dp).fillMaxWidth(),
-            color = DesktopPagePalette.panel,
+            color = BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current / 100f),
             shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DesktopPagePalette.border)
+            border = androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border)
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("СТАНДАРТНЫЙ ПРИЦЕЛ MINECRAFT", color = DesktopPagePalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("СТАНДАРТНЫЙ ПРИЦЕЛ MINECRAFT", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "Windows-версия не рисует поверх игры отдельный прицел и не внедряет дополнительные игровые файлы. В Minecraft Java Edition остаётся штатный прицел. Из игровых индикаторов Bounty Launcher доступны только Keyboard HUD, Mouse HUD и CPU HUD.",
-                    color = DesktopPagePalette.muted,
+                    color = BountyPalette.muted,
                     fontSize = 12.sp,
                     lineHeight = 19.sp
                 )
@@ -286,27 +278,95 @@ fun DesktopAboutPage(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("О Bounty Launcher", color = DesktopPagePalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("О Bounty Launcher", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Surface(
             Modifier.widthIn(max = 900.dp).fillMaxWidth(),
-            color = DesktopPagePalette.panel,
+            color = BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current / 100f),
             shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DesktopPagePalette.border)
+            border = androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border)
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("BOUNTY LAUNCHER", color = DesktopPagePalette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Windows desktop · 1.0.53 · Minecraft Java Edition", color = DesktopPagePalette.muted, fontSize = 11.sp)
-                Text("Основа переноса: Android BL-Client 1.0.53. Интерфейс адаптируется для мыши, клавиатуры, оконного режима и разных размеров экрана.", color = DesktopPagePalette.muted, fontSize = 11.sp, lineHeight = 17.sp)
+                Text("BOUNTY LAUNCHER", color = BountyPalette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Windows desktop · 1.0.53 · Minecraft Java Edition", color = BountyPalette.muted, fontSize = 11.sp)
+                Text("Основа переноса: Android BL-Client 1.0.53. Интерфейс адаптируется для мыши, клавиатуры, оконного режима и разных размеров экрана.", color = BountyPalette.muted, fontSize = 11.sp, lineHeight = 17.sp)
                 if (storage != null) {
-                    Text("Папка данных: ${storage.root}", color = DesktopPagePalette.dim, fontSize = 9.sp)
+                    Text("Папка данных: ${storage.root}", color = BountyPalette.dim, fontSize = 9.sp)
                     OutlinedButton(onClick = { onOpenDirectory(storage.root) }) {
-                        Text("ОТКРЫТЬ ПАПКУ ДАННЫХ", color = DesktopPagePalette.text, fontSize = 9.sp)
+                        Text("ОТКРЫТЬ ПАПКУ ДАННЫХ", color = BountyPalette.text, fontSize = 9.sp)
                     }
                     OutlinedButton(onClick = { onOpenDirectory(storage.logs) }) {
-                        Text("ОТКРЫТЬ ЛОГИ", color = DesktopPagePalette.text, fontSize = 9.sp)
+                        Text("ОТКРЫТЬ ЛОГИ", color = BountyPalette.text, fontSize = 9.sp)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun DesktopAppearanceCard(
+    settings: LauncherDesktopSettings,
+    busy: Boolean,
+    onChange: (LauncherDesktopSettings) -> Unit,
+    onSave: () -> Unit
+) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current / 100f),
+        shape = RoundedCornerShape(16.dp),
+        border = if (LocalCardOutlines.current) androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border) else null
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Text("ОФОРМЛЕНИЕ", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Плавные анимации", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Переходы между разделами и экранами.", color = BountyPalette.muted, fontSize = 9.sp)
+                }
+                Switch(checked = settings.uiAnimations, onCheckedChange = { onChange(settings.copy(uiAnimations = it)) }, enabled = !busy)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Контуры карточек", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Тонкая граница вокруг панелей.", color = BountyPalette.muted, fontSize = 9.sp)
+                }
+                Switch(checked = settings.outlineOn, onCheckedChange = { onChange(settings.copy(outlineOn = it)) }, enabled = !busy)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Масштаб интерфейса: ${settings.uiScalePercent}%", color = BountyPalette.text, fontSize = 10.sp)
+                Slider(
+                    value = settings.uiScalePercent.toFloat(),
+                    onValueChange = { onChange(settings.copy(uiScalePercent = it.toInt().coerceIn(80, 130))) },
+                    valueRange = 80f..130f,
+                    steps = 9,
+                    enabled = !busy
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Непрозрачность панелей: ${settings.panelOpacityPercent}%", color = BountyPalette.text, fontSize = 10.sp)
+                Slider(
+                    value = settings.panelOpacityPercent.toFloat(),
+                    onValueChange = { onChange(settings.copy(panelOpacityPercent = it.toInt().coerceIn(45, 100))) },
+                    valueRange = 45f..100f,
+                    steps = 10,
+                    enabled = !busy
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Затемнение фона: ${settings.backgroundDimPercent}%", color = BountyPalette.text, fontSize = 10.sp)
+                Slider(
+                    value = settings.backgroundDimPercent.toFloat(),
+                    onValueChange = { onChange(settings.copy(backgroundDimPercent = it.toInt().coerceIn(0, 90))) },
+                    valueRange = 0f..90f,
+                    steps = 8,
+                    enabled = !busy
+                )
+            }
+            Button(
+                onClick = onSave,
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
+            ) { Text("СОХРАНИТЬ ОФОРМЛЕНИЕ", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -323,15 +383,15 @@ fun DesktopSettingsStorageCard(
 ) {
     Surface(
         Modifier.fillMaxWidth(),
-        color = DesktopPagePalette.panel,
+        color = BountyPalette.panel.copy(alpha = LocalPanelOpacityPercent.current / 100f),
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, DesktopPagePalette.border)
+        border = androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("ПАМЯТЬ MINECRAFT", color = DesktopPagePalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("ПАМЯТЬ MINECRAFT", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Максимальная память передаётся Java-процессу Minecraft при следующем запуске. Выделяй не всю RAM компьютера — Windows и остальные приложения тоже используют память.",
-                color = DesktopPagePalette.muted,
+                color = BountyPalette.muted,
                 fontSize = 10.sp,
                 lineHeight = 16.sp
             )
@@ -349,32 +409,32 @@ fun DesktopSettingsStorageCard(
                             onClick = { onSettingsChange(settings.copy(maximumRamMb = amount)) },
                             enabled = !busy,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = DesktopPagePalette.white, contentColor = DesktopPagePalette.ink)
+                            colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
                         ) { Text(label, fontSize = 9.sp) }
                     } else {
                         OutlinedButton(
                             onClick = { onSettingsChange(settings.copy(maximumRamMb = amount)) },
                             enabled = !busy,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
-                        ) { Text(label, color = DesktopPagePalette.muted, fontSize = 9.sp) }
+                        ) { Text(label, color = BountyPalette.muted, fontSize = 9.sp) }
                     }
                 }
             }
             Button(
                 onClick = onSaveSettings,
                 enabled = !busy,
-                colors = ButtonDefaults.buttonColors(containerColor = DesktopPagePalette.white, contentColor = DesktopPagePalette.ink)
+                colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
             ) { Text("СОХРАНИТЬ ПАМЯТЬ", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(2.dp))
-            Text("РАСПОЛОЖЕНИЕ ФАЙЛОВ", color = DesktopPagePalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(storage?.root ?: "Папка хранения ещё не создана.", color = DesktopPagePalette.dim, fontSize = 9.sp)
+            Text("РАСПОЛОЖЕНИЕ ФАЙЛОВ", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(storage?.root ?: "Папка хранения ещё не создана.", color = BountyPalette.dim, fontSize = 9.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onChooseStorage, enabled = !busy) {
-                    Text("ИЗМЕНИТЬ ДИСК / ПАПКУ", color = DesktopPagePalette.text, fontSize = 9.sp)
+                    Text("ИЗМЕНИТЬ ДИСК / ПАПКУ", color = BountyPalette.text, fontSize = 9.sp)
                 }
                 if (storage != null) {
                     OutlinedButton(onClick = { onOpenDirectory(storage.root) }) {
-                        Text("ОТКРЫТЬ", color = DesktopPagePalette.text, fontSize = 9.sp)
+                        Text("ОТКРЫТЬ", color = BountyPalette.text, fontSize = 9.sp)
                     }
                 }
             }
@@ -388,7 +448,7 @@ fun DesktopSettingsStorageCard(
             }
             Text(
                 "При смене места хранения данные сначала копируются в новую папку Bounty Launcher. Старый каталог не удаляется автоматически.",
-                color = DesktopPagePalette.dim,
+                color = BountyPalette.dim,
                 fontSize = 9.sp,
                 lineHeight = 14.sp
             )
@@ -404,11 +464,11 @@ private fun StoragePathRow(label: String, path: String, onOpen: (String) -> Unit
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = DesktopPagePalette.text, fontSize = 10.sp)
-            Text(path, color = DesktopPagePalette.dim, fontSize = 8.sp)
+            Text(label, color = BountyPalette.text, fontSize = 10.sp)
+            Text(path, color = BountyPalette.dim, fontSize = 8.sp)
         }
         TextButton(onClick = { onOpen(path) }) {
-            Text("ОТКРЫТЬ", color = DesktopPagePalette.muted, fontSize = 8.sp)
+            Text("ОТКРЫТЬ", color = BountyPalette.muted, fontSize = 8.sp)
         }
     }
 }

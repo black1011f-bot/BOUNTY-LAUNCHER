@@ -641,7 +641,7 @@ public partial class MainWindow : Window
                 AddButtonRow(controlTools, "Сбросить клавиши на стандартные", "СБРОСИТЬ", ResetGameControls);
                 AddDivider(controlTools);
                 AddButtonRow(controlTools, "Открыть options.txt", "ОТКРЫТЬ", () => OpenOptionsFileButton_Click(this, new RoutedEventArgs()));
-                AddPageNote(root, "Назначения хранятся в стандартном .minecraft\\options.txt. Некоторые версии Minecraft могут иметь дополнительные действия и другой список поддерживаемых клавиш.");
+                AddPageNote(root, "Назначения хранятся в options.txt активного Windows-профиля Minecraft. Для обычной игры это %APPDATA%\\.minecraft, для импортированной сборки — отдельная папка instances.");
                 break;
 
             case "stretch":
@@ -655,7 +655,7 @@ public partial class MainWindow : Window
                 AddToggleRow(stretch, "Сохранять соотношение сторон", "Не допускать геометрического искажения изображения.", _profile.KeepAspectRatio, value => UpdateProfile(s => s.KeepAspectRatio = value));
                 AddDivider(stretch);
                 AddToggleRow(stretch, "Оконный режим без рамки", "Подготовить запуск в borderless fullscreen.", _profile.BorderlessFullscreen, value => UpdateProfile(s => s.BorderlessFullscreen = value));
-                AddPageNote(root, "Профиль применяется к реальному окну Minecraft. Он меняет размер, размещение и режим окна; отдельное преобразование пикселей внутри 3D-рендера не выполняется.");
+                AddPageNote(root, "Размер игрового окна и начальное разрешение передаются Minecraft при запуске. Для изменения размера во время игры используется реальная клиентская область окна; режим Borderless разворачивает её на монитор.");
                 break;
 
             case "recording":

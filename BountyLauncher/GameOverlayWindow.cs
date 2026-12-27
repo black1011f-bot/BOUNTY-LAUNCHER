@@ -949,6 +949,7 @@ internal sealed class GameOverlayWindow : Window
             if (handle != _gameHwnd)
             {
                 _gameHwnd = handle;
+                SetWindowText(_gameHwnd, $"BL-Launcher | Minecraft {_gameVersion}");
                 _gameMonitor = IntPtr.Zero;
                 _lastMonitorWidth = 0;
                 _lastMonitorHeight = 0;
@@ -1608,6 +1609,9 @@ internal sealed class GameOverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetWindowText(IntPtr window, string title);
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr handle);

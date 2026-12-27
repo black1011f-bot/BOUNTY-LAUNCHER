@@ -15,7 +15,7 @@ The application is designed specifically for Windows PC. It uses a desktop navig
 - PNG skin import and a 3D character preview.
 - Automatic attempt to retrieve the official Microsoft profile skin.
 - Standard Windows Java Edition directory: `%APPDATA%\\.minecraft`, including `mods`, `resourcepacks`, `shaderpacks`, `saves`, `screenshots`, `logs`, `versions`, `libraries`, and `assets`.
-- Fabric and Quilt profile installation for the selected Minecraft version; compatible mod `.jar` files can be added to `mods`.
+- Official Fabric, Quilt, Forge, and NeoForge installation for the selected Minecraft version; compatible mod `.jar` files can be added to `mods`.
 - Clean Vanilla profiles can be created beside imported modpacks, with their own version selection and game directory.
 - Import of Modrinth `.mrpack` files into isolated Windows game profiles under `%APPDATA%\\.minecraft\\instances`, including client files and overrides. Vanilla, Fabric, Quilt, Forge, and NeoForge loader profiles are supported. Loader installers run in the background with cancellation and cleanup.
 - Manual installation of `.jar` mods, zipped resource packs, and shader packs into the active profile's standard Minecraft folders.

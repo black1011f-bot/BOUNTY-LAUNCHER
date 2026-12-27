@@ -269,6 +269,9 @@ public partial class MainWindow : Window
             ? (InstalledVersionsList.SelectedItem as HomeVersionEntry)?.Version
             : null;
 
+        // A removed or no-longer-installed profile must never remain launchable
+        // through a stale in-memory selection after the library refreshes.
+        _selectedHomeBuild = null;
         InstalledVersionsList.Items.Clear();
         var versionsDirectory = Path.Combine(_gameDir, "versions");
         if (Directory.Exists(versionsDirectory))

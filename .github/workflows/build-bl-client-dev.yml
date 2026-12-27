@@ -81,6 +81,7 @@ on:
       - 'tools/patch_bl_client_151.py'
       - 'tools/patch_bl_client_152.py'
       - 'tools/patch_bl_client_153.py'
+      - 'tools/patch_bl_client_154.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -337,6 +338,9 @@ jobs:
       - name: Remove Planet Minecraft, Minecraft Inside and BOUNTY TOOLS
         run: python3 tools/patch_bl_client_153.py
 
+      - name: Apply BOUNTY CLIENT 1.0.50 TEST fixes
+        run: python3 tools/patch_bl_client_154.py
+
       - name: Verify stable release version
         shell: bash
         run: |
@@ -418,6 +422,8 @@ jobs:
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bg_fps'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bg_settings'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon_foreground'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_test_icon_foreground'
+          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_test_icon'
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'drawable/bl_client_icon'
 
           BADGING="$("$AAPT" dump badging "$APK")"

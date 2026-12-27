@@ -7,14 +7,14 @@ namespace
 {
     constexpr NvU32 NvapiInitializeId = 0x0150e828;
     constexpr NvU32 NvapiUnloadId = 0xd22bdd7e;
-    constexpr NvU32 NvapiGetPrimaryDisplayId = 0x1e9d8a31;
+    constexpr NvU32 NvapiGetPrimaryDisplayId = 0xae457190;
     constexpr NvU32 NvapiGetDisplayConfigId = 0x11abccf8;
     constexpr NvU32 NvapiSetDisplayConfigId = 0x5d8cf8de;
 
     using NvApiQueryInterfaceFn = void* (__cdecl*)(NvU32);
     using NvApiInitializeFn = NvAPI_Status (__cdecl*)();
     using NvApiUnloadFn = NvAPI_Status (__cdecl*)();
-    using NvApiGetPrimaryDisplayIdFn = NvAPI_Status (__cdecl*)(NvU32*);
+    using NvApiGetPrimaryDisplayIdFn = NvAPI_Status (__cdecl*)(const char*, NvU32*);
     using NvApiGetDisplayConfigFn = NvAPI_Status (__cdecl*)(NvU32*, NV_DISPLAYCONFIG_PATH_INFO*);
     using NvApiSetDisplayConfigFn = NvAPI_Status (__cdecl*)(NvU32, NV_DISPLAYCONFIG_PATH_INFO*, NvU32);
 
@@ -87,9 +87,47 @@ namespace
         size_t primaryTargetIndex = 0;
     };
 
+    static int GetPrimaryNvidiaDisplayId(NvApiContext& context, NvU32* displayId)
+    {
+        if (!displayId)
+            return 2004;
+
+        for (DWORD index = 0; index < 32; ++index)
+        {
+            DISPLAY_DEVICEW device{};
+            device.cb = sizeof(device);
+            if (!EnumDisplayDevicesW(nullptr, index, &device, 0))
+                break;
+            if ((device.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) == 0)
+                continue;
+
+            // NVAPI expects the GDI name such as "\\DISPLAY1", without the Win32 "\\.\\" prefix.
+            const wchar_t* suffix = device.DeviceName;
+            if (wcsncmp(suffix, L"\\\\.\\", 4) == 0)
+                suffix += 4;
+
+            wchar_t nvDisplayName[128]{};
+            if (swprintf_s(nvDisplayName, L"\\\\%s", suffix) < 0)
+                return 2005;
+
+            char narrowName[256]{};
+            if (WideCharToMultiByte(CP_ACP, 0, nvDisplayName, -1,
+                                    narrowName, static_cast<int>(sizeof(narrowName)),
+                                    nullptr, nullptr) == 0)
+                return 2005;
+
+            const NvAPI_Status status = context.getPrimaryDisplayId(narrowName, displayId);
+            return status == NVAPI_OK ? 0 : 2000 + static_cast<int>(status);
+        }
+
+        return 2006;
+    }
+
     static int ReadDisplayConfiguration(NvApiContext& context, NvDisplayConfiguration& config)
     {
-        NvAPI_Status status = context.getPrimaryDisplayId(&config.primaryDisplayId);
+        const int primaryStatus = GetPrimaryNvidiaDisplayId(context, &config.primaryDisplayId);
+        if (primaryStatus != 0)
+            return primaryStatus;
         if (status != NVAPI_OK)
             return 2100 + static_cast<int>(status);
 

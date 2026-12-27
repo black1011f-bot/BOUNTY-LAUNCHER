@@ -1,4 +1,4 @@
-name: Build BOUNTY CLIENT Windows port
+name: Build Bounty Launcher Windows port
 
 on:
   workflow_dispatch:
@@ -40,7 +40,7 @@ jobs:
       - name: Install icon conversion dependency
         run: python -m pip install --disable-pip-version-check Pillow
 
-      - name: Generate the original BOUNTY CLIENT Windows icon
+      - name: Generate the original Bounty Launcher Windows icon
         run: python tools/build_windows_icon.py
 
       - name: Set up MSVC x64 compiler
@@ -132,8 +132,8 @@ jobs:
           if (-not (Test-Path 'BountyLauncher/Resources/BOUNTY-CLIENT.png')) { throw 'PNG app icon resource was not generated.' }
           if (-not (Test-Path 'BountyLauncher.Native/bin/Release/bl-gpu-scaling-helper.dll')) { throw 'GPU scaling helper is missing.' }
 
-          $managed = Get-ChildItem -Path 'BountyLauncher/bin' -Filter 'BOUNTY-CLIENT.dll' -File -Recurse | Select-Object -First 1
-          if (-not $managed) { throw 'Managed BOUNTY CLIENT assembly was not built.' }
+          $managed = Get-ChildItem -Path 'BountyLauncher/bin' -Filter 'BountyLauncher.dll' -File -Recurse | Select-Object -First 1
+          if (-not $managed) { throw 'Managed Bounty Launcher assembly was not built.' }
           $embedded = [System.Reflection.Assembly]::LoadFile($managed.FullName).GetManifestResourceNames()
           $required = @(
             'BountyLauncher.bl-gpu-scaling-helper.dll',
@@ -145,13 +145,13 @@ jobs:
             if ($embedded -notcontains $resource) { throw "Embedded resource is missing: $resource" }
           }
 
-          Copy-Item $exe.FullName 'BOUNTY-CLIENT-Windows-1.0.53.exe' -Force
-          Get-FileHash 'BOUNTY-CLIENT-Windows-1.0.53.exe' -Algorithm SHA256
+          Copy-Item $exe.FullName 'BountyLauncher-Windows-1.0.54.exe' -Force
+          Get-FileHash 'BountyLauncher-Windows-1.0.54.exe' -Algorithm SHA256
 
       - name: Upload Windows port build
         uses: actions/upload-artifact@v4
         with:
-          name: BOUNTY-CLIENT-Windows-1.0.53-port
-          path: BOUNTY-CLIENT-Windows-1.0.53.exe
+          name: Bounty-Launcher-Windows-1.0.54-port
+          path: BountyLauncher-Windows-1.0.54.exe
           if-no-files-found: error
           compression-level: 0

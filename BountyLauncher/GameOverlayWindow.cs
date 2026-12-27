@@ -110,13 +110,16 @@ internal sealed class GameOverlayWindow : Window
     private TimeSpan _lastProcessCpu;
     private bool _hasCpuSample;
 
-    public GameOverlayWindow(int processId, string gameVersion, GameOverlaySettings settings, Action openLauncher, Action openGameFolder)
+    private readonly Action<GameOverlaySettings> _persistSettings;
+
+    public GameOverlayWindow(int processId, string gameVersion, GameOverlaySettings settings, Action openLauncher, Action openGameFolder, Action<GameOverlaySettings> persistSettings)
     {
         _processId = processId;
         _gameVersion = gameVersion;
         _settings = settings;
         _openLauncher = openLauncher;
         _openGameFolder = openGameFolder;
+        _persistSettings = persistSettings;
 
         Title = "BL-Launcher Game Overlay";
         Width = 1280;
@@ -675,6 +678,7 @@ internal sealed class GameOverlayWindow : Window
         _settings.ShowKeystrokes = !_settings.ShowKeystrokes;
         _keysPanel.Visibility = _settings.ShowKeystrokes ? Visibility.Visible : Visibility.Collapsed;
         UpdateMenuToggleLabels();
+        _persistSettings(_settings);
     }
 
     private void ToggleCpuHud()
@@ -682,6 +686,7 @@ internal sealed class GameOverlayWindow : Window
         _settings.ShowCpu = !_settings.ShowCpu;
         _cpuPanel.Visibility = _settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
         UpdateMenuToggleLabels();
+        _persistSettings(_settings);
     }
 
     private void ToggleCrosshair()
@@ -689,6 +694,7 @@ internal sealed class GameOverlayWindow : Window
         _settings.CrosshairEnabled = !_settings.CrosshairEnabled;
         _crosshairCanvas.Visibility = _settings.CrosshairEnabled ? Visibility.Visible : Visibility.Collapsed;
         UpdateMenuToggleLabels();
+        _persistSettings(_settings);
     }
 
     private void UpdateMenuToggleLabels()

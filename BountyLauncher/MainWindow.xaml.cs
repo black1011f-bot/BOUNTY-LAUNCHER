@@ -1811,7 +1811,7 @@ public partial class MainWindow : Window
                     while (lastOutput.Count > 12) lastOutput.Dequeue();
                 }
                 Dispatcher.BeginInvoke(new Action(() =>
-                    StatusText.Text = $"{loaderId}: {line.Length > 120 ? line[..120] : line}"));
+                    StatusText.Text = $"{loaderId}: {(line.Length > 120 ? line[..120] : line)}"));
             }
 
             installerProcess.OutputDataReceived += (_, args) => TrackOutput(args.Data);
@@ -2483,7 +2483,17 @@ public partial class MainWindow : Window
                         Activate();
                     }));
                 },
-                () => OpenFolder(_gameDir));
+                () => OpenFolder(_gameDir),
+                settings =>
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        _profile.KeystrokesHudEnabled = settings.ShowKeystrokes;
+                        _profile.CpuHudEnabled = settings.ShowCpu;
+                        _profile.CrosshairEnabled = settings.CrosshairEnabled;
+                        SaveSettings();
+                    }));
+                });
             _overlay.Start();
 
             DownloadProgress.Value = 100;

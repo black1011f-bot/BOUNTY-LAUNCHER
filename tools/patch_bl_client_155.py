@@ -156,40 +156,33 @@ components = once(
     "        !filled && resolvedBackground.alpha < 0.5f && contentColor != Color.Unspecified &&\n",
     "NuxButton contrast uses resolved background"
 )
-button_start = components.find("fun NuxButton(")
-if button_start < 0:
+# The branded source has several NuxButton implementation branches. Normalize the
+# actual white fill tokens directly instead of assuming a single backgroundColor call.
+if "fun NuxButton(" not in components:
     raise SystemExit("NuxButton function is missing.")
-background_start = components.find(".background(", button_start)
-resolved = False
-while background_start >= 0:
-    background_open = components.find("(", background_start)
-    background_close = matching_call_paren(components, background_open)
-    background_call = components[background_start:background_close + 1]
-    if "backgroundColor" in background_call:
-        background_call = background_call.replace("backgroundColor", "resolvedBackground", 1)
-        components = components[:background_start] + background_call + components[background_close + 1:]
-        resolved = True
-        break
-    if "resolvedBackground" in background_call:
-        resolved = True
-        break
-    background_start = components.find(".background(", background_close + 1)
-if not resolved:
-    # Source-compatible fallback: constrain replacement to the NuxButton body and
-    # only rewrite the actual background modifier argument.
-    body_end = components.find("\n}\n", button_start)
-    if body_end < 0:
-        body_end = len(components)
-    body = components[button_start:body_end]
-    updated, count = re.subn(
-        r"(\.background\(\s*if\s*\(\s*enabled\s*\)\s*)backgroundColor",
-        r"\1resolvedBackground",
-        body,
-        count=1
-    )
-    if count != 1:
-        raise SystemExit("NuxButton background modifier is not recognized: " + repr(body[body.find(".background("):body.find(".background(")+180]))
-    components = components[:button_start] + updated + components[body_end:]
+components, direct_account_fill = re.subn(
+    r"\\.background\\(BLAccountColors\\.Button\\s*,\\s*shape\\)",
+    ".background(Color(0xFF353D47), shape)",
+    components
+)
+components, white_modifier_fill = re.subn(
+    r"Modifier\\.background\\(Color\\.White\\s*,\\s*shape\\)",
+    "Modifier.background(Color(0xFF353D47), shape)",
+    components
+)
+components, white_chain_fill = re.subn(
+    r"\\.background\\(Color\\.White\\s*,\\s*shape\\)",
+    ".background(Color(0xFF353D47), shape)",
+    components
+)
+components, legacy_background_fill = re.subn(
+    r"\\.background\\(if\\s*\\(enabled\\)\\s*backgroundColor\\s+else\\s*NuxColors\\.SurfaceWhite\\s*,\\s*shape\\)",
+    ".background(if (enabled) resolvedBackground else NuxColors.SurfaceWhite, shape)",
+    components,
+    count=1
+)
+if not (direct_account_fill + white_modifier_fill + white_chain_fill + legacy_background_fill):
+    raise SystemExit("No active bright NuxButton fill expression was found.")
 write("ui/components/NuxComponents.kt", components)
 
 home = once(

@@ -280,11 +280,11 @@ jobs:
           test "$VERSION" = "1.1.0"
           echo "Building BOUNTY Launcher feature validation $VERSION"
 
-      - name: Apply BOUNTY Launcher ARMv7 app icon
+      - name: Apply BOUNTY Launcher ARM64 app icon
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/apply_bounty_icon.py armv7
+          python3 tools/apply_bounty_icon.py arm64
 
       - name: Build isolated BOUNTY Launcher 1.1.0 feature-test APK
         shell: bash
@@ -349,6 +349,12 @@ jobs:
           mkdir -p dist
           cp third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk "dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-arm64.apk"
           test -s "dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-arm64.apk"
+
+      - name: Apply BOUNTY Launcher ARMv7 app icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/apply_bounty_icon.py armv7
 
       - name: Build isolated ARMv7 feature-test APK
         shell: bash

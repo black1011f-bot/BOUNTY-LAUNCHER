@@ -614,6 +614,7 @@
                                                         HorizontalAlignment="Left" Click="SaveAppearanceSettingsButton_Click"/>
                                             </StackPanel>
                                         </Border>
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                         </Grid>

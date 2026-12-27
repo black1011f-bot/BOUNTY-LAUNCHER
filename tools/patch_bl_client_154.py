@@ -882,6 +882,8 @@ write("core/renderer/NuxRendererRegistry.kt", renderer)
 downloadDialog = read("ui/dialogs/NuxDownloadProgressDialog.kt")
 downloadDialog = add_import(downloadDialog, "android.os.SystemClock")
 downloadDialog = add_import(downloadDialog, "androidx.compose.runtime.mutableLongStateOf")
+downloadDialog = add_import(downloadDialog, "androidx.compose.runtime.remember")
+downloadDialog = add_import(downloadDialog, "androidx.compose.runtime.LaunchedEffect")
 downloadDialog = once(
     downloadDialog,
     '    val fraction = progress.coerceIn(0f, 1f)\n',

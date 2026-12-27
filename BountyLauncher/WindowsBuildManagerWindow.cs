@@ -340,6 +340,7 @@ internal sealed class WindowsBuildManagerWindow : Window
             profile.LastPlayed = DateTime.UtcNow;
             _store.Save(_profiles);
             await _launch(profile);
+            Close();
         }
         catch (Exception ex)
         {

@@ -117,6 +117,9 @@ internal sealed class WindowsBuildManagerWindow : Window
     private readonly ProgressBar _progress = new() { Height = 7, Minimum = 0, Maximum = 100, Value = 0 };
     private CancellationTokenSource? _operationCts;
     private bool _busy;
+    private readonly Grid _columnsGrid = new();
+    private Border? _catalogCard;
+    private Border? _buildCard;
 
     public WindowsBuildManagerWindow(string clientDirectory, string manifestDirectory,
         Func<WindowsBuildProfile, Task> launch)
@@ -126,12 +129,14 @@ internal sealed class WindowsBuildManagerWindow : Window
         _launch = launch;
         _profiles = _store.Load();
 
-        Title = "BOUNTY CLIENT — версии и сборки";
+        Title = "Bounty Launcher — версии и сборки";
         Width = 1120;
         Height = 720;
-        MinWidth = 900;
-        MinHeight = 620;
+        MinWidth = 680;
+        MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowsWindowSizing.FitToWorkArea(this, 1120, 720, 680, 480);
+        SizeChanged += (_, _) => ApplyResponsiveLayout();
         Background = Brush("#090B0E");
         Foreground = Brushes.White;
         FontFamily = new FontFamily("Segoe UI");
@@ -165,13 +170,20 @@ internal sealed class WindowsBuildManagerWindow : Window
         });
         root.Children.Add(heading);
 
-        var columns = new Grid();
+        var columns = _columnsGrid;
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
-        Grid.SetRow(columns, 1);
-        root.Children.Add(columns);
+        var columnsScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = columns
+        };
+        Grid.SetRow(columnsScroll, 1);
+        root.Children.Add(columnsScroll);
 
         var catalog = Card();
+        _catalogCard = catalog;
         var catalogStack = new StackPanel();
         catalogStack.Children.Add(SectionTitle("ОФИЦИАЛЬНЫЙ КАТАЛОГ"));
         var filterRow = new Grid { Margin = new Thickness(0, 10, 0, 8) };
@@ -196,12 +208,14 @@ internal sealed class WindowsBuildManagerWindow : Window
         _versions.Foreground = Brushes.White;
         _versions.BorderThickness = new Thickness(0);
         _versions.FontSize = 12;
+        _versions.Height = 240;
         catalogStack.Children.Add(_versions);
         catalog.Child = catalogStack;
         Grid.SetColumn(catalog, 0);
         columns.Children.Add(catalog);
 
         var buildCard = Card();
+        _buildCard = buildCard;
         buildCard.Margin = new Thickness(12, 0, 0, 0);
         var buildStack = new StackPanel();
         buildStack.Children.Add(SectionTitle("ТВОИ УСТАНОВКИ"));
@@ -223,7 +237,7 @@ internal sealed class WindowsBuildManagerWindow : Window
         buildFilterRow.Children.Add(_buildSearch);
         buildStack.Children.Add(buildFilterRow);
 
-        _builds.Height = 255;
+        _builds.Height = 220;
         _builds.Margin = new Thickness(0, 10, 0, 12);
         _builds.Background = Brush("#10151B");
         _builds.Foreground = Brushes.White;
@@ -285,6 +299,7 @@ internal sealed class WindowsBuildManagerWindow : Window
 
         RefreshBuilds();
         UpdateButtons();
+        ApplyResponsiveLayout();
         return root;
     }
 
@@ -462,7 +477,7 @@ internal sealed class WindowsBuildManagerWindow : Window
         var profile = SelectedBuild();
         if (profile is null) return;
         if (MessageBox.Show($"Удалить сборку «{profile.Name}» и её отдельные игровые файлы?",
-            "BOUNTY CLIENT — удалить сборку", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            "Bounty Launcher — удалить сборку", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
         try
         {
@@ -513,6 +528,41 @@ internal sealed class WindowsBuildManagerWindow : Window
         }
         if (_builds.SelectedIndex < 0 && _builds.Items.Count > 0) _builds.SelectedIndex = 0;
         UpdateButtons();
+    }
+
+    private void ApplyResponsiveLayout()
+    {
+        if (_catalogCard is null || _buildCard is null) return;
+        var stacked = ActualWidth < 980;
+        _columnsGrid.ColumnDefinitions.Clear();
+        _columnsGrid.RowDefinitions.Clear();
+        if (stacked)
+        {
+            _columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _columnsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _columnsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetColumn(_catalogCard, 0);
+            Grid.SetRow(_catalogCard, 0);
+            Grid.SetColumn(_buildCard, 0);
+            Grid.SetRow(_buildCard, 1);
+            _catalogCard.Margin = new Thickness(0, 0, 0, 12);
+            _buildCard.Margin = new Thickness(0);
+            _versions.Height = 210;
+            _builds.Height = 190;
+        }
+        else
+        {
+            _columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
+            _columnsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
+            Grid.SetColumn(_catalogCard, 0);
+            Grid.SetRow(_catalogCard, 0);
+            Grid.SetColumn(_buildCard, 1);
+            Grid.SetRow(_buildCard, 0);
+            _catalogCard.Margin = new Thickness(0);
+            _buildCard.Margin = new Thickness(12, 0, 0, 0);
+            _versions.Height = 240;
+            _builds.Height = 220;
+        }
     }
 
     private void UpdateButtons()

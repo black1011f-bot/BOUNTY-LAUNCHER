@@ -112,6 +112,9 @@ public partial class MainWindow : Window
         public bool CapturePauseOnMinimize { get; set; } = true;
         public bool StreamerModeEnabled { get; set; }
         public string CurseForgeApiKeyProtected { get; set; } = string.Empty;
+        public string StreamFfmpegPath { get; set; } = string.Empty;
+        public string StreamEndpoint { get; set; } = string.Empty;
+        public string StreamKeyProtected { get; set; } = string.Empty;
         public bool ExtraJvmArgsEnabled { get; set; }
         public string ExtraJvmArgs { get; set; } = "";
         public bool ShowCrashLogs { get; set; } = true;

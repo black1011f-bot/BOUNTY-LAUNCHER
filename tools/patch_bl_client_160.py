@@ -302,12 +302,14 @@ edit_screen("ui/screens/BLGraphicsSettingsScreen.kt", [
     (".border(1.dp, if (selected) Color.White else Color(0xFF39414B), shape)", ".border(1.dp, if (selected) Color(0x66D5E4F4) else Color(0x66D5E4F4), shape)"),
     ("color = if (selected) Color(0xFF090B0E) else Color.White,", "color = Color.White,"),
 ])
-edit_screen("ui/screens/BLVersionsScreen.kt", [
-    ("        BLWinterVersionsBackground(Modifier.fillMaxSize())", "        // Shared BOUNTY anime video is the only full-screen background."),
-    ("0f to Color(0xA600050A)", "0f to Color(0x260A1420)"),
-    ("0.48f to Color(0x66050B12)", "0.48f to Color(0x160A1420)"),
-    ("1f to Color(0xB800050A)", "1f to Color(0x260A1420)"),
-])
+optional_versions_screen = JAVA / "ui/screens/BLVersionsScreen.kt"
+if optional_versions_screen.is_file():
+    versions_source = optional_versions_screen.read_text(encoding="utf-8")
+    versions_source = versions_source.replace("        BLWinterVersionsBackground(Modifier.fillMaxSize())", "        // Shared BOUNTY anime video is the only full-screen background.")
+    versions_source = versions_source.replace("0f to Color(0xA600050A)", "0f to Color(0x260A1420)")
+    versions_source = versions_source.replace("0.48f to Color(0x66050B12)", "0.48f to Color(0x160A1420)")
+    versions_source = versions_source.replace("1f to Color(0xB800050A)", "1f to Color(0x260A1420)")
+    optional_versions_screen.write_text(versions_source, encoding="utf-8")
 
 # The loading overlay is content above DashboardScreen's persistent video layer.
 loading_ui = JAVA / "ui/components/GameLoadingOverlay.kt"

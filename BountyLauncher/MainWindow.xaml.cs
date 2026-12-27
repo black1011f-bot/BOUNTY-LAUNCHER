@@ -667,11 +667,11 @@ public partial class MainWindow : Window
                 AddToggleRow(stretch, "Сохранять соотношение сторон", "Не допускать геометрического искажения изображения.", _profile.KeepAspectRatio, value => UpdateProfile(s => s.KeepAspectRatio = value));
                 AddDivider(stretch);
                 AddToggleRow(stretch, "Оконный режим без рамки", "Подготовить запуск в borderless fullscreen.", _profile.BorderlessFullscreen, value => UpdateProfile(s => s.BorderlessFullscreen = value));
-                var gpuStretch = AddPageCard(root, "GPU-растягивание на стороне видеодрайвера", "Это отдельная настройка AMD Radeon: BL-Launcher включает GPU Scaling и режим Full Panel в драйвере, а не просто растягивает окно.");
-                AddInfoRow(gpuStretch, "Состояние драйвера", GetAmdGpuStretchStatusText());
-                AddButtonRow(gpuStretch, "Включить GPU-растягивание AMD", "ВКЛЮЧИТЬ", () => SetAmdGpuStretchEnabled(true));
-                AddButtonRow(gpuStretch, "Выключить GPU-растягивание AMD", "ВЫКЛЮЧИТЬ", () => SetAmdGpuStretchEnabled(false));
-                AddPageNote(root, "Аппаратное управление сейчас использует официальный AMD ADLX API и работает только на поддерживаемых дисплеях AMD Radeon. NVIDIA и Intel этим модулем не управляются. ADLX выбирает первый дисплей в списке драйвера; при нескольких мониторах проверь, что первым указан нужный экран.");
+                var gpuStretch = AddPageCard(root, "Аппаратное GPU-растягивание", "BL-Launcher определяет видеодрайвер основного монитора и включает растягивание средствами AMD Radeon, NVIDIA или Intel Graphics. CPU для масштабирования не используется.");
+                AddInfoRow(gpuStretch, "Состояние GPU Scaling", GetAmdGpuStretchStatusText());
+                AddButtonRow(gpuStretch, "Включить GPU-растягивание", "ВКЛЮЧИТЬ", () => SetAmdGpuStretchEnabled(true));
+                AddButtonRow(gpuStretch, "Выключить GPU-растягивание", "ВЫКЛЮЧИТЬ", () => SetAmdGpuStretchEnabled(false));
+                AddPageNote(root, "Поддержка зависит от видеодрайвера, основного монитора и его соединения с видеокартой. Для NVIDIA и Intel используются их официальные API NVAPI и IGCL; для AMD — ADLX. Если драйвер не предоставляет эту функцию, BL-Launcher покажет причину и не будет подменять GPU Scaling обычным изменением размера окна.");
                 AddPageNote(root, "Размер игрового окна и начальное разрешение передаются Minecraft при запуске. Для изменения размера во время игры используется реальная клиентская область окна; режим Borderless разворачивает её на монитор.");
                 break;
 

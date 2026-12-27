@@ -69,4 +69,6 @@ interface LauncherServices {
         playerName: String,
         onProgress: (Float, String) -> Unit
     ): String
+    suspend fun loadOfflinePlayerName(): String
+    suspend fun saveOfflinePlayerName(name: String)
 }

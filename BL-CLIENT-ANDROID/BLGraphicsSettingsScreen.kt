@@ -13,6 +13,8 @@ import androidx.compose.material3.Switch
 import com.israadev.nuxlauncher.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +34,12 @@ import com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs
 fun BLGraphicsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var config by remember(context) { mutableStateOf(BLGraphicsPrefs.load(context)) }
+    val sharedGraphicsConfig by BLGraphicsPrefs.changes.collectAsState()
+    LaunchedEffect(sharedGraphicsConfig) {
+        sharedGraphicsConfig?.let { shared ->
+            if (shared != config) config = shared
+        }
+    }
 
     fun update(next: BLGraphicsConfig) {
         val safe = next.copy(preset = "custom")

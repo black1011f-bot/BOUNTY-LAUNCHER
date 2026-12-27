@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.bountygaming"
-version = "1.0.53"
+version = "1.0.56"
 
 kotlin {
     jvm {
@@ -56,7 +56,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Bounty Launcher"
-            packageVersion = "1.0.53"
+            packageVersion = "1.0.56"
             description = "Bounty Launcher for Minecraft Java Edition"
             vendor = "Bounty Gaming"
 

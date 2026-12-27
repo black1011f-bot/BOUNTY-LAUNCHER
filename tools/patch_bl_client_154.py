@@ -588,20 +588,22 @@ featuresOverlay = once(
     "independent runtime HUD scale values"
 )
 scale_line = '.graphicsLayer { this.alpha = alpha; scaleX = scale; scaleY = scale }'
-featuresOverlay = once(
-    featuresOverlay, scale_line,
+if featuresOverlay.count(scale_line) != 3:
+    raise SystemExit("Expected three shared HUD scale modifiers before individual size replacement.")
+featuresOverlay = featuresOverlay.replace(
+    scale_line,
     '.graphicsLayer { this.alpha = alpha; scaleX = cpsScale; scaleY = cpsScale }',
-    "CPS independent scale"
+    1
 )
-featuresOverlay = once(
-    featuresOverlay, scale_line,
+featuresOverlay = featuresOverlay.replace(
+    scale_line,
     '.graphicsLayer { this.alpha = alpha; scaleX = keysScale; scaleY = keysScale }',
-    "Keystrokes independent scale"
+    1
 )
-featuresOverlay = once(
-    featuresOverlay, scale_line,
+featuresOverlay = featuresOverlay.replace(
+    scale_line,
     '.graphicsLayer { this.alpha = alpha; scaleX = networkScale; scaleY = networkScale }',
-    "Network independent scale"
+    1
 )
 write("ui/control/BLFeaturesOverlay.kt", featuresOverlay)
 
@@ -638,20 +640,22 @@ featuresScreen = once(
     "individual HUD preview scale state"
 )
 preview_scale_line = '.graphicsLayer { scaleX = previewScale; scaleY = previewScale; alpha = previewAlpha }'
-featuresScreen = once(
-    featuresScreen, preview_scale_line,
+if featuresScreen.count(preview_scale_line) != 3:
+    raise SystemExit("Expected three shared HUD preview modifiers before individual size replacement.")
+featuresScreen = featuresScreen.replace(
+    preview_scale_line,
     '.graphicsLayer { scaleX = cpsPreviewScale; scaleY = cpsPreviewScale; alpha = previewAlpha }',
-    "CPS preview scale"
+    1
 )
-featuresScreen = once(
-    featuresScreen, preview_scale_line,
+featuresScreen = featuresScreen.replace(
+    preview_scale_line,
     '.graphicsLayer { scaleX = keysPreviewScale; scaleY = keysPreviewScale; alpha = previewAlpha }',
-    "Keystrokes preview scale"
+    1
 )
-featuresScreen = once(
-    featuresScreen, preview_scale_line,
+featuresScreen = featuresScreen.replace(
+    preview_scale_line,
     '.graphicsLayer { scaleX = networkPreviewScale; scaleY = networkPreviewScale; alpha = previewAlpha }',
-    "Network preview scale"
+    1
 )
 featuresScreen = once(
     featuresScreen,

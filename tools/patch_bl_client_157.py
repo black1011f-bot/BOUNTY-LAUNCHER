@@ -389,12 +389,17 @@ wait_method = r'''    fun awaitTransferPermission(expectedSessionId: Long) {
     }'''
 session = session[:wait_start] + wait_method + session[wait_close + 1:]
 
-session = once(
-    session,
-    "        failure = null\n        active = true\n        targetName = name",
-    "        failure = null\n        val thisSessionId = sessionSequence.incrementAndGet()\n        sessionId = thisSessionId\n        active = true\n        targetName = name",
-    "start new install generation"
-)
+# Insert the generation assignment immediately before start() marks the session active;
+# earlier patches have changed the order of failure/target-name/progress initialization.
+if "val thisSessionId = sessionSequence.incrementAndGet()" not in session:
+    start_fn = session.find("    fun start(")
+    if start_fn < 0:
+        raise SystemExit("Could not locate InstallSession.start().")
+    active_line = session.find("        active = true", start_fn)
+    if active_line < 0:
+        raise SystemExit("Could not locate the active-state assignment in InstallSession.start().")
+    generation_lines = "        val thisSessionId = sessionSequence.incrementAndGet()\n        sessionId = thisSessionId\n"
+    session = session[:active_line] + generation_lines + session[active_line:]
 
 invoke_start = session.find("        started.invokeOnCompletion {")
 if invoke_start < 0:

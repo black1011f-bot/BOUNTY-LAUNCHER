@@ -26,6 +26,7 @@ class DesktopLauncherServices(
     private val gameLauncher = DesktopGameLauncher(paths, installer, runtimeManager)
     private val profileFile = File(dataDirectory, "profiles.json")
     private val playerNameFile = File(dataDirectory, "offline-player.txt")
+    private val accountStore = DesktopAccountStore(paths)
     private val manifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 
     override suspend fun loadProfiles(): List<LauncherProfile> = withContext(Dispatchers.IO) {
@@ -162,6 +163,88 @@ class DesktopLauncherServices(
         Unit
     }
 
+    override suspend fun loadAccounts(): List<LauncherAccount> {
+        val accounts = accountStore.loadAccounts()
+        val selectedId = accountStore.loadSelectedAccountId()
+        return accounts.map { account ->
+            account.toLauncherAccount(selected = account.id == selectedId)
+        }
+    }
+
+    override suspend fun loadSelectedAccountId(): String? =
+        accountStore.loadSelectedAccountId()
+
+    override suspend fun createOfflineAccount(name: String): List<LauncherAccount> {
+        val created = DesktopMicrosoftAccount.offline(name)
+        accountStore.addOrUpdate(created)
+        return loadAccounts()
+    }
+
+    override suspend fun selectAccount(accountId: String): List<LauncherAccount> {
+        val accounts = accountStore.loadAccounts()
+        require(accounts.any { it.id == accountId }) { "Аккаунт больше не существует." }
+        accountStore.saveSelectedAccountId(accountId)
+        return loadAccounts()
+    }
+
+    override suspend fun deleteAccount(accountId: String): List<LauncherAccount> {
+        accountStore.delete(accountId)
+        return loadAccounts()
+    }
+
+    override suspend fun startMicrosoftLogin(): MicrosoftLoginChallenge {
+        val code = MicrosoftAuthService.startDeviceCodeFlow().getOrElse { throw it }
+        return MicrosoftLoginChallenge(
+            deviceCode = code.deviceCode,
+            userCode = code.userCode,
+            verificationUri = code.verificationUri,
+            expiresIn = code.expiresIn,
+            interval = code.interval
+        )
+    }
+
+    override suspend fun openMicrosoftVerificationPage(url: String) = withContext(Dispatchers.IO) {
+        require(url.startsWith("https://", ignoreCase = true)) {
+            "Разрешены только официальные HTTPS-страницы Microsoft."
+        }
+        require(url.startsWith("https://microsoft.com/", ignoreCase = true) ||
+            url.startsWith("https://www.microsoft.com/", ignoreCase = true) ||
+            url.startsWith("https://login.microsoftonline.com/", ignoreCase = true)
+        ) { "Ссылка авторизации не является официальной страницей Microsoft." }
+        if (!java.awt.Desktop.isDesktopSupported()) {
+            throw IllegalStateException("В этой среде Windows не удалось открыть браузер автоматически.")
+        }
+        java.awt.Desktop.getDesktop().browse(java.net.URI(url))
+        Unit
+    }
+
+    override suspend fun completeMicrosoftLogin(
+        challenge: MicrosoftLoginChallenge,
+        onStatus: (String) -> Unit
+    ): List<LauncherAccount> {
+        val deviceCode = MicrosoftDeviceCode(
+            deviceCode = challenge.deviceCode,
+            userCode = challenge.userCode,
+            verificationUri = challenge.verificationUri,
+            expiresIn = challenge.expiresIn,
+            interval = challenge.interval
+        )
+        val tokens = MicrosoftAuthService.pollForToken(
+            deviceCode = deviceCode,
+            isCancelled = { false },
+            onStatusUpdate = onStatus
+        ).getOrElse { throw it }
+
+        val account = MicrosoftAuthService.completeMinecraftAuth(
+            msAccessToken = tokens.first,
+            msRefreshToken = tokens.second,
+            onStatusUpdate = onStatus
+        ).getOrElse { throw it }
+
+        accountStore.addOrUpdate(account)
+        return loadAccounts()
+    }
+
     private fun saveProfiles(profiles: List<LauncherProfile>) {
         dataDirectory.mkdirs()
         val temporary = File(dataDirectory, "profiles.json.tmp")
@@ -195,3 +278,15 @@ class DesktopLauncherServices(
 
 private fun JsonObject.getStringOrNull(key: String): String? =
     get(key)?.takeIf { !it.isJsonNull }?.asString
+
+
+private fun DesktopMicrosoftAccount.toLauncherAccount(selected: Boolean = false): LauncherAccount =
+    LauncherAccount(
+        id = id,
+        username = username,
+        uuid = uuid,
+        accountType = safeAccountType,
+        email = safeEmail,
+        skinUrl = skinUrl,
+        selected = selected
+    )

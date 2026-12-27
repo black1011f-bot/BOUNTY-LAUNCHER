@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
@@ -31,8 +33,10 @@ public partial class MainWindow : Window
     private bool _busy;
     private CancellationTokenSource? _installCts;
 
-    // Standard Minecraft Java Edition data directory for Windows.
-    private readonly string _gameDir = Path.Combine(
+    // Standard Windows Minecraft root and the currently selected game directory.
+    private readonly string _minecraftRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
+    private string _gameDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
     private string ConfigFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BL-Launcher");
@@ -48,6 +52,7 @@ public partial class MainWindow : Window
     {
         public string Nickname { get; set; } = "Player";
         public string? Version { get; set; }
+        public string? SelectedGameDirectory { get; set; }
         public string Ram { get; set; } = "4096 MB";
         public int AccountMode { get; set; }
         public int RenderDistance { get; set; } = 8;
@@ -146,6 +151,9 @@ public partial class MainWindow : Window
             "server-resource-packs", "modpacks"
         };
 
+        Directory.CreateDirectory(_minecraftRoot);
+        Directory.CreateDirectory(Path.Combine(_minecraftRoot, "instances"));
+        Directory.CreateDirectory(Path.Combine(_minecraftRoot, "modpacks"));
         Directory.CreateDirectory(_gameDir);
         foreach (var folder in folders)
             Directory.CreateDirectory(Path.Combine(_gameDir, folder));
@@ -421,6 +429,25 @@ public partial class MainWindow : Window
             var settings = JsonSerializer.Deserialize<LauncherSettings>(File.ReadAllText(SettingsFile));
             if (settings is null) return;
             _profile = settings;
+            if (!string.IsNullOrWhiteSpace(settings.SelectedGameDirectory))
+            {
+                try
+                {
+                    var requested = Path.GetFullPath(settings.SelectedGameDirectory);
+                    var root = Path.GetFullPath(_minecraftRoot);
+                    var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                        + Path.DirectorySeparatorChar;
+                    if (string.Equals(requested, root, StringComparison.OrdinalIgnoreCase) ||
+                        requested.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _gameDir = requested;
+                    }
+                }
+                catch
+                {
+                    _gameDir = _minecraftRoot;
+                }
+            }
 
             NickBox.Text = settings.Nickname;
             _savedVersion = settings.Version;
@@ -456,7 +483,12 @@ public partial class MainWindow : Window
         {
             Directory.CreateDirectory(ConfigFolder);
             _profile.Nickname = NickBox.Text.Trim();
-            _profile.Version = VersionBox.SelectedItem?.ToString();
+            var selectedVersion = VersionBox.SelectedItem?.ToString();
+            if (!string.IsNullOrWhiteSpace(selectedVersion))
+                _profile.Version = selectedVersion;
+            else if (!string.IsNullOrWhiteSpace(_savedVersion))
+                _profile.Version = _savedVersion;
+            _profile.SelectedGameDirectory = _gameDir;
             _profile.Ram = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             _profile.AccountMode = AccountModeBox.SelectedIndex;
             _profile.RenderDistance = SelectedNumber(RenderDistanceBox, 8);
@@ -650,12 +682,23 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Добавить текстурпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("resourcepacks", "Пак ресурсов (*.zip)|*.zip", "Выбери текстурпак"));
                 AddButtonRow(paths, "Добавить шейдерпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("shaderpacks", "Шейдерпак (*.zip)|*.zip", "Выбери шейдерпак"));
                 AddButtonRow(paths, "Сохранить архив модпака", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери архив модпака"));
+                AddButtonRow(paths, "Импортировать Modrinth (.mrpack)", "ИМПОРТ", ImportModrinthPackButton_Click);
+
+                var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
+                AddButtonRow(instances, "Обычная папка Minecraft", "ВЫБРАТЬ", UseDefaultGameDirectory);
+                foreach (var instanceDir in Directory.Exists(Path.Combine(_minecraftRoot, "instances"))
+                    ? Directory.GetDirectories(Path.Combine(_minecraftRoot, "instances")).OrderBy(Path.GetFileName)
+                    : Array.Empty<string>())
+                {
+                    var instanceName = Path.GetFileName(instanceDir);
+                    AddButtonRow(instances, instanceName, "ВЫБРАТЬ", () => SwitchGameDirectory(instanceDir));
+                }
 
                 var loaders = AddPageCard(root, "Загрузчики модов", "Установи загрузчик для выбранной версии Minecraft Java. Затем добавляй совместимые .jar-файлы в папку mods.");
                 AddButtonRow(loaders, "Установить Fabric", "УСТАНОВИТЬ", () => InstallFabricButton_Click(this, new RoutedEventArgs()));
                 AddDivider(loaders);
                 AddButtonRow(loaders, "Установить Quilt", "УСТАНОВИТЬ", () => InstallQuiltButton_Click(this, new RoutedEventArgs()));
-                AddPageNote(root, "Fabric и Quilt устанавливаются как отдельные профили Minecraft. Моды должны соответствовать версии игры и загрузчику. Архив модпака пока сохраняется в папке modpacks и не распаковывается автоматически; Forge пока не устанавливается через BL-Launcher.");
+                AddPageNote(root, "Fabric и Quilt доступны напрямую. Импорт Modrinth поддерживает vanilla, Fabric и Quilt профили; Forge/NeoForge-паки пока не импортируются. Для CurseForge .zip доступно хранение архива и ручная установка файлов.");
 
                 var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");
                 AddButtonRow(local, "Настройки и данные клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
@@ -1276,6 +1319,277 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrWhiteSpace(installedVersion))
             await InitializeLauncherAsync();
+    }
+
+    private async void ImportModrinthPackButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выбери Modrinth-модпак",
+            Filter = "Modrinth Modpack (*.mrpack)|*.mrpack",
+            Multiselect = false,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        await ImportModrinthPackAsync(dialog.FileName);
+    }
+
+    private async Task ImportModrinthPackAsync(string archivePath)
+    {
+        if (_busy) return;
+
+        _busy = true;
+        _installCts = new CancellationTokenSource();
+        LaunchButton.IsEnabled = false;
+        CancelDownloadButton.IsEnabled = true;
+        RefreshButton.IsEnabled = false;
+        AuthButton.IsEnabled = false;
+        DownloadProgress.Value = 0;
+
+        try
+        {
+            EnsureGameDirectories();
+            using var archive = ZipFile.OpenRead(archivePath);
+            var manifestEntry = archive.GetEntry("modrinth.index.json")
+                ?? throw new InvalidDataException("В архиве отсутствует modrinth.index.json. Это не поддерживаемый Modrinth .mrpack.");
+            using var manifestStream = manifestEntry.Open();
+            using var manifest = await JsonDocument.ParseAsync(manifestStream, cancellationToken: _installCts.Token);
+            var root = manifest.RootElement;
+
+            var packName = root.TryGetProperty("name", out var nameElement)
+                ? nameElement.GetString() ?? "Modrinth pack"
+                : "Modrinth pack";
+            var gameVersion = root.GetProperty("dependencies").GetProperty("minecraft").GetString();
+            if (string.IsNullOrWhiteSpace(gameVersion))
+                throw new InvalidDataException("В манифесте не указана версия Minecraft.");
+
+            var dependencies = root.GetProperty("dependencies");
+            var fabricVersion = dependencies.TryGetProperty("fabric-loader", out var fabricElement)
+                ? fabricElement.GetString()
+                : null;
+            var quiltVersion = dependencies.TryGetProperty("quilt-loader", out var quiltElement)
+                ? quiltElement.GetString()
+                : null;
+            var hasForge = dependencies.TryGetProperty("forge", out var forgeElement) &&
+                           !string.IsNullOrWhiteSpace(forgeElement.GetString());
+            var hasNeoForge = dependencies.TryGetProperty("neoforge", out var neoElement) &&
+                              !string.IsNullOrWhiteSpace(neoElement.GetString());
+            if (hasForge || hasNeoForge)
+                throw new NotSupportedException("Этот Modrinth-модпак требует Forge или NeoForge. BL-Launcher пока импортирует vanilla, Fabric и Quilt.");
+            if (!string.IsNullOrWhiteSpace(fabricVersion) && !string.IsNullOrWhiteSpace(quiltVersion))
+                throw new InvalidDataException("Модпак не может одновременно требовать Fabric и Quilt.");
+
+            var cleanName = Regex.Replace(packName, @"[^\p{L}\p{N} _.-]", "_").Trim(' ', '.');
+            if (string.IsNullOrWhiteSpace(cleanName)) cleanName = "Modrinth pack";
+            var instancesRoot = Path.Combine(_minecraftRoot, "instances");
+            Directory.CreateDirectory(instancesRoot);
+            var targetDir = Path.Combine(instancesRoot, cleanName);
+            var suffix = 2;
+            while (Directory.Exists(targetDir))
+            {
+                targetDir = Path.Combine(instancesRoot, cleanName + " (" + suffix + ")");
+                suffix++;
+            }
+            Directory.CreateDirectory(targetDir);
+
+            var archiveTarget = Path.Combine(_minecraftRoot, "modpacks", Path.GetFileName(archivePath));
+            if (File.Exists(archiveTarget))
+                archiveTarget = Path.Combine(_minecraftRoot, "modpacks",
+                    Path.GetFileNameWithoutExtension(archivePath) + " (" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ")" + Path.GetExtension(archivePath));
+            File.Copy(archivePath, archiveTarget);
+
+            ExtractPackOverrides(archive, "overrides/", targetDir, _installCts.Token);
+            ExtractPackOverrides(archive, "client-overrides/", targetDir, _installCts.Token);
+
+            var files = root.GetProperty("files");
+            var packFiles = files.EnumerateArray().ToList();
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("BL-Launcher/1.0");
+            var completed = 0;
+            foreach (var item in packFiles)
+            {
+                _installCts.Token.ThrowIfCancellationRequested();
+                if (item.TryGetProperty("env", out var env) &&
+                    env.TryGetProperty("client", out var clientEnv) &&
+                    string.Equals(clientEnv.GetString(), "unsupported", StringComparison.OrdinalIgnoreCase))
+                {
+                    completed++;
+                    continue;
+                }
+
+                var relativePath = item.GetProperty("path").GetString();
+                if (string.IsNullOrWhiteSpace(relativePath))
+                    throw new InvalidDataException("Манифест содержит пустой путь файла.");
+                var destination = GetSafePackPath(targetDir, relativePath);
+                var downloadList = item.GetProperty("downloads").EnumerateArray().Select(v => v.GetString())
+                    .Where(v => !string.IsNullOrWhiteSpace(v)).Cast<string>().ToList();
+                if (downloadList.Count == 0)
+                    throw new InvalidDataException("Для файла " + relativePath + " отсутствует ссылка для загрузки.");
+
+                byte[]? content = null;
+                Exception? lastDownloadError = null;
+                foreach (var url in downloadList)
+                {
+                    try
+                    {
+                        content = await http.GetByteArrayAsync(url, _installCts.Token);
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        lastDownloadError = ex;
+                    }
+                }
+                if (content is null)
+                    throw new IOException("Не удалось скачать " + relativePath, lastDownloadError);
+
+                if (item.TryGetProperty("fileSize", out var sizeElement) &&
+                    sizeElement.TryGetInt64(out var expectedSize) && expectedSize >= 0 &&
+                    content.LongLength != expectedSize)
+                    throw new InvalidDataException("Размер файла не совпадает с манифестом: " + relativePath);
+
+                if (item.TryGetProperty("hashes", out var hashes) &&
+                    hashes.TryGetProperty("sha1", out var sha1Element))
+                {
+                    var expectedHash = sha1Element.GetString();
+                    if (!string.IsNullOrWhiteSpace(expectedHash))
+                    {
+                        var actualHash = Convert.ToHexString(SHA1.HashData(content)).ToLowerInvariant();
+                        if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("Проверка SHA-1 не пройдена: " + relativePath);
+                    }
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                await File.WriteAllBytesAsync(destination, content, _installCts.Token);
+                completed++;
+                DownloadProgress.Value = packFiles.Count == 0 ? 0 : completed * 100.0 / packFiles.Count;
+                StatusText.Text = $"Модпак {packName}: файлы {completed}/{packFiles.Count}";
+            }
+
+            var packLauncher = new MinecraftLauncher(new MinecraftPath(targetDir));
+            packLauncher.FileProgressChanged += Launcher_FileProgressChanged;
+            packLauncher.ByteProgressChanged += Launcher_ByteProgressChanged;
+            string launchVersion;
+            try
+            {
+                StatusText.Text = $"Подготавливаем Minecraft {gameVersion}...";
+                if (!string.IsNullOrWhiteSpace(fabricVersion))
+                    launchVersion = await new FabricInstaller(http).Install(gameVersion, fabricVersion, packLauncher.MinecraftPath);
+                else if (!string.IsNullOrWhiteSpace(quiltVersion))
+                    launchVersion = await new QuiltInstaller(http).Install(gameVersion, quiltVersion, packLauncher.MinecraftPath);
+                else
+                    launchVersion = gameVersion;
+
+                await packLauncher.InstallAsync(launchVersion, _installCts.Token);
+            }
+            finally
+            {
+                packLauncher.FileProgressChanged -= Launcher_FileProgressChanged;
+                packLauncher.ByteProgressChanged -= Launcher_ByteProgressChanged;
+            }
+
+            _launcher = packLauncher;
+            _gameDir = targetDir;
+            _savedVersion = launchVersion;
+            _profile.SelectedGameDirectory = targetDir;
+            _profile.Version = launchVersion;
+            SaveSettings();
+            StatusText.Text = $"Модпак «{packName}» установлен. Профиль: {Path.GetFileName(targetDir)}.";
+            DownloadProgress.Value = 100;
+            await InitializeLauncherAsync();
+            ShowPage("content");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Импорт модпака отменён. Уже загруженные файлы оставлены в папке профиля.";
+            DownloadProgress.Value = 0;
+        }
+        catch (Exception ex)
+        {
+            SaveDiagnostic("Modpack import", ex);
+            StatusText.Text = "Не удалось импортировать модпак.";
+            MessageBox.Show(ex.ToString(), "BL-Launcher — импорт модпака",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _installCts?.Dispose();
+            _installCts = null;
+            LaunchButton.IsEnabled = true;
+            CancelDownloadButton.IsEnabled = false;
+            RefreshButton.IsEnabled = true;
+            AuthButton.IsEnabled = true;
+            _busy = false;
+        }
+    }
+
+    private static string GetSafePackPath(string root, string relativePath)
+    {
+        var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar)
+            .Replace('\\', Path.DirectorySeparatorChar);
+        if (Path.IsPathRooted(normalized))
+            throw new InvalidDataException("Модпак содержит абсолютный путь.");
+
+        var rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(rootFull, normalized));
+        if (!full.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Модпак содержит путь за пределами папки профиля.");
+        return full;
+    }
+
+    private static void ExtractPackOverrides(ZipArchive archive, string prefix, string targetDir, CancellationToken token)
+    {
+        foreach (var entry in archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            token.ThrowIfCancellationRequested();
+            var relative = entry.FullName[prefix.Length..];
+            if (string.IsNullOrWhiteSpace(relative) || entry.FullName.EndsWith('/'))
+                continue;
+            var destination = GetSafePackPath(targetDir, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            using var source = entry.Open();
+            using var output = File.Create(destination);
+            source.CopyTo(output);
+        }
+    }
+
+    private void SwitchGameDirectory(string directory)
+    {
+        try
+        {
+            var full = Path.GetFullPath(directory);
+            var instancesRoot = Path.GetFullPath(Path.Combine(_minecraftRoot, "instances"))
+                .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(instancesRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Папка не является профилем BL-Launcher.");
+
+            _gameDir = full;
+            _launcher = null;
+            _savedVersion = null;
+            _profile.SelectedGameDirectory = full;
+            SaveSettings();
+            EnsureGameDirectories();
+            _ = InitializeLauncherAsync();
+            ShowPage("home");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher — профили",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void UseDefaultGameDirectory()
+    {
+        _gameDir = _minecraftRoot;
+        _launcher = null;
+        _savedVersion = null;
+        _profile.SelectedGameDirectory = _gameDir;
+        SaveSettings();
+        EnsureGameDirectories();
+        _ = InitializeLauncherAsync();
+        ShowPage("home");
     }
 
     private void AddMinecraftFile(string folder, string filter, string title)

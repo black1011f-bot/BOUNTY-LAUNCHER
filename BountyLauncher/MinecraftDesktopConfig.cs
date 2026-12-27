@@ -67,7 +67,9 @@ internal sealed class BLMinecraftGraphicsOptions
                 EntityDistancePercent = 65, BiomeBlendRadius = 0, Vsync = false
             };
         if (ramMb < 7000)
-            return CreateProfile("balanced") withPreset("auto");
+            var balanced = CreateProfile("balanced");
+        balanced.Preset = "auto";
+        return balanced;
         return new BLMinecraftGraphicsOptions
         {
             Preset = "auto", RenderDistance = 8, SimulationDistance = 6, FpsLimit = 60,
@@ -75,12 +77,6 @@ internal sealed class BLMinecraftGraphicsOptions
             SmoothLighting = true, EntityShadows = false, MipmapLevels = 3,
             EntityDistancePercent = 100, BiomeBlendRadius = 2, Vsync = false
         };
-    }
-
-    private BLMinecraftGraphicsOptions withPreset(string value)
-    {
-        Preset = value;
-        return this;
     }
 
     private static long GetPhysicalMemoryMb()
@@ -339,8 +335,8 @@ internal static class BLMinecraftKeyBindings
             Key.OemPipe => "backslash",
             Key.D0 => "0", Key.D1 => "1", Key.D2 => "2", Key.D3 => "3", Key.D4 => "4",
             Key.D5 => "5", Key.D6 => "6", Key.D7 => "7", Key.D8 => "8", Key.D9 => "9",
-            _ when key >= Key.A && key <= Key.Z => key.ToString().ToLowerInvariant(),
-            _ when key >= Key.F1 && key <= Key.F24 => key.ToString().ToLowerInvariant(),
+            _ when (int)key >= (int)Key.A && (int)key <= (int)Key.Z => key.ToString().ToLowerInvariant(),
+            _ when (int)key >= (int)Key.F1 && (int)key <= (int)Key.F24 => key.ToString().ToLowerInvariant(),
             _ => ""
         };
         return string.IsNullOrEmpty(name) ? "" : "key.keyboard." + name;

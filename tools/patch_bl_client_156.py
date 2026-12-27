@@ -340,10 +340,8 @@ bmenu_close = matching_paren(game, game.find("(", bmenu_start))
 bmenu_check = game[bmenu_start:bmenu_close + 1]
 if 'stretchMinecraft = launcherSettings.stretchMinecraft' in bmenu_check:
     raise SystemExit("B-Menu is still bound to the legacy LauncherSettings flag.")
-if "applyMinecraftStretch(" in game:
-    # The legacy helper must not be called from the running B-Menu path.
-    if "onStretchMinecraftChange = onStretchMinecraftChange" in game:
-        raise SystemExit("A stale Stretch callback is still wired into the B-Menu.")
+if "applyMinecraftStretch(" in game and "onStretchMinecraftChange = onStretchMinecraftChange" in bmenu_check:
+    raise SystemExit("A stale Stretch callback is still wired into the B-Menu.")
 
 print(
     "BOUNTY CLIENT 1.0.52 TEST: one live in-game Stretch switch in B-Menu; "

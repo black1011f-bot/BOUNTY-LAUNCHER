@@ -69,6 +69,9 @@ internal sealed class GameOverlayWindow : Window
     private readonly Border _menuPanel;
     private readonly Canvas _crosshairCanvas;
     private readonly TextBlock _cpuText;
+    private Button? _keysToggleButton;
+    private Button? _cpuToggleButton;
+    private Button? _crosshairToggleButton;
     private readonly Dictionary<string, Border> _keyCaps = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBlock> _keyLabels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _keyBindings = new(StringComparer.Ordinal);
@@ -82,9 +85,8 @@ internal sealed class GameOverlayWindow : Window
     private bool _lastHotkeyDown;
     private bool _stretchApplied;
     private DateTime _lastCpuSample = DateTime.MinValue;
-    private ulong _lastIdle;
-    private ulong _lastKernel;
-    private ulong _lastUser;
+    private DateTime _lastCpuSampleBeforeUpdate = DateTime.MinValue;
+    private TimeSpan _lastProcessCpu;
     private bool _hasCpuSample;
 
     public GameOverlayWindow(int processId, GameOverlaySettings settings, Action openLauncher, Action openGameFolder)
@@ -285,6 +287,13 @@ internal sealed class GameOverlayWindow : Window
             Margin = new Thickness(0, 4, 0, 18)
         });
         body.Children.Add(CreateMenuButton("ПРОДОЛЖИТЬ ИГРУ", CloseMenu));
+        _keysToggleButton = CreateMenuButton("", ToggleKeyboardMouseHud);
+        body.Children.Add(_keysToggleButton);
+        _cpuToggleButton = CreateMenuButton("", ToggleCpuHud);
+        body.Children.Add(_cpuToggleButton);
+        _crosshairToggleButton = CreateMenuButton("", ToggleCrosshair);
+        body.Children.Add(_crosshairToggleButton);
+        UpdateMenuToggleLabels();
         body.Children.Add(CreateMenuButton("ОТКРЫТЬ BL-LAUNCHER", () =>
         {
             CloseMenu();
@@ -321,6 +330,37 @@ internal sealed class GameOverlayWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Child = body
         };
+    }
+
+    private void ToggleKeyboardMouseHud()
+    {
+        _settings.ShowKeystrokes = !_settings.ShowKeystrokes;
+        _keysPanel.Visibility = _settings.ShowKeystrokes ? Visibility.Visible : Visibility.Collapsed;
+        UpdateMenuToggleLabels();
+    }
+
+    private void ToggleCpuHud()
+    {
+        _settings.ShowCpu = !_settings.ShowCpu;
+        _cpuPanel.Visibility = _settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
+        UpdateMenuToggleLabels();
+    }
+
+    private void ToggleCrosshair()
+    {
+        _settings.CrosshairEnabled = !_settings.CrosshairEnabled;
+        _crosshairCanvas.Visibility = _settings.CrosshairEnabled ? Visibility.Visible : Visibility.Collapsed;
+        UpdateMenuToggleLabels();
+    }
+
+    private void UpdateMenuToggleLabels()
+    {
+        if (_keysToggleButton is not null)
+            _keysToggleButton.Content = "КЛАВИАТУРА / МЫШЬ: " + (_settings.ShowKeystrokes ? "ВКЛ" : "ВЫКЛ");
+        if (_cpuToggleButton is not null)
+            _cpuToggleButton.Content = "CPU: " + (_settings.ShowCpu ? "ВКЛ" : "ВЫКЛ");
+        if (_crosshairToggleButton is not null)
+            _crosshairToggleButton.Content = "ПРИЦЕЛ: " + (_settings.CrosshairEnabled ? "ВКЛ" : "ВЫКЛ");
     }
 
     private static Button CreateMenuButton(string text, Action action)
@@ -562,35 +602,34 @@ internal sealed class GameOverlayWindow : Window
 
     private void UpdateCpuText()
     {
-        if (!_settings.ShowCpu || DateTime.UtcNow - _lastCpuSample < TimeSpan.FromMilliseconds(700))
+        if (!_settings.ShowCpu || _gameProcess is null ||
+            DateTime.UtcNow - _lastCpuSample < TimeSpan.FromMilliseconds(700))
             return;
 
-        _lastCpuSample = DateTime.UtcNow;
-        if (!GetSystemTimes(out var idle, out var kernel, out var user))
-            return;
-
-        var idleNow = ToUInt64(idle);
-        var kernelNow = ToUInt64(kernel);
-        var userNow = ToUInt64(user);
-        if (_hasCpuSample)
+        var now = DateTime.UtcNow;
+        _lastCpuSample = now;
+        try
         {
-            var idleDelta = idleNow - _lastIdle;
-            var totalDelta = (kernelNow - _lastKernel) + (userNow - _lastUser);
-            if (totalDelta > 0)
+            _gameProcess.Refresh();
+            var processCpu = _gameProcess.TotalProcessorTime;
+            if (_hasCpuSample)
             {
-                var usage = Math.Clamp((totalDelta - idleDelta) * 100.0 / totalDelta, 0, 100);
+                var elapsed = Math.Max(1, (now - _lastCpuSampleBeforeUpdate).TotalMilliseconds);
+                var cpuDelta = (processCpu - _lastProcessCpu).TotalMilliseconds;
+                var usage = Math.Clamp(cpuDelta * 100.0 /
+                    (elapsed * Math.Max(1, Environment.ProcessorCount)), 0, 100);
                 _cpuText.Text = "CPU  " + usage.ToString("0") + "%";
             }
+
+            _lastProcessCpu = processCpu;
+            _lastCpuSampleBeforeUpdate = now;
+            _hasCpuSample = true;
         }
-
-        _lastIdle = idleNow;
-        _lastKernel = kernelNow;
-        _lastUser = userNow;
-        _hasCpuSample = true;
+        catch
+        {
+            _cpuText.Text = "CPU  —";
+        }
     }
-
-    private static ulong ToUInt64(FILETIME time) =>
-        ((ulong)time.HighDateTime << 32) | time.LowDateTime;
 
     private static bool IsKeyDown(string key)
     {
@@ -704,13 +743,6 @@ internal sealed class GameOverlayWindow : Window
         public uint Flags;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FILETIME
-    {
-        public uint LowDateTime;
-        public uint HighDateTime;
-    }
-
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int virtualKey);
 
@@ -739,6 +771,4 @@ internal sealed class GameOverlayWindow : Window
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
 }

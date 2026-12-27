@@ -598,7 +598,12 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Библиотеки Minecraft", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "libraries")));
                 AddDivider(paths);
                 AddButtonRow(paths, "Видео BL-Launcher", "ОТКРЫТЬ", () => OpenFolder(VideoFolder));
-                AddButtonRow(paths, "Выбрать и запустить видео", "ОТКРЫТЬ", PlayVideoButton_Click);
+                AddButtonRow(paths, "Выбрать и запустить видео", "ОТКРЫТЬ", () => PlayVideoButton_Click(this, new RoutedEventArgs()));
+                AddDivider(paths);
+                AddButtonRow(paths, "Добавить мод (.jar)", "ДОБАВИТЬ", () => AddMinecraftFile("mods", "Файлы модов (*.jar)|*.jar", "Выбери Java-мод"));
+                AddButtonRow(paths, "Добавить текстурпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("resourcepacks", "Пак ресурсов (*.zip)|*.zip", "Выбери текстурпак"));
+                AddButtonRow(paths, "Добавить шейдерпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("shaderpacks", "Шейдерпак (*.zip)|*.zip", "Выбери шейдерпак"));
+                AddButtonRow(paths, "Добавить модпак", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери модпак"));
 
                 var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");
                 AddButtonRow(local, "Настройки и данные клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
@@ -826,9 +831,50 @@ public partial class MainWindow : Window
             dialog.DialogResult = true;
             dialog.Close();
         };
-        dialog.Loaded += (_, _) => dialog.Activate();
+        dialog.Loaded += (_, _) =>
+        {
+            dialog.Activate();
+            dialog.Focus();
+            Keyboard.Focus(panel);
+        };
         dialog.ShowDialog();
         return captured;
+    }
+
+    private void AddMinecraftFile(string folder, string filter, string title)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = title,
+            Filter = filter + "|Все файлы|*.*",
+            Multiselect = false,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var targetFolder = Path.Combine(_gameDir, folder);
+            Directory.CreateDirectory(targetFolder);
+            var fileName = Path.GetFileName(dialog.FileName);
+            var destination = Path.Combine(targetFolder, fileName);
+            var extension = Path.GetExtension(fileName);
+            var baseName = Path.GetFileNameWithoutExtension(fileName);
+            var copyIndex = 1;
+            while (File.Exists(destination))
+            {
+                destination = Path.Combine(targetFolder, baseName + " (" + copyIndex + ")" + extension);
+                copyIndex++;
+            }
+
+            File.Copy(dialog.FileName, destination);
+            StatusText.Text = "Файл скопирован в папку Minecraft: " + folder;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher — игровые файлы",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void PlayVideoButton_Click(object sender, RoutedEventArgs e)

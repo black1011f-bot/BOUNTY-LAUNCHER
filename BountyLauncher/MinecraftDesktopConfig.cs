@@ -67,9 +67,11 @@ internal sealed class BLMinecraftGraphicsOptions
                 EntityDistancePercent = 65, BiomeBlendRadius = 0, Vsync = false
             };
         if (ramMb < 7000)
+        {
             var balanced = CreateProfile("balanced");
-        balanced.Preset = "auto";
-        return balanced;
+            balanced.Preset = "auto";
+            return balanced;
+        }
         return new BLMinecraftGraphicsOptions
         {
             Preset = "auto", RenderDistance = 8, SimulationDistance = 6, FpsLimit = 60,

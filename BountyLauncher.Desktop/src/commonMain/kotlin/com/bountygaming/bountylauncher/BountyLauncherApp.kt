@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -99,6 +100,11 @@ fun BountyLauncherApp(
     var operationProgress by remember { mutableStateOf(0f) }
     var operationMessage by remember { mutableStateOf("") }
     var playerName by remember { mutableStateOf("Player") }
+    var accounts by remember { mutableStateOf<List<LauncherAccount>>(emptyList()) }
+    var selectedAccountId by remember { mutableStateOf<String?>(null) }
+    var microsoftChallenge by remember { mutableStateOf<MicrosoftLoginChallenge?>(null) }
+    var microsoftLoginBusy by remember { mutableStateOf(false) }
+    var microsoftLoginStatus by remember { mutableStateOf("") }
     var lastLaunchMessage by remember { mutableStateOf<String?>(null) }
 
     fun reloadProfiles() {
@@ -165,6 +171,98 @@ fun BountyLauncherApp(
         }
     }
 
+    fun reloadAccounts() {
+        scope.launch {
+            runCatching { services.loadAccounts() }
+                .onSuccess { accounts = it }
+                .onFailure { actionError = it.message ?: "Не удалось загрузить аккаунты." }
+            selectedAccountId = runCatching { services.loadSelectedAccountId() }.getOrNull()
+        }
+    }
+
+    fun createOfflineAccount() {
+        if (!playerName.trim().matches(Regex("[A-Za-z0-9_]{3,16}"))) {
+            actionError = "Офлайн-ник должен содержать 3–16 латинских букв, цифр или подчёркиваний."
+            return
+        }
+        scope.launch {
+            runCatching {
+                services.saveOfflinePlayerName(playerName)
+                services.createOfflineAccount(playerName)
+            }.onSuccess {
+                accounts = it
+                selectedAccountId = it.firstOrNull()?.id
+                actionError = null
+            }.onFailure { actionError = it.message ?: "Не удалось создать офлайн-профиль." }
+        }
+    }
+
+    fun selectAccount(id: String) {
+        scope.launch {
+            runCatching { services.selectAccount(id) }
+                .onSuccess {
+                    accounts = it
+                    selectedAccountId = id
+                    actionError = null
+                }
+                .onFailure { actionError = it.message ?: "Не удалось выбрать аккаунт." }
+        }
+    }
+
+    fun deleteAccount(id: String) {
+        scope.launch {
+            runCatching { services.deleteAccount(id) }
+                .onSuccess {
+                    accounts = it
+                    selectedAccountId = it.firstOrNull { account -> account.selected }?.id
+                    actionError = null
+                }
+                .onFailure { actionError = it.message ?: "Не удалось удалить аккаунт." }
+        }
+    }
+
+    fun beginMicrosoftLogin() {
+        if (microsoftLoginBusy) return
+        scope.launch {
+            microsoftLoginBusy = true
+            microsoftLoginStatus = "Запрашиваем код Microsoft…"
+            microsoftChallenge = null
+            runCatching { services.startMicrosoftLogin() }
+                .onSuccess {
+                    microsoftChallenge = it
+                    microsoftLoginStatus = "Код получен. Открой страницу Microsoft и подтверди вход."
+                    actionError = null
+                }
+                .onFailure {
+                    microsoftLoginStatus = ""
+                    actionError = it.message ?: "Не удалось начать вход Microsoft."
+                }
+            microsoftLoginBusy = false
+        }
+    }
+
+    fun completeMicrosoftLogin() {
+        val challenge = microsoftChallenge ?: return
+        if (microsoftLoginBusy) return
+        scope.launch {
+            microsoftLoginBusy = true
+            microsoftLoginStatus = "Открываем страницу Microsoft…"
+            runCatching {
+                services.openMicrosoftVerificationPage(challenge.verificationUri)
+                services.completeMicrosoftLogin(challenge) { microsoftLoginStatus = it }
+            }.onSuccess {
+                accounts = it
+                selectedAccountId = it.firstOrNull { account -> account.selected }?.id
+                microsoftChallenge = null
+                microsoftLoginStatus = "Аккаунт Microsoft добавлен."
+                actionError = null
+            }.onFailure {
+                actionError = it.message ?: "Не удалось завершить вход Microsoft."
+            }
+            microsoftLoginBusy = false
+        }
+    }
+
     fun refreshCatalog() {
         scope.launch {
             catalogBusy = true
@@ -187,6 +285,7 @@ fun BountyLauncherApp(
 
     LaunchedEffect(Unit) {
         reloadProfiles()
+        reloadAccounts()
         refreshCatalog()
         runCatching { services.loadOfflinePlayerName() }
             .onSuccess { playerName = it }
@@ -285,15 +384,18 @@ fun BountyLauncherApp(
                                 onClearActionError = { actionError = null }
                             )
                             LauncherPage.ACCOUNTS -> AccountsPage(
+                                accounts = accounts,
+                                selectedAccountId = selectedAccountId,
                                 playerName = playerName,
+                                microsoftChallenge = microsoftChallenge,
+                                microsoftLoginBusy = microsoftLoginBusy,
+                                microsoftLoginStatus = microsoftLoginStatus,
                                 onPlayerNameChange = { playerName = it },
-                                onSavePlayerName = {
-                                    scope.launch {
-                                        runCatching { services.saveOfflinePlayerName(playerName) }
-                                            .onSuccess { lastLaunchMessage = "Офлайн-ник сохранён." }
-                                            .onFailure { actionError = it.message ?: "Не удалось сохранить ник." }
-                                    }
-                                },
+                                onCreateOfflineAccount = ::createOfflineAccount,
+                                onBeginMicrosoftLogin = ::beginMicrosoftLogin,
+                                onCompleteMicrosoftLogin = ::completeMicrosoftLogin,
+                                onSelectAccount = ::selectAccount,
+                                onDeleteAccount = ::deleteAccount,
                                 actionError = actionError
                             )
                             else -> PortStatusPage(page = currentPage)
@@ -1148,9 +1250,18 @@ private fun ErrorBanner(message: String, onAction: () -> Unit) {
 
 @Composable
 private fun AccountsPage(
+    accounts: List<LauncherAccount>,
+    selectedAccountId: String?,
     playerName: String,
+    microsoftChallenge: MicrosoftLoginChallenge?,
+    microsoftLoginBusy: Boolean,
+    microsoftLoginStatus: String,
     onPlayerNameChange: (String) -> Unit,
-    onSavePlayerName: () -> Unit,
+    onCreateOfflineAccount: () -> Unit,
+    onBeginMicrosoftLogin: () -> Unit,
+    onCompleteMicrosoftLogin: () -> Unit,
+    onSelectAccount: (String) -> Unit,
+    onDeleteAccount: (String) -> Unit,
     actionError: String?
 ) {
     val valid = playerName.trim().matches(Regex("[A-Za-z0-9_]{3,16}"))
@@ -1159,8 +1270,57 @@ private fun AccountsPage(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Аккаунты", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        if (actionError != null) ErrorBanner(actionError) {}
         Surface(
-            Modifier.widthIn(max = 760.dp).fillMaxWidth(),
+            Modifier.widthIn(max = 850.dp).fillMaxWidth(),
+            color = BountyPalette.panel,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, BountyPalette.border)
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("СОХРАНЁННЫЕ ПРОФИЛИ", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (accounts.isEmpty()) {
+                    Text("Пока нет аккаунтов. Создай офлайн-профиль или войди через Microsoft.", color = BountyPalette.muted, fontSize = 12.sp)
+                } else {
+                    accounts.forEach { account ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (account.id == selectedAccountId) BountyPalette.panelRaised else Color.Transparent)
+                                .border(
+                                    if (account.id == selectedAccountId) 1.dp else 0.dp,
+                                    if (account.id == selectedAccountId) BountyPalette.border else Color.Transparent,
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(account.username, color = BountyPalette.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                val provider = if (account.accountType == "microsoft") {
+                                    "MICROSOFT" + if (account.email.isNotBlank()) " · " + account.email else ""
+                                } else "ОФЛАЙН-ПРОФИЛЬ"
+                                Text(provider, color = BountyPalette.dim, fontSize = 10.sp)
+                            }
+                            if (account.id == selectedAccountId) {
+                                Text("ВЫБРАН", color = BountyPalette.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            } else {
+                                TextButton(onClick = { onSelectAccount(account.id) }) {
+                                    Text("ВЫБРАТЬ", fontSize = 9.sp)
+                                }
+                            }
+                            TextButton(onClick = { onDeleteAccount(account.id) }) {
+                                Text("УДАЛИТЬ", fontSize = 9.sp, color = BountyPalette.muted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Surface(
+            Modifier.widthIn(max = 850.dp).fillMaxWidth(),
             color = BountyPalette.panel,
             shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, BountyPalette.border)
@@ -1168,7 +1328,7 @@ private fun AccountsPage(
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("ОФЛАЙН-ПРОФИЛЬ", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Имя будет использоваться при запуске Minecraft без авторизации Microsoft. Офлайн-ник не даёт доступ к Realms и серверам, требующим лицензионную сессию.",
+                    "Для одиночной игры и серверов, разрешающих offline-mode. Не даёт доступ к Realms или серверам, требующим лицензионную сессию.",
                     color = BountyPalette.muted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -1182,26 +1342,88 @@ private fun AccountsPage(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(
-                    onClick = onSavePlayerName,
+                    onClick = onCreateOfflineAccount,
                     enabled = valid,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BountyPalette.white,
                         contentColor = BountyPalette.ink
                     )
                 ) {
-                    Text("СОХРАНИТЬ НИК", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("СОЗДАТЬ ОФЛАЙН-ПРОФИЛЬ", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+            }
+        }
+
+        Surface(
+            Modifier.widthIn(max = 850.dp).fillMaxWidth(),
+            color = BountyPalette.panel,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, BountyPalette.border)
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("MICROSOFT", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Вход использует официальный Device Code Flow Microsoft, затем проверяет Xbox Live, XSTS и право доступа к Minecraft: Java Edition.",
+                    color = BountyPalette.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+                Button(
+                    onClick = onBeginMicrosoftLogin,
+                    enabled = !microsoftLoginBusy && microsoftChallenge == null,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BountyPalette.white,
+                        contentColor = BountyPalette.ink
+                    )
+                ) {
+                    Text("ВОЙТИ ЧЕРЕЗ MICROSOFT", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+                if (microsoftLoginStatus.isNotBlank()) {
+                    Text(microsoftLoginStatus, color = BountyPalette.muted, fontSize = 11.sp)
+                }
+                if (microsoftChallenge != null) {
+                    Text("Код подтверждения Microsoft", color = BountyPalette.muted, fontSize = 11.sp)
+                    SelectionContainer {
+                        Text(
+                            microsoftChallenge.userCode,
+                            color = BountyPalette.text,
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 2.sp
+                        )
+                    }
+                    Text(
+                        "Открой страницу подтверждения, введи этот код и заверши вход. После этого Bounty Launcher получит профиль Minecraft.",
+                        color = BountyPalette.muted,
+                        fontSize = 11.sp,
+                        lineHeight = 17.sp
+                    )
+                    Button(
+                        onClick = onCompleteMicrosoftLogin,
+                        enabled = !microsoftLoginBusy,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BountyPalette.white,
+                            contentColor = BountyPalette.ink
+                        )
+                    ) {
+                        Text(
+                            if (microsoftLoginBusy) "ОЖИДАЕМ ПОДТВЕРЖДЕНИЯ…" else "ОТКРЫТЬ MICROSOFT И ПРОВЕРИТЬ",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
                 Text(
-                    "Microsoft-вход подключается следующим этапом: эта версия пока не показывает фиктивную кнопку авторизации.",
+                    "Microsoft refresh tokens хранятся в зашифрованном Windows DPAPI-хранилище текущего пользователя.",
                     color = BountyPalette.dim,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp
                 )
-                if (actionError != null) ErrorBanner(actionError) {}
             }
         }
     }
 }
+
 
 @Composable
 private fun PortStatusPage(page: LauncherPage) {

@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <vector>
 #include <new>
+#include <cwchar>
 #include "nvapi.h"
 
 namespace
@@ -107,7 +108,7 @@ namespace
                 suffix += 4;
 
             wchar_t nvDisplayName[128]{};
-            if (swprintf_s(nvDisplayName, L"\\\\%s", suffix) < 0)
+            if (swprintf_s(nvDisplayName, _countof(nvDisplayName), L"\\\\%s", suffix) < 0)
                 return 2005;
 
             char narrowName[256]{};
@@ -128,9 +129,8 @@ namespace
         const int primaryStatus = GetPrimaryNvidiaDisplayId(context, &config.primaryDisplayId);
         if (primaryStatus != 0)
             return primaryStatus;
-        if (status != NVAPI_OK)
-            return 2100 + static_cast<int>(status);
 
+        NvAPI_Status status = NVAPI_OK;
         // Pass 1: get the number of active display paths.
         NvU32 pathCount = 0;
         status = context.getDisplayConfig(&pathCount, nullptr);

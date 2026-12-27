@@ -34,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -93,6 +94,12 @@ fun BountyLauncherApp(
     var showCreateProfile by remember { mutableStateOf(false) }
     var showRenameProfile by remember { mutableStateOf(false) }
     var compactMenuOpen by remember { mutableStateOf(false) }
+    var installedProfileIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var activeOperationProfileId by remember { mutableStateOf<String?>(null) }
+    var operationProgress by remember { mutableStateOf(0f) }
+    var operationMessage by remember { mutableStateOf("") }
+    var playerName by remember { mutableStateOf("Player") }
+    var lastLaunchMessage by remember { mutableStateOf<String?>(null) }
 
     fun reloadProfiles() {
         scope.launch {
@@ -103,9 +110,58 @@ fun BountyLauncherApp(
                     if (profiles.none { it.id == selectedProfileId }) {
                         selectedProfileId = profiles.firstOrNull()?.id
                     }
+                    installedProfileIds = loaded.filter { profile ->
+                        runCatching { services.isProfileInstalled(profile.id, profile.versionId) }.getOrDefault(false)
+                    }.map { it.id }.toSet()
                 }
                 .onFailure { actionError = it.message ?: "Не удалось прочитать профили." }
             profileBusy = false
+        }
+    }
+
+    fun installProfile(profile: LauncherProfile) {
+        if (activeOperationProfileId != null) return
+        scope.launch {
+            activeOperationProfileId = profile.id
+            operationProgress = 0f
+            operationMessage = "Подготовка установки…"
+            lastLaunchMessage = null
+            runCatching {
+                services.installProfile(profile.id, profile.versionId) { fraction, message ->
+                    operationProgress = fraction
+                    operationMessage = message
+                }
+            }.onSuccess {
+                installedProfileIds = installedProfileIds + profile.id
+                actionError = null
+                operationMessage = "Minecraft ${profile.versionId} установлен."
+            }.onFailure {
+                actionError = it.message ?: "Не удалось установить Minecraft."
+            }
+            activeOperationProfileId = null
+        }
+    }
+
+    fun launchProfile(profile: LauncherProfile) {
+        if (activeOperationProfileId != null) return
+        scope.launch {
+            activeOperationProfileId = profile.id
+            operationProgress = 0f
+            operationMessage = "Подготавливаем Minecraft…"
+            lastLaunchMessage = null
+            runCatching {
+                services.launchProfile(profile.id, profile.versionId, playerName) { fraction, message ->
+                    operationProgress = fraction
+                    operationMessage = message
+                }
+            }.onSuccess {
+                lastLaunchMessage = it
+                installedProfileIds = installedProfileIds + profile.id
+                actionError = null
+            }.onFailure {
+                actionError = it.message ?: "Не удалось запустить Minecraft."
+            }
+            activeOperationProfileId = null
         }
     }
 
@@ -132,6 +188,8 @@ fun BountyLauncherApp(
     LaunchedEffect(Unit) {
         reloadProfiles()
         refreshCatalog()
+        runCatching { services.loadOfflinePlayerName() }
+            .onSuccess { playerName = it }
     }
 
     MaterialTheme(
@@ -195,21 +253,29 @@ fun BountyLauncherApp(
                                 catalog = catalog,
                                 selectedProfileId = selectedProfileId,
                                 selectedVersionId = selectedVersionId,
-                                busy = catalogBusy || profileBusy,
+                                installedProfileIds = installedProfileIds,
+                                activeOperationProfileId = activeOperationProfileId,
+                                operationProgress = operationProgress,
+                                operationMessage = operationMessage,
+                                busy = catalogBusy || profileBusy || activeOperationProfileId != null,
                                 loaded = catalogLoaded,
                                 error = catalogError,
                                 actionError = actionError,
+                                lastLaunchMessage = lastLaunchMessage,
                                 onRefresh = ::refreshCatalog,
                                 onSelectVersion = { selectedVersionId = it },
                                 onSelectProfile = { selectedProfileId = it },
                                 onCreateProfile = { showCreateProfile = true },
                                 onRenameProfile = { showRenameProfile = true },
+                                onInstallProfile = ::installProfile,
+                                onLaunchProfile = ::launchProfile,
                                 onDeleteProfile = { id ->
                                     scope.launch {
                                         profileBusy = true
                                         runCatching { services.deleteProfile(id) }
                                             .onSuccess { updated ->
                                                 profiles = updated
+                                                installedProfileIds = installedProfileIds - id
                                                 if (selectedProfileId == id) selectedProfileId = updated.firstOrNull()?.id
                                             }
                                             .onFailure { actionError = it.message ?: "Не удалось удалить профиль." }
@@ -217,6 +283,18 @@ fun BountyLauncherApp(
                                     }
                                 },
                                 onClearActionError = { actionError = null }
+                            )
+                            LauncherPage.ACCOUNTS -> AccountsPage(
+                                playerName = playerName,
+                                onPlayerNameChange = { playerName = it },
+                                onSavePlayerName = {
+                                    scope.launch {
+                                        runCatching { services.saveOfflinePlayerName(playerName) }
+                                            .onSuccess { lastLaunchMessage = "Офлайн-ник сохранён." }
+                                            .onFailure { actionError = it.message ?: "Не удалось сохранить ник." }
+                                    }
+                                },
+                                actionError = actionError
                             )
                             else -> PortStatusPage(page = currentPage)
                         }
@@ -698,15 +776,22 @@ private fun VersionsPage(
     catalog: List<MojangVersion>,
     selectedProfileId: String?,
     selectedVersionId: String?,
+    installedProfileIds: Set<String>,
+    activeOperationProfileId: String?,
+    operationProgress: Float,
+    operationMessage: String,
     busy: Boolean,
     loaded: Boolean,
     error: String?,
     actionError: String?,
+    lastLaunchMessage: String?,
     onRefresh: () -> Unit,
     onSelectVersion: (String) -> Unit,
     onSelectProfile: (String) -> Unit,
     onCreateProfile: () -> Unit,
     onRenameProfile: () -> Unit,
+    onInstallProfile: (LauncherProfile) -> Unit,
+    onLaunchProfile: (LauncherProfile) -> Unit,
     onDeleteProfile: (String) -> Unit,
     onClearActionError: () -> Unit
 ) {
@@ -748,6 +833,27 @@ private fun VersionsPage(
             if (actionError != null) {
                 ErrorBanner(actionError, onClearActionError)
             }
+            if (lastLaunchMessage != null) {
+                Surface(
+                    color = BountyPalette.panelRaised,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, BountyPalette.border)
+                ) {
+                    Text(lastLaunchMessage, color = BountyPalette.text, fontSize = 11.sp,
+                        modifier = Modifier.fillMaxWidth().padding(11.dp))
+                }
+            }
+            if (activeOperationProfileId != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(operationMessage, color = BountyPalette.muted, fontSize = 11.sp)
+                    LinearProgressIndicator(
+                        progress = { operationProgress },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = BountyPalette.white,
+                        trackColor = BountyPalette.panelRaised
+                    )
+                }
+            }
             if (error != null) {
                 ErrorBanner(error, onRefresh)
             }
@@ -768,10 +874,14 @@ private fun VersionsPage(
                 ProfilesPanel(
                     profiles = profiles,
                     selectedProfileId = selectedProfileId,
+                    installedProfileIds = installedProfileIds,
+                    activeOperationProfileId = activeOperationProfileId,
                     busy = busy,
                     onSelectProfile = onSelectProfile,
                     onCreate = onCreateProfile,
                     onRename = onRenameProfile,
+                    onInstall = onInstallProfile,
+                    onLaunch = onLaunchProfile,
                     onDelete = onDeleteProfile,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -795,10 +905,14 @@ private fun VersionsPage(
                     ProfilesPanel(
                         profiles = profiles,
                         selectedProfileId = selectedProfileId,
+                        installedProfileIds = installedProfileIds,
+                        activeOperationProfileId = activeOperationProfileId,
                         busy = busy,
                         onSelectProfile = onSelectProfile,
                         onCreate = onCreateProfile,
                         onRename = onRenameProfile,
+                        onInstall = onInstallProfile,
+                        onLaunch = onLaunchProfile,
                         onDelete = onDeleteProfile,
                         modifier = Modifier.weight(0.92f)
                     )
@@ -904,10 +1018,14 @@ private fun CatalogPanel(
 private fun ProfilesPanel(
     profiles: List<LauncherProfile>,
     selectedProfileId: String?,
+    installedProfileIds: Set<String>,
+    activeOperationProfileId: String?,
     busy: Boolean,
     onSelectProfile: (String) -> Unit,
     onCreate: () -> Unit,
     onRename: () -> Unit,
+    onInstall: (LauncherProfile) -> Unit,
+    onLaunch: (LauncherProfile) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -962,6 +1080,32 @@ private fun ProfilesPanel(
                         Text("УДАЛИТЬ", fontSize = 9.sp)
                     }
                 }
+                val selectedProfile = profiles.firstOrNull { it.id == selectedProfileId }
+                if (selectedProfile != null) {
+                    val runningOperation = activeOperationProfileId == selectedProfile.id
+                    Button(
+                        onClick = {
+                            if (selectedProfile.id in installedProfileIds) onLaunch(selectedProfile)
+                            else onInstall(selectedProfile)
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BountyPalette.white,
+                            contentColor = BountyPalette.ink
+                        )
+                    ) {
+                        Text(
+                            when {
+                                runningOperation -> "ВЫПОЛНЯЕТСЯ…"
+                                selectedProfile.id in installedProfileIds -> "ИГРАТЬ"
+                                else -> "УСТАНОВИТЬ MINECRAFT"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
             }
             Button(
                 onClick = onCreate,
@@ -975,7 +1119,7 @@ private fun ProfilesPanel(
                 Text("СОЗДАТЬ ПРОФИЛЬ", fontWeight = FontWeight.Bold, fontSize = 11.sp)
             }
             Text(
-                "Сейчас сохраняются профили и каталог версий. Установка игры и запуск Windows Java runtime подключаются отдельным backend-этапом.",
+                "Установка использует официальный каталог Mojang, Windows x64 libraries и Java runtime. Дополнительные файлы и моды не загружаются.",
                 color = BountyPalette.dim,
                 fontSize = 10.sp,
                 lineHeight = 15.sp
@@ -998,6 +1142,63 @@ private fun ErrorBanner(message: String, onAction: () -> Unit) {
         ) {
             Text(message, color = Color(0xFFFFC5C5), fontSize = 11.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = onAction) { Text("ПОВТОРИТЬ", color = Color.White, fontSize = 9.sp) }
+        }
+    }
+}
+
+@Composable
+private fun AccountsPage(
+    playerName: String,
+    onPlayerNameChange: (String) -> Unit,
+    onSavePlayerName: () -> Unit,
+    actionError: String?
+) {
+    val valid = playerName.trim().matches(Regex("[A-Za-z0-9_]{3,16}"))
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Аккаунты", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Surface(
+            Modifier.widthIn(max = 760.dp).fillMaxWidth(),
+            color = BountyPalette.panel,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, BountyPalette.border)
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("ОФЛАЙН-ПРОФИЛЬ", color = BountyPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Имя будет использоваться при запуске Minecraft без авторизации Microsoft. Офлайн-ник не даёт доступ к Realms и серверам, требующим лицензионную сессию.",
+                    color = BountyPalette.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+                OutlinedTextField(
+                    value = playerName,
+                    onValueChange = onPlayerNameChange,
+                    singleLine = true,
+                    label = { Text("Игровой ник") },
+                    supportingText = { Text("3–16 символов: латинские буквы, цифры и _") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = onSavePlayerName,
+                    enabled = valid,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BountyPalette.white,
+                        contentColor = BountyPalette.ink
+                    )
+                ) {
+                    Text("СОХРАНИТЬ НИК", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+                Text(
+                    "Microsoft-вход подключается следующим этапом: эта версия пока не показывает фиктивную кнопку авторизации.",
+                    color = BountyPalette.dim,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+                if (actionError != null) ErrorBanner(actionError) {}
+            }
         }
     }
 }

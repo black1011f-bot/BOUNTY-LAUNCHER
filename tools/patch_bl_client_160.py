@@ -96,7 +96,7 @@ replace_once(
 )
 replace_once(
     main_activity,
-    "                MaterialTheme {",
+    "                    MaterialTheme {",
     """                MaterialTheme(
                     colorScheme = darkColorScheme(
                         primary = Color(0xFF9BB9D6),

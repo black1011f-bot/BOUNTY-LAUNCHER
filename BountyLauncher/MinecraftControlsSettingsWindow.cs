@@ -20,12 +20,13 @@ internal sealed class MinecraftControlsSettingsWindow : Window
     {
         _gameDirectory = gameDirectory;
         _values = BLMinecraftKeyBindings.Read(gameDirectory);
-        Title = "BOUNTY CLIENT — управление Minecraft";
+        Title = "Bounty Launcher — управление Minecraft";
         Width = 760;
         Height = 760;
         MinWidth = 640;
         MinHeight = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowsWindowSizing.FitToWorkArea(this, 760, 760, 540, 440);
         Background = Brush("#090B0E");
         Foreground = Brushes.White;
         FontFamily = new FontFamily("Segoe UI");

@@ -81,7 +81,7 @@ jobs:
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
-          name: Bounty-Launcher-Windows-1.0.53-Compose
+          name: Bounty-Launcher-Windows-1.0.56-TEST
           path: |
             BountyLauncher.Desktop/build/compose/binaries/main/exe/*.exe
             BountyLauncher.Desktop/build/compose/binaries/main/msi/*.msi

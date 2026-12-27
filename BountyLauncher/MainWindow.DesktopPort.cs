@@ -71,12 +71,13 @@ public partial class MainWindow
         {
             StatusText.Text = $"Подготавливаем отдельную сборку «{profile.Name}»...";
             var launcher = new MinecraftLauncher(new MinecraftPath(profile.Directory));
-            var graphics = BLMinecraftGraphicsOptions.Load(
-                Path.Combine(ConfigFolder, "minecraft-graphics.json"), profile.Directory);
-            graphics.WriteToOptions(profile.Directory);
-
             StatusText.Text = $"Проверяем файлы Minecraft {profile.Version}...";
             await launcher.InstallAsync(profile.Version, CancellationToken.None);
+
+            var graphics = BLMinecraftGraphicsOptions.Load(
+                Path.Combine(ConfigFolder, "minecraft-graphics.json"), profile.Directory);
+            if (!graphics.WriteToOptions(profile.Directory))
+                throw new IOException("Не удалось применить графические параметры Minecraft к options.txt.");
 
             var ramText = (RamBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             var ram = int.TryParse(ramText.Split(' ')[0], out var parsedRam) ? parsedRam : 4096;

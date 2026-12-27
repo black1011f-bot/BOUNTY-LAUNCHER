@@ -51,6 +51,19 @@ data class LauncherProfile(
     val lastPlayedAt: Long? = null
 )
 
+data class LauncherSoundSettings(
+    val master: Int = 100,
+    val music: Int = 70,
+    val weather: Int = 70,
+    val blocks: Int = 85,
+    val hostile: Int = 80,
+    val neutral: Int = 80,
+    val players: Int = 80,
+    val ambient: Int = 75,
+    val voice: Int = 80,
+    val records: Int = 80
+)
+
 data class LauncherGraphicsSettings(
     val preset: String = "auto",
     val renderDistance: Int = 6,
@@ -117,4 +130,6 @@ interface LauncherServices {
     suspend fun saveGraphicsSettings(settings: LauncherGraphicsSettings, profileId: String?)
     suspend fun applyGraphicsPreset(preset: String, profileId: String?)
     suspend fun readGraphicsFromProfile(profileId: String): LauncherGraphicsSettings?
+    suspend fun loadSoundSettings(): LauncherSoundSettings
+    suspend fun saveSoundSettings(settings: LauncherSoundSettings, profileId: String?)
 }

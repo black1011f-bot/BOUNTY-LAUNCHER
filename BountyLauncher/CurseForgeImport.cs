@@ -189,7 +189,6 @@ public partial class MainWindow
 
     private void ConfigureCurseForgeApiKeyButton_Click(object sender, RoutedEventArgs e)
     {
-        _profile.CurseForgeApiKeyProtected = string.Empty;
         var key = PromptForCurseForgeApiKey();
         if (!string.IsNullOrWhiteSpace(key))
             StatusText.Text = "API-ключ CurseForge сохранён в защищённом виде.";
@@ -263,11 +262,12 @@ public partial class MainWindow
             if (minecraft.TryGetProperty("modLoaders", out var loaderArray) &&
                 loaderArray.ValueKind == JsonValueKind.Array)
             {
-                var selectedLoader = loaderArray.EnumerateArray()
-                    .FirstOrDefault(item =>
-                        !item.TryGetProperty("primary", out var primary) ||
-                        primary.ValueKind != JsonValueKind.True ||
-                        primary.GetBoolean());
+                var loaderItems = loaderArray.EnumerateArray().ToList();
+                var selectedLoader = loaderItems.FirstOrDefault(item =>
+                    item.TryGetProperty("primary", out var primary) &&
+                    primary.ValueKind == JsonValueKind.True);
+                if (selectedLoader.ValueKind != JsonValueKind.Object)
+                    selectedLoader = loaderItems.FirstOrDefault();
 
                 if (selectedLoader.ValueKind == JsonValueKind.Object &&
                     selectedLoader.TryGetProperty("id", out var loaderElement))

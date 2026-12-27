@@ -1990,20 +1990,6 @@ public partial class MainWindow : Window
             http.DefaultRequestHeaders.UserAgent.ParseAdd("BL-Launcher/1.0");
             var api = new CurseForgeApiClient(http);
             long declaredBytes = 0;
-            foreach (var item in packFiles)
-            {
-                if (item.TryGetProperty("required", out var required) && required.ValueKind == JsonValueKind.False)
-                    continue;
-                var projectId = item.GetProperty("projectID").GetInt32();
-                var fileId = item.GetProperty("fileID").GetInt32();
-                if (projectId <= 0 || fileId <= 0)
-                    throw new InvalidDataException("Манифест CurseForge содержит недопустимые projectID/fileID.");
-                var info = await api.GetFileInfoAsync(apiKey, projectId, fileId, _installCts.Token);
-                declaredBytes = checked(declaredBytes + Math.Max(0, info.FileLength));
-                if (declaredBytes > 20L * 1024 * 1024 * 1024)
-                    throw new InvalidDataException("Общий размер файлов модпака превышает лимит 20 ГБ.");
-            }
-
             long completed = 0;
             var requiredFiles = packFiles.Where(item =>
                 !item.TryGetProperty("required", out var required) || required.ValueKind != JsonValueKind.False).ToList();
@@ -2013,6 +1999,9 @@ public partial class MainWindow : Window
                 var projectId = item.GetProperty("projectID").GetInt32();
                 var fileId = item.GetProperty("fileID").GetInt32();
                 var info = await api.GetFileInfoAsync(apiKey, projectId, fileId, _installCts.Token);
+                declaredBytes = checked(declaredBytes + Math.Max(0, info.FileLength));
+                if (declaredBytes > 20L * 1024 * 1024 * 1024)
+                    throw new InvalidDataException("Общий размер файлов модпака превышает лимит 20 ГБ.");
                 var fileName = Path.GetFileName(info.FileName);
                 if (string.IsNullOrWhiteSpace(fileName) ||
                     !string.Equals(fileName, info.FileName, StringComparison.Ordinal) ||

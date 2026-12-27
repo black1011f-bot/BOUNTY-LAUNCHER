@@ -111,6 +111,7 @@ public partial class MainWindow : Window
         public bool CaptureMicrophone { get; set; }
         public bool CapturePauseOnMinimize { get; set; } = true;
         public bool StreamerModeEnabled { get; set; }
+        public string CurseForgeApiKeyProtected { get; set; } = string.Empty;
         public bool ExtraJvmArgsEnabled { get; set; }
         public string ExtraJvmArgs { get; set; } = "";
         public bool ShowCrashLogs { get; set; } = true;
@@ -797,6 +798,8 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Добавить шейдерпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("shaderpacks", "Шейдерпак (*.zip)|*.zip", "Выбери шейдерпак"));
                 AddButtonRow(paths, "Сохранить архив модпака", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери архив модпака"));
                 AddButtonRow(paths, "Импортировать Modrinth (.mrpack)", "ИМПОРТ", () => ImportModrinthPackButton_Click(this, new RoutedEventArgs()));
+                AddButtonRow(paths, "Импортировать CurseForge (.zip)", "ИМПОРТ", () => ImportCurseForgePackButton_Click(this, new RoutedEventArgs()));
+                AddButtonRow(paths, "Настроить API-ключ CurseForge", "НАСТРОИТЬ", () => ConfigureCurseForgeApiKeyButton_Click(this, new RoutedEventArgs()));
 
                 var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
                 AddButtonRow(instances, "Обычная папка Minecraft", "ВЫБРАТЬ", UseDefaultGameDirectory);

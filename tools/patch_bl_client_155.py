@@ -156,17 +156,40 @@ components = once(
     "        !filled && resolvedBackground.alpha < 0.5f && contentColor != Color.Unspecified &&\n",
     "NuxButton contrast uses resolved background"
 )
-background_start = components.find(".background(", components.find("fun NuxButton("))
-if background_start < 0:
-    raise SystemExit("NuxButton background modifier is missing.")
-background_open = components.find("(", background_start)
-background_close = matching_call_paren(components, background_open)
-background_call = components[background_start:background_close + 1]
-if "backgroundColor" in background_call:
-    background_call = background_call.replace("backgroundColor", "resolvedBackground", 1)
-elif "resolvedBackground" not in background_call:
-    raise SystemExit("NuxButton background modifier does not use a recognized color expression.")
-components = components[:background_start] + background_call + components[background_close + 1:]
+button_start = components.find("fun NuxButton(")
+if button_start < 0:
+    raise SystemExit("NuxButton function is missing.")
+background_start = components.find(".background(", button_start)
+resolved = False
+while background_start >= 0:
+    background_open = components.find("(", background_start)
+    background_close = matching_call_paren(components, background_open)
+    background_call = components[background_start:background_close + 1]
+    if "backgroundColor" in background_call:
+        background_call = background_call.replace("backgroundColor", "resolvedBackground", 1)
+        components = components[:background_start] + background_call + components[background_close + 1:]
+        resolved = True
+        break
+    if "resolvedBackground" in background_call:
+        resolved = True
+        break
+    background_start = components.find(".background(", background_close + 1)
+if not resolved:
+    # Source-compatible fallback: constrain replacement to the NuxButton body and
+    # only rewrite the actual background modifier argument.
+    body_end = components.find("\n}\n", button_start)
+    if body_end < 0:
+        body_end = len(components)
+    body = components[button_start:body_end]
+    updated, count = re.subn(
+        r"(\\.background\\(\\s*if\\s*\\(\\s*enabled\\s*\\)\\s*)backgroundColor",
+        r"\\1resolvedBackground",
+        body,
+        count=1
+    )
+    if count != 1:
+        raise SystemExit("NuxButton background modifier is not recognized: " + repr(body[body.find(".background("):body.find(".background(")+180]))
+    components = components[:button_start] + updated + components[body_end:]
 write("ui/components/NuxComponents.kt", components)
 
 home = once(
@@ -491,10 +514,11 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
             val keysPreviewScale = keysScale / 100f
             val networkPreviewScale = networkScale / 100f
             val cpuWidthDp = cpuWidth.dp.coerceAtMost(maxWidth)
+            val cpuHeightDp = cpuHeight.dp.coerceAtMost(maxHeight)
             val cpuLeft = (maxWidth * (cpuX / 100f) - cpuWidthDp / 2f)
                 .coerceIn(0.dp, (maxWidth - cpuWidthDp).coerceAtLeast(0.dp))
-            val cpuTop = (maxHeight * (cpuY / 100f) - 29.dp)
-                .coerceIn(0.dp, (maxHeight - 58.dp).coerceAtLeast(0.dp))
+            val cpuTop = (maxHeight * (cpuY / 100f) - cpuHeightDp / 2f)
+                .coerceIn(0.dp, (maxHeight - cpuHeightDp).coerceAtLeast(0.dp))
 
             Box(
                 Modifier.offset(
@@ -549,7 +573,7 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
             }
             Box(
                 Modifier.offset(x = cpuLeft, y = cpuTop)
-                    .size(width = cpuWidthDp, height = 58.dp)
+                    .size(width = cpuWidthDp, height = cpuHeightDp)
                     .pointerInput(cpuX, cpuY, previewWidthPx, previewHeightPx) {
                         detectDragGestures { change, amount ->
                             change.consume()

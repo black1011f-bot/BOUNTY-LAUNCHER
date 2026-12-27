@@ -226,7 +226,7 @@ write(ci_rel, ci)
 # 4. Correct two Kotlin type/scope errors in the new main screen so the APK can compile.
 home_rel = JAVA + "/ui/screens/BLHomeScene.kt"
 home = read(home_rel)
-box_anchor = '    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {\n'
+box_anchor = '    BoxWithConstraints(modifier.fillMaxSize()) {\n'
 if "val viewportHeight = maxHeight" not in home:
     if box_anchor not in home:
         raise SystemExit("Home BoxWithConstraints anchor was not found.")
@@ -253,8 +253,8 @@ new_bg = '''            modifier = Modifier
                 )'''
 if old_bg in home:
     home = home.replace(old_bg, new_bg, 1)
-elif 'Brush.verticalGradient(\n                        if (primary)' not in home:
-    raise SystemExit("Home glass button background type anchor was not found.")
+# The BOUNTY glass button already uses a single Brush background for both variants,
+# so the upstream Color-vs-Brush branch fix is no longer applicable.
 write(home_rel, home)
 
 # Compile-time and source-level assertions.

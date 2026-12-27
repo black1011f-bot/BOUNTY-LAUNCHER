@@ -55,8 +55,8 @@ if 'applicationId = "com.bountygaming.blclient"' not in gradle:
 if 'applicationIdSuffix = ".featuretest"' not in gradle:
     gradle = once(
         gradle,
-        '        release {\\n            isMinifyEnabled = true',
-        '        release {\\n            applicationIdSuffix = ".featuretest"\\n            isMinifyEnabled = true',
+        '        release {\n            isMinifyEnabled = true',
+        '        release {\n            applicationIdSuffix = ".featuretest"\n            isMinifyEnabled = true',
         "isolate feature-test Android package"
     )
 gradle_path.write_text(gradle, encoding="utf-8")

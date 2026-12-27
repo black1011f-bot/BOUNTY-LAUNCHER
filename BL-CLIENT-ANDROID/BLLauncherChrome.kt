@@ -11,11 +11,15 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,9 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private val BLNavBlack = Color(0xA610151B)
-private val BLNavSurface = Color(0x541C232C)
-private val BLNavLine = Color(0xFF3B424C)
+private val BLNavBlack = Color(0xA64A6078)
+private val BLNavSurface = Color(0x6B6A88A8)
+private val BLNavLine = Color(0x66D5E4F4)
 private val BLNavWhite = Color(0xFFF4F6F8)
 private val BLNavMuted = Color(0xFF9AA4B0)
 
@@ -89,6 +94,14 @@ fun BLNavigationMenu(
     onOpenAbout: (() -> Unit)? = null
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val menuInteraction = remember { MutableInteractionSource() }
+    val menuPressed by menuInteraction.collectIsPressedAsState()
+    val menuHovered by menuInteraction.collectIsHoveredAsState()
+    val menuScale by animateFloatAsState(
+        targetValue = if (menuPressed) 0.94f else if (menuHovered) 1.035f else 1f,
+        animationSpec = tween(135),
+        label = "bl-menu-button-scale"
+    )
     val selectedRoute = when (currentTab) {
         "create_instance" -> "versions"
         "instance_content", "mods" -> "mods"
@@ -105,9 +118,11 @@ fun BLNavigationMenu(
             Surface(
                 modifier = Modifier
                     .size(43.dp)
+                    .scale(menuScale)
                     .clip(RoundedCornerShape(13.dp))
+                    .hoverable(menuInteraction)
                     .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = menuInteraction,
                         indication = null
                     ) { expanded = !expanded },
                 shape = RoundedCornerShape(13.dp),
@@ -172,7 +187,7 @@ fun BLNavigationMenu(
                         ) {
                             Image(
                                 painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_client_icon),
-                                contentDescription = "BL-CLIENT",
+                                contentDescription = "BOUNTY LAUNCHER",
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
                             )
@@ -222,6 +237,14 @@ private fun BLQuickNavRow(
     onClick: () -> Unit
 ) {
     var visible by remember { mutableStateOf(false) }
+    val rowInteraction = remember { MutableInteractionSource() }
+    val rowPressed by rowInteraction.collectIsPressedAsState()
+    val rowHovered by rowInteraction.collectIsHoveredAsState()
+    val rowScale by animateFloatAsState(
+        targetValue = if (rowPressed) 0.965f else if (rowHovered) 1.015f else 1f,
+        animationSpec = tween(120),
+        label = "bl-menu-row-scale"
+    )
     LaunchedEffect(item.route) {
         delay(delayMillis.toLong())
         visible = true
@@ -238,8 +261,10 @@ private fun BLQuickNavRow(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .scale(rowScale)
                 .clip(shape)
-                .clickable(onClick = onClick),
+                .hoverable(rowInteraction)
+                .clickable(interactionSource = rowInteraction, indication = null, onClick = onClick),
             shape = shape,
             color = if (selected) BLNavSurface else Color.Transparent,
             border = androidx.compose.foundation.BorderStroke(

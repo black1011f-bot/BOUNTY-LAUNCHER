@@ -182,8 +182,8 @@ if not resolved:
         body_end = len(components)
     body = components[button_start:body_end]
     updated, count = re.subn(
-        r"(\\.background\\(\\s*if\\s*\\(\\s*enabled\\s*\\)\\s*)backgroundColor",
-        r"\\1resolvedBackground",
+        r"(\.background\(\s*if\s*\(\s*enabled\s*\)\s*)backgroundColor",
+        r"\1resolvedBackground",
         body,
         count=1
     )

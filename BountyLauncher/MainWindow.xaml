@@ -491,7 +491,7 @@
                                        Foreground="#AAB4C2" FontSize="12" Margin="0,7,0,24"/>
                             <TextBlock Text="ТИП АККАУНТА" Style="{StaticResource FieldLabelStyle}"/>
                             <ComboBox x:Name="AccountModeBox" SelectionChanged="AccountModeBox_SelectionChanged">
-                                <ComboBoxItem Content="Офлайн-профиль"/>
+                                <ComboBoxItem Content="Офлайн-профиль" IsSelected="True"/>
                                 <ComboBoxItem Content="Microsoft аккаунт"/>
                             </ComboBox>
                             <TextBlock Text="ИГРОВОЙ НИК" Style="{StaticResource FieldLabelStyle}" Margin="1,19,0,7"/>

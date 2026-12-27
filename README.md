@@ -14,8 +14,8 @@ The Windows edition is designed specifically for PC. It uses a desktop navigatio
 - RAM allocation selector.
 - PNG skin import and a 3D character preview.
 - Automatic attempt to retrieve the official Microsoft profile skin.
-- Separate game-data directory: `%APPDATA%\\BL-Launcher\\game`.
-- Launcher settings and skin preview data stored in `%APPDATA%\\BL-Launcher`.
+- Standard Windows Java Edition directory: `%APPDATA%\\.minecraft`, including `mods`, `resourcepacks`, `shaderpacks`, `saves`, `screenshots`, `logs`, `versions`, `libraries`, and `assets`.
+- Launcher settings and skin preview data stored in `%APPDATA%\\BL-Launcher`. Videos can be opened with the Windows default player; the launcher video folder is `%USERPROFILE%\\Videos\\BL-Launcher`.
 
 ## Build from source
 
@@ -37,7 +37,7 @@ GitHub Actions builds a self-contained Windows x64 executable and publishes it a
 
 An offline profile is not a Microsoft account and does not grant a Minecraft licence. It works only where offline-mode accounts are allowed. Servers that require an authenticated Microsoft session, Realms, and other premium services require a Microsoft account that owns Minecraft: Java Edition.
 
-The first launch needs an internet connection to download Minecraft libraries, assets, and the required Java runtime. The launcher executable does not contain Minecraft game files. Microsoft sign-in may require the Microsoft Edge WebView2 Runtime.
+The first launch needs an internet connection to download Minecraft libraries, assets, and the required Java runtime. The launcher executable does not contain Minecraft game files. The Windows overlay shows only configurable keystrokes/mouse input and system CPU load. BL-Menu is opened with a configurable in-game hotkey (default: P). Microsoft sign-in may require the Microsoft Edge WebView2 Runtime.
 
 ## Third-party software
 

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
@@ -28,12 +29,16 @@ public partial class MainWindow : Window
     private bool _busy;
     private CancellationTokenSource? _installCts;
 
+    // Standard Minecraft Java Edition data directory for Windows.
     private readonly string _gameDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BL-Launcher", "game");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
     private string ConfigFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BL-Launcher");
     private string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
     private string SkinFile => Path.Combine(ConfigFolder, "skin.png");
+    private string VideoFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "BL-Launcher");
+    private GameOverlayWindow? _overlay;
     private string? _savedVersion;
     private LauncherSettings _profile = new();
 
@@ -53,10 +58,17 @@ public partial class MainWindow : Window
         public bool EntityShadows { get; set; }
         public bool VSync { get; set; }
 
-        public bool CpsCounterEnabled { get; set; }
-        public bool NetworkHudEnabled { get; set; }
-        public bool PhotoModeEnabled { get; set; }
-        public bool KeystrokesHudEnabled { get; set; }
+        // Only keyboard/mouse input and system CPU are shown in the gameplay HUD.
+        public bool KeystrokesHudEnabled { get; set; } = true;
+        public bool CpuHudEnabled { get; set; } = true;
+        public string MenuHotkey { get; set; } = "P";
+        public string HudKeyForward { get; set; } = "W";
+        public string HudKeyLeft { get; set; } = "A";
+        public string HudKeyBackward { get; set; } = "S";
+        public string HudKeyRight { get; set; } = "D";
+        public string HudKeyJump { get; set; } = "Space";
+        public string HudKeySneak { get; set; } = "LeftShift";
+        public string HudKeySprint { get; set; } = "LeftCtrl";
         public bool KeyboardPanningEnabled { get; set; } = true;
         public bool ThermalProtectionEnabled { get; set; } = true;
         public bool SessionStatsEnabled { get; set; } = true;
@@ -98,11 +110,54 @@ public partial class MainWindow : Window
         Directory.CreateDirectory(ConfigFolder);
         _loginHandler = JELoginHandlerBuilder.BuildDefault();
         LoadSettings();
+        EnsureGameDirectories();
         RefreshHomeSummary();
         BuildSkinPreview(null);
         Loaded += async (_, _) => await InitializeLauncherAsync();
+        Closed += (_, _) => _overlay?.Close();
     }
 
+
+    private void EnsureGameDirectories()
+    {
+        string[] folders =
+        {
+            "assets", "libraries", "versions", "mods", "resourcepacks", "shaderpacks",
+            "saves", "screenshots", "logs", "crash-reports", "config", "datapacks",
+            "server-resource-packs", "modpacks"
+        };
+
+        Directory.CreateDirectory(_gameDir);
+        foreach (var folder in folders)
+            Directory.CreateDirectory(Path.Combine(_gameDir, folder));
+        Directory.CreateDirectory(VideoFolder);
+    }
+
+    private GameOverlaySettings CreateOverlaySettings() => new()
+    {
+        ShowKeystrokes = _profile.KeystrokesHudEnabled,
+        ShowCpu = _profile.CpuHudEnabled,
+        CrosshairEnabled = _profile.CrosshairEnabled,
+        CrosshairStyle = _profile.CrosshairStyle,
+        CrosshairSize = _profile.CrosshairSize,
+        CrosshairThickness = _profile.CrosshairThickness,
+        CrosshairGap = _profile.CrosshairGap,
+        CrosshairOpacity = _profile.CrosshairOpacity,
+        MenuHotkey = _profile.MenuHotkey,
+        KeyForward = _profile.HudKeyForward,
+        KeyLeft = _profile.HudKeyLeft,
+        KeyBackward = _profile.HudKeyBackward,
+        KeyRight = _profile.HudKeyRight,
+        KeyJump = _profile.HudKeyJump,
+        KeySneak = _profile.HudKeySneak,
+        KeySprint = _profile.HudKeySprint,
+        StretchMode = _profile.StretchMode,
+        StretchAspect = _profile.StretchAspect,
+        StretchWidth = _profile.StretchWidth,
+        StretchHeight = _profile.StretchHeight,
+        KeepAspectRatio = _profile.KeepAspectRatio,
+        BorderlessFullscreen = _profile.BorderlessFullscreen
+    };
 
     private void ShowPage(string page)
     {
@@ -461,22 +516,24 @@ public partial class MainWindow : Window
                 break;
 
             case "features":
-                AddPageHeader(root, "ВСТРОЕННЫЕ ИНСТРУМЕНТЫ", "BL-Features", "Игровые функции клиента. Это настройки Windows-профиля; игровые оверлеи будут подключены на этапе переноса HUD.");
-                var features = AddPageCard(root, "Игровые индикаторы", "Встроенные возможности клиента, без внешних модов и дополнительных файлов.");
-                AddToggleRow(features, "CPS Counter", "Счётчик кликов левой и правой кнопки мыши.", _profile.CpsCounterEnabled, value => UpdateProfile(s => s.CpsCounterEnabled = value));
-                AddDivider(features);
-                AddToggleRow(features, "Network HUD", "Сетевой индикатор. Реальный ping отображается только при наличии игрового источника данных.", _profile.NetworkHudEnabled, value => UpdateProfile(s => s.NetworkHudEnabled = value));
-                AddDivider(features);
-                AddToggleRow(features, "Photo Mode", "Профиль для скриншотов и скрытия игровых индикаторов.", _profile.PhotoModeEnabled, value => UpdateProfile(s => s.PhotoModeEnabled = value));
-                AddDivider(features);
-                AddToggleRow(features, "Keystrokes HUD", "Отображение WASD, Space, Shift и других нажатий физической клавиатуры.", _profile.KeystrokesHudEnabled, value => UpdateProfile(s => s.KeystrokesHudEnabled = value));
-                var tools = AddPageCard(root, "Дополнительные встроенные функции", "Сохраняются в профиле BL-Launcher.");
-                AddToggleRow(tools, "Keyboard Panning", "Перемещение камеры с физической клавиатуры.", _profile.KeyboardPanningEnabled, value => UpdateProfile(s => s.KeyboardPanningEnabled = value));
-                AddDivider(tools);
-                AddToggleRow(tools, "Термозащита", "Автоматическое снижение нагрузки при перегреве, если системные датчики доступны.", _profile.ThermalProtectionEnabled, value => UpdateProfile(s => s.ThermalProtectionEnabled = value));
-                AddDivider(tools);
-                AddToggleRow(tools, "Статистика игровых сессий", "Учёт длительности и истории игровых запусков.", _profile.SessionStatsEnabled, value => UpdateProfile(s => s.SessionStatsEnabled = value));
-                AddPageNote(root, "Состояние переключателей сохраняется в %APPDATA%\\BL-Launcher\\settings.json. Отрисовка поверх Minecraft появится после отдельного переноса HUD.");
+                AddPageHeader(root, "ИГРОВЫЕ ИНДИКАТОРЫ", "HUD и BL-Menu", "На экране игры остаются только клавиатура/мышь и загрузка CPU. BL-Menu вызывается назначенной клавишей.");
+                var hud = AddPageCard(root, "HUD во время игры", "Без CPS, Network HUD и дополнительных экранных кнопок.");
+                AddToggleRow(hud, "Клавиатура и мышь", "Показывать нажатия назначенных клавиш, ЛКМ, ПКМ и колесо мыши.", _profile.KeystrokesHudEnabled, value => UpdateProfile(s => s.KeystrokesHudEnabled = value));
+                AddDivider(hud);
+                AddToggleRow(hud, "CPU", "Показывать текущую общую загрузку процессора Windows.", _profile.CpuHudEnabled, value => UpdateProfile(s => s.CpuHudEnabled = value));
+
+                var menu = AddPageCard(root, "BL-Menu", "Отдельной кнопки вызова на экране нет. Меню открывается горячей клавишей во время игры.");
+                AddKeyBindingRow(menu, "Клавиша BL-Menu", "По умолчанию P. Назначь любую другую клавишу.", s => s.MenuHotkey, (s, v) => s.MenuHotkey = v);
+
+                var keys = AddPageCard(root, "Клавиши Keystrokes HUD", "Измени физические клавиши, которые отображаются в игровом оверлее.");
+                AddKeyBindingRow(keys, "Вперёд", "Клавиша движения вперёд.", s => s.HudKeyForward, (s, v) => s.HudKeyForward = v);
+                AddKeyBindingRow(keys, "Влево", "Клавиша движения влево.", s => s.HudKeyLeft, (s, v) => s.HudKeyLeft = v);
+                AddKeyBindingRow(keys, "Назад", "Клавиша движения назад.", s => s.HudKeyBackward, (s, v) => s.HudKeyBackward = v);
+                AddKeyBindingRow(keys, "Вправо", "Клавиша движения вправо.", s => s.HudKeyRight, (s, v) => s.HudKeyRight = v);
+                AddKeyBindingRow(keys, "Прыжок", "Клавиша прыжка.", s => s.HudKeyJump, (s, v) => s.HudKeyJump = v);
+                AddKeyBindingRow(keys, "Присесть", "Клавиша приседания.", s => s.HudKeySneak, (s, v) => s.HudKeySneak = v);
+                AddKeyBindingRow(keys, "Бег", "Клавиша бега.", s => s.HudKeySprint, (s, v) => s.HudKeySprint = v);
+                AddPageNote(root, "BL-Menu и HUD работают поверх отдельного окна Minecraft. Оверлей появляется, когда окно игры активно; для совместимости используйте оконный или borderless-режим.");
                 break;
 
             case "crosshair":
@@ -506,30 +563,46 @@ public partial class MainWindow : Window
 
             case "textures":
                 AddPageHeader(root, "ВСТРОЕННЫЕ ВИЗУАЛЫ", "Визуальные ресурсы", "Внутренние элементы интерфейса BL-Client и BL-Launcher.");
-                var visual = AddPageCard(root, "Встроенные ресурсы", "Windows-порт не требует сторонних текстурных паков, шейдеров или модификаций.");
-                AddInfoRow(visual, "Иконки", "Пиктограммы Windows и системный набор значков.");
+                var visual = AddPageCard(root, "Папки игровых ресурсов", "Windows-версия использует стандартные каталоги Minecraft Java.");
+                AddInfoRow(visual, "Resource Packs", Path.Combine(_gameDir, "resourcepacks"));
                 AddDivider(visual);
-                AddInfoRow(visual, "Шрифты", "Системная типографика Segoe UI.");
+                AddInfoRow(visual, "Shader Packs", Path.Combine(_gameDir, "shaderpacks"));
                 AddDivider(visual);
-                AddInfoRow(visual, "Игровые HUD-элементы", "Будут адаптированы в отдельном этапе переноса HUD.");
+                AddInfoRow(visual, "Моды", Path.Combine(_gameDir, "mods"));
                 AddDivider(visual);
-                AddInfoRow(visual, "Фоновые элементы", "Встроенные ресурсы приложения.");
-                AddPageNote(root, "Внешние текстуры, шейдеры и мод-паки не устанавливаются. Этот раздел описывает только ресурсы, встроенные в приложение.");
+                AddInfoRow(visual, "Модпаки", Path.Combine(_gameDir, "modpacks"));
+                AddPageNote(root, "Сами файлы паков и модов пользователь размещает в соответствующих Windows-папках. BL-Launcher не подменяет их Android-версиями.");
                 break;
 
             case "content":
-                AddPageHeader(root, "ДАННЫЕ ИГРЫ", "Игровые файлы", "Быстрый доступ к локальным файлам BL-Launcher и Minecraft.");
-                var paths = AddPageCard(root, "Папки игры", "Открываются в проводнике Windows.");
-                AddButtonRow(paths, "Корневая папка игрового клиента", "ОТКРЫТЬ", () => OpenFolder(_gameDir));
+                AddPageHeader(root, "ФАЙЛЫ WINDOWS", "Игровые файлы", "Стандартная папка Minecraft Java для Windows и отдельная папка видео BL-Launcher.");
+                var paths = AddPageCard(root, "Minecraft Java — %APPDATA%\\.minecraft", "Стандартная Windows-структура Minecraft. Эти папки совместимы с другими PC-инструментами.");
+                AddButtonRow(paths, "Корневая папка Minecraft", "ОТКРЫТЬ", () => OpenFolder(_gameDir));
                 AddDivider(paths);
-                AddButtonRow(paths, "Миры Minecraft", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "saves")));
+                AddButtonRow(paths, "Установленные версии", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "versions")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Моды", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "mods")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Текстурпаки / Resource Packs", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "resourcepacks")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Шейдерпаки", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "shaderpacks")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Модпаки", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "modpacks")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Миры", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "saves")));
                 AddDivider(paths);
                 AddButtonRow(paths, "Скриншоты", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "screenshots")));
                 AddDivider(paths);
-                AddButtonRow(paths, "Игровые журналы", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "logs")));
+                AddButtonRow(paths, "Журналы", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "logs")));
                 AddDivider(paths);
-                AddButtonRow(paths, "Настройки клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
-                AddPageNote(root, "Данные Windows-версии отделены от Android-клиента и хранятся в %APPDATA%\\BL-Launcher.");
+                AddButtonRow(paths, "Библиотеки Minecraft", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "libraries")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Видео BL-Launcher", "ОТКРЫТЬ", () => OpenFolder(VideoFolder));
+                AddButtonRow(paths, "Выбрать и запустить видео", "ОТКРЫТЬ", PlayVideoButton_Click);
+
+                var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");
+                AddButtonRow(local, "Настройки и данные клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
+                AddPageNote(root, "Игровые данные хранятся в стандартной Windows-папке %APPDATA%\\.minecraft. Видео открываются установленным в Windows проигрывателем по умолчанию. Для модов может потребоваться соответствующий загрузчик Minecraft.");
                 break;
 
             case "updates":
@@ -653,6 +726,138 @@ public partial class MainWindow : Window
         host.Children.Add(panel);
     }
 
+    private void AddKeyBindingRow(Panel host, string title, string description,
+        Func<LauncherSettings, string> getValue, Action<LauncherSettings, string> setValue)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 7, 0, 7) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = title,
+            Foreground = Brushes.White,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = description,
+            Foreground = new SolidColorBrush(Color.FromRgb(154, 164, 178)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 3, 10, 0)
+        });
+        grid.Children.Add(text);
+
+        var button = new Button
+        {
+            Content = getValue(_profile).ToUpperInvariant(),
+            MinWidth = 100,
+            Height = 38,
+            Padding = new Thickness(14, 0, 14, 0),
+            Background = new SolidColorBrush(Color.FromRgb(43, 50, 61)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontWeight = FontWeights.Bold,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        Grid.SetColumn(button, 1);
+        button.Click += (_, _) =>
+        {
+            var captured = CaptureKeyBinding(title);
+            if (string.IsNullOrWhiteSpace(captured)) return;
+            UpdateProfile(s => setValue(s, captured));
+            button.Content = captured.ToUpperInvariant();
+        };
+        grid.Children.Add(button);
+        host.Children.Add(grid);
+        AddDivider(host);
+    }
+
+    private string? CaptureKeyBinding(string title)
+    {
+        string? captured = null;
+        var dialog = new Window
+        {
+            Title = "Назначение клавиши",
+            Width = 390,
+            Height = 160,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStyle = WindowStyle.ToolWindow,
+            ResizeMode = ResizeMode.NoResize,
+            Background = new SolidColorBrush(Color.FromRgb(17, 21, 27)),
+            Foreground = Brushes.White,
+            ShowInTaskbar = false
+        };
+        var panel = new StackPanel { Margin = new Thickness(22), VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Нажми нужную клавишу. ESC — отмена.",
+            FontSize = 12,
+            Foreground = new SolidColorBrush(Color.FromRgb(170, 180, 194)),
+            Margin = new Thickness(0, 12, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Center
+        });
+        dialog.Content = panel;
+        dialog.PreviewKeyDown += (_, e) =>
+        {
+            e.Handled = true;
+            if (e.Key == Key.Escape)
+            {
+                dialog.DialogResult = false;
+                dialog.Close();
+                return;
+            }
+
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key == Key.None) return;
+            captured = key.ToString();
+            dialog.DialogResult = true;
+            dialog.Close();
+        };
+        dialog.Loaded += (_, _) => dialog.Activate();
+        dialog.ShowDialog();
+        return captured;
+    }
+
+    private void PlayVideoButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выбери видео для воспроизведения",
+            Filter = "Видеофайлы|*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.webm;*.m4v|Все файлы|*.*",
+            Multiselect = false,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = dialog.FileName,
+                UseShellExecute = true
+            });
+            StatusText.Text = "Видео открыто в проигрывателе Windows по умолчанию.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher — видео",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void AddDivider(Panel host)
     {
         host.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(39, 47, 58)), Margin = new Thickness(0, 6, 0, 6) });
@@ -729,6 +934,7 @@ public partial class MainWindow : Window
         RefreshButton.IsEnabled = false;
         try
         {
+            EnsureGameDirectories();
             StatusText.Text = "Получаем официальный каталог версий Minecraft...";
             _launcher ??= new MinecraftLauncher(new MinecraftPath(_gameDir));
             var versions = await _launcher.GetAllVersionsAsync();
@@ -916,6 +1122,7 @@ public partial class MainWindow : Window
 
         try
         {
+            EnsureGameDirectories();
             SaveSettings();
             ApplyGameOptions();
             StatusText.Text = $"Проверяем и устанавливаем Minecraft {version}...";
@@ -933,10 +1140,26 @@ public partial class MainWindow : Window
 
             StatusText.Text = "Подготавливаем запуск Minecraft...";
             var process = await _launcher.BuildProcessAsync(version, options);
+            _overlay?.Close();
             process.Start();
+            _overlay = new GameOverlayWindow(
+                process.Id,
+                CreateOverlaySettings(),
+                () =>
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        WindowState = WindowState.Normal;
+                        Show();
+                        Activate();
+                    }));
+                },
+                () => OpenFolder(_gameDir));
+            _overlay.Start();
 
             DownloadProgress.Value = 100;
-            StatusText.Text = $"Minecraft {version} запущен. Можно свернуть лаунчер.";
+            StatusText.Text = $"Minecraft {version} запущен. BL-Menu: {_profile.MenuHotkey}.";
+            WindowState = WindowState.Minimized;
         }
         catch (OperationCanceledException)
         {
@@ -1167,7 +1390,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            Directory.CreateDirectory(_gameDir);
+            EnsureGameDirectories();
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
                 FileName = "explorer.exe",

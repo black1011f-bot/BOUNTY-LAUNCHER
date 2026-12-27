@@ -566,6 +566,9 @@
                                             <ComboBoxItem Content="12288 MB"/>
                                             <ComboBoxItem Content="16384 MB"/>
                                         </ComboBox>
+                                        <Button Content="НАСТРОЙКИ ЗВУКА MINECRAFT" Height="42"
+                                                HorizontalAlignment="Left" Margin="0,14,0,0"
+                                                Click="OpenSoundSettingsButton_Click"/>
                                         <TextBlock Text="ПАПКА ДАННЫХ КЛИЕНТА" Style="{StaticResource FieldLabel}" Margin="2,18,0,7"/>
                                         <TextBlock x:Name="ClientDataLocationText" TextWrapping="Wrap" Foreground="#DDE2E8" FontSize="11"/>
                                         <Button Content="ОТКРЫТЬ ПАПКУ" Tag="client"

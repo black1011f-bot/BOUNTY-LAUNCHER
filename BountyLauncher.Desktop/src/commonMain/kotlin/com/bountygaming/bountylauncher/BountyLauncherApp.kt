@@ -1223,7 +1223,7 @@ private fun InstalledProfilesCard(
                     Row(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.14f))
+                            .background(if (selected) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.08f))
                             .clickable { onSelectProfile(profile.id) }
                             .padding(horizontal = 10.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,

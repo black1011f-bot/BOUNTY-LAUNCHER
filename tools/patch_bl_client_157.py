@@ -101,26 +101,40 @@ app_tag = app_match.group(0)
 if 'android:pageSizeCompat="enabled"' not in app_tag:
     updated = app_tag[:-1].rstrip() + '\n        android:pageSizeCompat="enabled">'
     manifest = manifest[:app_match.start()] + updated + manifest[app_match.end():]
+# Let the launcher install even on older GLES devices; the selected game renderer still performs
+# its own capability checks before launch.
+manifest = manifest.replace(
+    'android:glEsVersion="0x00030000" android:required="true"',
+    'android:glEsVersion="0x00030000" android:required="false"'
+)
+if 'android:glEsVersion="0x00030000" android:required="false"' not in manifest:
+    raise SystemExit("Could not relax the GLES 3 install-time filter.")
 manifest_path.write_text(manifest, encoding="utf-8")
 
 # 3) Keep live network calls cancellable. Closing the active OkHttp Calls makes Cancel
 # interrupt connect/read immediately instead of waiting for socket timeouts.
 downloader = read("core/download/MinecraftDownloader.kt")
 registry = r'''
-/** Tracks active Minecraft HTTP calls so the Cancel button can close sockets immediately. */
+/** Tracks active Minecraft HTTP calls per install generation, so cancelling an old install
+ * can never abort the user's newly started retry. */
 internal object MinecraftDownloadCallRegistry {
-    private val activeCalls = java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
+    private val activeCalls = java.util.concurrent.ConcurrentHashMap<Long, MutableSet<okhttp3.Call>>()
 
-    fun register(call: okhttp3.Call) {
-        activeCalls.add(call)
+    fun register(sessionId: Long, call: okhttp3.Call) {
+        val calls = activeCalls.computeIfAbsent(sessionId) {
+            java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
+        }
+        calls.add(call)
     }
 
-    fun unregister(call: okhttp3.Call) {
-        activeCalls.remove(call)
+    fun unregister(sessionId: Long, call: okhttp3.Call) {
+        val calls = activeCalls[sessionId] ?: return
+        calls.remove(call)
+        if (calls.isEmpty()) activeCalls.remove(sessionId, calls)
     }
 
-    fun cancelAll() {
-        activeCalls.toList().forEach { call ->
+    fun cancelSession(sessionId: Long) {
+        activeCalls.remove(sessionId)?.toList()?.forEach { call ->
             runCatching { call.cancel() }
         }
     }
@@ -146,7 +160,8 @@ download_method = r'''    internal fun downloadFile(
         expectedSize: Long = 0L,
         onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
         retries: Int = 3,
-        expectedSha1: String? = null
+        expectedSha1: String? = null,
+        sessionId: Long = InstallSession.currentSessionId
     ) {
         val candidateUrls = getMirrorUrls(url).filter { it.startsWith("https://", ignoreCase = true) }
         if (candidateUrls.isEmpty()) {
@@ -163,15 +178,15 @@ download_method = r'''    internal fun downloadFile(
                 for (attempt in 1..retries) {
                     var activeCall: okhttp3.Call? = null
                     try {
-                        InstallSession.awaitTransferPermission()
+                        InstallSession.awaitTransferPermission(sessionId)
                         val request = Request.Builder()
                             .url(candidateUrl)
                             .header("User-Agent", "BL-Client/1.0 (Android)")
                             .build()
                         val call = (if (useHttp1) http1Client else client).newCall(request)
                         activeCall = call
-                        MinecraftDownloadCallRegistry.register(call)
-                        InstallSession.awaitTransferPermission()
+                        MinecraftDownloadCallRegistry.register(sessionId, call)
+                        InstallSession.awaitTransferPermission(sessionId)
                         val response = call.execute()
                         response.use { res ->
                             if (!res.isSuccessful) {
@@ -187,7 +202,7 @@ download_method = r'''    internal fun downloadFile(
                                 body.byteStream().use { input ->
                                     val buffer = ByteArray(64 * 1024)
                                     while (true) {
-                                        InstallSession.awaitTransferPermission()
+                                        InstallSession.awaitTransferPermission(sessionId)
                                         val read = input.read(buffer)
                                         if (read == -1) break
                                         output.write(buffer, 0, read)
@@ -205,7 +220,7 @@ download_method = r'''    internal fun downloadFile(
                                     output.flush()
                                 }
                             }
-                            InstallSession.awaitTransferPermission()
+                            InstallSession.awaitTransferPermission(sessionId)
                             onProgress?.invoke(bytesCopied, totalLength)
                             if (digest != null) {
                                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
@@ -215,7 +230,7 @@ download_method = r'''    internal fun downloadFile(
                             }
                         }
 
-                        InstallSession.awaitTransferPermission()
+                        InstallSession.awaitTransferPermission(sessionId)
                         if (tempFile.isFile && tempFile.length() > 0L) {
                             if (targetFile.exists() && !targetFile.delete()) {
                                 throw IOException("Tidak dapat mengganti berkas lama: ${targetFile.name}")
@@ -230,7 +245,8 @@ download_method = r'''    internal fun downloadFile(
                         throw IOException("Unduhan kosong: $candidateUrl")
                     } catch (e: Exception) {
                         if (e is java.util.concurrent.CancellationException ||
-                            !InstallSession.active ||
+                            activeCall?.isCanceled == true ||
+                            !InstallSession.isSessionActive(sessionId) ||
                             Thread.currentThread().isInterrupted
                         ) {
                             throw java.util.concurrent.CancellationException("Загрузка отменена.").also { it.initCause(e) }
@@ -241,7 +257,7 @@ download_method = r'''    internal fun downloadFile(
                         useHttp1 = true
                         if (attempt < retries) Thread.sleep(100L * attempt)
                     } finally {
-                        activeCall?.let { MinecraftDownloadCallRegistry.unregister(it) }
+                        activeCall?.let { MinecraftDownloadCallRegistry.unregister(sessionId, it) }
                     }
                 }
             }
@@ -326,9 +342,9 @@ if repair_start >= 0:
         raise SystemExit("Could not add cancellation propagation to verifyAndRepairInstance().")
     downloader = downloader[:repair_start] + repair_body + downloader[repair_end:]
 
-if "MinecraftDownloadCallRegistry.register(call)" not in downloader:
+if "MinecraftDownloadCallRegistry.register(sessionId, call)" not in downloader:
     raise SystemExit("Active OkHttp call registration is missing.")
-if "MinecraftDownloadCallRegistry.unregister(it)" not in downloader:
+if "MinecraftDownloadCallRegistry.unregister(sessionId, it)" not in downloader:
     raise SystemExit("Active OkHttp call cleanup is missing.")
 if "part_${System.nanoTime()}" not in downloader or "if (tempFile.exists()) tempFile.delete()" not in downloader:
     raise SystemExit("Incomplete temporary-file cleanup is missing.")
@@ -339,20 +355,110 @@ write("core/download/MinecraftDownloader.kt", downloader)
 # 5) The Cancel button hides the dialog immediately and aborts all currently open Minecraft
 # HTTP calls. Completed verified artifacts remain available for the next download attempt.
 session = read("core/download/InstallSession.kt")
-cancel_anchor = '''        sessionRunning.set(false)
-        transferPaused.set(false)
-        progress.isPaused = false
-        running.cancel()'''
-cancel_replacement = '''        sessionRunning.set(false)
-        transferPaused.set(false)
-        progress.isPaused = false
+session = add_import(session, "java.util.concurrent.atomic.AtomicLong")
+
+# Each install has its own generation. A cancelled old job cannot mistake a newly started
+# retry for its own active session or continue retrying a cancelled HTTP call.
+session = once(
+    session,
+    "    private val transferPaused = AtomicBoolean(false)",
+    "    private val transferPaused = AtomicBoolean(false)\n    private val sessionSequence = AtomicLong(0L)\n    @Volatile private var sessionId: Long = 0L\n\n    val currentSessionId: Long get() = sessionId\n\n    fun isSessionActive(expectedSessionId: Long): Boolean =\n        sessionTracked.get() && sessionRunning.get() && sessionId == expectedSessionId",
+    "install generation state"
+)
+
+wait_start = session.find("    fun awaitTransferPermission()")
+if wait_start < 0:
+    raise SystemExit("Could not locate InstallSession.awaitTransferPermission().")
+wait_open = session.find("{", wait_start)
+wait_close = matching_brace(session, wait_open)
+wait_method = r'''    fun awaitTransferPermission(expectedSessionId: Long) {
+        while (transferPaused.get()) {
+            if (!isSessionActive(expectedSessionId) || Thread.currentThread().isInterrupted) {
+                throw CancellationException("Загрузка отменена.")
+            }
+            try {
+                Thread.sleep(100L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw CancellationException("Загрузка отменена.")
+            }
+        }
+        if (!isSessionActive(expectedSessionId) || Thread.currentThread().isInterrupted) {
+            throw CancellationException("Загрузка отменена.")
+        }
+    }'''
+session = session[:wait_start] + wait_method + session[wait_close + 1:]
+
+session = once(
+    session,
+    "        failure = null\n        active = true\n        targetName = name",
+    "        failure = null\n        val thisSessionId = sessionSequence.incrementAndGet()\n        sessionId = thisSessionId\n        active = true\n        targetName = name",
+    "start new install generation"
+)
+
+invoke_start = session.find("        started.invokeOnCompletion {")
+if invoke_start < 0:
+    raise SystemExit("Could not locate InstallSession completion callback.")
+invoke_open = session.find("{", invoke_start)
+invoke_close = matching_brace(session, invoke_open)
+invoke_replacement = r'''        started.invokeOnCompletion {
+            if (job === started && sessionId == thisSessionId) {
+                job = null
+                active = false
+                sessionRunning.set(false)
+                sessionTracked.set(false)
+                transferPaused.set(false)
+                progress.isPaused = false
+                if (keepAlive) DownloadKeepAliveService.stop(app)
+            }
+        }'''
+session = session[:invoke_start] + invoke_replacement + session[invoke_close + 1:]
+
+cancel_start = session.find("    fun cancel(): Boolean")
+if cancel_start < 0:
+    raise SystemExit("Could not locate InstallSession.cancel().")
+cancel_open = session.find("{", cancel_start)
+cancel_close = matching_brace(session, cancel_open)
+cancel_method = r'''    fun cancel(): Boolean {
+        val running = job
+        if (running == null && !active) return false
+
+        // Hide the dialog immediately. The cancelled job keeps its own generation token until
+        // completion, so a new install can start without old workers touching its state.
         active = false
-        MinecraftDownloadCallRegistry.cancelAll()
-        running.cancel()'''
-session = once(session, cancel_anchor, cancel_replacement, "close the dialog and abort active HTTP calls")
-if "MinecraftDownloadCallRegistry.cancelAll()" not in session:
-    raise SystemExit("InstallSession does not cancel active network calls.")
+        sessionRunning.set(false)
+        transferPaused.set(false)
+        progress.isPaused = false
+        MinecraftDownloadCallRegistry.cancelSession(sessionId)
+        running?.cancel()
+        return true
+    }'''
+session = session[:cancel_start] + cancel_method + session[cancel_close + 1:]
+
+if "fun awaitTransferPermission(expectedSessionId: Long)" not in session:
+    raise SystemExit("Session-specific transfer gate missing.")
+if "sessionSequence.incrementAndGet()" not in session:
+    raise SystemExit("Session generation is not advanced at install start.")
+if "MinecraftDownloadCallRegistry.cancelSession(sessionId)" not in session:
+    raise SystemExit("Cancel does not close only its own session's HTTP calls.")
+if "if (job === started && sessionId == thisSessionId)" not in session:
+    raise SystemExit("Old install completion can still reset a newer install's state.")
 write("core/download/InstallSession.kt", session)
+
+dashboard = read("ui/screens/DashboardScreen.kt")
+old_cancel = '''    fun cancelInstall() {
+        if (InstallSession.cancel()) {
+            Toast.makeText(context, "Unduhan dibatalkan. Tekan UNDUH untuk melanjutkan.", Toast.LENGTH_SHORT).show()
+        }
+    }'''
+new_cancel = '''    fun cancelInstall() {
+        currentTab = "home"
+        if (InstallSession.cancel()) {
+            Toast.makeText(context, "Загрузка отменена. Её можно начать снова с главного экрана.", Toast.LENGTH_SHORT).show()
+        }
+    }'''
+dashboard = once(dashboard, old_cancel, new_cancel, "return to Home after cancelling Minecraft download")
+write("ui/screens/DashboardScreen.kt", dashboard)
 
 # 6) Regression guards for the stable package and cancellation path.
 gradle_check = gradle_path.read_text(encoding="utf-8")
@@ -360,13 +466,13 @@ if "versionCode = 1000053" not in gradle_check or '?: "1.0.53"' not in gradle_ch
     raise SystemExit("Stable 1.0.53 package metadata is missing.")
 if 'android:pageSizeCompat="enabled"' not in manifest_path.read_text(encoding="utf-8"):
     raise SystemExit("Android 16 KB page-size compatibility setting is missing.")
-if "MinecraftDownloadCallRegistry.cancelAll()" not in read("core/download/InstallSession.kt"):
+if "MinecraftDownloadCallRegistry.cancelSession(sessionId)" not in read("core/download/InstallSession.kt"):
     raise SystemExit("Cancel callback is not wired to the active HTTP call registry.")
 if "finally" not in read("core/download/MinecraftDownloader.kt"):
     raise SystemExit("Download finalization cleanup is missing.")
 
 print(
     "BL-Client 1.0.53 patch ready: stable version bump; Android 16 KB page-size back-compat; "
-    "Cancel closes every active OkHttp request, propagates coroutine cancellation, hides the dialog "
-    "immediately, and deletes only unfinished .part_ files while preserving completed verified files."
+    "Cancel returns to Home, closes only the old install HTTP requests, and prevents old jobs from resetting a retry; "
+    "the old job cannot keep retrying; unfinished .part_ files are removed and verified files are kept."
 )

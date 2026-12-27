@@ -232,14 +232,18 @@ class DesktopLauncherServices(
     override suspend fun loadDesktopSettings(): LauncherDesktopSettings = withContext(Dispatchers.IO) {
         dataDirectory.mkdirs()
         if (!desktopSettingsFile.isFile) return@withContext LauncherDesktopSettings()
-        runCatching {
+        val stored = runCatching {
             gson.fromJson(desktopSettingsFile.readText(Charsets.UTF_8), LauncherDesktopSettings::class.java)
         }.getOrNull() ?: LauncherDesktopSettings()
+        stored.copy(
+            maximumRamMb = stored.maximumRamMb.coerceIn(1024, recommendedRamCeilingMb()),
+            windowMode = stored.windowMode.takeIf { it in setOf("native", "borderless", "16:9", "16:10", "4:3") } ?: "native"
+        )
     }
 
     override suspend fun saveDesktopSettings(settings: LauncherDesktopSettings) = withContext(Dispatchers.IO) {
         val safe = settings.copy(
-            maximumRamMb = settings.maximumRamMb.coerceIn(1024, 32768),
+            maximumRamMb = settings.maximumRamMb.coerceIn(1024, recommendedRamCeilingMb()),
             windowMode = settings.windowMode.takeIf { it in setOf("native", "borderless", "16:9", "16:10", "4:3") } ?: "native"
         )
         dataDirectory.mkdirs()
@@ -472,6 +476,17 @@ class DesktopLauncherServices(
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING
             )
         }
+    }
+
+    private fun recommendedRamCeilingMb(): Int {
+        val bean = java.lang.management.ManagementFactory.getOperatingSystemMXBean()
+        val totalBytes = listOf("getTotalMemorySize", "getTotalPhysicalMemorySize")
+            .firstNotNullOfOrNull { methodName ->
+                runCatching { bean.javaClass.getMethod(methodName).invoke(bean) as? Long }.getOrNull()
+            }
+        val totalMb = ((totalBytes ?: 8L * 1024L * 1024L * 1024L) / (1024L * 1024L)).toInt()
+        val safe = (totalMb * 0.65).toInt().coerceIn(1024, 24576)
+        return (safe / 256) * 256
     }
 
     companion object {

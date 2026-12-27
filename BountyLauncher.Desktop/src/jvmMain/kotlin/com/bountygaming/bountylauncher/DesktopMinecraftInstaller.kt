@@ -87,7 +87,7 @@ class DesktopMinecraftInstaller(
             if (isAllowedOnWindows(library)) library else null
         }
         val libraryFiles = java.util.Collections.synchronizedList(mutableListOf<File>())
-        val nativeJars = java.util.Collections.synchronizedList(mutableListOf<File>())
+        val nativeJars = java.util.Collections.synchronizedList(mutableListOf<Pair<File, JsonObject>>())
         val libraryProgress = AtomicInteger()
 
         report(onProgress, 0.12f, "Загружаем библиотеки Windows…")
@@ -97,7 +97,7 @@ class DesktopMinecraftInstaller(
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
                         downloadLibraryArtifact(library, nativeClassifier = false)?.let { libraryFiles.add(it) }
-                        downloadLibraryArtifact(library, nativeClassifier = true)?.let { nativeJars.add(it) }
+                        downloadLibraryArtifact(library, nativeClassifier = true)?.let { nativeJars.add(it to library) }
                         val completed = libraryProgress.incrementAndGet()
                         val fraction = 0.12f + (completed.toFloat() / allowedLibraries.size.coerceAtLeast(1)) * 0.40f
                         report(onProgress, fraction, "Библиотеки Minecraft ($completed/${allowedLibraries.size})…")
@@ -107,7 +107,7 @@ class DesktopMinecraftInstaller(
         }
 
         report(onProgress, 0.54f, "Распаковываем Windows native libraries…")
-        nativeJars.distinctBy { it.absolutePath }.forEach { extractNatives(it, nativeDirectory, detail) }
+        nativeJars.distinctBy { it.first.absolutePath }.forEach { (jar, library) -> extractNatives(jar, nativeDirectory, library) }
 
         var assetIndexId: String? = null
         val assetIndex = detail.getAsJsonObject("assetIndex")
@@ -242,8 +242,8 @@ class DesktopMinecraftInstaller(
         return repository.trimEnd('/') + "/" + relativePath
     }
 
-    private fun extractNatives(jarFile: File, destination: File, version: JsonObject) {
-        val excludes = version.getAsJsonObject("downloads")?.getAsJsonObject("extract")
+    private fun extractNatives(jarFile: File, destination: File, library: JsonObject) {
+        val excludes = library.getAsJsonObject("extract")
             ?.getAsJsonArray("exclude")?.mapNotNull { runCatching { it.asString }.getOrNull() }.orEmpty()
         ZipFile(jarFile).use { zip ->
             val entries = zip.entries()

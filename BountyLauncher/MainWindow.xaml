@@ -232,13 +232,13 @@
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <Grid Margin="32,0,32,28">
+                    <Grid x:Name="ClientPagesRoot" Margin="32,0,32,28">
 
                         <!-- HOME -->
                         <Grid x:Name="PageHome" Visibility="Visible">
                             <Image Source="pack://application:,,,/BountyLauncher;component/Resources/bl_home_background.webp"
                                    Stretch="UniformToFill" Opacity="0.76" IsHitTestVisible="False"/>
-                            <Border Background="#61060A10" IsHitTestVisible="False"/>
+                            <Border x:Name="HomeDimScrim" Background="#61060A10" IsHitTestVisible="False"/>
                             <Border Background="#34000000" IsHitTestVisible="False"/>
                             <Grid Margin="22,18,22,18">
                                 <Grid.ColumnDefinitions>
@@ -561,7 +561,28 @@
                                                 Click="OpenWindowsFolderButton_Click"/>
                                         <Button Content="ПЕРЕЙТИ К ФАЙЛАМ ПК" HorizontalAlignment="Left" Margin="0,14,0,0"
                                                 Click="OpenFilesPage_Click"/>
-                                    </StackPanel>
+                                        <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,22,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="ОФОРМЛЕНИЕ BOUNTY CLIENT" Style="{StaticResource FieldLabel}"/>
+                                                <TextBlock Text="Чёрно-белая палитра используется по умолчанию. Настрой масштаб и поведение интерфейса Windows."
+                                                           Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                                <CheckBox x:Name="UiAnimationsCheckBox" Content="Плавные переходы между разделами"
+                                                          IsChecked="True" Checked="AppearanceToggle_Changed" Unchecked="AppearanceToggle_Changed"/>
+                                                <CheckBox x:Name="OutlineCardsCheckBox" Content="Контуры карточек"
+                                                          IsChecked="True" Checked="AppearanceToggle_Changed" Unchecked="AppearanceToggle_Changed"/>
+                                                <TextBlock x:Name="UiScaleValueText" Text="Масштаб интерфейса: 100%" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                                                <Slider x:Name="UiScaleSlider" Minimum="80" Maximum="130" Value="100"
+                                                        ValueChanged="AppearanceSlider_ValueChanged"/>
+                                                <TextBlock x:Name="PanelOpacityValueText" Text="Непрозрачность панелей: 100%" Style="{StaticResource FieldLabel}" Margin="0,10,0,0"/>
+                                                <Slider x:Name="PanelOpacitySlider" Minimum="45" Maximum="100" Value="100"
+                                                        ValueChanged="AppearanceSlider_ValueChanged"/>
+                                                <TextBlock x:Name="HomeDimValueText" Text="Затемнение главного экрана: 60%" Style="{StaticResource FieldLabel}" Margin="0,10,0,0"/>
+                                                <Slider x:Name="HomeDimSlider" Minimum="0" Maximum="90" Value="60"
+                                                        ValueChanged="AppearanceSlider_ValueChanged"/>
+                                                <Button Content="СОХРАНИТЬ ОФОРМЛЕНИЕ" Height="42" Margin="0,14,0,0"
+                                                        HorizontalAlignment="Left" Click="SaveAppearanceSettingsButton_Click"/>
+                                            </StackPanel>
+                                        </Border>
                                 </Border>
                             </StackPanel>
                         </Grid>

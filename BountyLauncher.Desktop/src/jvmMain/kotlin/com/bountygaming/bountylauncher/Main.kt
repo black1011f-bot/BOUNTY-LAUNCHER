@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
 fun main() {
+    // Enables Compose overlays (glass panels/buttons) above the JavaFX-backed Swing video surface.
+    System.setProperty("compose.interop.blending", "true")
     val homeBackground = loadHomeBackground()
     application {
         val services = rememberDesktopServices()

@@ -930,7 +930,8 @@ internal sealed class GameOverlayWindow : Window
                         return new IntPtr(1);
                     }
 
-                    if (isDown && _menuOpen && overlayHasFocus && vk == VkEscape)
+                    if (isDown && _menuOpen && overlayHasFocus &&
+                        (vk == VkEscape || vk == GetMenuVirtualKey()))
                     {
                         _suppressedKeys.Add(vk);
                         Dispatcher.BeginInvoke(new Action(CloseMenu));
@@ -957,6 +958,9 @@ internal sealed class GameOverlayWindow : Window
                 var message = wParam.ToInt32();
                 var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
                 if ((data.Flags & LlmhfInjected) != 0)
+                    return CallNextHookEx(_mouseHook, code, wParam, lParam);
+                var foreground = GetForegroundWindow();
+                if (foreground != _gameHwnd && !(_menuOpen && foreground == _overlayHwnd))
                     return CallNextHookEx(_mouseHook, code, wParam, lParam);
 
                 var key = message switch

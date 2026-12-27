@@ -34,7 +34,7 @@ fun Modifier.blLiquidGlass(shape: Shape, selected: Boolean = false): Modifier {
                 listOf(
                     Color.White.copy(alpha = top),
                     Color.White.copy(alpha = 0.045f),
-                    Color(0xFF090B0F).copy(alpha = 0.78f)
+                    Color(0xFF536B86).copy(alpha = 0.16f)
                 )
             ),
             shape
@@ -59,7 +59,7 @@ fun BLBrandFont(content: @Composable () -> Unit) {
     }
 }
 
-/** Заголовок раздела в матовой чёрно-серой карточке без растрового фона. */
+/** Заголовок раздела в полупрозрачной стеклянной карточке без растрового фона. */
 @Composable
 fun BLSectionHeader(
     title: String,
@@ -74,7 +74,7 @@ fun BLSectionHeader(
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text("BL-CLIENT  /  MINECRAFT JAVA", color = Color(0xFFADB6C1),
+        Text("BOUNTY LAUNCHER  /  MINECRAFT JAVA", color = Color(0xFFADB6C1),
             fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
         Text(title, color = Color(0xFFF4F6F8), fontSize = 20.sp,
             lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)

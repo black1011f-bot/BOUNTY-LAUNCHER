@@ -93,7 +93,7 @@ public partial class MainWindow : Window
         LoadSettings();
         WindowsWindowSizing.FitToWorkArea(this, 1360, 860, 560, 460);
         SizeChanged += (_, _) => QueueResponsiveLayout();
-        var installedVersion = typeof(MainWindow).Assembly.GetName().Version ?? new Version(1, 0, 53);
+        var installedVersion = typeof(MainWindow).Assembly.GetName().Version ?? new Version(1, 0, 55);
         WindowsUpdateVersionText.Text = $"Установлена версия {installedVersion.Major}.{installedVersion.Minor}.{Math.Max(0, installedVersion.Build)}";
         LoadFeatureSettings();
         BuildSkinPreview(null);
@@ -1014,7 +1014,7 @@ public partial class MainWindow : Window
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("BOUNTY-CLIENT-Windows/1.0.53");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("BountyLauncher-Windows/1.0.55");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             var payload = await http.GetStringAsync(
                 "https://api.github.com/repos/black1011f-bot/BOUNTY-LAUNCHER/releases?per_page=30");
@@ -1185,6 +1185,9 @@ public partial class MainWindow : Window
         var compact = width < 1040;
         var narrow = width < 760;
 
+        VersionFiltersGrid.Columns = compact ? 1 : 2;
+        ControlsFeatureGrid.Columns = compact ? 1 : 2;
+        PageDeviceBadge.Visibility = width < 900 ? Visibility.Collapsed : Visibility.Visible;
         HeaderAccountButton.Visibility = width < 820 ? Visibility.Collapsed : Visibility.Visible;
         HeaderPlatformBadge.Visibility = width < 940 ? Visibility.Collapsed : Visibility.Visible;
         HeaderVersionText.Visibility = width < 1080 ? Visibility.Collapsed : Visibility.Visible;

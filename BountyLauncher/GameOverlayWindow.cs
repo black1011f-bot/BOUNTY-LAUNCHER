@@ -59,7 +59,7 @@ internal sealed class GameOverlayWindow : Window
     private const uint MonitorDefaultToNearest = 2;
 
     private readonly int _processId;
-    private readonly GameOverlaySettings _settings;
+    private GameOverlaySettings _settings;
     private readonly Action _openLauncher;
     private readonly Action _openGameFolder;
     private readonly DispatcherTimer _timer;
@@ -67,7 +67,7 @@ internal sealed class GameOverlayWindow : Window
     private readonly Border _keysPanel;
     private readonly Border _cpuPanel;
     private readonly Border _menuPanel;
-    private readonly Canvas _crosshairCanvas;
+    private Canvas _crosshairCanvas;
     private readonly TextBlock _cpuText;
     private Button? _keysToggleButton;
     private Button? _cpuToggleButton;
@@ -158,6 +158,42 @@ internal sealed class GameOverlayWindow : Window
 
     public void Start() => _timer.Start();
 
+    public void UpdateSettings(GameOverlaySettings settings)
+    {
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+            return;
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_timer is null || !_timer.IsEnabled)
+                return;
+
+            _settings = settings;
+            _keysPanel.Visibility = settings.ShowKeystrokes ? Visibility.Visible : Visibility.Collapsed;
+            _cpuPanel.Visibility = settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
+
+            _keyBindings["forward"] = settings.KeyForward;
+            _keyBindings["left"] = settings.KeyLeft;
+            _keyBindings["backward"] = settings.KeyBackward;
+            _keyBindings["right"] = settings.KeyRight;
+            _keyBindings["jump"] = settings.KeyJump;
+            _keyBindings["sneak"] = settings.KeySneak;
+            _keyBindings["sprint"] = settings.KeySprint;
+            foreach (var binding in _keyBindings)
+                _keyLabels[binding.Key].Text = FormatKey(binding.Value);
+
+            var index = _root.Children.IndexOf(_crosshairCanvas);
+            var newCrosshair = BuildCrosshair();
+            if (index >= 0)
+            {
+                _root.Children.RemoveAt(index);
+                _root.Children.Insert(index, newCrosshair);
+            }
+            _crosshairCanvas = newCrosshair;
+            UpdateMenuToggleLabels();
+        }));
+    }
+
     private Border BuildKeysPanel()
     {
         var outer = new StackPanel();
@@ -195,6 +231,8 @@ internal sealed class GameOverlayWindow : Window
         AddMouseCap(mouse, 0x01, "LMB");
         AddMouseCap(mouse, 0x02, "RMB");
         AddMouseCap(mouse, 0x04, "MMB");
+        AddMouseCap(mouse, 0x05, "X1");
+        AddMouseCap(mouse, 0x06, "X2");
         outer.Children.Add(mouse);
 
         return new Border

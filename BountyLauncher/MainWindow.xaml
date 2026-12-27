@@ -770,7 +770,7 @@
                             CornerRadius="18" Padding="25" VerticalAlignment="Top">
                         <StackPanel>
                             <TextBlock Text="Управление на ПК" Style="{StaticResource SectionTitleStyle}"/>
-                            <TextBlock Text="Только физическая клавиатура и мышь. Сенсорные кнопки, мобильный HUD и экранные джойстики в Windows-версии отсутствуют."
+                            <TextBlock Text="Управление рассчитано на физическую клавиатуру и мышь. Экранные сенсорные элементы не используются."
                                        Foreground="#AAB4C2" FontSize="12" Margin="0,7,0,22"
                                        TextWrapping="Wrap"/>
                             <Grid>
@@ -857,7 +857,7 @@
                                     <TextBlock Text="ИНФОРМАЦИЯ О ВЕРСИИ" Foreground="#8994A3" FontSize="9" FontWeight="Bold"/>
                                     <TextBlock Text="База клиента: 1.0.52" Foreground="#FFFFFF" FontSize="12" Margin="0,10,0,0"/>
                                     <TextBlock Text=".NET 8 • WPF • Windows 10/11 x64" Foreground="#AAB4C2" FontSize="11" Margin="0,6,0,0"/>
-                                    <TextBlock Text="Мобильные элементы интерфейса и сенсорные HUD-кнопки не используются."
+                                    <TextBlock Text="Рабочее пространство оптимизировано для окон Windows, монитора, клавиатуры и мыши."
                                                Foreground="#AAB4C2" FontSize="11" Margin="0,6,0,0"/>
                                 </StackPanel>
                             </Border>

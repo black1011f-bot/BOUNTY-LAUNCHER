@@ -660,7 +660,7 @@ public partial class MainWindow : Window
                 AddInfoRow(visual, "Моды", Path.Combine(_gameDir, "mods"));
                 AddDivider(visual);
                 AddInfoRow(visual, "Модпаки", Path.Combine(_gameDir, "modpacks"));
-                AddPageNote(root, "Сами файлы паков и модов пользователь размещает в соответствующих Windows-папках. BL-Launcher не подменяет их Android-версиями.");
+                AddPageNote(root, "Файлы модов и ресурсов хранятся в стандартных Windows-каталогах активного профиля Minecraft.");
                 break;
 
             case "content":
@@ -786,7 +786,7 @@ public partial class MainWindow : Window
         {
             Background = new SolidColorBrush(Color.FromArgb(panelOpacity, 21, 26, 33)),
             BorderBrush = new SolidColorBrush(Color.FromArgb((byte)Math.Min(255, panelOpacity + 30), 37, 45, 56)),
-            BorderThickness = new Thickness(1),
+            BorderThickness = _profile.PanelBorders ? new Thickness(1) : new Thickness(0),
             CornerRadius = new CornerRadius(14),
             Margin = new Thickness(0, 0, 0, 12),
             Child = body
@@ -1795,6 +1795,7 @@ public partial class MainWindow : Window
     {
         update(_profile);
         ApplyUiProfile();
+        _overlay?.UpdateSettings(CreateOverlaySettings());
         SaveSettings();
     }
 

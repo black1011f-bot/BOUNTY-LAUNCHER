@@ -42,6 +42,15 @@ public partial class MainWindow : Window
         public string? Version { get; set; }
         public string Ram { get; set; } = "4096 MB";
         public int AccountMode { get; set; }
+        public int RenderDistance { get; set; } = 8;
+        public int SimulationDistance { get; set; } = 6;
+        public int FpsLimit { get; set; } = 60;
+        public string GraphicsPreset { get; set; } = "fast";
+        public string Clouds { get; set; } = "fast";
+        public string Particles { get; set; } = "all";
+        public bool SmoothLighting { get; set; } = true;
+        public bool EntityShadows { get; set; }
+        public bool VSync { get; set; }
     }
 
     public MainWindow()
@@ -71,10 +80,16 @@ public partial class MainWindow : Window
             "accounts" => "Аккаунты",
             "skins" => "Скины",
             "settings" => "Настройки",
+            "performance" => "Графика и FPS",
+            "controls" => "Управление",
+            "about" => "О лаунчере",
             _ => "Главная"
         };
 
         SetNavActive(page);
+        PagePerformance.Visibility = page == "performance" ? Visibility.Visible : Visibility.Collapsed;
+        PageControls.Visibility = page == "controls" ? Visibility.Visible : Visibility.Collapsed;
+        PageAbout.Visibility = page == "about" ? Visibility.Visible : Visibility.Collapsed;
         if (page == "home") RefreshHomeSummary();
     }
 
@@ -86,7 +101,10 @@ public partial class MainWindow : Window
             (NavVersionsButton, "versions"),
             (NavAccountsButton, "accounts"),
             (NavSkinsButton, "skins"),
-            (NavSettingsButton, "settings")
+            (NavSettingsButton, "settings"),
+            (NavPerformanceButton, "performance"),
+            (NavControlsButton, "controls"),
+            (NavAboutButton, "about")
         };
 
         foreach (var item in buttons)
@@ -126,9 +144,118 @@ public partial class MainWindow : Window
     private void NavAccountsButton_Click(object sender, RoutedEventArgs e) => ShowPage("accounts");
     private void NavSkinsButton_Click(object sender, RoutedEventArgs e) => ShowPage("skins");
     private void NavSettingsButton_Click(object sender, RoutedEventArgs e) => ShowPage("settings");
+    private void NavPerformanceButton_Click(object sender, RoutedEventArgs e) => ShowPage("performance");
+    private void NavControlsButton_Click(object sender, RoutedEventArgs e) => ShowPage("controls");
+    private void NavAboutButton_Click(object sender, RoutedEventArgs e) => ShowPage("about");
     private void GoVersionsButton_Click(object sender, RoutedEventArgs e) => ShowPage("versions");
     private void GoAccountsButton_Click(object sender, RoutedEventArgs e) => ShowPage("accounts");
     private void GoSettingsButton_Click(object sender, RoutedEventArgs e) => ShowPage("settings");
+
+    private static string SelectedValue(ComboBox combo) =>
+        (combo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? string.Empty;
+
+    private static int SelectedNumber(ComboBox combo, int fallback)
+    {
+        var match = Regex.Match(SelectedValue(combo), @"\d+");
+        return match.Success && int.TryParse(match.Value, out var value) ? value : fallback;
+    }
+
+    private static void SelectCombo(ComboBox combo, int value)
+    {
+        var item = combo.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(x => int.TryParse(Regex.Match(x.Content?.ToString() ?? "", @"\d+").Value, out var n) && n == value);
+        if (item is not null) combo.SelectedItem = item;
+    }
+
+    private static void SelectCombo(ComboBox combo, string value)
+    {
+        var item = combo.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(x => string.Equals(x.Content?.ToString(), value, StringComparison.OrdinalIgnoreCase));
+        if (item is not null) combo.SelectedItem = item;
+    }
+
+    private void GameOption_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) SaveSettings();
+    }
+
+    private void GameOption_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded) SaveSettings();
+    }
+
+    private void ApplyGameOptions()
+    {
+        Directory.CreateDirectory(_gameDir);
+        var optionsPath = Path.Combine(_gameDir, "options.txt");
+        var values = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (File.Exists(optionsPath))
+        {
+            foreach (var line in File.ReadAllLines(optionsPath))
+            {
+                var split = line.IndexOf(':');
+                if (split > 0) values[line[..split]] = line[(split + 1)..];
+            }
+        }
+
+        values["renderDistance"] = SelectedNumber(RenderDistanceBox, 8).ToString();
+        values["simulationDistance"] = SelectedNumber(SimulationDistanceBox, 6).ToString();
+        values["maxFps"] = SelectedNumber(FpsLimitBox, 60).ToString();
+        values["graphics"] = SelectedValue(GraphicsPresetBox) == "Красивая" ? "1" : "0";
+        values["clouds"] = SelectedValue(CloudsBox) switch { "Выключены" => "0", "Красивые" => "2", _ => "1" };
+        values["particles"] = SelectedValue(ParticlesBox) switch { "Минимум" => "0", "Уменьшенные" => "1", _ => "2" };
+        values["ao"] = SmoothLightingCheck.IsChecked == true ? "true" : "false";
+        values["entityShadows"] = EntityShadowsCheck.IsChecked == true ? "true" : "false";
+        values["enableVsync"] = VSyncCheck.IsChecked == true ? "true" : "false";
+
+        var output = values.Select(pair => pair.Key + ":" + pair.Value);
+        File.WriteAllLines(optionsPath, output, new UTF8Encoding(false));
+    }
+
+    private void ApplyGameOptionsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            SaveSettings();
+            ApplyGameOptions();
+            StatusText.Text = "Графические настройки записаны в options.txt.";
+            MessageBox.Show("Настройки графики применены. Minecraft использует их при следующем запуске.",
+                "BL-Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher — настройки графики",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OpenOptionsFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(_gameDir);
+            var path = Path.Combine(_gameDir, "options.txt");
+            if (!File.Exists(path)) File.WriteAllText(path, "", new UTF8Encoding(false));
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "notepad.exe",
+                Arguments = "\"" + path + "\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OpenRepositoryButton_Click(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "https://github.com/black1011f-bot/BOUNTY-LAUNCHER/tree/bl-launcher-windows") { UseShellExecute = true });
+
+    private void OpenReleasesButton_Click(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases/tag/bl-launcher-windows") { UseShellExecute = true });
 
     private void LoadSettings()
     {
@@ -140,7 +267,16 @@ public partial class MainWindow : Window
 
             NickBox.Text = settings.Nickname;
             _savedVersion = settings.Version;
-            AccountModeBox.SelectedIndex = 0;
+            AccountModeBox.SelectedIndex = Math.Clamp(settings.AccountMode, 0, 1);
+            SelectCombo(RenderDistanceBox, settings.RenderDistance + " чанка");
+            SelectCombo(SimulationDistanceBox, settings.SimulationDistance + " чанков");
+            SelectCombo(FpsLimitBox, settings.FpsLimit >= 260 ? "Без ограничений" : settings.FpsLimit + " FPS");
+            SelectCombo(GraphicsPresetBox, settings.GraphicsPreset == "fancy" ? "Красивая" : "Быстрая");
+            SelectCombo(CloudsBox, settings.Clouds switch { "off" => "Выключены", "fancy" => "Красивые", _ => "Быстрые" });
+            SelectCombo(ParticlesBox, settings.Particles switch { "minimal" => "Минимум", "decreased" => "Уменьшенные", _ => "Все" });
+            SmoothLightingCheck.IsChecked = settings.SmoothLighting;
+            EntityShadowsCheck.IsChecked = settings.EntityShadows;
+            VSyncCheck.IsChecked = settings.VSync;
             for (var i = 0; i < RamBox.Items.Count; i++)
             {
                 if (RamBox.Items[i] is ComboBoxItem item &&
@@ -167,7 +303,16 @@ public partial class MainWindow : Window
                 Nickname = NickBox.Text.Trim(),
                 Version = VersionBox.SelectedItem?.ToString(),
                 Ram = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB",
-                AccountMode = AccountModeBox.SelectedIndex
+                AccountMode = AccountModeBox.SelectedIndex,
+                RenderDistance = SelectedNumber(RenderDistanceBox, 8),
+                SimulationDistance = SelectedNumber(SimulationDistanceBox, 6),
+                FpsLimit = SelectedNumber(FpsLimitBox, 60),
+                GraphicsPreset = SelectedValue(GraphicsPresetBox) == "Красивая" ? "fancy" : "fast",
+                Clouds = SelectedValue(CloudsBox) switch { "Выключены" => "off", "Красивые" => "fancy", _ => "fast" },
+                Particles = SelectedValue(ParticlesBox) switch { "Минимум" => "minimal", "Уменьшенные" => "decreased", _ => "all" },
+                SmoothLighting = SmoothLightingCheck.IsChecked == true,
+                EntityShadows = EntityShadowsCheck.IsChecked == true,
+                VSync = VSyncCheck.IsChecked == true
             };
             File.WriteAllText(SettingsFile,
                 JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
@@ -371,6 +516,7 @@ public partial class MainWindow : Window
         try
         {
             SaveSettings();
+            ApplyGameOptions();
             StatusText.Text = $"Проверяем и устанавливаем Minecraft {version}...";
             _launcher.FileProgressChanged += Launcher_FileProgressChanged;
             await _launcher.InstallAsync(version, _installCts.Token);

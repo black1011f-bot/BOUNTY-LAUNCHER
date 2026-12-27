@@ -182,9 +182,10 @@
             <DockPanel LastChildFill="True" Margin="16,18,16,16">
                 <StackPanel DockPanel.Dock="Top">
                     <StackPanel Orientation="Horizontal" Margin="3,0,0,26">
-                        <Border Width="43" Height="43" CornerRadius="12" Background="#F3F5F8">
-                            <TextBlock Text="BL" Foreground="#0B0D11" FontSize="20" FontWeight="Black"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Width="43" Height="43" CornerRadius="12" Background="#F3F5F8"
+                                Padding="4" ClipToBounds="True">
+                            <Image Source="pack://application:,,,/Resources/BL-Launcher.ico"
+                                   Stretch="Uniform"/>
                         </Border>
                         <StackPanel Margin="11,1,0,0" VerticalAlignment="Center">
                             <TextBlock Text="BL-Launcher" Foreground="#FFFFFF" FontSize="18" FontWeight="Bold"/>
@@ -220,6 +221,18 @@
                             <TextBlock Text="Скины" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="NavPerformanceButton" Style="{StaticResource NavButtonStyle}" Click="NavPerformanceButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Графика и FPS" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavControlsButton" Style="{StaticResource NavButtonStyle}" Click="NavControlsButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Управление" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
 
                     <TextBlock Text="ПРИЛОЖЕНИЕ" Foreground="#667180" FontSize="9"
                                FontWeight="Bold" Margin="9,25,0,8"/>
@@ -227,6 +240,12 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
                             <TextBlock Text="Настройки" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavAboutButton" Style="{StaticResource NavButtonStyle}" Click="NavAboutButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="О лаунчере" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -584,6 +603,199 @@
                                             HorizontalAlignment="Left" Click="OpenGameFolderButton_Click"/>
                                 </StackPanel>
                             </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Performance -->
+                <Grid x:Name="PagePerformance" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.1*"/>
+                        <ColumnDefinition Width="0.9*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Background="#151A21" BorderBrush="#252D38"
+                            BorderThickness="1" CornerRadius="18" Padding="24" Margin="0,0,12,0">
+                        <StackPanel>
+                            <TextBlock Text="Графика и производительность" Style="{StaticResource SectionTitleStyle}"/>
+                            <TextBlock Text="Параметры будут применяться непосредственно к options.txt выбранной игры перед запуском."
+                                       Foreground="#AAB4C2" FontSize="11" Margin="0,7,0,20"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="ДАЛЬНОСТЬ ПРОРИСОВКИ" Style="{StaticResource FieldLabelStyle}"/>
+                            <ComboBox x:Name="RenderDistanceBox" SelectionChanged="GameOption_SelectionChanged">
+                                <ComboBoxItem Content="2 чанка"/><ComboBoxItem Content="4 чанка"/>
+                                <ComboBoxItem Content="6 чанков"/><ComboBoxItem Content="8 чанков"/>
+                                <ComboBoxItem Content="10 чанков"/><ComboBoxItem Content="12 чанков"/>
+                                <ComboBoxItem Content="16 чанков"/><ComboBoxItem Content="20 чанков"/>
+                                <ComboBoxItem Content="24 чанка"/><ComboBoxItem Content="32 чанка"/>
+                            </ComboBox>
+                            <TextBlock Text="ДАЛЬНОСТЬ СИМУЛЯЦИИ" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
+                            <ComboBox x:Name="SimulationDistanceBox" SelectionChanged="GameOption_SelectionChanged">
+                                <ComboBoxItem Content="5 чанков"/><ComboBoxItem Content="6 чанков"/>
+                                <ComboBoxItem Content="8 чанков"/><ComboBoxItem Content="10 чанков"/>
+                                <ComboBoxItem Content="12 чанков"/><ComboBoxItem Content="16 чанков"/>
+                                <ComboBoxItem Content="20 чанков"/><ComboBoxItem Content="32 чанка"/>
+                            </ComboBox>
+                            <TextBlock Text="ЛИМИТ FPS" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
+                            <ComboBox x:Name="FpsLimitBox" SelectionChanged="GameOption_SelectionChanged">
+                                <ComboBoxItem Content="30 FPS"/><ComboBoxItem Content="45 FPS"/>
+                                <ComboBoxItem Content="60 FPS"/><ComboBoxItem Content="90 FPS"/>
+                                <ComboBoxItem Content="120 FPS"/><ComboBoxItem Content="144 FPS"/>
+                                <ComboBoxItem Content="165 FPS"/><ComboBoxItem Content="240 FPS"/>
+                                <ComboBoxItem Content="Без ограничений"/>
+                            </ComboBox>
+                            <TextBlock Text="КАЧЕСТВО ГРАФИКИ" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
+                            <ComboBox x:Name="GraphicsPresetBox" SelectionChanged="GameOption_SelectionChanged">
+                                <ComboBoxItem Content="Быстрая"/><ComboBoxItem Content="Красивая"/>
+                            </ComboBox>
+                            <TextBlock Text="ОБЛАКА" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
+                            <ComboBox x:Name="CloudsBox" SelectionChanged="GameOption_SelectionChanged">
+                                <ComboBoxItem Content="Выключены"/><ComboBoxItem Content="Быстрые"/><ComboBoxItem Content="Красивые"/>
+                            </ComboBox>
+                            <TextBlock Text="ЧАСТИЦЫ" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
+                            <ComboBox x:Name="ParticlesBox" SelectionChanged="GameOption_SelectionChanged">
+                                <ComboBoxItem Content="Минимум"/><ComboBoxItem Content="Уменьшенные"/><ComboBoxItem Content="Все"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="#151A21" BorderBrush="#252D38"
+                            BorderThickness="1" CornerRadius="18" Padding="24">
+                        <StackPanel>
+                            <TextBlock Text="Дополнительные параметры" Style="{StaticResource SectionTitleStyle}"/>
+                            <TextBlock Text="Настройки совместимы с обычным Minecraft Java. Никакие дополнительные моды или файлы не устанавливаются."
+                                       Foreground="#AAB4C2" FontSize="11" Margin="0,7,0,22"
+                                       TextWrapping="Wrap"/>
+                            <CheckBox x:Name="SmoothLightingCheck" Content="Плавное освещение"
+                                      Foreground="#FFFFFF" FontSize="13" Margin="0,8"
+                                      Checked="GameOption_Toggled" Unchecked="GameOption_Toggled"/>
+                            <TextBlock Text="Мягкие переходы освещения в мире."
+                                       Foreground="#8994A3" FontSize="10" Margin="24,0,0,12"/>
+                            <CheckBox x:Name="EntityShadowsCheck" Content="Тени сущностей"
+                                      Foreground="#FFFFFF" FontSize="13" Margin="0,8"
+                                      Checked="GameOption_Toggled" Unchecked="GameOption_Toggled"/>
+                            <TextBlock Text="Тени от игроков и существ."
+                                       Foreground="#8994A3" FontSize="10" Margin="24,0,0,12"/>
+                            <CheckBox x:Name="VSyncCheck" Content="Вертикальная синхронизация"
+                                      Foreground="#FFFFFF" FontSize="13" Margin="0,8"
+                                      Checked="GameOption_Toggled" Unchecked="GameOption_Toggled"/>
+                            <TextBlock Text="Синхронизация частоты кадров с монитором."
+                                       Foreground="#8994A3" FontSize="10" Margin="24,0,0,12"/>
+                            <Border Background="#10151B" CornerRadius="12" Padding="15" Margin="0,20,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="ПРИМЕНЕНИЕ" Foreground="#8994A3" FontSize="9" FontWeight="Bold"/>
+                                    <TextBlock Text="Изменения сохраняются в настройках BL-Launcher и записываются в папку выбранной игры перед запуском."
+                                               Foreground="#D7DDE6" FontSize="11" Margin="0,7,0,12"
+                                               TextWrapping="Wrap"/>
+                                    <Button Content="ПРИМЕНИТЬ СЕЙЧАС" Style="{StaticResource ActionButtonStyle}"
+                                            HorizontalAlignment="Left" Click="ApplyGameOptionsButton_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- PC controls -->
+                <Grid x:Name="PageControls" Visibility="Collapsed">
+                    <Border Background="#151A21" BorderBrush="#252D38" BorderThickness="1"
+                            CornerRadius="18" Padding="25" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Управление на ПК" Style="{StaticResource SectionTitleStyle}"/>
+                            <TextBlock Text="Только физическая клавиатура и мышь. Сенсорные кнопки, мобильный HUD и экранные джойстики в Windows-версии отсутствуют."
+                                       Foreground="#AAB4C2" FontSize="12" Margin="0,7,0,22"
+                                       TextWrapping="Wrap"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <TextBlock Text="КЛАВИАТУРА" Style="{StaticResource FieldLabelStyle}"/>
+                                    <Border Background="#10151B" CornerRadius="12" Padding="16">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/>
+                                                <RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="W A S D" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="0"/>
+                                            <TextBlock Text="Движение" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="0"/>
+                                            <TextBlock Text="SPACE" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="1"/>
+                                            <TextBlock Text="Прыжок" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="1"/>
+                                            <TextBlock Text="SHIFT" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="2"/>
+                                            <TextBlock Text="Присесть" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="2"/>
+                                            <TextBlock Text="CTRL" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="3"/>
+                                            <TextBlock Text="Бег" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="3"/>
+                                            <TextBlock Text="E" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="4"/>
+                                            <TextBlock Text="Инвентарь" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="4"/>
+                                            <TextBlock Text="ESC" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="5"/>
+                                            <TextBlock Text="Меню игры" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="5"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                    <TextBlock Text="МЫШЬ" Style="{StaticResource FieldLabelStyle}"/>
+                                    <Border Background="#10151B" CornerRadius="12" Padding="16">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/>
+                                                <RowDefinition Height="36"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="ЛКМ" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="0"/>
+                                            <TextBlock Text="Атака / разрушение" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="0"/>
+                                            <TextBlock Text="ПКМ" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="1"/>
+                                            <TextBlock Text="Использовать / поставить" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="1"/>
+                                            <TextBlock Text="Колесо" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="2"/>
+                                            <TextBlock Text="Выбор слота" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="2"/>
+                                            <TextBlock Text="F3" Foreground="#FFFFFF" FontWeight="Bold" Grid.Row="3"/>
+                                            <TextBlock Text="Отладочная информация" Foreground="#AAB4C2" Grid.Column="1" Grid.Row="3"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                            <Border Background="#10151B" CornerRadius="12" Padding="15" Margin="0,20,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="НАСТРОЙКИ УПРАВЛЕНИЯ MINECRAFT" Foreground="#FFFFFF" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Text="Пользовательские назначения клавиш хранятся в options.txt. Открой файл, чтобы просмотреть или изменить их."
+                                               Foreground="#AAB4C2" FontSize="11" Margin="0,6,0,12" TextWrapping="Wrap"/>
+                                    <Button Content="ОТКРЫТЬ OPTIONS.TXT" Style="{StaticResource ActionButtonStyle}"
+                                            HorizontalAlignment="Left" Click="OpenOptionsFileButton_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- About -->
+                <Grid x:Name="PageAbout" Visibility="Collapsed">
+                    <Border Background="#151A21" BorderBrush="#252D38" BorderThickness="1"
+                            CornerRadius="18" Padding="28" VerticalAlignment="Top">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="64" Height="64" Background="#F3F5F8" CornerRadius="16" Padding="5">
+                                    <Image Source="pack://application:,,,/Resources/BL-Launcher.ico" Stretch="Uniform"/>
+                                </Border>
+                                <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="BL-Launcher" Foreground="#FFFFFF" FontSize="25" FontWeight="Bold"/>
+                                    <TextBlock Text="Windows Edition" Foreground="#AAB4C2" FontSize="12" Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Text="Настольный лаунчер Minecraft Java Edition на основе официального релиза BL-Client 1.0.52."
+                                       Foreground="#D3DAE3" FontSize="13" Margin="0,24,0,18"
+                                       TextWrapping="Wrap"/>
+                            <Border Background="#10151B" CornerRadius="12" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="ИНФОРМАЦИЯ О ВЕРСИИ" Foreground="#8994A3" FontSize="9" FontWeight="Bold"/>
+                                    <TextBlock Text="База клиента: 1.0.52" Foreground="#FFFFFF" FontSize="12" Margin="0,10,0,0"/>
+                                    <TextBlock Text=".NET 8 • WPF • Windows 10/11 x64" Foreground="#AAB4C2" FontSize="11" Margin="0,6,0,0"/>
+                                    <TextBlock Text="Мобильные элементы интерфейса и сенсорные HUD-кнопки не используются."
+                                               Foreground="#AAB4C2" FontSize="11" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                                <Button Content="ОТКРЫТЬ ИСХОДНЫЙ КОД" Style="{StaticResource ActionButtonStyle}"
+                                        Click="OpenRepositoryButton_Click"/>
+                                <Button Content="РЕЛИЗЫ" Style="{StaticResource ActionButtonStyle}"
+                                        Margin="10,0,0,0" Click="OpenReleasesButton_Click"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Grid>

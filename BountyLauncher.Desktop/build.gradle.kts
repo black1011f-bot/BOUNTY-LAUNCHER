@@ -31,6 +31,9 @@ kotlin {
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation("com.google.code.gson:gson:2.14.0")
+            implementation("com.squareup.okhttp3:okhttp:4.12.0")
+            implementation("net.java.dev.jna:jna:5.18.0")
+            implementation("net.java.dev.jna:jna-platform:5.18.0")
         }
 
         commonTest.dependencies {

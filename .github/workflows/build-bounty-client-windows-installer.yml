@@ -1,0 +1,122 @@
+name: Build and publish BOUNTY CLIENT Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - bl-client-windows-port-1.0.53
+    paths:
+      - ".github/workflows/build-bounty-client-windows-installer.yml"
+      - "BountyLauncher/setup/BOUNTY-CLIENT.iss"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Windows port
+        uses: actions/checkout@v4
+
+      - name: Install icon generation dependency
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+
+      - name: Generate the original BOUNTY CLIENT icon
+        shell: pwsh
+        run: |
+          python tools/build_windows_icon.py
+          if (-not (Test-Path "BountyLauncher/Resources/BOUNTY-CLIENT.ico")) {
+            throw "BOUNTY CLIENT icon was not generated."
+          }
+
+      - name: Download and verify the published Windows application
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+
+          $zip = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full"
+          Invoke-WebRequest -Headers $headers -Uri "https://api.github.com/repos/black1011f-bot/BOUNTY-LAUNCHER/actions/artifacts/17984737865/zip" -OutFile $zip
+
+          $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($zipHash -ne "5c733b090bc67b1ea27e7294aded634b94650a7fae6e3556fff389f417d27b8b") {
+            throw "Verified build artifact ZIP checksum mismatch."
+          }
+
+          Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+          $exe = Get-ChildItem -LiteralPath $extract -Filter "BOUNTY-CLIENT-Windows-1.0.53.exe" -File -Recurse | Select-Object -First 1
+          if (-not $exe) { throw "Windows client EXE is missing from the verified artifact." }
+
+          $exeHash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($exeHash -ne "2f14325ddbcb7448cd59d509cce48e378a245ac2c7715f2a89e945b989f4ab9b") {
+            throw "Windows client EXE checksum mismatch."
+          }
+          if ($exe.Length -ne 72706077) {
+            throw "Unexpected Windows client EXE size: $($exe.Length) bytes."
+          }
+
+          New-Item -ItemType Directory -Force -Path "publish" | Out-Null
+          Copy-Item -LiteralPath $exe.FullName -Destination "publish/BOUNTY-CLIENT-Windows-1.0.53.exe" -Force
+          Write-Host "Verified Windows client SHA256: $exeHash"
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
+
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($command) { $iscc = $command.Source }
+          }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler ISCC.exe was not found." }
+          "ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+        id: inno
+
+      - name: Compile the Windows setup installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path "installer-output" | Out-Null
+          & "${{ steps.inno.outputs.ISCC_PATH }}" "/O$env:GITHUB_WORKSPACE\installer-output" "BountyLauncher/setup/BOUNTY-CLIENT.iss"
+          if ($LASTEXITCODE -ne 0) { throw "BOUNTY CLIENT installer compilation failed." }
+
+          $setup = "installer-output/BOUNTY-CLIENT-Setup-1.0.53.exe"
+          if (-not (Test-Path $setup)) { throw "Setup.exe was not created." }
+          $size = (Get-Item $setup).Length
+          if ($size -lt 20000000) { throw "Setup.exe size is unexpectedly small: $size bytes." }
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Installer size: $size bytes"
+          Write-Host "Installer SHA256: $hash"
+          "setup_sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+        id: compile
+
+      - name: Upload the installer to the Windows GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release upload v1.0.53-windows-full "installer-output/BOUNTY-CLIENT-Setup-1.0.53.exe" --repo black1011f-bot/BOUNTY-LAUNCHER --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload the Windows setup installer to GitHub Releases." }
+
+      - name: Keep the installer available as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOUNTY-CLIENT-Windows-Setup-1.0.53
+          path: installer-output/BOUNTY-CLIENT-Setup-1.0.53.exe
+          if-no-files-found: error
+          compression-level: 0

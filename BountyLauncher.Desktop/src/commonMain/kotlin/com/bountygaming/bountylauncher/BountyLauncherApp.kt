@@ -135,7 +135,9 @@ fun BountyLauncherApp(
     var overlaySettings by remember { mutableStateOf(LauncherOverlaySettings()) }
     var sessionStats by remember { mutableStateOf(LauncherSessionStats()) }
     var desktopSettings by remember { mutableStateOf(LauncherDesktopSettings()) }
-    var storagePaths by remember { mutableStateOf<LauncherStoragePaths?>(null) }
+    var showWelcomeGuide by remember { mutableStateOf(false) }
+    var welcomeGuideStep by remember { mutableStateOf(0) }
+    var storagePaths by remember { mutableStateOf<LauncherStoragePaths?>(null)
     var keyBindings by remember { mutableStateOf<List<LauncherKeyBinding>>(emptyList()) }
     var controlsStatus by remember { mutableStateOf("") }
     var desktopSettingsStatus by remember { mutableStateOf("") }
@@ -152,9 +154,25 @@ fun BountyLauncherApp(
     fun loadDesktopSettings() {
         scope.launch {
             runCatching { services.loadDesktopSettings() }
-                .onSuccess { desktopSettings = it }
+                .onSuccess {
+                    desktopSettings = it
+                    if (!it.onboardingCompleted) showWelcomeGuide = true
+                }
                 .onFailure { desktopSettingsStatus = it.message ?: "Не удалось загрузить параметры Windows." }
         }
+    }
+
+    fun finishWelcomeGuide() {
+        showWelcomeGuide = false
+        welcomeGuideStep = 0
+        val updated = desktopSettings.copy(onboardingCompleted = true)
+        desktopSettings = updated
+        scope.launch { runCatching { services.saveDesktopSettings(updated) } }
+    }
+
+    fun replayWelcomeGuide() {
+        welcomeGuideStep = 0
+        showWelcomeGuide = true
     }
 
     fun saveDesktopSettings() {
@@ -736,10 +754,19 @@ fun BountyLauncherApp(
                             LauncherPage.CROSSHAIR -> DesktopCrosshairPage()
                             LauncherPage.ABOUT -> DesktopAboutPage(
                                 storage = storagePaths,
-                                onOpenDirectory = ::openDirectory
+                                onOpenDirectory = ::openDirectory,
+                                onReplayGuide = ::replayWelcomeGuide
                             )
                             else -> PortStatusPage(page = activePage)
                         }
+                        }
+                        if (showWelcomeGuide) {
+                            DesktopWelcomeGuide(
+                                step = welcomeGuideStep,
+                                onStepChange = { welcomeGuideStep = it },
+                                onFinish = ::finishWelcomeGuide,
+                                onSkip = ::finishWelcomeGuide
+                            )
                         }
                     }
                 }

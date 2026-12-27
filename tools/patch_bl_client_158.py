@@ -361,6 +361,19 @@ write("ui/control/MenuMouse.kt", menu_mouse)
 settings = read("ui/screens/SettingsScreen.kt")
 settings = once(
     settings,
+    '''    val gyroKind = remember { GyroLook.detect(context) }
+''',
+    '''    val gyroKind = remember { GyroLook.detect(context) }
+    val gyroCalibrationController = remember { GyroLook(context) { false } }
+    DisposableEffect(gyroCalibrationController) {
+        onDispose { gyroCalibrationController.stop() }
+    }
+''',
+    "add standalone gyro calibration controller"
+)
+
+settings = once(
+    settings,
     '''    var gyroSmoothing by remember(currentSettings.gyroSmoothing) { mutableIntStateOf(currentSettings.gyroSmoothing) }
     var controlOpacity''',
     '''    var gyroSmoothing by remember(currentSettings.gyroSmoothing) { mutableIntStateOf(currentSettings.gyroSmoothing) }

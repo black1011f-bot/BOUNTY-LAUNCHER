@@ -48,10 +48,10 @@ jobs:
 
           $zip = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full.zip"
           $extract = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full"
-          Invoke-WebRequest -Headers $headers -Uri "https://api.github.com/repos/black1011f-bot/BOUNTY-LAUNCHER/actions/artifacts/17984737865/zip" -OutFile $zip
+          Invoke-WebRequest -Headers $headers -Uri "https://api.github.com/repos/black1011f-bot/BOUNTY-LAUNCHER/actions/artifacts/17990521248/zip" -OutFile $zip
 
           $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($zipHash -ne "5c733b090bc67b1ea27e7294aded634b94650a7fae6e3556fff389f417d27b8b") {
+          if ($zipHash -ne "aa4dfdce06cd20d093b67ce02210ffe1ee23090cb78198e8359b1b2988c431b4") {
             throw "Verified build artifact ZIP checksum mismatch."
           }
 
@@ -60,10 +60,10 @@ jobs:
           if (-not $exe) { throw "Windows client EXE is missing from the verified artifact." }
 
           $exeHash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($exeHash -ne "2f14325ddbcb7448cd59d509cce48e378a245ac2c7715f2a89e945b989f4ab9b") {
+          if ($exeHash -ne "54f1200c68cc7fea33de27de1b198a28c15288af470098ac94ed7730dd9af5c6") {
             throw "Windows client EXE checksum mismatch."
           }
-          if ($exe.Length -ne 72706077) {
+          if ($exe.Length -ne 72728207) {
             throw "Unexpected Windows client EXE size: $($exe.Length) bytes."
           }
 

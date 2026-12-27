@@ -608,10 +608,10 @@ new_gyro_ui = '''                            SettingsGroup("Gyro") {
                                 }
                             }
 '''
-gyro_match = re.search(r'(?m)^([ \t]*)SettingsGroup\("Gyro"\)\s*\{', settings)
+gyro_match = re.search(r'(?m)^([ \t]*)(?:BL)?SettingsGroup\("Gyro"\)\s*\{', settings)
 if not gyro_match:
     gyro_lines = [f"{index + 1}: {line}" for index, line in enumerate(settings.splitlines()) if "gyro" in line.lower()]
-    raise SystemExit("Could not locate SettingsGroup(Gyro). Actual gyro lines: " + repr(gyro_lines[:80]))
+    raise SystemExit("Could not locate Gyro settings group. Actual gyro lines: " + repr(gyro_lines[:80]))
 gyro_open = settings.find("{", gyro_match.start())
 gyro_depth = 0
 gyro_end = -1
@@ -625,6 +625,8 @@ for index in range(gyro_open, len(settings)):
             break
 if gyro_end < 0:
     raise SystemExit("Unclosed SettingsGroup(Gyro) block in SettingsScreen.kt.")
+group_decl = gyro_match.group(0).strip()
+new_gyro_ui = new_gyro_ui.replace('SettingsGroup("Gyro")', group_decl)
 settings = settings[:gyro_match.start()] + new_gyro_ui.rstrip("\n") + settings[gyro_end + 1:]
 write("ui/screens/SettingsScreen.kt", settings)
 

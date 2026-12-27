@@ -127,9 +127,10 @@ class DesktopLauncherServices(
             ?: throw IllegalStateException("Профиль больше не существует.")
         require(profile.versionId == versionId) { "Версия профиля изменилась. Обновите список профилей." }
 
-        val installed = installer.install(profile.versionId, profile.id) { progress ->
-            onProgress(progress.fraction * 0.72f, progress.message)
-        }
+        val installed = installer.loadInstalledVersion(profile.id, profile.versionId)
+            ?: installer.install(profile.versionId, profile.id) { progress ->
+                onProgress(progress.fraction * 0.72f, progress.message)
+            }
 
         val selectedId = accountStore.loadSelectedAccountId()
         val storedAccount = accountStore.loadAccounts().firstOrNull { it.id == selectedId }

@@ -273,7 +273,7 @@
                     <Button x:Name="NavRecordingButton" Style="{StaticResource NavButtonStyle}" Click="NavRecordingButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE714;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
-                            <TextBlock Text="Запись и стриминг" VerticalAlignment="Center"/>
+                            <TextBlock Text="Запись экрана" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="NavAdvancedButton" Style="{StaticResource NavButtonStyle}" Click="NavAdvancedButton_Click">

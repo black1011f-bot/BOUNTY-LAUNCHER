@@ -111,6 +111,12 @@ internal sealed class GameOverlayWindow : Window
     private int _lastMonitorHeight;
     private bool _menuOpen;
     private bool _lastHotkeyDown;
+    private bool _resumeRecordingAfterMenuClose;
+    private bool _resumeRecordingAfterMinimize;
+    private string _currentMenuPage = "home";
+    private readonly GameRecordingService _recordingService;
+    private readonly Func<GameRecordingSettings> _getRecordingSettings;
+    private readonly Action<string> _reportRecordingError;
     private bool _stretchApplied;
     private DateTime _lastCpuSample = DateTime.MinValue;
     private DateTime _lastCpuSampleBeforeUpdate = DateTime.MinValue;
@@ -119,7 +125,16 @@ internal sealed class GameOverlayWindow : Window
 
     private readonly Action<GameOverlaySettings> _persistSettings;
 
-    public GameOverlayWindow(int processId, string gameVersion, GameOverlaySettings settings, Action openLauncher, Action openGameFolder, Action<GameOverlaySettings> persistSettings)
+    public GameOverlayWindow(
+        int processId,
+        string gameVersion,
+        GameOverlaySettings settings,
+        Action openLauncher,
+        Action openGameFolder,
+        Action<GameOverlaySettings> persistSettings,
+        GameRecordingService recordingService,
+        Func<GameRecordingSettings> getRecordingSettings,
+        Action<string> reportRecordingError)
     {
         _processId = processId;
         _gameVersion = gameVersion;
@@ -127,6 +142,10 @@ internal sealed class GameOverlayWindow : Window
         _openLauncher = openLauncher;
         _openGameFolder = openGameFolder;
         _persistSettings = persistSettings;
+        _recordingService = recordingService;
+        _getRecordingSettings = getRecordingSettings;
+        _reportRecordingError = reportRecordingError;
+        _recordingService.StateChanged += RecordingService_StateChanged;
 
         Title = "BL-Launcher Game Overlay";
         Width = 1280;
@@ -538,6 +557,7 @@ internal sealed class GameOverlayWindow : Window
 
     private void ShowMenuPage(string page)
     {
+        _currentMenuPage = page;
         _menuContent.Children.Clear();
 
         if (page == "home")
@@ -636,19 +656,75 @@ internal sealed class GameOverlayWindow : Window
                 _openLauncher();
             });
         }
-        else
+        else if (page == "recording")
         {
-            AddMenuHeading("Запись экрана", "Windows Game Bar — встроенный захват Windows. Доступность записи зависит от настроек Windows и поддержки игры.");
-            var capture = AddMenuCard("ЗАХВАТ WINDOWS");
-            AddMenuAction(capture, "ОТКРЫТЬ GAME BAR", "Панель Xbox Game Bar (Win + G).", OpenWindowsGameBar);
-            AddMenuAction(capture, "ПЕРЕКЛЮЧИТЬ ЗАПИСЬ", "Системная комбинация Win + Alt + R.", ToggleWindowsGameBarRecording);
+            AddMenuHeading("Запись экрана", "Запись игрового окна Minecraft в MP4. Меню и HUD BL-Launcher не попадают в видеозапись.");
+            var capture = AddMenuCard("СОСТОЯНИЕ ЗАПИСИ");
+            var stateText = new TextBlock
+            {
+                Text = _recordingService.StatusText,
+                Foreground = _recordingService.IsRecording
+                    ? new SolidColorBrush(Color.FromRgb(145, 220, 167))
+                    : new SolidColorBrush(Color.FromRgb(174, 184, 197)),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            capture.Children.Add(stateText);
+            if (_recordingService.IsRecording || _recordingService.IsPaused || _recordingService.IsStarting)
+            {
+                AddMenuAction(capture, "ОСТАНОВИТЬ И СОХРАНИТЬ", "Завершить текущий ролик и сохранить MP4.", () =>
+                {
+                    _resumeRecordingAfterMenuClose = false;
+                    _resumeRecordingAfterMinimize = false;
+                    _recordingService.Stop();
+                    ShowMenuPage("recording");
+                });
+            }
+            else
+            {
+                AddMenuAction(capture, "НАЧАТЬ ЗАПИСЬ", "Записывать текущее окно Minecraft.", () =>
+                {
+                    CloseMenu();
+                    try
+                    {
+                        _recordingService.Start(_gameHwnd, _gameVersion, _getRecordingSettings());
+                    }
+                    catch (Exception ex)
+                    {
+                        _reportRecordingError(ex.Message);
+                    }
+                });
+            }
+            AddMenuAction(capture, "ОТКРЫТЬ ПАПКУ ЗАПИСЕЙ", "Посмотреть готовые MP4-файлы.", _recordingService.OpenOutputFolder);
+            AddMenuAction(capture, "РАЗРЕШЕНИЯ МИКРОФОНА", "Открыть настройки конфиденциальности Windows.", OpenMicrophonePrivacySettings);
             capture.Children.Add(new TextBlock
             {
-                Text = "Запись выполняет Windows Game Bar, а не встроенный рекордер BL-Launcher. Папка сохранения задаётся в настройках Windows.",
+                Text = "При открытии BL-Menu активная запись приостанавливается. После закрытия меню запись продолжается автоматически, если ты не остановил её вручную.",
                 Foreground = new SolidColorBrush(Color.FromRgb(153, 165, 181)),
                 FontSize = 10,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 8, 0, 0)
+            });
+            if (!string.IsNullOrWhiteSpace(_recordingService.LastSavedPath))
+                AddMenuInfo(capture, "Последний файл", System.IO.Path.GetFileName(_recordingService.LastSavedPath));
+        }
+        else
+        {
+            AddMenuHeading("Текущая сессия", "Управление текущим запуском Minecraft.");
+            var session = AddMenuCard("СЕАНС");
+            AddMenuAction(session, "ПАПКА MINECRAFT", "Открыть текущую папку игры.", _openGameFolder);
+            AddMenuAction(session, "ОТКРЫТЬ BL-LAUNCHER", "Настройки клиента и профиля.", _openLauncher);
+            AddMenuAction(session, "ЗАВЕРШИТЬ ИГРУ", "Закрыть Minecraft.", () =>
+            {
+                CloseMenu(false);
+                try
+                {
+                    if (_gameProcess is not null && !_gameProcess.HasExited)
+                        _gameProcess.CloseMainWindow();
+                }
+                catch { }
             });
         }
     }
@@ -677,35 +753,30 @@ internal sealed class GameOverlayWindow : Window
         ShowMenuPage("display");
     }
 
-    private static void OpenWindowsGameBar()
+    private static void OpenMicrophonePrivacySettings()
     {
         try
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = "explorer.exe",
-                Arguments = "ms-gamebar:",
+                FileName = "ms-settings:privacy-microphone",
                 UseShellExecute = true
             });
         }
         catch
         {
-            // Game Bar might be disabled or removed from this Windows installation.
+            // Windows privacy settings may be unavailable on restricted devices.
         }
     }
 
-    private void ToggleWindowsGameBarRecording()
+    private void RecordingService_StateChanged(object? sender, EventArgs e)
     {
-        CloseMenu();
-        const int vkLwin = 0x5B;
-        const int vkAlt = 0x12;
-        const int vkR = 0x52;
-        SendKeyboardInput(vkLwin, false);
-        SendKeyboardInput(vkAlt, false);
-        SendKeyboardInput(vkR, false);
-        SendKeyboardInput(vkR, true);
-        SendKeyboardInput(vkAlt, true);
-        SendKeyboardInput(vkLwin, true);
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_menuOpen && _currentMenuPage == "recording")
+                ShowMenuPage("recording");
+        }));
     }
 
     private void AddMenuHeading(string title, string description)
@@ -1004,6 +1075,18 @@ internal sealed class GameOverlayWindow : Window
                 return;
             }
 
+            var gameMinimized = IsIconic(_gameHwnd);
+            if (_settings.CapturePauseOnMinimize && gameMinimized && _recordingService.IsRecording)
+            {
+                _resumeRecordingAfterMinimize = true;
+                _recordingService.Pause();
+            }
+            else if (_resumeRecordingAfterMinimize && !gameMinimized && !_menuOpen)
+            {
+                _resumeRecordingAfterMinimize = false;
+                _recordingService.Resume();
+            }
+
             if (GetClientRect(_gameHwnd, out var gameClient))
             {
                 var clientOrigin = new POINT { X = gameClient.Left, Y = gameClient.Top };
@@ -1065,11 +1148,10 @@ internal sealed class GameOverlayWindow : Window
     {
         if (_menuOpen) return;
 
-        if (_gameHwnd != IntPtr.Zero)
-        {
-            SetForegroundWindow(_gameHwnd);
-            SendGameEscape();
-        }
+        // Match BL-Client v1.0.52: BL-Menu is an overlay, not Minecraft's Escape/pause screen.
+        _resumeRecordingAfterMenuClose = _recordingService.IsRecording;
+        if (_resumeRecordingAfterMenuClose)
+            _recordingService.Pause();
 
         _menuOpen = true;
         ShowMenuPage("home");
@@ -1085,34 +1167,18 @@ internal sealed class GameOverlayWindow : Window
         _menuOpen = false;
         _menuPanel.Visibility = Visibility.Collapsed;
         SetClickThrough(true);
-        if (resumeGame && _gameHwnd != IntPtr.Zero)
+
+        if (_resumeRecordingAfterMenuClose)
         {
-            SetForegroundWindow(_gameHwnd);
-            SendGameEscape();
+            _resumeRecordingAfterMenuClose = false;
+            if (_settings.CapturePauseOnMinimize && _gameHwnd != IntPtr.Zero && IsIconic(_gameHwnd))
+                _resumeRecordingAfterMinimize = true;
+            else
+                _recordingService.Resume();
         }
-    }
 
-    private void SendGameEscape()
-    {
-        SendKeyboardInput(VkEscape, false);
-        SendKeyboardInput(VkEscape, true);
-    }
-
-    private static void SendKeyboardInput(int virtualKey, bool keyUp)
-    {
-        var input = new INPUT
-        {
-            Type = 1,
-            Data = new INPUTUNION
-            {
-                Keyboard = new KEYBDINPUT
-                {
-                    VirtualKey = (ushort)virtualKey,
-                    Flags = keyUp ? 0x0002u : 0u
-                }
-            }
-        };
-        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+        if (resumeGame && _gameHwnd != IntPtr.Zero)
+            SetForegroundWindow(_gameHwnd);
     }
 
     private IntPtr KeyboardHookCallback(int code, IntPtr wParam, IntPtr lParam)
@@ -1472,6 +1538,8 @@ internal sealed class GameOverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        _recordingService.StateChanged -= RecordingService_StateChanged;
+        try { _recordingService.Stop(); } catch { }
         if (_keyboardHook != IntPtr.Zero)
         {
             try { UnhookWindowsHookEx(_keyboardHook); } catch { }
@@ -1585,6 +1653,9 @@ internal sealed class GameOverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int virtualKey);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr handle);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetWindowsHookEx(int hookId, LowLevelKeyboardProc callback, IntPtr module, uint threadId);

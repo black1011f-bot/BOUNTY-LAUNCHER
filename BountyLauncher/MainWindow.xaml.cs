@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     private string VideoFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "BL-Launcher");
     private GameOverlayWindow? _overlay;
+    private GameRecordingService? _recordingService;
     private string? _savedVersion;
     private LauncherSettings _profile = new();
     private readonly List<VersionEntry> _versionCatalog = new();
@@ -106,7 +107,7 @@ public partial class MainWindow : Window
         public string CaptureQuality { get; set; } = "720p";
         public int CaptureFps { get; set; } = 60;
         public bool CaptureHideHud { get; set; } = true;
-        public bool CaptureSystemAudio { get; set; }
+        public bool CaptureSystemAudio { get; set; } = true;
         public bool CaptureMicrophone { get; set; }
         public bool CapturePauseOnMinimize { get; set; } = true;
         public bool StreamerModeEnabled { get; set; }
@@ -166,6 +167,12 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(Path.Combine(_gameDir, folder));
         Directory.CreateDirectory(VideoFolder);
     }
+
+    private GameRecordingSettings CreateGameRecordingSettings() => new(
+        _profile.CaptureQuality,
+        Math.Clamp(_profile.CaptureFps, 24, 120),
+        _profile.CaptureSystemAudio,
+        _profile.CaptureMicrophone);
 
     private GameOverlaySettings CreateOverlaySettings() => new()
     {
@@ -261,7 +268,7 @@ public partial class MainWindow : Window
             "updates" => "Обновления",
             "help" => "Помощь",
             "stretch" => "Растяг",
-            "recording" => "Запись и стриминг",
+            "recording" => "Запись экрана",
             "advanced" => "Дополнительно",
             _ => "Главная"
         };
@@ -659,19 +666,18 @@ public partial class MainWindow : Window
                 break;
 
             case "recording":
-                AddPageHeader(root, "СОЗДАНИЕ КОНТЕНТА", "Запись и стриминг", "Параметры захвата игрового окна и режима стримера.");
-                var capture = AddPageCard(root, "Запись экрана", "Открывай системный захват Windows Game Bar прямо из BL-Launcher.");
-                AddChoiceRow(capture, "Разрешение записи", "Выбери баланс качества и размера файлов.", new[] { "540p", "720p", "1080p", "1440p" }, _profile.CaptureQuality, value => UpdateProfile(s => s.CaptureQuality = value));
-                AddSliderRow(capture, "Частота кадров", "Частота кадров записи.", 24, 120, _profile.CaptureFps, value => UpdateProfile(s => s.CaptureFps = value), " FPS");
-                AddToggleRow(capture, "Скрывать HUD в записи", "Не включать игровые индикаторы BL-Launcher в захват.", _profile.CaptureHideHud, value => UpdateProfile(s => s.CaptureHideHud = value));
-                AddToggleRow(capture, "Системный звук", "Захватывать звук игры и системы.", _profile.CaptureSystemAudio, value => UpdateProfile(s => s.CaptureSystemAudio = value));
-                AddToggleRow(capture, "Микрофон", "Добавить микрофон в будущую запись.", _profile.CaptureMicrophone, value => UpdateProfile(s => s.CaptureMicrophone = value));
-                AddToggleRow(capture, "Пауза при сворачивании", "Приостанавливать захват при сворачивании игры.", _profile.CapturePauseOnMinimize, value => UpdateProfile(s => s.CapturePauseOnMinimize = value));
-                AddButtonRow(capture, "Открыть Windows Game Bar", "ОТКРЫТЬ", OpenWindowsGameBar);
-                AddPageNote(root, "Системная запись доступна через Xbox Game Bar (Win + Alt + R). Параметры качества Windows задаются в самой Game Bar; значения профиля ниже не меняют кодек системы.");
-                var streamer = AddPageCard(root, "Режим стримера", "Быстрые параметры подготовки игрового окна к трансляции.");
-                AddToggleRow(streamer, "Режим стримера", "Сохраняет профиль без личных уведомлений и лишних элементов лаунчера.", _profile.StreamerModeEnabled, value => UpdateProfile(s => s.StreamerModeEnabled = value));
-                AddPageNote(root, "Этот раздел пока хранит предпочтения записи и стриминга. Встроенный рекордер и захват системного звука не подключены.");
+                AddPageHeader(root, "ЗАПИСЬ В ИГРЕ", "Запись экрана", "Записывай именно окно Minecraft. Управление записью доступно из BL-Menu во время игры.");
+                var capture = AddPageCard(root, "ПАРАМЕТРЫ ВИДЕО", "Параметры применяются к следующей записи Minecraft.");
+                AddChoiceRow(capture, "Разрешение записи", "Выходное разрешение видеофайла.", new[] { "540p", "720p", "1080p", "1440p" }, _profile.CaptureQuality, value => UpdateProfile(s => s.CaptureQuality = value));
+                AddSliderRow(capture, "Частота кадров", "Целевая частота кадров ролика.", 24, 120, _profile.CaptureFps, value => UpdateProfile(s => s.CaptureFps = value), " FPS");
+                AddDivider(capture);
+                AddToggleRow(capture, "Звук игры и системы", "Записывать звук, который воспроизводит Windows.", _profile.CaptureSystemAudio, value => UpdateProfile(s => s.CaptureSystemAudio = value));
+                AddToggleRow(capture, "Микрофон", "Добавлять голос с устройства записи Windows.", _profile.CaptureMicrophone, value => UpdateProfile(s => s.CaptureMicrophone = value));
+                AddToggleRow(capture, "Пауза при сворачивании", "Приостанавливать видео, пока окно Minecraft свёрнуто.", _profile.CapturePauseOnMinimize, value => UpdateProfile(s => s.CapturePauseOnMinimize = value));
+                var files = AddPageCard(root, "ФАЙЛЫ ЗАПИСИ И ДОСТУП", "Готовые MP4 сохраняются в папку Видео\\BL-Launcher.");
+                AddButtonRow(files, "Открыть папку записей", "ОТКРЫТЬ", () => OpenFolder(VideoFolder));
+                AddButtonRow(files, "Разрешение микрофона Windows", "НАСТРОИТЬ", OpenMicrophonePrivacySettings);
+                AddPageNote(root, "Во время игры нажми назначенную клавишу BL-Menu → «Запись экрана» → «Начать запись». BL-Launcher захватывает окно Minecraft напрямую; отдельную кнопку Game Bar нажимать не нужно. HUD-оверлей лаунчера в ролик не попадает.");
                 break;
 
             case "advanced":
@@ -2538,20 +2544,19 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenWindowsGameBar()
+    private void OpenMicrophonePrivacySettings()
     {
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = "explorer.exe",
-                Arguments = "ms-gamebar:",
+                FileName = "ms-settings:privacy-microphone",
                 UseShellExecute = true
             });
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Не удалось открыть Windows Game Bar. Проверь, что она установлена и включена.\n\n" + ex.Message,
+            MessageBox.Show("Не удалось открыть параметры доступа к микрофону Windows.\n\n" + ex.Message,
                 "BL-Launcher — запись", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
@@ -2951,6 +2956,7 @@ public partial class MainWindow : Window
             var process = await _launcher.BuildProcessAsync(version, options);
             _overlay?.Close();
             process.Start();
+            _recordingService = new GameRecordingService(VideoFolder);
             _overlay = new GameOverlayWindow(
                 process.Id,
                 version,
@@ -2968,7 +2974,11 @@ public partial class MainWindow : Window
                 settings =>
                 {
                     Dispatcher.BeginInvoke(new Action(() => PersistOverlaySettings(settings)));
-                });
+                },
+                _recordingService,
+                CreateGameRecordingSettings,
+                message => Dispatcher.BeginInvoke(new Action(() =>
+                    MessageBox.Show(message, "BL-Launcher — запись экрана", MessageBoxButton.OK, MessageBoxImage.Warning))));
             _overlay.Start();
 
             DownloadProgress.Value = 100;

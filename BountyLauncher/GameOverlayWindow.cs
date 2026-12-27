@@ -395,14 +395,15 @@ internal sealed class GameOverlayWindow : Window
         var layer = new Grid { Background = new SolidColorBrush(Color.FromArgb(226, 5, 7, 10)) };
         var panel = new Border
         {
-            Width = 690,
-            MaxHeight = 610,
+            Width = 520,
+            MaxHeight = 720,
             Background = new SolidColorBrush(Color.FromRgb(18, 22, 28)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(63, 74, 88)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(90, 103, 119)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(16),
-            Padding = new Thickness(22),
-            HorizontalAlignment = HorizontalAlignment.Center,
+            CornerRadius = new CornerRadius(18),
+            Padding = new Thickness(18),
+            Margin = new Thickness(0, 14, 14, 14),
+            HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
         var shell = new Grid();
@@ -454,6 +455,14 @@ internal sealed class GameOverlayWindow : Window
 
         panel.Child = shell;
         layer.Children.Add(panel);
+        layer.MouseDown += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, layer))
+            {
+                CloseMenu();
+                e.Handled = true;
+            }
+        };
         ShowMenuPage("home");
         return layer;
     }
@@ -468,7 +477,7 @@ internal sealed class GameOverlayWindow : Window
             BorderThickness = new Thickness(0),
             Padding = new Thickness(12, 9, 12, 9),
             Margin = new Thickness(0, 0, 7, 0),
-            FontSize = 10,
+            FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Cursor = Cursors.Hand
         };
@@ -490,7 +499,7 @@ internal sealed class GameOverlayWindow : Window
         {
             Text = description,
             Foreground = new SolidColorBrush(Color.FromRgb(160, 173, 188)),
-            FontSize = 10,
+            FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 13)
         });
@@ -511,8 +520,8 @@ internal sealed class GameOverlayWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.Bold });
-        text.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(149, 162, 177)), FontSize = 9, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 8, 0) });
+        text.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.Bold });
+        text.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(181, 191, 203)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 8, 0) });
         grid.Children.Add(text);
         var button = MenuButton("ОТКРЫТЬ", action);
         button.VerticalAlignment = VerticalAlignment.Center;

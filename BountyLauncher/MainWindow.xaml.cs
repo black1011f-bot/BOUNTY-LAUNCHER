@@ -680,6 +680,7 @@ public partial class MainWindow : Window
                 AddToggleRow(capture, "Микрофон", "Добавлять голос с устройства записи Windows.", _profile.CaptureMicrophone, value => UpdateProfile(s => s.CaptureMicrophone = value));
                 AddToggleRow(capture, "Пауза при сворачивании", "Приостанавливать видео, пока окно Minecraft свёрнуто.", _profile.CapturePauseOnMinimize, value => UpdateProfile(s => s.CapturePauseOnMinimize = value));
                 var files = AddPageCard(root, "ФАЙЛЫ ЗАПИСИ И ДОСТУП", "Готовые MP4 сохраняются в папку Видео\\BL-Launcher.");
+                AddButtonRow(files, "Настроить прямой эфир RTMP / RTMPS", "НАСТРОИТЬ", () => ConfigureStreamingButton_Click(this, new RoutedEventArgs()));
                 AddButtonRow(files, "Открыть папку записей", "ОТКРЫТЬ", () => OpenFolder(VideoFolder));
                 AddButtonRow(files, "Разрешение микрофона Windows", "НАСТРОИТЬ", OpenMicrophonePrivacySettings);
                 AddPageNote(root, "Во время игры нажми назначенную клавишу BL-Menu → «Запись экрана» → «Начать запись». BL-Launcher захватывает окно Minecraft напрямую; отдельную кнопку Game Bar нажимать не нужно. HUD-оверлей лаунчера в ролик не попадает.");
@@ -2985,9 +2986,11 @@ public partial class MainWindow : Window
                     Dispatcher.BeginInvoke(new Action(() => PersistOverlaySettings(settings)));
                 },
                 _recordingService,
+                new GameStreamingService(Path.Combine(ConfigFolder, "stream-temp")),
                 CreateGameRecordingSettings,
+                CreateGameStreamingSettings,
                 message => Dispatcher.BeginInvoke(new Action(() =>
-                    MessageBox.Show(message, "BL-Launcher — запись экрана", MessageBoxButton.OK, MessageBoxImage.Warning))));
+                    MessageBox.Show(message, "BL-Launcher — запись / трансляция", MessageBoxButton.OK, MessageBoxImage.Warning))));
             _overlay.Start();
 
             DownloadProgress.Value = 100;

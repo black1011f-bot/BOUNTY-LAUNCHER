@@ -254,6 +254,61 @@ amber_ui = JAVA / "ui/theme/AmberUi.kt"
 replace_optional(amber_ui, "Color(0x85000000)", "Color(0x994D6783)")
 replace_optional(amber_ui, "Color(0xD11B1720)", "Color(0x994D6783)")
 
+# Remove screen-local opaque fills that would otherwise hide the common anime video.
+def edit_screen(relative: str, replacements: list[tuple[str, str]]) -> None:
+    path = JAVA / relative
+    if not path.is_file():
+        raise SystemExit("Required BOUNTY screen source missing for glass conversion: " + relative)
+    value = path.read_text(encoding="utf-8")
+    for before, after in replacements:
+        value = value.replace(before, after)
+    path.write_text(value, encoding="utf-8")
+
+edit_screen("ui/screens/BLInstalledVersions.kt", [
+    ("private val BLVersionBg = Color(0xFF080A0D)", "private val BLVersionBg = Color.Transparent"),
+    ("private val BLVersionPanel = Color(0xFF12161B)", "private val BLVersionPanel = Color(0xA64F647D)"),
+    ("private val BLVersionCard = Color(0xFF171C22)", "private val BLVersionCard = Color(0x884F647D)"),
+    ("private val BLVersionSelected = Color(0xFF20262E)", "private val BLVersionSelected = Color(0xAA6D8AA8)"),
+    ("private val BLVersionLine = Color(0xFF303943)", "private val BLVersionLine = Color(0x66D5E4F4)"),
+    ("private val BLVersionButton = Color(0xFFE9EDF1)", "private val BLVersionButton = Color(0xB85B7897)"),
+    ("color = Color(0xFF101317)", "color = Color.White"),
+    ("if (selected) Color(0xFF101317) else BLVersionMuted", "if (selected) Color.White else BLVersionMuted"),
+    ("color = if (selected) Color(0xFF101317) else BLVersionSoft", "color = Color.White"),
+    ("if (selected) Color(0xFFDDE2E8) else BLVersionLine", "if (selected) Color(0xAA6D8AA8) else BLVersionLine"),
+    ("color = if (selected) Color(0xFFE7EBEF) else Color(0xFF252C34)", "color = if (selected) Color(0xAA6D8AA8) else BLVersionCard"),
+    ("color = if (selected) Color(0xFF11151A) else BLVersionSoft", "color = Color.White"),
+    ("Surface(color = Color(0xFF252B33), shape = RoundedCornerShape(6.dp))", "Surface(color = Color(0x884F647D), shape = RoundedCornerShape(6.dp))"),
+])
+edit_screen("ui/screens/BLFpsSettingsScreen.kt", [
+    ("val Background = Color(0xFF050505)", "val Background = Color.Transparent"),
+    ("val Card = Color(0xFF141414)", "val Card = Color(0xA64F647D)"),
+    ("val Nested = Color(0xFF292929)", "val Nested = Color(0x884F647D)"),
+    ("val Border = Color(0xFFBDBDBD)", "val Border = Color(0x66D5E4F4)"),
+    ("val Button = Color(0xFFFFFFFF)", "val Button = Color(0xB85B7897)"),
+    ("val ButtonText = Color(0xFF050505)", "val ButtonText = Color.White"),
+])
+edit_screen("ui/screens/BLFeaturesScreen.kt", [
+    ("val Background = Color(0xFF050505)", "val Background = Color.Transparent"),
+    ("val Card = Color(0xFF141414)", "val Card = Color(0xA64F647D)"),
+    ("val Nested = Color(0xFF292929)", "val Nested = Color(0x884F647D)"),
+    ("val Border = Color(0xFFBDBDBD)", "val Border = Color(0x66D5E4F4)"),
+    ("val Button = Color(0xFFFFFFFF)", "val Button = Color(0xB85B7897)"),
+    ("val ButtonText = Color(0xFF050505)", "val ButtonText = Color.White"),
+    (".background(Color(0xFF080808))", ".background(Color(0x884F647D))"),
+])
+edit_screen("ui/screens/BLGraphicsSettingsScreen.kt", [
+    (".background(Color(0xFF080A0D))", ".background(Color.Transparent)"),
+    (".background(if (selected) Color.White else Color(0xFF20252D), shape)", ".background(if (selected) Color(0xB85B7897) else Color(0x884F647D), shape)"),
+    (".border(1.dp, if (selected) Color.White else Color(0xFF39414B), shape)", ".border(1.dp, if (selected) Color(0x66D5E4F4) else Color(0x66D5E4F4), shape)"),
+    ("color = if (selected) Color(0xFF090B0E) else Color.White,", "color = Color.White,"),
+])
+edit_screen("ui/screens/BLVersionsScreen.kt", [
+    ("        BLWinterVersionsBackground(Modifier.fillMaxSize())", "        // Shared BOUNTY anime video is the only full-screen background."),
+    ("0f to Color(0xA600050A)", "0f to Color(0x260A1420)"),
+    ("0.48f to Color(0x66050B12)", "0.48f to Color(0x160A1420)"),
+    ("1f to Color(0xB800050A)", "1f to Color(0x260A1420)"),
+])
+
 # Rebuild the in-game BL-Menu with the same translucent glass palette and touch feedback.
 bmenu = JAVA / "BLClientBMenu.kt"
 if not bmenu.is_file():

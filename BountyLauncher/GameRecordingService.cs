@@ -38,6 +38,9 @@ internal sealed class GameRecordingService
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetClientRect(IntPtr hWnd, out NativeRect rect);
 
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(IntPtr hWnd);
+
     private readonly object _sync = new();
     private readonly string _outputDirectory;
     private Recorder? _recorder;
@@ -68,6 +71,11 @@ internal sealed class GameRecordingService
         get { lock (_sync) return _state == RecordingState.Starting; }
     }
 
+    public bool IsStopping
+    {
+        get { lock (_sync) return _state == RecordingState.Stopping; }
+    }
+
     public string? LastSavedPath
     {
         get { lock (_sync) return _lastSavedPath; }
@@ -95,8 +103,10 @@ internal sealed class GameRecordingService
 
     public void Start(IntPtr gameWindow, string gameVersion, GameRecordingSettings settings)
     {
-        if (gameWindow == IntPtr.Zero)
-            throw new InvalidOperationException("Не найдено окно Minecraft. Сначала дождись полной загрузки игры и повтори запуск записи.");
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134))
+            throw new NotSupportedException("Захват окна Minecraft требует Windows 10 версии 1803 (сборка 17134) или новее.");
+        if (gameWindow == IntPtr.Zero || !IsWindow(gameWindow))
+            throw new InvalidOperationException("Окно Minecraft не найдено или уже закрыто. Дождись полной загрузки игры и повтори запуск записи.");
 
         lock (_sync)
         {
@@ -150,8 +160,10 @@ internal sealed class GameRecordingService
             var safeVersion = string.Concat(gameVersion.Select(ch =>
                 char.IsLetterOrDigit(ch) || ch is '.' or '-' or '_' ? ch : '_'));
             if (string.IsNullOrWhiteSpace(safeVersion)) safeVersion = "Minecraft";
-            var fileName = $"Minecraft_{safeVersion}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.mp4";
-            var outputPath = Path.Combine(_outputDirectory, fileName);
+            var fileStem = $"Minecraft_{safeVersion}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}";
+            var outputPath = Path.Combine(_outputDirectory, fileStem + ".mp4");
+            for (var suffix = 1; File.Exists(outputPath); suffix++)
+                outputPath = Path.Combine(_outputDirectory, $"{fileStem}_{suffix:00}.mp4");
 
             lock (_sync) _recorder = recorder;
             recorder.Record(outputPath);
@@ -189,10 +201,17 @@ internal sealed class GameRecordingService
             recorder = _recorder;
         }
 
-        recorder.Pause();
-        lock (_sync)
+        try
         {
-            if (_state == RecordingState.Recording) _state = RecordingState.Paused;
+            recorder.Pause();
+            lock (_sync)
+            {
+                if (_state == RecordingState.Recording) _state = RecordingState.Paused;
+            }
+        }
+        catch (Exception ex)
+        {
+            lock (_sync) _lastError = "Не удалось поставить запись на паузу: " + ex.Message;
         }
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -206,10 +225,17 @@ internal sealed class GameRecordingService
             recorder = _recorder;
         }
 
-        recorder.Resume();
-        lock (_sync)
+        try
         {
-            if (_state == RecordingState.Paused) _state = RecordingState.Recording;
+            recorder.Resume();
+            lock (_sync)
+            {
+                if (_state == RecordingState.Paused) _state = RecordingState.Recording;
+            }
+        }
+        catch (Exception ex)
+        {
+            lock (_sync) _lastError = "Не удалось продолжить запись: " + ex.Message;
         }
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -225,7 +251,20 @@ internal sealed class GameRecordingService
             recorder = _recorder;
         }
         StateChanged?.Invoke(this, EventArgs.Empty);
-        recorder.Stop();
+        try
+        {
+            recorder.Stop();
+        }
+        catch (Exception ex)
+        {
+            lock (_sync)
+            {
+                _state = RecordingState.Failed;
+                _lastError = "Не удалось завершить запись: " + ex.Message;
+                _recorder = null;
+            }
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     public void OpenOutputFolder()

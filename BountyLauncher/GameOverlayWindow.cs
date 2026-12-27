@@ -645,7 +645,17 @@ internal sealed class GameOverlayWindow : Window
                 Margin = new Thickness(0, 0, 0, 10)
             };
             capture.Children.Add(stateText);
-            if (_recordingService.IsRecording || _recordingService.IsPaused || _recordingService.IsStarting)
+            if (_recordingService.IsStopping)
+            {
+                capture.Children.Add(new TextBlock
+                {
+                    Text = "Файл MP4 сохраняется. Кнопка новой записи появится после завершения сохранения.",
+                    Foreground = new SolidColorBrush(Color.FromRgb(174, 184, 197)),
+                    FontSize = 10,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+            else if (_recordingService.IsRecording || _recordingService.IsPaused || _recordingService.IsStarting)
             {
                 AddMenuAction(capture, "ОСТАНОВИТЬ И СОХРАНИТЬ", "Завершить текущий ролик и сохранить MP4.", () =>
                 {

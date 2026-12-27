@@ -17,9 +17,13 @@ import java.util.UUID
  * does not remove profiles.
  */
 class DesktopLauncherServices(
-    private val dataDirectory: File = defaultDataDirectory()
+    private val dataDirectory: File = defaultDataDirectory(),
+    private val paths: DesktopPaths = DesktopPaths(dataDirectory)
 ) : LauncherServices {
     private val gson = Gson()
+    private val installer = DesktopMinecraftInstaller(paths)
+    private val runtimeManager = DesktopJavaRuntimeManager(paths)
+    private val gameLauncher = DesktopGameLauncher(paths, installer, runtimeManager)
     private val profileFile = File(dataDirectory, "profiles.json")
     private val manifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 
@@ -94,6 +98,41 @@ class DesktopLauncherServices(
         val updated = current.filterNot { it.id == profileId }
         saveProfiles(updated)
         updated
+    }
+
+    override suspend fun isProfileInstalled(profileId: String, versionId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            installer.isInstalled(profileId, versionId)
+        }
+
+    override suspend fun installProfile(
+        profileId: String,
+        versionId: String,
+        onProgress: (Float, String) -> Unit
+    ) {
+        installer.install(versionId, profileId) { progress ->
+            onProgress(progress.fraction, progress.message)
+        }
+    }
+
+    override suspend fun launchProfile(
+        profileId: String,
+        versionId: String,
+        playerName: String,
+        onProgress: (Float, String) -> Unit
+    ): String {
+        val profile = loadProfiles().firstOrNull { it.id == profileId }
+            ?: throw IllegalStateException("Профиль больше не существует.")
+        require(profile.versionId == versionId) { "Версия профиля изменилась. Обновите список профилей." }
+
+        val launched = gameLauncher.launch(profile, DesktopPlayer.offline(playerName)) { progress ->
+            onProgress(progress.fraction, progress.message)
+        }
+        val updated = loadProfiles().map {
+            if (it.id == profileId) it.copy(lastPlayedAt = System.currentTimeMillis()) else it
+        }
+        saveProfiles(updated)
+        return "Minecraft запущен. PID: ${launched.process.pid()} · Лог: ${launched.logFile.absolutePath}"
     }
 
     private fun saveProfiles(profiles: List<LauncherProfile>) {

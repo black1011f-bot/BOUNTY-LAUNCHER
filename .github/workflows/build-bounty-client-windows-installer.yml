@@ -48,10 +48,10 @@ jobs:
 
           $zip = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full.zip"
           $extract = Join-Path $env:RUNNER_TEMP "bounty-client-windows-full"
-          Invoke-WebRequest -Headers $headers -Uri "https://api.github.com/repos/black1011f-bot/BOUNTY-LAUNCHER/actions/artifacts/17995193971/zip" -OutFile $zip
+          Invoke-WebRequest -Headers $headers -Uri "https://api.github.com/repos/black1011f-bot/BOUNTY-LAUNCHER/actions/artifacts/17996014901/zip" -OutFile $zip
 
           $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($zipHash -ne "0c2564e5127369391915dac4e2e73f65835e3085d1d0093cd1d336624d3f565a") {
+          if ($zipHash -ne "66340fc7d651b49e1e32c1a68ac778108e80b5c74559f8166a3302f0bc70dce8") {
             throw "Verified build artifact ZIP checksum mismatch."
           }
 
@@ -60,10 +60,10 @@ jobs:
           if (-not $exe) { throw "Windows client EXE is missing from the verified artifact." }
 
           $exeHash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($exeHash -ne "c9eae4bb054d9f91625547000f74c11039b0ce62f82d3e0001ae6381932948d5") {
+          if ($exeHash -ne "2401e263b1d6217b5431e29e2fa558e0eba69a54c41f2bc7f6d83020490be768") {
             throw "Windows client EXE checksum mismatch."
           }
-          if ($exe.Length -ne 72742125) {
+          if ($exe.Length -ne 72744716) {
             throw "Unexpected Windows client EXE size: $($exe.Length) bytes."
           }
 
@@ -112,6 +112,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           gh release upload v1.0.53-windows-full "installer-output/BOUNTY-CLIENT-Setup-1.0.53.exe" "publish/BOUNTY-CLIENT-Windows-1.0.53.exe" --repo black1011f-bot/BOUNTY-LAUNCHER --clobber
           if ($LASTEXITCODE -ne 0) { throw "Could not upload the Windows setup installer to GitHub Releases." }
+          gh release edit v1.0.53-windows-full --repo black1011f-bot/BOUNTY-LAUNCHER --notes-file "docs/RELEASE-NOTES-WINDOWS-1.0.53-RU.md"
+          if ($LASTEXITCODE -ne 0) { throw "Could not update Russian Windows release notes." }
 
       - name: Keep the installer available as a workflow artifact
         uses: actions/upload-artifact@v4

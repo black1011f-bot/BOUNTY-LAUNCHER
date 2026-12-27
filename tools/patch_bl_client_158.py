@@ -973,7 +973,8 @@ chat = once(
 ''',
     '''            }.also { view0 ->
                 view0.setHistoryListener(mirror::updateHistory)
-                mirror.setQuickInsertAction { value -> view0.appendText(value) }
+                mirror.setQuickInsertAction { value -> view0.insertText(value) }
+                mirror.setQuickAppendAction { value -> view0.appendText(value) }
                 view = view0.also {
 ''',
     "connect Smart Chat toolbar to native input"
@@ -986,6 +987,7 @@ chat = once(
 ''',
     '''            mirror.clear()
             mirror.setQuickInsertAction(null)
+            mirror.setQuickAppendAction(null)
             view?.setHistoryListener(null)
             view?.disableKeyboard()
             keyboardController?.hide()
@@ -1017,6 +1019,7 @@ preview = once(
     var historyItems by mutableStateOf<List<String>>(emptyList())
         private set
     private var quickInsertAction: ((String) -> Unit)? = null
+    private var quickAppendAction: ((String) -> Unit)? = null
 
     fun updateHistory(items: List<String>) {
         historyItems = items.take(8)
@@ -1028,6 +1031,14 @@ preview = once(
 
     fun quickInsert(value: String) {
         if (value.isNotEmpty()) quickInsertAction?.invoke(value)
+    }
+
+    fun setQuickAppendAction(action: ((String) -> Unit)?) {
+        quickAppendAction = action
+    }
+
+    fun quickAppend(value: String) {
+        if (value.isNotEmpty()) quickAppendAction?.invoke(value)
     }
 
     fun append(c: Char) {
@@ -1112,7 +1123,7 @@ fun TypingPreviewBar(mirror: TypingMirror) {
                     fontSize = 12.sp,
                     modifier = Modifier
                         .background(Color(0xE62B323B), RoundedCornerShape(8.dp))
-                        .clickable { mirror.quickInsert(clipboardText) }
+                        .clickable { mirror.quickAppend(clipboardText) }
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 )
             }

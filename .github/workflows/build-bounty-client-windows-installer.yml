@@ -110,7 +110,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
-          gh release upload v1.0.53-windows-full "installer-output/BOUNTY-CLIENT-Setup-1.0.53.exe" --repo black1011f-bot/BOUNTY-LAUNCHER --clobber
+          gh release upload v1.0.53-windows-full "installer-output/BOUNTY-CLIENT-Setup-1.0.53.exe" "publish/BOUNTY-CLIENT-Windows-1.0.53.exe" --repo black1011f-bot/BOUNTY-LAUNCHER --clobber
           if ($LASTEXITCODE -ne 0) { throw "Could not upload the Windows setup installer to GitHub Releases." }
 
       - name: Keep the installer available as a workflow artifact

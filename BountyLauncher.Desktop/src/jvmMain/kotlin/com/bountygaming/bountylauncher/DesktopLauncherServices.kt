@@ -25,6 +25,7 @@ class DesktopLauncherServices(
     private val runtimeManager = DesktopJavaRuntimeManager(paths)
     private val gameLauncher = DesktopGameLauncher(paths, installer, runtimeManager)
     private val profileFile = File(dataDirectory, "profiles.json")
+    private val playerNameFile = File(dataDirectory, "offline-player.txt")
     private val manifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 
     override suspend fun loadProfiles(): List<LauncherProfile> = withContext(Dispatchers.IO) {
@@ -125,14 +126,39 @@ class DesktopLauncherServices(
             ?: throw IllegalStateException("Профиль больше не существует.")
         require(profile.versionId == versionId) { "Версия профиля изменилась. Обновите список профилей." }
 
-        val launched = gameLauncher.launch(profile, DesktopPlayer.offline(playerName)) { progress ->
-            onProgress(progress.fraction, progress.message)
+        val installed = installer.install(profile.versionId, profile.id) { progress ->
+            onProgress(progress.fraction * 0.72f, progress.message)
+        }
+        val launched = gameLauncher.launchInstalled(profile, DesktopPlayer.offline(playerName), installed) { progress ->
+            onProgress(0.72f + progress.fraction * 0.28f, progress.message)
         }
         val updated = loadProfiles().map {
             if (it.id == profileId) it.copy(lastPlayedAt = System.currentTimeMillis()) else it
         }
         saveProfiles(updated)
         return "Minecraft запущен. PID: ${launched.process.pid()} · Лог: ${launched.logFile.absolutePath}"
+    }
+
+    override suspend fun loadOfflinePlayerName(): String = withContext(Dispatchers.IO) {
+        dataDirectory.mkdirs()
+        if (!playerNameFile.isFile) return@withContext "Player"
+        val stored = playerNameFile.readText(Charsets.UTF_8).trim()
+        if (stored.matches(Regex("[A-Za-z0-9_]{3,16}"))) stored else "Player"
+    }
+
+    override suspend fun saveOfflinePlayerName(name: String) = withContext(Dispatchers.IO) {
+        val clean = name.trim()
+        require(clean.matches(Regex("[A-Za-z0-9_]{3,16}"))) {
+            "Офлайн-ник должен содержать 3–16 латинских букв, цифр или подчёркиваний."
+        }
+        dataDirectory.mkdirs()
+        val temporary = File(dataDirectory, "offline-player.txt.tmp")
+        temporary.writeText(clean, Charsets.UTF_8)
+        java.nio.file.Files.move(
+            temporary.toPath(),
+            playerNameFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
     }
 
     private fun saveProfiles(profiles: List<LauncherProfile>) {

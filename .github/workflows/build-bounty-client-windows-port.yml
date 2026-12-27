@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bounty-client-windows-port-1-0-53
+  group: bounty-launcher-windows-port-1-0-55
   cancel-in-progress: true
 
 jobs:
@@ -145,8 +145,8 @@ jobs:
             if ($embedded -notcontains $resource) { throw "Embedded resource is missing: $resource" }
           }
 
-          Copy-Item $exe.FullName 'BountyLauncher-Windows-1.0.54.exe' -Force
-          Get-FileHash 'BountyLauncher-Windows-1.0.54.exe' -Algorithm SHA256
+          Copy-Item $exe.FullName 'BountyLauncher-Windows-1.0.55.exe' -Force
+          Get-FileHash 'BountyLauncher-Windows-1.0.55.exe' -Algorithm SHA256
 
       - name: Install Inno Setup
         shell: pwsh
@@ -164,7 +164,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "installer-output" | Out-Null
           & "${{ steps.inno.outputs.ISCC_PATH }}" "/O$env:GITHUB_WORKSPACE\installer-output" "BountyLauncher/setup/BOUNTY-CLIENT.iss"
           if ($LASTEXITCODE -ne 0) { throw 'Bounty Launcher setup compilation failed.' }
-          $setup = "installer-output/Bounty-Launcher-Setup-1.0.54.exe"
+          $setup = "installer-output/Bounty-Launcher-Setup-1.0.55.exe"
           if (-not (Test-Path $setup)) { throw 'Bounty Launcher Setup.exe was not created.' }
           if ((Get-Item $setup).Length -lt 20000000) { throw 'Bounty Launcher installer is unexpectedly small.' }
           Get-FileHash $setup -Algorithm SHA256
@@ -172,9 +172,9 @@ jobs:
       - name: Upload portable build and installer
         uses: actions/upload-artifact@v4
         with:
-          name: Bounty-Launcher-Windows-1.0.54
+          name: Bounty-Launcher-Windows-1.0.55
           path: |
-            BountyLauncher-Windows-1.0.54.exe
-            installer-output/Bounty-Launcher-Setup-1.0.54.exe
+            BountyLauncher-Windows-1.0.55.exe
+            installer-output/Bounty-Launcher-Setup-1.0.55.exe
           if-no-files-found: error
           compression-level: 0

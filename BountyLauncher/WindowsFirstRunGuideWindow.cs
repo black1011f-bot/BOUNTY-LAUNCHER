@@ -12,7 +12,7 @@ internal sealed class WindowsFirstRunGuideWindow : Window
 
     private static readonly GuidePage[] Pages =
     {
-        new("01 / 06", "BOUNTY CLIENT ДЛЯ WINDOWS",
+        new("01 / 06", "Bounty Launcher ДЛЯ WINDOWS",
             "Это настольная версия клиента Minecraft Java Edition. Все разделы доступны через меню слева; здесь используются обычные окна Windows, мышь и клавиатура."),
         new("02 / 06", "АККАУНТЫ",
             "Для официального доступа к Minecraft Java Edition войди через Microsoft-аккаунт с купленной игрой. Офлайн-профиль работает только там, где такой способ входа разрешён сервером."),
@@ -36,12 +36,13 @@ internal sealed class WindowsFirstRunGuideWindow : Window
 
     public WindowsFirstRunGuideWindow()
     {
-        Title = "BOUNTY CLIENT — первое знакомство";
+        Title = "Bounty Launcher — первое знакомство";
         Width = 780;
         Height = 520;
-        MinWidth = 640;
-        MinHeight = 440;
+        MinWidth = 540;
+        MinHeight = 380;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowsWindowSizing.FitToWorkArea(this, 780, 520, 540, 380);
         ResizeMode = ResizeMode.CanResize;
         Background = Brush("#080B0F");
         Foreground = Brushes.White;
@@ -67,7 +68,7 @@ internal sealed class WindowsFirstRunGuideWindow : Window
         });
         headingStack.Children.Add(new TextBlock
         {
-            Text = "Настрой BOUNTY CLIENT под себя",
+            Text = "Настрой Bounty Launcher под себя",
             Foreground = Brushes.White,
             FontSize = 19,
             FontWeight = FontWeights.SemiBold,

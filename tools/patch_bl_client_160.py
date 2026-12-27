@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""BOUNTY Launcher Android 1.1.0: universal video wallpaper, translucent UI and BL-Menu."""
+from pathlib import Path
+import re
+import shutil
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "third_party/AmberLauncher/app"
+JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
+UI = JAVA / "ui/screens"
+CUSTOM = ROOT / "BL-CLIENT-ANDROID"
+VERSION_FILE = ROOT / "BL_CLIENT_VERSION"
+EXPECTED_BASE = "1.0.55"
+TARGET_VERSION = "1.1.0"
+
+def replace_once(path: Path, old: str, new: str, label: str) -> None:
+    if not path.is_file():
+        raise SystemExit(f"{label}: missing {path}")
+    source = path.read_text(encoding="utf-8")
+    count = source.count(old)
+    if count == 0 and new in source:
+        return
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor, found {count} in {path}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+def replace_optional(path: Path, old: str, new: str) -> None:
+    if not path.is_file():
+        return
+    source = path.read_text(encoding="utf-8")
+    path.write_text(source.replace(old, new), encoding="utf-8")
+
+if not VERSION_FILE.is_file() or VERSION_FILE.read_text(encoding="utf-8").strip() != EXPECTED_BASE:
+    raise SystemExit(f"Expected BL_CLIENT_VERSION {EXPECTED_BASE} before applying 1.1.0 patch.")
+
+# The 54 MB user video is a required bundled resource. Do not silently build with another video.
+bundled_video = CUSTOM / "assets/bounty_background_loop.mp4"
+if not bundled_video.is_file() or not (20_000_000 <= bundled_video.stat().st_size <= 100_000_000):
+    raise SystemExit("Required 1080p/60 FPS no-audio video is missing: BL-CLIENT-ANDROID/assets/bounty_background_loop.mp4")
+assets_dir = APP / "src/main/assets"
+assets_dir.mkdir(parents=True, exist_ok=True)
+shutil.copy2(bundled_video, assets_dir / "bounty_background_loop.mp4")
+
+# Version metadata, without changing the existing isolated TEST package id or signer.
+gradle = APP / "build.gradle.kts"
+text = gradle.read_text(encoding="utf-8")
+text, version_count = re.subn(r"(?m)^(\s*versionCode\s*=\s*)1000055\s*$", r"\g<1>1001000", text)
+if version_count == 0 and "versionCode = 1001000" not in text:
+    raise SystemExit("Could not bump Android versionCode 1000055 -> 1001000.")
+text = text.replace('?: "1.0.55"', '?: "1.1.0"')
+if '?: "1.1.0"' not in text:
+    raise SystemExit("Could not set Android versionName 1.1.0.")
+if 'applicationId = "com.bountygaming.blclient"' not in text or 'applicationIdSuffix = ".featuretest"' not in text:
+    raise SystemExit("The isolated BOUNTY Launcher 1.1.0 TEST package must remain side-by-side.")
+if 'androidResources {' not in text:
+    text = text.replace(
+        "    packaging {",
+        '    androidResources {\n        noCompress += "mp4"\n    }\n\n    packaging {',
+        1
+    )
+if 'noCompress += "mp4"' not in text:
+    raise SystemExit("Could not disable MP4 compression.")
+gradle.write_text(text, encoding="utf-8")
+VERSION_FILE.write_text(TARGET_VERSION + "\n", encoding="utf-8")
+
+# Use the updated BOUNTY screen sources as the only player-facing launcher UI.
+UI.mkdir(parents=True, exist_ok=True)
+for name in ("BLHomeScene.kt", "BLLaunchExperience.kt", "BLDesignSystem.kt", "BLLauncherChrome.kt"):
+    source = CUSTOM / name
+    if not source.is_file():
+        raise SystemExit(f"Required BOUNTY UI overlay is missing: {source}")
+    shutil.copy2(source, UI / name)
+
+# Make the Android app label match the new product name.
+strings = APP / "src/main/res/values/strings.xml"
+replace_once(
+    strings,
+    '<string name="app_name">BL-Client</string>',
+    '<string name="app_name">Bounty Launcher</string>',
+    "app label"
+)
+manifest = APP / "src/main/AndroidManifest.xml"
+if manifest.is_file():
+    m = manifest.read_text(encoding="utf-8")
+    m = m.replace('android:label="BL-Client"', 'android:label="Bounty Launcher"')
+    manifest.write_text(m, encoding="utf-8")
+
+# The native activity Surface must not cover the shared video background.
+main_activity = JAVA / "MainActivity.kt"
+replace_once(
+    main_activity,
+    "import androidx.compose.ui.Modifier",
+    "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Color",
+    "transparent root surface import"
+)
+replace_once(
+    main_activity,
+    "color = NuxColors.Background\n                        ) {",
+    "color = Color.Transparent\n                        ) {",
+    "transparent root surface"
+)
+
+# DashboardScreen already owns one background layer behind all tabs. Feed our bundled loop
+# through its existing HomeVideoLayer/MediaPlayer/TextureView path so it survives navigation.
+dashboard = UI / "DashboardScreen.kt"
+replace_once(
+    dashboard,
+    "    var hasVideoBg by remember { mutableStateOf(bgFile.exists() && bgVideoFile.exists()) }",
+    """    var hasVideoBg by remember { mutableStateOf(false) }
+
+    // Install the bundled BOUNTY loop once per app version. Write to a temporary file first,
+    // verify its exact uncompressed asset length, then atomically replace the old background.
+    LaunchedEffect(context, bgVideoFile, bgFile) {
+        val ready = withContext(Dispatchers.IO) {
+            runCatching {
+                val expectedLength = context.assets.openFd("bounty_background_loop.mp4").use { it.length }
+                require(expectedLength in 20_000_000L..100_000_000L) { "Unexpected bundled video length: $expectedLength" }
+                val prefs = context.getSharedPreferences("bounty_launcher_video", Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("installed_1_1_0", false) || !bgVideoFile.isFile || bgVideoFile.length() != expectedLength) {
+                    val temp = File(bgVideoFile.parentFile, bgVideoFile.name + ".bounty.tmp")
+                    context.assets.open("bounty_background_loop.mp4").use { input ->
+                        temp.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    require(temp.length() == expectedLength) { "Bundled background copy length mismatch" }
+                    if (bgVideoFile.exists() && !bgVideoFile.delete()) error("Could not replace the previous background video")
+                    require(temp.renameTo(bgVideoFile)) { "Could not install the bundled background video" }
+                    prefs.edit().putBoolean("installed_1_1_0", true).apply()
+                }
+                if (!bgFile.isFile || bgFile.length() == 0L) {
+                    val poster = BitmapFactory.decodeResource(context.resources, R.drawable.bl_home_background)
+                        ?: error("Could not create the video startup poster")
+                    bgFile.outputStream().use { poster.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+                    poster.recycle()
+                }
+                bgVideoFile.isFile && bgVideoFile.length() == expectedLength && bgFile.isFile
+            }.onFailure {
+                android.util.Log.e("BOUNTY-LAUNCHER", "Could not install the bundled video background", it)
+            }.getOrDefault(false)
+        }
+        if (ready) {
+            hasCustomBg = true
+            hasVideoBg = true
+        }
+    }""",
+    "universal bundled video background installer"
+)
+
+replace_once(
+    dashboard,
+    """    val animateBackground = launcherSettings.homeBgAnimate &&
+        !(launcherSettings.homeBgPauseOnPowerSave && powerSave)""",
+    """    // The user's BOUNTY video is the permanent app background; it keeps playing while
+    // launcher sections change and pauses only when Android puts the app in the background.
+    val animateBackground = true""",
+    "keep universal video background active"
+)
+replace_once(
+    dashboard,
+    """    val videoVolume = if (launcherSettings.homeBgSound) {
+        val p = launcherSettings.homeBgVolume.coerceIn(0, 100) / 100f
+        p * p
+    } else {
+        0f
+    }""",
+    """    // The bundled anime edit is always silent, even if an old saved wallpaper setting had audio enabled.
+    val videoVolume = 0f""",
+    "mute universal video background"
+)
+replace_once(
+    dashboard,
+    "amberScrimBrush(launcherSettings.bgDim / 100f * (if (liquid) 0.7f else 1f))",
+    "amberScrimBrush((launcherSettings.bgDim / 100f * (if (liquid) 0.7f else 1f)).coerceAtMost(0.18f))",
+    "keep universal video visible through non-home sections"
+)
+replace_once(
+    dashboard,
+    """        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NuxColors.Ink)
+        ) {""",
+    """        Box(
+            modifier = Modifier.fillMaxSize()
+        ) {""",
+    "remove opaque dashboard background"
+)
+
+# Dialog surfaces and legacy screen backgrounds now reveal the shared video beneath them.
+tokens = JAVA / "ui/theme/NuxDesignTokens.kt"
+replace_once(tokens, "val Background = Color(0xFF0E0E0D)", "val Background = Color.Transparent", "transparent theme background")
+replace_once(tokens, "val Panel = Color(0xF2131211)", "val Panel = Color(0xB04D637D)", "translucent default dialog panel")
+replace_optional(tokens, "val Yellow: Color get() = AmberUi.AccentSoft", "val Yellow: Color get() = Color(0xB8C8D9EA)")
+replace_optional(tokens, "val YellowSoft: Color get() = lerp(AmberUi.AccentSoft, Color.White, 0.35f)", "val YellowSoft: Color get() = Color(0xB5AFC5DC)")
+
+amber_theme = JAVA / "ui/theme/AmberTheme.kt"
+replace_optional(amber_theme, "val Panel = Color(0xF2121110)", "val Panel = Color(0xB04D637D)")
+replace_optional(amber_theme, "val Glass = Color(0xD9111111)", "val Glass = Color(0x994D6783)")
+
+amber_ui = JAVA / "ui/theme/AmberUi.kt"
+replace_optional(amber_ui, "Color(0x85000000)", "Color(0x994D6783)")
+replace_optional(amber_ui, "Color(0xD11B1720)", "Color(0x994D6783)")
+
+# Rebuild the in-game BL-Menu with the same translucent glass palette and touch feedback.
+bmenu = JAVA / "BLClientBMenu.kt"
+if not bmenu.is_file():
+    raise SystemExit("BL-Menu source was not generated by the preceding workflow step.")
+b = bmenu.read_text(encoding="utf-8")
+for old, new in (
+    ("private val BMenuSurface = Color(0xFF101318)", "private val BMenuSurface = Color(0xB04D637D)"),
+    ("private val BMenuCard = Color(0xFF191D24)", "private val BMenuCard = Color(0x884D6783)"),
+    ("private val BMenuLine = Color(0xFF303640)", "private val BMenuLine = Color(0x66D5E4F4)"),
+    ("private val BMenuSelected = Color(0xFF303640)", "private val BMenuSelected = Color(0xA66D8AA8)"),
+    ('"BL-CLIENT",', '"BOUNTY LAUNCHER",'),
+    ('"BL-CLIENT"', '"BOUNTY LAUNCHER"'),
+):
+    b = b.replace(old, new)
+
+def add_import(source: str, line: str) -> str:
+    full = "import " + line
+    if full in source:
+        return source
+    first = source.find("\n")
+    if first < 0:
+        raise SystemExit("Could not add B-Menu import: " + full)
+    return source[:first + 1] + "\n" + full + "\n" + source[first + 1:]
+
+for imp in (
+    "androidx.compose.animation.core.animateFloatAsState",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.foundation.interaction.MutableInteractionSource",
+    "androidx.compose.foundation.interaction.collectIsPressedAsState",
+    "androidx.compose.ui.graphics.graphicsLayer",
+):
+    b = add_import(b, imp)
+
+bmenu_anchor = """    val shape = RoundedCornerShape(13.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(shape)
+            .background(if (active) BMenuSelected else BMenuCard)
+            .border(1.dp, Color.White.copy(alpha = if (active) 0.18f else 0.07f), shape)
+            .clickable(onClick = onClick)"""
+bmenu_new = """    val shape = RoundedCornerShape(13.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = tween(120),
+        label = "bmenu-action-press"
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape)
+            .background(if (active) BMenuSelected else BMenuCard)
+            .border(1.dp, Color.White.copy(alpha = if (active) 0.30f else 0.14f), shape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)"""
+if bmenu_anchor in b:
+    b = b.replace(bmenu_anchor, bmenu_new, 1)
+elif bmenu_new not in b:
+    raise SystemExit("Could not locate BL-Menu action row for press feedback.")
+bmenu.write_text(b, encoding="utf-8")
+
+# Keep the release notes and visible product name aligned with 1.1.0.
+for xml in (APP / "src/main/res/values/strings_ui_misc.xml", APP / "src/main/res/values/strings_ui_home.xml"):
+    if xml.is_file():
+        value = xml.read_text(encoding="utf-8").replace("BL-Client", "Bounty Launcher")
+        xml.write_text(value, encoding="utf-8")
+
+print("BOUNTY Launcher 1.1.0: global silent looping video background, transparent surfaces, animated home navigation and translucent BL-Menu applied.")

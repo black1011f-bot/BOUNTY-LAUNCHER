@@ -5,8 +5,6 @@ import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinDef.RECT
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
-import java.awt.GraphicsEnvironment
-import java.awt.Toolkit
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -133,21 +131,19 @@ object DesktopWindowController {
     }
 
     private fun screenBounds(hwnd: HWND): RECT {
-        val graphics = GraphicsEnvironment.getLocalGraphicsEnvironment()
-        val device = graphics.defaultScreenDevice
-        val configuration = device.defaultConfiguration
-        val logical = configuration.bounds
-        val insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration)
-        val scale = configuration.defaultTransform
-        val left = ((logical.x + insets.left) * scale.scaleX).toInt()
-        val top = ((logical.y + insets.top) * scale.scaleY).toInt()
-        val right = ((logical.x + logical.width - insets.right) * scale.scaleX).toInt()
-        val bottom = ((logical.y + logical.height - insets.bottom) * scale.scaleY).toInt()
+        val monitor = User32.INSTANCE.MonitorFromWindow(hwnd, WinUser.MONITOR_DEFAULTTONEAREST)
+            ?: error("Не удалось определить монитор окна Minecraft.")
+        val info = WinUser.MONITORINFO()
+        info.cbSize = info.size()
+        require(User32.INSTANCE.GetMonitorInfo(monitor, info).booleanValue()) {
+            "Не удалось получить рабочую область монитора Minecraft."
+        }
+        // rcWork excludes the taskbar and is already expressed in Win32 physical coordinates.
         return RECT().apply {
-            this.left = left
-            this.top = top
-            this.right = right
-            this.bottom = bottom
+            left = info.rcWork.left
+            top = info.rcWork.top
+            right = info.rcWork.right
+            bottom = info.rcWork.bottom
         }
     }
 

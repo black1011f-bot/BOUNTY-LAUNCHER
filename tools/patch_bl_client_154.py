@@ -1052,17 +1052,17 @@ def matching_call_paren(source: str, opening: int) -> int:
                 if depth == 0:
                     return i
         elif state == "string":
-            if ch == "\\\\":
+            if ch == "\\":
                 i += 1
             elif ch == '"':
                 state = "code"
         elif state == "char":
-            if ch == "\\\\":
+            if ch == "\\":
                 i += 1
             elif ch == "'":
                 state = "code"
         elif state == "line":
-            if ch == "\\n":
+            if ch == "\n":
                 state = "code"
         elif state == "block":
             if ch == "*" and nxt == "/":
@@ -1078,7 +1078,7 @@ while "BLNavigationMenu(" in dashboard:
     opening = dashboard.find("(", call_start)
     closing = matching_call_paren(dashboard, opening)
     call_end = closing + 1
-    line_end = dashboard.find("\\n", call_end)
+    line_end = dashboard.find("\n", call_end)
     if line_end >= 0 and dashboard[call_end:line_end].strip() == "":
         call_end = line_end + 1
     dashboard = dashboard[:call_start] + dashboard[call_end:]

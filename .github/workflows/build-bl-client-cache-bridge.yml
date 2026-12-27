@@ -436,13 +436,19 @@ jobs:
           test "$APK_SIGNER" = "$EXPECTED_SIGNER"
           sha256sum "../../dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
 
-      - name: Upload BOUNTY CLIENT Android release APK
+      - name: Upload BOUNTY CLIENT ARM64 release APK
         uses: actions/upload-artifact@v7
         with:
-          name: BOUNTY-CLIENT-Android-Release
-          path: |
-            dist/BOUNTY-CLIENT-Android-1.0.53-arm64.apk
-            dist/BOUNTY-CLIENT-Android-1.0.53-armv7.apk
+          name: BOUNTY-CLIENT-Android-1.0.53-ARM64
+          path: dist/BOUNTY-CLIENT-Android-1.0.53-arm64.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload BOUNTY CLIENT ARMv7 release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: BOUNTY-CLIENT-Android-1.0.53-ARMv7
+          path: dist/BOUNTY-CLIENT-Android-1.0.53-armv7.apk
           if-no-files-found: error
           retention-days: 30
 

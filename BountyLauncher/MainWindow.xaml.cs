@@ -18,6 +18,8 @@ using CmlLib.Core;
 using CmlLib.Core.Auth;
 using CmlLib.Core.Auth.Microsoft;
 using CmlLib.Core.ProcessBuilder;
+using CmlLib.Core.ModLoaders.FabricMC;
+using CmlLib.Core.ModLoaders.QuiltMC;
 
 namespace BountyLauncher;
 
@@ -605,6 +607,12 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Добавить шейдерпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("shaderpacks", "Шейдерпак (*.zip)|*.zip", "Выбери шейдерпак"));
                 AddButtonRow(paths, "Добавить модпак", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери модпак"));
 
+                var loaders = AddPageCard(root, "Загрузчики модов", "Установи загрузчик для выбранной версии Minecraft Java. Затем добавляй совместимые .jar-файлы в папку mods.");
+                AddButtonRow(loaders, "Установить Fabric", "УСТАНОВИТЬ", InstallFabricButton_Click);
+                AddDivider(loaders);
+                AddButtonRow(loaders, "Установить Quilt", "УСТАНОВИТЬ", InstallQuiltButton_Click);
+                AddPageNote(root, "Fabric и Quilt устанавливаются как отдельные профили Minecraft. Моды должны соответствовать версии игры и установленному загрузчику. Forge и автоматический импорт модпаков будут отдельной функцией.");
+
                 var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");
                 AddButtonRow(local, "Настройки и данные клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
                 AddPageNote(root, "Игровые данные хранятся в стандартной Windows-папке %APPDATA%\\.minecraft. Видео открываются установленным в Windows проигрывателем по умолчанию. Для модов может потребоваться соответствующий загрузчик Minecraft.");
@@ -839,6 +847,100 @@ public partial class MainWindow : Window
         };
         dialog.ShowDialog();
         return captured;
+    }
+
+    private async void InstallFabricButton_Click(object sender, RoutedEventArgs e)
+    {
+        await InstallModLoaderAsync("Fabric");
+    }
+
+    private async void InstallQuiltButton_Click(object sender, RoutedEventArgs e)
+    {
+        await InstallModLoaderAsync("Quilt");
+    }
+
+    private async Task InstallModLoaderAsync(string loaderName)
+    {
+        if (_busy) return;
+
+        var gameVersion = VersionBox.SelectedItem?.ToString();
+        if (string.IsNullOrWhiteSpace(gameVersion))
+        {
+            MessageBox.Show("Сначала выбери обычную версию Minecraft в разделе «Версии».",
+                "BL-Launcher — загрузчик модов", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        _busy = true;
+        _installCts = new CancellationTokenSource();
+        LaunchButton.IsEnabled = false;
+        CancelDownloadButton.IsEnabled = true;
+        RefreshButton.IsEnabled = false;
+        AuthButton.IsEnabled = false;
+        DownloadProgress.Value = 0;
+
+        var installedVersion = string.Empty;
+        try
+        {
+            _launcher ??= new MinecraftLauncher(new MinecraftPath(_gameDir));
+            EnsureGameDirectories();
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+
+            StatusText.Text = $"Устанавливаем {loaderName} для Minecraft {gameVersion}...";
+            if (loaderName == "Fabric")
+            {
+                var installer = new FabricInstaller(http);
+                installedVersion = await installer.Install(gameVersion, _launcher.MinecraftPath);
+            }
+            else if (loaderName == "Quilt")
+            {
+                var installer = new QuiltInstaller(http);
+                installedVersion = await installer.Install(gameVersion, _launcher.MinecraftPath);
+            }
+            else
+            {
+                throw new NotSupportedException("Этот загрузчик пока не поддерживается.");
+            }
+
+            _installCts.Token.ThrowIfCancellationRequested();
+            _launcher.FileProgressChanged += Launcher_FileProgressChanged;
+            _launcher.ByteProgressChanged += Launcher_ByteProgressChanged;
+            StatusText.Text = $"Скачиваем игровые библиотеки для {loaderName}...";
+            await _launcher.InstallAsync(installedVersion, _installCts.Token);
+            _installCts.Token.ThrowIfCancellationRequested();
+
+            _savedVersion = installedVersion;
+            StatusText.Text = $"{loaderName} установлен. Обновляем список профилей...";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = $"Установка {loaderName} отменена.";
+            DownloadProgress.Value = 0;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Не удалось установить {loaderName}.";
+            MessageBox.Show(ex.ToString(), "BL-Launcher — загрузчик модов",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (_launcher is not null)
+            {
+                _launcher.FileProgressChanged -= Launcher_FileProgressChanged;
+                _launcher.ByteProgressChanged -= Launcher_ByteProgressChanged;
+            }
+            _installCts?.Dispose();
+            _installCts = null;
+            LaunchButton.IsEnabled = true;
+            CancelDownloadButton.IsEnabled = false;
+            RefreshButton.IsEnabled = true;
+            AuthButton.IsEnabled = true;
+            _busy = false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(installedVersion))
+            await InitializeLauncherAsync();
     }
 
     private void AddMinecraftFile(string folder, string filter, string title)

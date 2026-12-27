@@ -1651,6 +1651,12 @@ public partial class MainWindow : Window
 
     private void SwitchGameDirectory(string directory)
     {
+        if (_busy)
+        {
+            StatusText.Text = "Нельзя переключить профиль во время установки или загрузки.";
+            return;
+        }
+
         try
         {
             var full = Path.GetFullPath(directory);
@@ -1681,6 +1687,12 @@ public partial class MainWindow : Window
 
     private void UseDefaultGameDirectory()
     {
+        if (_busy)
+        {
+            StatusText.Text = "Нельзя переключить профиль во время установки или загрузки.";
+            return;
+        }
+
         _gameDir = _minecraftRoot;
         _launcher = null;
         _savedVersion = _profile.InstanceVersions.TryGetValue(_gameDir, out var savedVersion)
@@ -1697,6 +1709,12 @@ public partial class MainWindow : Window
 
     private void AddMinecraftFile(string folder, string filter, string title)
     {
+        if (_busy)
+        {
+            StatusText.Text = "Нельзя изменять игровые файлы во время установки или загрузки.";
+            return;
+        }
+
         var dialog = new OpenFileDialog
         {
             Title = title,

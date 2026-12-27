@@ -157,26 +157,26 @@ components = once(
     "NuxButton contrast uses resolved background"
 )
 # The branded source has several NuxButton implementation branches. Normalize the
-# actual white fill tokens directly instead of assuming a single backgroundColor call.
+# Actual branded button implementation has multiple explicit bright-fill branches.
 if "fun NuxButton(" not in components:
     raise SystemExit("NuxButton function is missing.")
 components, direct_account_fill = re.subn(
-    r"\\.background\\(BLAccountColors\\.Button\\s*,\\s*shape\\)",
+    r"\.background\(BLAccountColors\.Button\s*,\s*shape\)",
     ".background(Color(0xFF353D47), shape)",
     components
 )
 components, white_modifier_fill = re.subn(
-    r"Modifier\\.background\\(Color\\.White\\s*,\\s*shape\\)",
+    r"Modifier\.background\(Color\.White\s*,\s*shape\)",
     "Modifier.background(Color(0xFF353D47), shape)",
     components
 )
 components, white_chain_fill = re.subn(
-    r"\\.background\\(Color\\.White\\s*,\\s*shape\\)",
+    r"\.background\(Color\.White\s*,\s*shape\)",
     ".background(Color(0xFF353D47), shape)",
     components
 )
 components, legacy_background_fill = re.subn(
-    r"\\.background\\(if\\s*\\(enabled\\)\\s*backgroundColor\\s+else\\s*NuxColors\\.SurfaceWhite\\s*,\\s*shape\\)",
+    r"\.background\(if\s*\(enabled\)\s*backgroundColor\s+else\s*NuxColors\.SurfaceWhite\s*,\s*shape\)",
     ".background(if (enabled) resolvedBackground else NuxColors.SurfaceWhite, shape)",
     components,
     count=1

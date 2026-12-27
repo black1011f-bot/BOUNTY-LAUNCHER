@@ -5,23 +5,22 @@ const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 
-function getDatabaseKey(): string {
+function readNewDatabaseSecret(): string {
   const keysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
-  if (keysRaw) {
-    try {
-      const keys = JSON.parse(keysRaw);
-      if (typeof keys.default === "string" && keys.default.length > 0) {
-        return keys.default;
-      }
-    } catch (error) {
-      console.error("Не удалось прочитать SUPABASE_SECRET_KEYS:", error);
-    }
-  }
+  if (!keysRaw) return "";
 
-  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  try {
+    const keys = JSON.parse(keysRaw);
+    return typeof keys.default === "string" ? keys.default : "";
+  } catch (error) {
+    console.error("Не удалось прочитать SUPABASE_SECRET_KEYS:", error);
+    return "";
+  }
 }
 
-const DATABASE_KEY = getDatabaseKey();
+const NEW_DATABASE_SECRET = readNewDatabaseSecret();
+const DATABASE_KEY = NEW_DATABASE_SECRET || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const DATABASE_KEY_IS_SECRET = Boolean(NEW_DATABASE_SECRET);
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -37,7 +36,13 @@ async function databaseRequest(path: string, init: RequestInit = {}): Promise<an
 
   const headers = new Headers(init.headers ?? {});
   headers.set("apikey", DATABASE_KEY);
-  headers.set("Authorization", `Bearer ${DATABASE_KEY}`);
+  // Новый sb_secret_ ключ передаётся только в apikey.
+  // Authorization: Bearer нужен лишь для совместимости со старым JWT service_role.
+  if (!DATABASE_KEY_IS_SECRET) {
+    headers.set("Authorization", `Bearer ${DATABASE_KEY}`);
+  } else {
+    headers.delete("Authorization");
+  }
   headers.set("Content-Type", "application/json");
 
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {

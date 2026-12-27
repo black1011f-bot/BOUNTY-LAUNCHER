@@ -1145,6 +1145,7 @@ internal sealed class GameOverlayWindow : Window
             clientHeight = Math.Clamp(_settings.StretchHeight, 600, availableHeight);
 
             var preserveRatio = _settings.KeepAspectRatio ||
+                                string.Equals(_settings.StretchMode, "Сохранять пропорции", StringComparison.Ordinal) ||
                                 string.Equals(_settings.StretchMode, "По центру без растягивания", StringComparison.Ordinal);
             if (preserveRatio)
             {

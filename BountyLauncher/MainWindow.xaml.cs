@@ -955,6 +955,22 @@ public partial class MainWindow : Window
             ["slash"] = "Oem2", ["minus"] = "OemMinus", ["equal"] = "OemPlus"
         };
         if (aliases.TryGetValue(value, out var mapped)) return mapped;
+        if (value.Length == 1 && char.IsDigit(value[0]))
+            return "D" + value;
+        if (value.StartsWith("keypad.", StringComparison.Ordinal))
+        {
+            var keypad = value["keypad.".Length..];
+            if (keypad.Length == 1 && char.IsDigit(keypad[0]))
+                return "NumPad" + keypad;
+            var keypadAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["add"] = "Add", ["subtract"] = "Subtract", ["multiply"] = "Multiply",
+                ["divide"] = "Divide", ["decimal"] = "Decimal", ["enter"] = "Return",
+                ["equal"] = "OemPlus"
+            };
+            if (keypadAliases.TryGetValue(keypad, out var keypadAlias))
+                return keypadAlias;
+        }
         if (value.Length == 1) return value.ToUpperInvariant();
         if (value.Length >= 2 && value[0] == 'f' &&
             int.TryParse(value[1..], out var functionKey) &&
@@ -1240,6 +1256,9 @@ public partial class MainWindow : Window
         if (aliases.TryGetValue(lower, out var mapped))
             return "key.keyboard." + mapped;
 
+        if (lower.Length == 2 && lower[0] == 'd' && char.IsDigit(lower[1]))
+            return "key.keyboard." + lower[1];
+
         if (lower.Length == 1 && char.IsLetterOrDigit(lower[0]))
             return "key.keyboard." + lower;
 
@@ -1251,6 +1270,14 @@ public partial class MainWindow : Window
         if (lower.StartsWith("numpad", StringComparison.Ordinal) &&
             int.TryParse(lower[6..], out var numpad) && numpad >= 0 && numpad <= 9)
             return "key.keyboard.keypad." + numpad;
+
+        var keypadNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["add"] = "add", ["subtract"] = "subtract", ["multiply"] = "multiply",
+            ["divide"] = "divide", ["decimal"] = "decimal"
+        };
+        if (keypadNames.TryGetValue(lower, out var keypadName))
+            return "key.keyboard.keypad." + keypadName;
 
         return null;
     }
@@ -1699,6 +1726,7 @@ public partial class MainWindow : Window
                 {
                     if (Directory.Exists(createdProfilePath))
                         Directory.Delete(createdProfilePath, true);
+                    _launcher = null;
                     _gameDir = previousGameDirectory;
                     _savedVersion = previousVersion;
                     _profile.SelectedGameDirectory = previousGameDirectory;
@@ -1948,6 +1976,8 @@ public partial class MainWindow : Window
 
     private static string GetSafePackPath(string root, string relativePath)
     {
+        if (relativePath.Contains(':') || relativePath.Contains('\0'))
+            throw new InvalidDataException("Модпак содержит недопустимый путь файла.");
         var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar)
             .Replace('\\', Path.DirectorySeparatorChar);
         if (Path.IsPathRooted(normalized))
@@ -1962,7 +1992,19 @@ public partial class MainWindow : Window
 
     private static void ExtractPackOverrides(ZipArchive archive, string prefix, string targetDir, CancellationToken token)
     {
-        foreach (var entry in archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal)))
+        const long maxOverrideBytes = 20L * 1024 * 1024 * 1024;
+        var entries = archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+        long declaredTotal = 0;
+        foreach (var entry in entries)
+        {
+            if (entry.Length > maxOverrideBytes - declaredTotal)
+                throw new InvalidDataException("Overrides модпака превышают лимит 20 ГБ.");
+            declaredTotal += entry.Length;
+            if (!string.IsNullOrWhiteSpace(entry.Name))
+                _ = GetSafePackPath(targetDir, entry.FullName[prefix.Length..]);
+        }
+
+        foreach (var entry in entries)
         {
             token.ThrowIfCancellationRequested();
             var relative = entry.FullName[prefix.Length..];
@@ -2046,7 +2088,7 @@ public partial class MainWindow : Window
         {
             Title = title,
             Filter = filter + "|Все файлы|*.*",
-            Multiselect = false,
+            Multiselect = true,
             CheckFileExists = true
         };
         if (dialog.ShowDialog(this) != true) return;
@@ -2055,19 +2097,24 @@ public partial class MainWindow : Window
         {
             var targetFolder = Path.Combine(_gameDir, folder);
             Directory.CreateDirectory(targetFolder);
-            var fileName = Path.GetFileName(dialog.FileName);
-            var destination = Path.Combine(targetFolder, fileName);
-            var extension = Path.GetExtension(fileName);
-            var baseName = Path.GetFileNameWithoutExtension(fileName);
-            var copyIndex = 1;
-            while (File.Exists(destination))
+            var copied = 0;
+            foreach (var sourcePath in dialog.FileNames)
             {
-                destination = Path.Combine(targetFolder, baseName + " (" + copyIndex + ")" + extension);
-                copyIndex++;
-            }
+                var fileName = Path.GetFileName(sourcePath);
+                var extension = Path.GetExtension(fileName);
+                var baseName = Path.GetFileNameWithoutExtension(fileName);
+                var destination = Path.Combine(targetFolder, fileName);
+                var copyIndex = 1;
+                while (File.Exists(destination))
+                {
+                    destination = Path.Combine(targetFolder, baseName + " (" + copyIndex + ")" + extension);
+                    copyIndex++;
+                }
 
-            File.Copy(dialog.FileName, destination);
-            StatusText.Text = "Файл скопирован в папку Minecraft: " + folder;
+                File.Copy(sourcePath, destination);
+                copied++;
+            }
+            StatusText.Text = $"Скопировано файлов: {copied} → {folder}";
         }
         catch (Exception ex)
         {
@@ -2373,6 +2420,7 @@ public partial class MainWindow : Window
         var width = Math.Clamp(_profile.StretchWidth, 800, workWidth);
         var height = Math.Clamp(_profile.StretchHeight, 600, workHeight);
         var preserveRatio = _profile.KeepAspectRatio ||
+                            string.Equals(_profile.StretchMode, "Сохранять пропорции", StringComparison.Ordinal) ||
                             string.Equals(_profile.StretchMode, "По центру без растягивания", StringComparison.Ordinal);
         if (preserveRatio)
         {

@@ -55,11 +55,11 @@ VERSION_FILE.write_text("1.0.54\n", encoding="utf-8")
 
 # 2) Persistent, backward-compatible gyro profiles.
 model = read("core/models/LauncherSettings.kt")
-model = once(
-    model,
-    '    val gyroSmoothing: Int = -1, // -1 or 0 - 100\n',
-    '''    val gyroSmoothing: Int = -1, // -1 or 0 - 100
-    // Gyroscope profiles: ALWAYS, AIM (right mouse / use button), CUSTOM (dedicated on-screen toggle).
+gyro_field = re.search(r"(?m)^(\\s*val gyroSmoothing: Int\\s*=\\s*[^,\\n]+,[^\\n]*)$", model)
+if not gyro_field:
+    gyro_lines = [line for line in model.splitlines() if "gyro" in line.lower()]
+    raise SystemExit("Could not locate gyroSmoothing in LauncherSettings.kt. Existing gyro fields: " + repr(gyro_lines))
+gyro_additions = """    // Gyroscope profiles: ALWAYS, AIM (right mouse / use button), CUSTOM (dedicated on-screen toggle).
     val gyroActivationMode: String = "ALWAYS",
     val gyroProfileVersion: Int = 0, // 0 = migrate the previous single sensitivity once.
     val gyroSensitivityX: Int = 100,
@@ -70,10 +70,9 @@ model = once(
     val gyroCustomSensitivityY: Int = 100,
     val gyroDeadZone: Int = 12, // 0 - 50; 12 preserves the previous built-in threshold.
     val gyroCalibrationX: Float = 0f,
-    val gyroCalibrationY: Float = 0f,
-''',
-    "add gyro activation and axis profiles"
-)
+    val gyroCalibrationY: Float = 0f,"""
+if "gyroActivationMode" not in model:
+    model = model.replace(gyro_field.group(0), gyro_field.group(0) + "\\n" + gyro_additions, 1)
 write("core/models/LauncherSettings.kt", model)
 
 # 3) Extend the existing gyro sensor path; do not register a second SensorManager listener.

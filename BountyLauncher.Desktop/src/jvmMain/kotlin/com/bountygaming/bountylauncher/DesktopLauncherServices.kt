@@ -506,7 +506,8 @@ class DesktopLauncherServices(
             }
         val totalMb = ((totalBytes ?: 8L * 1024L * 1024L * 1024L) / (1024L * 1024L)).toInt()
         val safe = (totalMb * 0.65).toInt().coerceIn(1024, 24576)
-        return (safe / 256) * 256
+        val supportedChoices = listOf(1024, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576)
+        return supportedChoices.lastOrNull { it <= safe } ?: 1024
     }
 
     companion object {

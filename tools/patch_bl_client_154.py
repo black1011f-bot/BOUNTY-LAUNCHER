@@ -468,13 +468,13 @@ repair_method = r'''
                 "Проверено файлов: " + checked + "; повреждено и удалено: " + repaired + "; версия " + instance.mcVersion
             )
             onProgress(
-                0.88f,
-                if (repaired > 0) "Найдено повреждённых файлов: " + repaired + ". Восстановление..."
+                0.45f,
+                if (repaired > 0) "Найдено повреждённых файлов: " + repaired + ". Загрузка недостающих файлов..."
                 else "Файлы проверены. Завершающая проверка..."
             )
 
             val result = downloadInstance(instance) { progress, message ->
-                onProgress(0.10f + progress.coerceIn(0f, 1f) * 0.90f, message)
+                onProgress(0.45f + progress.coerceIn(0f, 1f) * 0.55f, message)
             }
             if (result.isSuccess) onProgress(1f, "Игра восстановлена. Все обязательные файлы проверены.")
             result
@@ -507,7 +507,7 @@ if "fun restoreInstance(inst: Instance)" not in dashboard:
             appContext,
             inst.name,
             "Проверка игровых файлов...",
-            versionLabel = "Minecraft " + inst.mcVersion
+            versionLabel = "ВОССТАНОВЛЕНИЕ • Minecraft " + inst.mcVersion
         ) {
             val result = MinecraftDownloader(appContext).verifyAndRepairInstance(inst) { fraction, message ->
                 InstallSession.progress.progress = fraction

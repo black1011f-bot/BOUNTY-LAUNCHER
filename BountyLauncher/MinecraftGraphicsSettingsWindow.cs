@@ -32,12 +32,13 @@ internal sealed class MinecraftGraphicsSettingsWindow : Window
         _settingsFile = Path.Combine(clientDirectory, "minecraft-graphics.json");
         _config = BLMinecraftGraphicsOptions.Load(_settingsFile, gameDirectory);
 
-        Title = "BOUNTY CLIENT — графика Minecraft";
+        Title = "Bounty Launcher — графика Minecraft";
         Width = 850;
         Height = 820;
         MinWidth = 720;
         MinHeight = 660;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowsWindowSizing.FitToWorkArea(this, 850, 820, 560, 440);
         Background = Brush("#090B0E");
         Foreground = Brushes.White;
         FontFamily = new FontFamily("Segoe UI");

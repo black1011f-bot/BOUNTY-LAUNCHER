@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         LoadSettings();
         BuildSkinPreview(null);
         RefreshWindowsPaths();
+        GpuStretchStatusText.Text = GetGpuStretchStatusText();
         Loaded += async (_, _) => await InitializeLauncherAsync();
     }
 
@@ -660,6 +661,35 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show(ex.Message, "BOUNTY CLIENT — графика", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void EnableGpuStretchButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetGpuStretchEnabled(true);
+        GpuStretchStatusText.Text = GetGpuStretchStatusText();
+    }
+
+    private void DisableGpuStretchButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetGpuStretchEnabled(false);
+        GpuStretchStatusText.Text = GetGpuStretchStatusText();
+    }
+
+    private void SaveDiagnostic(string source, Exception error)
+    {
+        try
+        {
+            var logPath = Path.Combine(ConfigFolder, "logs", "windows-client.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+            File.AppendAllText(
+                logPath,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {source}{Environment.NewLine}{error}{Environment.NewLine}{Environment.NewLine}",
+                new UTF8Encoding(false));
+        }
+        catch
+        {
+            // Diagnostics must not interrupt game launch or display configuration.
         }
     }
 

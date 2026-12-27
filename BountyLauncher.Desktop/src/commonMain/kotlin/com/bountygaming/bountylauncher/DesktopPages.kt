@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -272,7 +273,8 @@ fun DesktopCrosshairPage() {
 @Composable
 fun DesktopAboutPage(
     storage: LauncherStoragePaths?,
-    onOpenDirectory: (String) -> Unit
+    onOpenDirectory: (String) -> Unit,
+    onReplayGuide: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
@@ -289,6 +291,9 @@ fun DesktopAboutPage(
                 Text("BOUNTY LAUNCHER", color = BountyPalette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text("Windows desktop · 1.0.53 · Minecraft Java Edition", color = BountyPalette.muted, fontSize = 11.sp)
                 Text("Основа переноса: Android BL-Client 1.0.53. Интерфейс адаптируется для мыши, клавиатуры, оконного режима и разных размеров экрана.", color = BountyPalette.muted, fontSize = 11.sp, lineHeight = 17.sp)
+                OutlinedButton(onClick = onReplayGuide) {
+                    Text("ПОВТОРИТЬ ОБУЧЕНИЕ", color = BountyPalette.text, fontSize = 9.sp)
+                }
                 if (storage != null) {
                     Text("Папка данных: ${storage.root}", color = BountyPalette.dim, fontSize = 9.sp)
                     OutlinedButton(onClick = { onOpenDirectory(storage.root) }) {
@@ -367,6 +372,57 @@ fun DesktopAppearanceCard(
                 enabled = !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
             ) { Text("СОХРАНИТЬ ОФОРМЛЕНИЕ", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable
+fun DesktopWelcomeGuide(
+    step: Int,
+    onStepChange: (Int) -> Unit,
+    onFinish: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val steps = listOf(
+        "Добро пожаловать в Bounty Launcher" to "Это Windows-версия клиента, адаптированная под мышь, клавиатуру, окна и мониторы компьютера.",
+        "Версии и профили" to "В разделе «Версии» выбирай Release, Snapshot, Beta и Alpha. Профили хранят игровые настройки отдельно друг от друга.",
+        "Аккаунты" to "Подключи Microsoft-аккаунт или создай локальный профиль. Перед запуском проверь выбранный игровой профиль и аккаунт.",
+        "Настройки и BL-Features" to "В настройках можно выбрать объём RAM, расположение файлов, графику и звук. В BL-Features доступны Keyboard HUD, Mouse HUD, CPU HUD и Photo Mode."
+    )
+    val current = steps[step.coerceIn(0, steps.lastIndex)]
+    Dialog(onDismissRequest = onSkip) {
+        Surface(
+            Modifier.fillMaxWidth().widthIn(max = 560.dp),
+            color = BountyPalette.panel,
+            shape = RoundedCornerShape(20.dp),
+            border = if (LocalCardOutlines.current) androidx.compose.foundation.BorderStroke(1.dp, BountyPalette.border) else null
+        ) {
+            Column(
+                Modifier.padding(22.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("ПЕРВЫЙ ЗАПУСК · ${step + 1} / ${steps.size}", color = BountyPalette.dim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(current.first, color = BountyPalette.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(current.second, color = BountyPalette.muted, fontSize = 12.sp, lineHeight = 19.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onSkip) { Text("ПРОПУСТИТЬ", color = BountyPalette.muted, fontSize = 9.sp) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (step > 0) {
+                            OutlinedButton(onClick = { onStepChange(step - 1) }) {
+                                Text("НАЗАД", color = BountyPalette.text, fontSize = 9.sp)
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                if (step >= steps.lastIndex) onFinish() else onStepChange(step + 1)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
+                        ) {
+                            Text(if (step >= steps.lastIndex) "ГОТОВО" else "ДАЛЕЕ", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
     }
 }

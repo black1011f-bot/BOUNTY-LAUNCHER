@@ -85,6 +85,7 @@ gyro = once(
     private var gyroBiasX = 0f
     private var gyroBiasY = 0f
     private var calibrationSamplesRemaining = 0
+    private var stopWhenCalibrationCompletes = false
     private var calibrationSumX = 0.0
     private var calibrationSumY = 0.0
 ''',
@@ -128,8 +129,9 @@ gyro = once(
     '''    override fun onAccuracyChanged(changed: Sensor?, accuracy: Int) = Unit
 
     /** Calibrate sensor bias while the phone is held still; orientation fallback is re-centered. */
-    fun calibrate() {
+    fun calibrate(stopAfter: Boolean = false) {
         synchronized(lock) {
+            stopWhenCalibrationCompletes = stopAfter
             if (kind == Kind.ORIENTATION) {
                 havePrevQuat = false
                 filterX.reset()
@@ -138,6 +140,7 @@ gyro = once(
                 rawY = 0.0
                 outX = 0.0
                 outY = 0.0
+                if (stopWhenCalibrationCompletes) mainHandler.post { stopWhenCalibrationCompletes = false; stop() }
                 return
             }
             calibrationSumX = 0.0
@@ -187,7 +190,7 @@ gyro = once(
         val dt = if (prev == 0L) 0f else ((now - prev) / 1_000_000_000f)
         val v = event.values
         val s = SettingsManager.settings.value
-        if (!s.gyroEnabled) return false
+        if (!s.gyroEnabled && calibrationSamplesRemaining <= 0) return false
         val modeActive = when (s.gyroActivationMode) {
             "AIM" -> aimingPressed
             "CUSTOM" -> customActivated
@@ -217,6 +220,9 @@ gyro = once(
                             context,
                             current.copy(gyroCalibrationX = savedX, gyroCalibrationY = savedY)
                         )
+                    }
+                    if (stopWhenCalibrationCompletes) {
+                        mainHandler.post { stopWhenCalibrationCompletes = false; stop() }
                     }
                 }
                 return false
@@ -565,10 +571,15 @@ new_gyro_ui = '''                            SettingsGroup("Gyro") {
                                     )
                                     SettingDivider()
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(enabled = gyroEnabled, onClick = { GyroLook.calibrateActive() }) {
+                                        Button(enabled = gyroKind != GyroLook.Kind.NONE, onClick = {
+                                            gyroCalibrationController.start()
+                                            gyroCalibrationController.calibrate(stopAfter = true)
+                                        }) {
                                             Text("Калибровать")
                                         }
-                                        OutlinedButton(enabled = gyroEnabled, onClick = { GyroLook.resetCalibrationActive() }) {
+                                        OutlinedButton(enabled = gyroKind != GyroLook.Kind.NONE, onClick = {
+                                            gyroCalibrationController.resetCalibration()
+                                        }) {
                                             Text("Сброс калибровки")
                                         }
                                     }

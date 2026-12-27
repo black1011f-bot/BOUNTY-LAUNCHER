@@ -94,30 +94,14 @@ private fun BLIntroSplash() {
     LaunchedEffect(Unit) { delay(110); titleVisible = true }
 
     Box(Modifier.fillMaxSize()) {
-        // Original user-supplied BOUNTY CLIENT home wallpaper, bundled by patch 1.0.27.
-        val splashBackgroundPainter = try {
-            painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)
-        } catch (error: Exception) {
-            android.util.Log.e("BL-CLIENT", "Не удалось загрузить фон заставки", error)
-            null
-        }
-        if (splashBackgroundPainter != null) {
-            Image(
-                painter = splashBackgroundPainter,
-                contentDescription = "Фон BOUNTY CLIENT",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            // Запасной фон не даёт заставке падать, если ресурс повреждён.
-            Box(Modifier.fillMaxSize().background(BLIntroBlack))
-        }
+        // Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки.
+        // Оставляем только лёгкое затемнение, чтобы не перекрывать фон.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color(0x6604080D),
-                    0.48f to Color(0x9904080D),
-                    1f to Color(0xCC04080D)
+                    0f to Color(0x1804080D),
+                    0.48f to Color(0x2A04080D),
+                    1f to Color(0x4804080D)
                 )
             )
         )
@@ -126,7 +110,7 @@ private fun BLIntroSplash() {
                 .fillMaxWidth(0.84f)
                 .widthIn(max = 440.dp)
                 .clip(RoundedCornerShape(30.dp))
-                .background(Color.Black.copy(alpha = 0.34f))
+                .blLiquidGlass(RoundedCornerShape(30.dp), selected = true)
                 .padding(horizontal = 24.dp, vertical = 34.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -136,10 +120,10 @@ private fun BLIntroSplash() {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "BL",
+                        "BOUNTY",
                         color = BLIntroWhite,
-                        fontSize = 100.sp,
-                        lineHeight = 100.sp,
+                        fontSize = 62.sp,
+                        lineHeight = 68.sp,
                         fontWeight = FontWeight.Black,
                         fontStyle = FontStyle.Italic,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,

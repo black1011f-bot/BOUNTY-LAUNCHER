@@ -640,6 +640,8 @@ public partial class MainWindow : Window
                 AddToggleRow(capture, "Системный звук", "Захватывать звук игры и системы.", _profile.CaptureSystemAudio, value => UpdateProfile(s => s.CaptureSystemAudio = value));
                 AddToggleRow(capture, "Микрофон", "Добавить микрофон в будущую запись.", _profile.CaptureMicrophone, value => UpdateProfile(s => s.CaptureMicrophone = value));
                 AddToggleRow(capture, "Пауза при сворачивании", "Приостанавливать захват при сворачивании игры.", _profile.CapturePauseOnMinimize, value => UpdateProfile(s => s.CapturePauseOnMinimize = value));
+                AddButtonRow(capture, "Открыть Windows Game Bar", "ОТКРЫТЬ", OpenWindowsGameBar);
+                AddPageNote(root, "Системная запись доступна через Xbox Game Bar (Win + Alt + R). Параметры качества Windows задаются в самой Game Bar; значения профиля ниже не меняют кодек системы.");
                 var streamer = AddPageCard(root, "Режим стримера", "Быстрые параметры подготовки игрового окна к трансляции.");
                 AddToggleRow(streamer, "Режим стримера", "Сохраняет профиль без личных уведомлений и лишних элементов лаунчера.", _profile.StreamerModeEnabled, value => UpdateProfile(s => s.StreamerModeEnabled = value));
                 AddPageNote(root, "Этот раздел пока хранит предпочтения записи и стриминга. Встроенный рекордер и захват системного звука не подключены.");
@@ -788,8 +790,6 @@ public partial class MainWindow : Window
                 AddInfoRow(update, "Продукт", "BL-Launcher");
                 AddDivider(update);
                 AddInfoRow(update, "Платформа", "Windows 10 / 11 x64");
-                AddDivider(update);
-                AddInfoRow(update, "Платформа", "Windows 10/11 x64");
                 AddDivider(update);
                 AddButtonRow(update, "Открыть страницу релизов", "ОТКРЫТЬ", () => OpenExternalUrl("https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases"));
                 AddPageNote(root, "Автоматическая проверка обновлений будет добавлена отдельным системным этапом. Сейчас доступна страница релизов проекта.");
@@ -2426,6 +2426,24 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(ex.Message, "BL-Launcher — игровые файлы",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OpenWindowsGameBar()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "ms-gamebar:",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось открыть Windows Game Bar. Проверь, что она установлена и включена.\n\n" + ex.Message,
+                "BL-Launcher — запись", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 

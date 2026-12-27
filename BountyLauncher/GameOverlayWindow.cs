@@ -91,6 +91,8 @@ internal sealed class GameOverlayWindow : Window
     private readonly Dictionary<int, Border> _mouseCaps = new();
     private readonly Dictionary<int, TextBlock> _mouseLabels = new();
     private readonly HashSet<int> _pressedVirtualKeys = new();
+    private int _lastMenuWidth;
+    private int _lastMenuHeight;
     private TextBlock? _pressedKeysText;
     private readonly StackPanel _menuContent = new();
     private readonly HashSet<int> _suppressedKeys = new();
@@ -413,6 +415,7 @@ internal sealed class GameOverlayWindow : Window
         nav.Children.Add(CreateMenuNavButton("Главная", () => ShowMenuPage("home")));
         nav.Children.Add(CreateMenuNavButton("Игровой HUD", () => ShowMenuPage("hud")));
         nav.Children.Add(CreateMenuNavButton("Окно игры", () => ShowMenuPage("display")));
+        nav.Children.Add(CreateMenuNavButton("Запись экрана", () => ShowMenuPage("recording")));
         nav.Children.Add(new Border
         {
             Height = 1,
@@ -484,14 +487,15 @@ internal sealed class GameOverlayWindow : Window
         Grid.SetColumn(closeButton, 1);
         header.Children.Add(closeButton);
         right.Children.Add(header);
-        Grid.SetRow(_menuContent, 1);
         _menuContent.Margin = new Thickness(0);
-        right.Children.Add(new ScrollViewer
+        var menuScrollViewer = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = _menuContent
-        });
+        };
+        Grid.SetRow(menuScrollViewer, 1);
+        right.Children.Add(menuScrollViewer);
         Grid.SetColumn(right, 1);
         Grid.SetRow(right, 0);
         shell.Children.Add(right);
@@ -598,20 +602,110 @@ internal sealed class GameOverlayWindow : Window
                 _openLauncher();
             });
         }
-        else
+        else if (page == "display")
         {
-            AddMenuHeading("Окно Minecraft", "Параметры размера и режима окна задаются в разделе «Растяг» лаунчера.");
+            AddMenuHeading("Окно Minecraft", "Меняй разрешение и формат без выхода из игры. Новые размеры применяются к текущему окну.");
             var display = AddMenuCard("ТЕКУЩИЕ ПАРАМЕТРЫ");
-            AddMenuInfo(display, "Режим", _settings.BorderlessFullscreen ? "Borderless" : _settings.StretchMode);
+            AddMenuInfo(display, "Режим", _settings.BorderlessFullscreen ? "Borderless fullscreen" : _settings.StretchMode);
             AddMenuInfo(display, "Соотношение", _settings.StretchAspect);
-            AddMenuInfo(display, "Размер", _settings.StretchWidth + " × " + _settings.StretchHeight);
+            AddMenuInfo(display, "Целевой размер", _settings.StretchWidth + " × " + _settings.StretchHeight);
             AddMenuInfo(display, "Сохранять пропорции", _settings.KeepAspectRatio ? "Да" : "Нет");
-            AddMenuAction(display, "ОТКРЫТЬ НАСТРОЙКИ РАСТЯГА", "Изменить размер, формат и режим окна.", () =>
+
+            var presets = AddMenuCard("ПРЕСЕТЫ РАЗРЕШЕНИЯ");
+            AddMenuAction(presets, "1920 × 1080", "16:9 • Full HD", () => ApplyDisplayPreset(1920, 1080, "16:9"));
+            AddMenuAction(presets, "1600 × 900", "16:9 • HD+", () => ApplyDisplayPreset(1600, 900, "16:9"));
+            AddMenuAction(presets, "1280 × 720", "16:9 • HD", () => ApplyDisplayPreset(1280, 720, "16:9"));
+            AddMenuAction(presets, "1920 × 1200", "16:10 • WUXGA", () => ApplyDisplayPreset(1920, 1200, "16:10"));
+            AddMenuAction(presets, "1440 × 1080", "4:3", () => ApplyDisplayPreset(1440, 1080, "4:3"));
+            var modes = AddMenuCard("РЕЖИМ ОКНА");
+            var borderlessButton = CreateMenuButton(
+                _settings.BorderlessFullscreen ? "ВЫКЛЮЧИТЬ BORDERLESS" : "ВКЛЮЧИТЬ BORDERLESS",
+                ToggleBorderlessMode);
+            modes.Children.Add(borderlessButton);
+            modes.Children.Add(new TextBlock
+            {
+                Text = "Borderless использует доступную область монитора без рамки. Оконные пресеты ограничиваются текущим экраном.",
+                Foreground = new SolidColorBrush(Color.FromRgb(153, 165, 181)),
+                FontSize = 10,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 9, 0, 0)
+            });
+            AddMenuAction(modes, "ОТКРЫТЬ ВСЕ ПАРАМЕТРЫ", "Дополнительные пропорции и размеры в BL-Launcher.", () =>
             {
                 CloseMenu(false);
                 _openLauncher();
             });
         }
+        else
+        {
+            AddMenuHeading("Запись экрана", "Windows Game Bar — встроенный захват Windows. Доступность записи зависит от настроек Windows и поддержки игры.");
+            var capture = AddMenuCard("ЗАХВАТ WINDOWS");
+            AddMenuAction(capture, "ОТКРЫТЬ GAME BAR", "Панель Xbox Game Bar (Win + G).", OpenWindowsGameBar);
+            AddMenuAction(capture, "ПЕРЕКЛЮЧИТЬ ЗАПИСЬ", "Системная комбинация Win + Alt + R.", ToggleWindowsGameBarRecording);
+            capture.Children.Add(new TextBlock
+            {
+                Text = "Запись выполняет Windows Game Bar, а не встроенный рекордер BL-Launcher. Папка сохранения задаётся в настройках Windows.",
+                Foreground = new SolidColorBrush(Color.FromRgb(153, 165, 181)),
+                FontSize = 10,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0)
+            });
+        }
+    }
+
+    private void ApplyDisplayPreset(int width, int height, string aspect)
+    {
+        _settings.StretchWidth = width;
+        _settings.StretchHeight = height;
+        _settings.StretchAspect = aspect;
+        _settings.StretchMode = "Сохранять пропорции";
+        _settings.KeepAspectRatio = true;
+        _settings.BorderlessFullscreen = false;
+        _stretchApplied = false;
+        _persistSettings(_settings);
+        ShowMenuPage("display");
+    }
+
+    private void ToggleBorderlessMode()
+    {
+        _settings.BorderlessFullscreen = !_settings.BorderlessFullscreen;
+        _settings.StretchMode = _settings.BorderlessFullscreen
+            ? "Растянуть на весь экран"
+            : "Сохранять пропорции";
+        _stretchApplied = false;
+        _persistSettings(_settings);
+        ShowMenuPage("display");
+    }
+
+    private static void OpenWindowsGameBar()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "ms-gamebar:",
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Game Bar might be disabled or removed from this Windows installation.
+        }
+    }
+
+    private void ToggleWindowsGameBarRecording()
+    {
+        CloseMenu();
+        const int vkLwin = 0x5B;
+        const int vkAlt = 0x12;
+        const int vkR = 0x52;
+        SendKeyboardInput(vkLwin, false);
+        SendKeyboardInput(vkAlt, false);
+        SendKeyboardInput(vkR, false);
+        SendKeyboardInput(vkR, true);
+        SendKeyboardInput(vkAlt, true);
+        SendKeyboardInput(vkLwin, true);
     }
 
     private void AddMenuHeading(string title, string description)
@@ -916,6 +1010,7 @@ internal sealed class GameOverlayWindow : Window
                 {
                     var clientWidth = Math.Max(1, gameClient.Right - gameClient.Left);
                     var clientHeight = Math.Max(1, gameClient.Bottom - gameClient.Top);
+                    ResizeMenuToClient(clientWidth, clientHeight);
                     SetWindowPos(
                         _overlayHwnd,
                         HwndTopmost,
@@ -944,6 +1039,24 @@ internal sealed class GameOverlayWindow : Window
         catch
         {
             // Keep the game running if an overlay-only operation fails.
+        }
+    }
+
+    private void ResizeMenuToClient(int clientWidth, int clientHeight)
+    {
+        if (clientWidth == _lastMenuWidth && clientHeight == _lastMenuHeight)
+            return;
+
+        _lastMenuWidth = clientWidth;
+        _lastMenuHeight = clientHeight;
+        var width = Math.Max(520, Math.Min(940, clientWidth - 48));
+        var height = Math.Max(380, Math.Min(620, clientHeight - 48));
+        _menuPanel.Width = width;
+        _menuPanel.Height = height;
+        if (_menuPanel.Child is Grid shell)
+        {
+            shell.Width = width;
+            shell.Height = height;
         }
     }
 

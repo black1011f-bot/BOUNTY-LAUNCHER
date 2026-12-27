@@ -194,6 +194,7 @@ interface LauncherServices {
     suspend fun loadDesktopSettings(): LauncherDesktopSettings
     suspend fun saveDesktopSettings(settings: LauncherDesktopSettings)
     suspend fun loadKeyBindings(profileId: String?): List<LauncherKeyBinding>
+    suspend fun importExistingMinecraftData(profileId: String): String
     suspend fun saveKeyBindings(profileId: String?, bindings: List<LauncherKeyBinding>)
     suspend fun loadStoragePaths(): LauncherStoragePaths
     suspend fun chooseStorageDirectory(): LauncherStoragePaths

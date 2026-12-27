@@ -12,9 +12,9 @@ namespace BountyLauncher;
 internal sealed class VideoPlayerWindow : Window
 {
     private readonly MediaElement _media;
-    private readonly Slider _timeline;
+    private readonly Slider _timeline = null!;
     private readonly TextBlock _timeLabel;
-    private readonly Button _playButton;
+    private readonly Button _playButton = null!;
     private readonly DispatcherTimer _timer;
     private bool _isSeeking;
     private bool _isPlaying;

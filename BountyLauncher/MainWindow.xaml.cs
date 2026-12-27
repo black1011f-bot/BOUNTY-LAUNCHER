@@ -1439,42 +1439,30 @@ public partial class MainWindow : Window
                 if (downloadList.Count == 0)
                     throw new InvalidDataException("Для файла " + relativePath + " отсутствует ссылка для загрузки.");
 
-                byte[]? content = null;
-                Exception? lastDownloadError = null;
-                foreach (var url in downloadList)
-                {
-                    try
-                    {
-                        content = await http.GetByteArrayAsync(url, _installCts.Token);
-                        break;
-                    }
-                    catch (Exception ex)
-                    {
-                        lastDownloadError = ex;
-                    }
-                }
-                if (content is null)
-                    throw new IOException("Не удалось скачать " + relativePath, lastDownloadError);
+                long? expectedSize = item.TryGetProperty("fileSize", out var sizeElement) &&
+                    sizeElement.TryGetInt64(out var parsedSize) && parsedSize >= 0
+                    ? parsedSize
+                    : null;
+                var expectedHash = item.TryGetProperty("hashes", out var hashes) &&
+                    hashes.TryGetProperty("sha1", out var sha1Element)
+                    ? sha1Element.GetString()
+                    : null;
 
-                if (item.TryGetProperty("fileSize", out var sizeElement) &&
-                    sizeElement.TryGetInt64(out var expectedSize) && expectedSize >= 0 &&
-                    content.LongLength != expectedSize)
-                    throw new InvalidDataException("Размер файла не совпадает с манифестом: " + relativePath);
-
-                if (item.TryGetProperty("hashes", out var hashes) &&
-                    hashes.TryGetProperty("sha1", out var sha1Element))
-                {
-                    var expectedHash = sha1Element.GetString();
-                    if (!string.IsNullOrWhiteSpace(expectedHash))
+                await DownloadModrinthFileAsync(
+                    http,
+                    downloadList,
+                    destination,
+                    expectedSize,
+                    expectedHash,
+                    _installCts.Token,
+                    (downloaded, total) =>
                     {
-                        var actualHash = Convert.ToHexString(SHA1.HashData(content)).ToLowerInvariant();
-                        if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException("Проверка SHA-1 не пройдена: " + relativePath);
-                    }
-                }
-
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                await File.WriteAllBytesAsync(destination, content, _installCts.Token);
+                        var downloadedMb = downloaded / (1024d * 1024d);
+                        var totalMb = total > 0 ? total / (1024d * 1024d) : 0;
+                        StatusText.Text = totalMb > 0
+                            ? $"Загрузка {Path.GetFileName(relativePath)}: {downloadedMb:0.0} / {totalMb:0.0} МБ"
+                            : $"Загрузка {Path.GetFileName(relativePath)}: {downloadedMb:0.0} МБ";
+                    });
                 completed++;
                 DownloadProgress.Value = packFiles.Count == 0 ? 0 : completed * 100.0 / packFiles.Count;
                 StatusText.Text = $"Модпак {packName}: файлы {completed}/{packFiles.Count}";
@@ -1537,6 +1525,82 @@ public partial class MainWindow : Window
             AuthButton.IsEnabled = true;
             _busy = false;
         }
+    }
+
+    private static async Task DownloadModrinthFileAsync(
+        HttpClient http,
+        IReadOnlyList<string> urls,
+        string destination,
+        long? expectedSize,
+        string? expectedSha1,
+        CancellationToken token,
+        Action<long, long> progress)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var temporaryPath = destination + ".part";
+        Exception? lastError = null;
+
+        foreach (var url in urls)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                using var response = await http.GetAsync(
+                    url,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    token);
+                response.EnsureSuccessStatusCode();
+
+                var totalBytes = response.Content.Headers.ContentLength ?? expectedSize ?? 0;
+                using var source = await response.Content.ReadAsStreamAsync(token);
+                long downloadedBytes = 0;
+                string actualSha1;
+
+                await using (var target = new FileStream(
+                    temporaryPath,
+                    FileMode.Create,
+                    FileAccess.Write,
+                    FileShare.None,
+                    65536,
+                    FileOptions.Asynchronous | FileOptions.SequentialScan))
+                using (var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1))
+                {
+                    var buffer = new byte[65536];
+                    int read;
+                    while ((read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+                    {
+                        hash.AppendData(buffer, 0, read);
+                        await target.WriteAsync(buffer.AsMemory(0, read), token);
+                        downloadedBytes += read;
+                        progress(downloadedBytes, totalBytes);
+                    }
+                    await target.FlushAsync(token);
+                    actualSha1 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+                }
+
+                if (expectedSize.HasValue && downloadedBytes != expectedSize.Value)
+                    throw new InvalidDataException("Размер файла не совпадает с манифестом.");
+
+                if (!string.IsNullOrWhiteSpace(expectedSha1) &&
+                    !string.Equals(actualSha1, expectedSha1, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Проверка SHA-1 не пройдена.");
+
+                File.Move(temporaryPath, destination, true);
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+                lastError = ex;
+            }
+        }
+
+        throw new IOException("Не удалось скачать или проверить модпак-файл.", lastError);
     }
 
     private static string GetSafePackPath(string root, string relativePath)

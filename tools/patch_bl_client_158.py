@@ -610,7 +610,8 @@ new_gyro_ui = '''                            SettingsGroup("Gyro") {
 '''
 gyro_match = re.search(r'(?m)^([ \t]*)SettingsGroup\("Gyro"\)\s*\{', settings)
 if not gyro_match:
-    raise SystemExit("Could not locate SettingsGroup(Gyro) in SettingsScreen.kt.")
+    gyro_lines = [f"{index + 1}: {line}" for index, line in enumerate(settings.splitlines()) if "gyro" in line.lower()]
+    raise SystemExit("Could not locate SettingsGroup(Gyro). Actual gyro lines: " + repr(gyro_lines[:80]))
 gyro_open = settings.find("{", gyro_match.start())
 gyro_depth = 0
 gyro_end = -1

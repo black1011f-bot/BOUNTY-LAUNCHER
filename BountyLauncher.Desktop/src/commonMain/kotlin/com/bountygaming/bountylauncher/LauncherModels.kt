@@ -51,6 +51,22 @@ data class LauncherProfile(
     val lastPlayedAt: Long? = null
 )
 
+data class LauncherGraphicsSettings(
+    val preset: String = "auto",
+    val renderDistance: Int = 6,
+    val simulationDistance: Int = 5,
+    val fpsLimit: Int = 60,
+    val graphicsPreset: String = "fast",
+    val clouds: String = "fast",
+    val particles: Int = 1,
+    val smoothLighting: Boolean = true,
+    val entityShadows: Boolean = false,
+    val mipmapLevels: Int = 2,
+    val entityDistancePercent: Int = 90,
+    val biomeBlendRadius: Int = 1,
+    val vsync: Boolean = false
+)
+
 data class LauncherAccount(
     val id: String,
     val username: String,
@@ -97,4 +113,8 @@ interface LauncherServices {
     suspend fun startMicrosoftLogin(): MicrosoftLoginChallenge
     suspend fun openMicrosoftVerificationPage(url: String)
     suspend fun completeMicrosoftLogin(challenge: MicrosoftLoginChallenge, onStatus: (String) -> Unit): List<LauncherAccount>
+    suspend fun loadGraphicsSettings(): LauncherGraphicsSettings
+    suspend fun saveGraphicsSettings(settings: LauncherGraphicsSettings, profileId: String?)
+    suspend fun applyGraphicsPreset(preset: String, profileId: String?)
+    suspend fun readGraphicsFromProfile(profileId: String): LauncherGraphicsSettings?
 }

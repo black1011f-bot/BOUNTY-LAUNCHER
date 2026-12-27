@@ -608,9 +608,9 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Добавить модпак", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери модпак"));
 
                 var loaders = AddPageCard(root, "Загрузчики модов", "Установи загрузчик для выбранной версии Minecraft Java. Затем добавляй совместимые .jar-файлы в папку mods.");
-                AddButtonRow(loaders, "Установить Fabric", "УСТАНОВИТЬ", InstallFabricButton_Click);
+                AddButtonRow(loaders, "Установить Fabric", "УСТАНОВИТЬ", () => InstallFabricButton_Click(this, new RoutedEventArgs()));
                 AddDivider(loaders);
-                AddButtonRow(loaders, "Установить Quilt", "УСТАНОВИТЬ", InstallQuiltButton_Click);
+                AddButtonRow(loaders, "Установить Quilt", "УСТАНОВИТЬ", () => InstallQuiltButton_Click(this, new RoutedEventArgs()));
                 AddPageNote(root, "Fabric и Quilt устанавливаются как отдельные профили Minecraft. Моды должны соответствовать версии игры и установленному загрузчику. Forge и автоматический импорт модпаков будут отдельной функцией.");
 
                 var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");

@@ -50,6 +50,7 @@ public partial class MainWindow : Window
     private bool _isFilteringVersions;
     private bool _checkingWindowsUpdate;
     private string? _windowsUpdateTargetUrl;
+    private bool _firstRunGuideCompleted;
     private readonly List<LauncherVersionEntry> _versionCatalog = new();
     private readonly Dictionary<Border, Brush?> _originalPanelBackgrounds = new();
     private readonly Dictionary<Border, Brush?> _originalBorderBrushes = new();
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
         public int UiScalePercent { get; set; } = 100;
         public int PanelOpacityPct { get; set; } = 100;
         public int BgDim { get; set; } = 38;
+        public bool FirstRunGuideCompleted { get; set; }
     }
 
     public MainWindow()
@@ -97,6 +99,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             ApplyUiSettings();
+            ShowFirstRunGuideIfNeeded();
             await InitializeLauncherAsync();
         };
     }
@@ -116,6 +119,7 @@ public partial class MainWindow : Window
             UiScaleSlider.Value = Math.Clamp(settings.UiScalePercent, 80, 130);
             PanelOpacitySlider.Value = Math.Clamp(settings.PanelOpacityPct, 45, 100);
             HomeDimSlider.Value = Math.Clamp(settings.BgDim, 0, 90);
+            _firstRunGuideCompleted = settings.FirstRunGuideCompleted;
             AccountModeBox.SelectedIndex = 0;
             for (var i = 0; i < RamBox.Items.Count; i++)
             {
@@ -148,7 +152,8 @@ public partial class MainWindow : Window
                 OutlineOn = OutlineCardsCheckBox.IsChecked == true,
                 UiScalePercent = (int)Math.Round(UiScaleSlider.Value),
                 PanelOpacityPct = (int)Math.Round(PanelOpacitySlider.Value),
-                BgDim = (int)Math.Round(HomeDimSlider.Value)
+                BgDim = (int)Math.Round(HomeDimSlider.Value),
+                FirstRunGuideCompleted = _firstRunGuideCompleted
             };
             File.WriteAllText(SettingsFile,
                 JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
@@ -1107,6 +1112,32 @@ public partial class MainWindow : Window
         {
             WindowsUpdateStatusText.Text = "Не удалось открыть ссылку на обновление: " + ex.Message;
             SaveDiagnostic("Open Windows update", ex);
+        }
+    }
+
+    private void ShowFirstRunGuideIfNeeded()
+    {
+        if (_firstRunGuideCompleted) return;
+        ShowFirstRunGuide();
+    }
+
+    private void ReplayFirstRunGuideButton_Click(object sender, RoutedEventArgs e)
+    {
+        ShowFirstRunGuide();
+    }
+
+    private void ShowFirstRunGuide()
+    {
+        try
+        {
+            var guide = new WindowsFirstRunGuideWindow { Owner = this };
+            guide.ShowDialog();
+        }
+        finally
+        {
+            // Completing or skipping the guide both dismiss it for future launches.
+            _firstRunGuideCompleted = true;
+            SaveSettings();
         }
     }
 

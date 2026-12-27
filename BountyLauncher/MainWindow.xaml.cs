@@ -806,11 +806,12 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Добавить текстурпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("resourcepacks", "Пак ресурсов (*.zip)|*.zip", "Выбери текстурпак"));
                 AddButtonRow(paths, "Добавить шейдерпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("shaderpacks", "Шейдерпак (*.zip)|*.zip", "Выбери шейдерпак"));
                 AddButtonRow(paths, "Сохранить архив модпака", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери архив модпака"));
+                AddButtonRow(paths, "Каталог CurseForge — поиск и установка", "ОТКРЫТЬ", () => BrowseCurseForgeModpacksButton_Click(this, new RoutedEventArgs()));
                 AddButtonRow(paths, "Импортировать Modrinth (.mrpack)", "ИМПОРТ", () => ImportModrinthPackButton_Click(this, new RoutedEventArgs()));
                 AddButtonRow(paths, "Импортировать CurseForge (.zip)", "ИМПОРТ", () => ImportCurseForgePackButton_Click(this, new RoutedEventArgs()));
                 AddButtonRow(paths, "Настроить API-ключ CurseForge", "НАСТРОИТЬ", () => ConfigureCurseForgeApiKeyButton_Click(this, new RoutedEventArgs()));
 
-                var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
+                var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth- и CurseForge-модпаки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
                 AddButtonRow(instances, "Обычная папка Minecraft", "ВЫБРАТЬ", UseDefaultGameDirectory);
                 AddButtonRow(instances, "Создать чистый профиль Vanilla", "СОЗДАТЬ", () => CreateVanillaProfileButton_Click(this, new RoutedEventArgs()));
                 IEnumerable<string> instanceDirectories = Directory.Exists(Path.Combine(_minecraftRoot, "instances"))

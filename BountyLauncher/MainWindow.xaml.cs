@@ -136,6 +136,7 @@ public partial class MainWindow : Window
 
             VersionCategoryBox.SelectedIndex = 0;
             ApplyVersionFilters(_savedVersion);
+            RefreshInstalledVersions();
             StatusText.Text = $"Каталог загружен. Доступно версий: {_versionCatalog.Count}. Выбери тип и версию.";
             SaveSettings();
             if (File.Exists(SkinFile)) LoadSkinPreview(SkinFile);
@@ -165,7 +166,7 @@ public partial class MainWindow : Window
 
     private void ApplyVersionFilters(string? preferredVersion)
     {
-        var category = VersionCategoryBox.SelectedItem?.ToString() ?? "Все";
+        var category = (VersionCategoryBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Все";
         var query = VersionSearchBox.Text.Trim();
         var filtered = _versionCatalog.Where(item =>
             (category == "Все" || item.Category.Equals(category, StringComparison.OrdinalIgnoreCase)) &&
@@ -191,11 +192,69 @@ public partial class MainWindow : Window
         }
         finally { _isFilteringVersions = false; }
 
+        UpdateHomeVersionLabel();
         if (VersionBox.Items.Count == 0)
             StatusText.Text = "По выбранным фильтрам версии не найдены.";
         else
             StatusText.Text = $"Показано версий: {VersionBox.Items.Count} из {_versionCatalog.Count}.";
     }
+
+    private void VersionBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isFilteringVersions) UpdateHomeVersionLabel();
+    }
+
+    private void UpdateHomeVersionLabel()
+    {
+        if (HomeSelectedVersionText is null) return;
+        var version = VersionBox.SelectedItem?.ToString();
+        HomeSelectedVersionText.Text = string.IsNullOrWhiteSpace(version)
+            ? "Версия не выбрана. Открой «Версии», чтобы добавить Minecraft."
+            : "Выбрана версия Minecraft: " + version;
+    }
+
+    private void RefreshInstalledVersions()
+    {
+        if (InstalledVersionsList is null) return;
+        InstalledVersionsList.Items.Clear();
+        var versionsDirectory = Path.Combine(_gameDir, "versions");
+        if (Directory.Exists(versionsDirectory))
+        {
+            foreach (var directory in Directory.GetDirectories(versionsDirectory)
+                         .OrderByDescending(Directory.GetLastWriteTimeUtc))
+            {
+                var name = Path.GetFileName(directory);
+                var json = Path.Combine(directory, name + ".json");
+                var jar = Path.Combine(directory, name + ".jar");
+                if (File.Exists(json) && File.Exists(jar))
+                    InstalledVersionsList.Items.Add(name);
+            }
+        }
+
+        if (InstalledVersionsList.Items.Count == 0)
+            InstalledVersionsList.Items.Add("Пока нет установленных версий Minecraft");
+    }
+
+    private void InstalledVersionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var selected = InstalledVersionsList.SelectedItem?.ToString();
+        if (string.IsNullOrWhiteSpace(selected) || selected.StartsWith("Пока нет", StringComparison.Ordinal))
+            return;
+
+        if (_versionCatalog.Count == 0)
+        {
+            StatusText.Text = "Каталог Minecraft ещё загружается.";
+            return;
+        }
+
+        VersionCategoryBox.SelectedIndex = 0;
+        VersionSearchBox.Clear();
+        ApplyVersionFilters(selected);
+        UpdateHomeVersionLabel();
+    }
+
+    private void OpenAccountsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("accounts");
+    private void OpenModsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("mods");
 
     private void AccountModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -326,6 +385,7 @@ public partial class MainWindow : Window
 
         _busy = true;
         _installCts = new CancellationTokenSource();
+        CancelDownloadButton.Visibility = Visibility.Visible;
         LaunchButton.IsEnabled = false;
         CancelDownloadButton.IsEnabled = true;
         RefreshButton.IsEnabled = false;
@@ -339,6 +399,7 @@ public partial class MainWindow : Window
             _launcher.FileProgressChanged += Launcher_FileProgressChanged;
             await _launcher.InstallAsync(version, _installCts.Token);
             _installCts.Token.ThrowIfCancellationRequested();
+            RefreshInstalledVersions();
 
             var graphics = BLMinecraftGraphicsOptions.Load(
                 Path.Combine(ConfigFolder, "minecraft-graphics.json"), _gameDir);
@@ -402,6 +463,7 @@ public partial class MainWindow : Window
             _installCts = null;
             LaunchButton.IsEnabled = true;
             CancelDownloadButton.IsEnabled = false;
+            CancelDownloadButton.Visibility = Visibility.Collapsed;
             RefreshButton.IsEnabled = true;
             AuthButton.IsEnabled = true;
             _busy = false;

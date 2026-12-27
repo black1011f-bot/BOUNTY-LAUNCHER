@@ -478,8 +478,9 @@ Deno.serve(async (request: Request) => {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const stage = message.match(/^\\[([^\\]]+)\\]/)?.[1] ?? "Настройка Telegram";
-      const cleanMessage = message.replace(/^\\[[^\\]]+\\]\\s*/, "");
+      const stageEnd = message.startsWith("[") ? message.indexOf("]") : -1;
+      const stage = stageEnd > 1 ? message.slice(1, stageEnd) : "Настройка Telegram";
+      const cleanMessage = stageEnd > 1 ? message.slice(stageEnd + 1).trim() : message;
       const hint = stage.includes("getMe")
         ? "Telegram не распознаёт текущий токен. Проверьте, что TELEGRAM_BOT_TOKEN взят именно у @BotFather для @bl_projers_bot; токен не нужно присылать в чат."
         : "Проверьте этап и сообщение ошибки. Токен и webhook-секрет не выводятся в ответ.";
@@ -509,8 +510,9 @@ Deno.serve(async (request: Request) => {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const stage = message.match(/^\\[([^\\]]+)\\]/)?.[1] ?? "Настройка Telegram";
-      const cleanMessage = message.replace(/^\\[[^\\]]+\\]\\s*/, "");
+      const stageEnd = message.startsWith("[") ? message.indexOf("]") : -1;
+      const stage = stageEnd > 1 ? message.slice(1, stageEnd) : "Настройка Telegram";
+      const cleanMessage = stageEnd > 1 ? message.slice(stageEnd + 1).trim() : message;
       console.error("Ошибка POST-настройки Telegram webhook:", { stage, error: cleanMessage });
       return json({ ok: false, stage, error: cleanMessage }, 502);
     }

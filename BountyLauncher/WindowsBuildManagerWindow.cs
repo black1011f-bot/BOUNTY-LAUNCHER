@@ -1,0 +1,452 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using CmlLib.Core;
+
+namespace BountyLauncher;
+
+internal sealed class WindowsBuildProfile
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "Моя сборка";
+    public string Version { get; set; } = "release";
+    public string Loader { get; set; } = "Vanilla";
+    public string Directory { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastPlayed { get; set; }
+}
+
+internal sealed class WindowsBuildStore
+{
+    private readonly string _root;
+    private readonly string _file;
+    public string InstancesDirectory => Path.Combine(_root, "instances");
+
+    public WindowsBuildStore(string root)
+    {
+        _root = root;
+        _file = Path.Combine(root, "builds.json");
+    }
+
+    public List<WindowsBuildProfile> Load()
+    {
+        try
+        {
+            if (!File.Exists(_file)) return new List<WindowsBuildProfile>();
+            var items = JsonSerializer.Deserialize<List<WindowsBuildProfile>>(File.ReadAllText(_file));
+            return items?.Where(x => !string.IsNullOrWhiteSpace(x.Id) &&
+                !string.IsNullOrWhiteSpace(x.Name) && !string.IsNullOrWhiteSpace(x.Version)).ToList()
+                ?? new List<WindowsBuildProfile>();
+        }
+        catch { return new List<WindowsBuildProfile>(); }
+    }
+
+    public void Save(IReadOnlyCollection<WindowsBuildProfile> profiles)
+    {
+        Directory.CreateDirectory(_root);
+        var temp = _file + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(profiles, new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temp, _file, true);
+    }
+
+    public WindowsBuildProfile Create(string name, string version)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(InstancesDirectory);
+        var path = Path.Combine(InstancesDirectory, id);
+        return new WindowsBuildProfile
+        {
+            Id = id,
+            Name = name.Trim(),
+            Version = version,
+            Loader = "Vanilla",
+            Directory = path,
+            CreatedAt = DateTime.UtcNow
+        };
+    }
+
+    public bool IsInstalled(WindowsBuildProfile profile)
+    {
+        return File.Exists(Path.Combine(profile.Directory, "versions", profile.Version, profile.Version + ".json")) ||
+               Directory.Exists(Path.Combine(profile.Directory, "versions", profile.Version));
+    }
+
+    public bool Delete(WindowsBuildProfile profile)
+    {
+        var root = Path.GetFullPath(InstancesDirectory) + Path.DirectorySeparatorChar;
+        var target = Path.GetFullPath(profile.Directory);
+        if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return false;
+        if (Directory.Exists(target)) Directory.Delete(target, true);
+        return true;
+    }
+}
+
+internal sealed class WindowsBuildManagerWindow : Window
+{
+    private readonly WindowsBuildStore _store;
+    private readonly Func<WindowsBuildProfile, Task> _launch;
+    private readonly string _manifestDirectory;
+    private readonly List<WindowsBuildProfile> _profiles;
+    private readonly Dictionary<string, string> _versionTypes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ComboBox _category = new();
+    private readonly TextBox _search = new();
+    private readonly ListBox _versions = new();
+    private readonly ListBox _builds = new();
+    private readonly TextBox _name = new();
+    private readonly TextBlock _status = new();
+    private readonly Button _create = new();
+    private readonly Button _install = new();
+    private readonly Button _run = new();
+    private readonly Button _delete = new();
+    private bool _busy;
+
+    public WindowsBuildManagerWindow(string clientDirectory, string manifestDirectory,
+        Func<WindowsBuildProfile, Task> launch)
+    {
+        _store = new WindowsBuildStore(clientDirectory);
+        _manifestDirectory = manifestDirectory;
+        _launch = launch;
+        _profiles = _store.Load();
+
+        Title = "BOUNTY CLIENT — версии и сборки";
+        Width = 1120;
+        Height = 720;
+        MinWidth = 900;
+        MinHeight = 620;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = Brush("#090B0E");
+        Foreground = Brushes.White;
+        FontFamily = new FontFamily("Segoe UI");
+        Content = BuildUi();
+        Loaded += async (_, _) => await LoadCatalogAsync();
+        _builds.SelectionChanged += (_, _) => UpdateButtons();
+        _versions.SelectionChanged += (_, _) => UpdateButtons();
+        _category.SelectionChanged += (_, _) => FilterVersions();
+        _search.TextChanged += (_, _) => FilterVersions();
+    }
+
+    private UIElement BuildUi()
+    {
+        var root = new Grid { Margin = new Thickness(22) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+        heading.Children.Add(new TextBlock { Text = "МОИ СБОРКИ", FontSize = 23, FontWeight = FontWeights.Bold });
+        heading.Children.Add(new TextBlock
+        {
+            Text = "Каталог Minecraft Java Edition, отдельные игровые папки и независимые профили.",
+            Foreground = Brush("#9AA5B2"), FontSize = 11, Margin = new Thickness(0, 5, 0, 0)
+        });
+        root.Children.Add(heading);
+
+        var columns = new Grid();
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
+        Grid.SetRow(columns, 1);
+        root.Children.Add(columns);
+
+        var catalog = Card();
+        var catalogStack = new StackPanel();
+        catalogStack.Children.Add(SectionTitle("ОФИЦИАЛЬНЫЙ КАТАЛОГ"));
+        var filterRow = new Grid { Margin = new Thickness(0, 10, 0, 8) };
+        filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
+        filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _category.Items.Add("Все");
+        _category.Items.Add("Release");
+        _category.Items.Add("Snapshot");
+        _category.Items.Add("Beta");
+        _category.Items.Add("Alpha");
+        _category.SelectedIndex = 0;
+        StyleCombo(_category);
+        _search.Height = 38;
+        _search.Margin = new Thickness(8, 0, 0, 0);
+        StyleTextBox(_search);
+        filterRow.Children.Add(_category);
+        Grid.SetColumn(_search, 1);
+        filterRow.Children.Add(_search);
+        catalogStack.Children.Add(filterRow);
+
+        _versions.Background = Brush("#10151B");
+        _versions.Foreground = Brushes.White;
+        _versions.BorderThickness = new Thickness(0);
+        _versions.FontSize = 12;
+        catalogStack.Children.Add(_versions);
+        catalog.Child = catalogStack;
+        Grid.SetColumn(catalog, 0);
+        columns.Children.Add(catalog);
+
+        var buildCard = Card();
+        buildCard.Margin = new Thickness(12, 0, 0, 0);
+        var buildStack = new StackPanel();
+        buildStack.Children.Add(SectionTitle("ТВОИ УСТАНОВКИ"));
+        _builds.Height = 255;
+        _builds.Margin = new Thickness(0, 10, 0, 12);
+        _builds.Background = Brush("#10151B");
+        _builds.Foreground = Brushes.White;
+        _builds.BorderThickness = new Thickness(0);
+        buildStack.Children.Add(_builds);
+
+        buildStack.Children.Add(SectionTitle("СОЗДАТЬ СБОРКУ"));
+        _name.Text = "Моя сборка";
+        _name.Margin = new Thickness(0, 8, 0, 9);
+        StyleTextBox(_name);
+        buildStack.Children.Add(_name);
+        _create.Content = "СОЗДАТЬ ИЗ ВЫБРАННОЙ ВЕРСИИ";
+        _create.Height = 40;
+        _create.Click += (_, _) => CreateBuild();
+        buildStack.Children.Add(_create);
+
+        var buttons = new UniformGrid { Columns = 3, Margin = new Thickness(0, 14, 0, 0) };
+        _install.Content = "УСТАНОВИТЬ";
+        _run.Content = "ЗАПУСТИТЬ";
+        _delete.Content = "УДАЛИТЬ";
+        _install.Margin = new Thickness(0, 0, 5, 0);
+        _run.Margin = new Thickness(3, 0, 3, 0);
+        _delete.Margin = new Thickness(5, 0, 0, 0);
+        _install.Click += async (_, _) => await InstallSelectedAsync();
+        _run.Click += async (_, _) => await RunSelectedAsync();
+        _delete.Click += (_, _) => DeleteSelected();
+        buttons.Children.Add(_install);
+        buttons.Children.Add(_run);
+        buttons.Children.Add(_delete);
+        buildStack.Children.Add(buttons);
+        buildCard.Child = buildStack;
+        Grid.SetColumn(buildCard, 1);
+        columns.Children.Add(buildCard);
+
+        _status.Text = "Загружаем каталог Minecraft...";
+        _status.Foreground = Brush("#AAB5C2");
+        _status.FontSize = 10;
+        _status.Margin = new Thickness(0, 13, 0, 0);
+        Grid.SetRow(_status, 2);
+        root.Children.Add(_status);
+
+        RefreshBuilds();
+        UpdateButtons();
+        return root;
+    }
+
+    private async Task LoadCatalogAsync()
+    {
+        SetBusy(true);
+        try
+        {
+            var launcher = new MinecraftLauncher(new MinecraftPath(_manifestDirectory));
+            var versions = await launcher.GetAllVersionsAsync();
+            _versionTypes.Clear();
+            _versions.Items.Clear();
+            foreach (var version in versions.OrderByDescending(x => x.ReleaseTime))
+            {
+                _versionTypes[version.Name] = version.Type?.ToString() ?? "release";
+            }
+            FilterVersions();
+            _status.Text = $"Каталог загружен: {_versionTypes.Count} версий. Выбери тип и создай отдельную сборку.";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Не удалось получить каталог Minecraft: " + ex.Message;
+        }
+        finally { SetBusy(false); }
+    }
+
+    private void FilterVersions()
+    {
+        if (_versionTypes.Count == 0) return;
+        var category = _category.SelectedItem?.ToString() ?? "Все";
+        var query = _search.Text.Trim();
+        var previous = _versions.SelectedItem?.ToString();
+        _versions.Items.Clear();
+        foreach (var item in _versionTypes.OrderByDescending(x => x.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var type = item.Value;
+            var matchType = category == "Все" ||
+                (category.Equals(type, StringComparison.OrdinalIgnoreCase)) ||
+                (category == "Beta" && type.Contains("old_beta", StringComparison.OrdinalIgnoreCase)) ||
+                (category == "Alpha" && type.Contains("old_alpha", StringComparison.OrdinalIgnoreCase));
+            if (!matchType || (!string.IsNullOrWhiteSpace(query) &&
+                !item.Key.Contains(query, StringComparison.OrdinalIgnoreCase))) continue;
+            _versions.Items.Add(item.Key);
+        }
+        if (previous is not null && _versions.Items.Contains(previous)) _versions.SelectedItem = previous;
+        else if (_versions.Items.Count > 0) _versions.SelectedIndex = 0;
+        UpdateButtons();
+    }
+
+    private void CreateBuild()
+    {
+        var version = _versions.SelectedItem?.ToString();
+        var name = _name.Text.Trim();
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            _status.Text = "Сначала выбери версию Minecraft.";
+            return;
+        }
+        if (name.Length is < 2 or > 32)
+        {
+            _status.Text = "Название сборки должно содержать от 2 до 32 символов.";
+            return;
+        }
+        var profile = _store.Create(name, version);
+        _profiles.Insert(0, profile);
+        _store.Save(_profiles);
+        RefreshBuilds(profile.Id);
+        _status.Text = $"Сборка «{profile.Name}» создана. Установка выполняется отдельно.";
+    }
+
+    private async Task InstallSelectedAsync()
+    {
+        var profile = SelectedBuild();
+        if (profile is null) return;
+        SetBusy(true);
+        try
+        {
+            _status.Text = $"Устанавливаем Minecraft {profile.Version} в отдельную папку сборки...";
+            var launcher = new MinecraftLauncher(new MinecraftPath(profile.Directory));
+            await launcher.InstallAsync(profile.Version, CancellationToken.None);
+            _status.Text = $"Minecraft {profile.Version} установлен в сборку «{profile.Name}».";
+            RefreshBuilds(profile.Id);
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Ошибка установки: " + ex.Message;
+        }
+        finally { SetBusy(false); }
+    }
+
+    private async Task RunSelectedAsync()
+    {
+        var profile = SelectedBuild();
+        if (profile is null) return;
+        SetBusy(true);
+        try
+        {
+            if (!_store.IsInstalled(profile))
+            {
+                _status.Text = $"Сначала устанавливаем Minecraft {profile.Version}...";
+                var launcher = new MinecraftLauncher(new MinecraftPath(profile.Directory));
+                await launcher.InstallAsync(profile.Version, CancellationToken.None);
+            }
+            profile.LastPlayed = DateTime.UtcNow;
+            _store.Save(_profiles);
+            await _launch(profile);
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Не удалось запустить сборку: " + ex.Message;
+        }
+        finally { SetBusy(false); RefreshBuilds(profile.Id); }
+    }
+
+    private void DeleteSelected()
+    {
+        var profile = SelectedBuild();
+        if (profile is null) return;
+        if (MessageBox.Show($"Удалить сборку «{profile.Name}» и её отдельные игровые файлы?",
+            "BOUNTY CLIENT — удалить сборку", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+        try
+        {
+            if (!_store.Delete(profile))
+            {
+                _status.Text = "Путь сборки находится вне папки клиента. Удаление отменено.";
+                return;
+            }
+            _profiles.RemoveAll(x => x.Id == profile.Id);
+            _store.Save(_profiles);
+            RefreshBuilds();
+            _status.Text = "Сборка и её игровые файлы удалены.";
+        }
+        catch (Exception ex) { _status.Text = "Не удалось удалить сборку: " + ex.Message; }
+    }
+
+    private WindowsBuildProfile? SelectedBuild()
+    {
+        if (_builds.SelectedItem is not ListBoxItem item || item.Tag is not string id) return null;
+        return _profiles.FirstOrDefault(x => x.Id == id);
+    }
+
+    private void RefreshBuilds(string? selectedId = null)
+    {
+        _builds.Items.Clear();
+        foreach (var profile in _profiles.OrderByDescending(x => x.LastPlayed ?? x.CreatedAt))
+        {
+            var installed = _store.IsInstalled(profile);
+            var row = new StackPanel { Margin = new Thickness(7, 5, 7, 5) };
+            row.Children.Add(new TextBlock { Text = profile.Name, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+            row.Children.Add(new TextBlock
+            {
+                Text = $"Minecraft {profile.Version} • {profile.Loader} • {(installed ? "УСТАНОВЛЕНА" : "ТРЕБУЕТ УСТАНОВКИ")}",
+                FontSize = 9, Foreground = Brush("#AAB5C2"), Margin = new Thickness(0, 3, 0, 0)
+            });
+            var item = new ListBoxItem { Content = row, Tag = profile.Id, Padding = new Thickness(2), Background = Brushes.Transparent };
+            _builds.Items.Add(item);
+            if (profile.Id == selectedId) _builds.SelectedItem = item;
+        }
+        if (_builds.SelectedIndex < 0 && _builds.Items.Count > 0) _builds.SelectedIndex = 0;
+        UpdateButtons();
+    }
+
+    private void UpdateButtons()
+    {
+        var profile = SelectedBuild();
+        _install.IsEnabled = !_busy && profile is not null && !_store.IsInstalled(profile);
+        _run.IsEnabled = !_busy && profile is not null;
+        _delete.IsEnabled = !_busy && profile is not null;
+        _create.IsEnabled = !_busy && _versions.SelectedItem is not null;
+    }
+
+    private void SetBusy(bool value)
+    {
+        _busy = value;
+        _status.Text = value ? "Выполняется операция..." : _status.Text;
+        UpdateButtons();
+        _category.IsEnabled = !value;
+        _search.IsEnabled = !value;
+        _versions.IsEnabled = !value;
+    }
+
+    private static Border Card() => new()
+    {
+        Background = Brush("#14181E"),
+        BorderBrush = Brush("#2C333D"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(14),
+        Padding = new Thickness(17)
+    };
+
+    private static TextBlock SectionTitle(string text) => new()
+    {
+        Text = text, Foreground = Brush("#AAB5C2"), FontSize = 10, FontWeight = FontWeights.Bold
+    };
+
+    private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color)!);
+
+    private static void StyleCombo(ComboBox box)
+    {
+        box.Background = Brush("#202630");
+        box.Foreground = Brushes.White;
+        box.BorderBrush = Brush("#303946");
+        box.Padding = new Thickness(8, 5, 8, 5);
+        box.Height = 38;
+    }
+
+    private static void StyleTextBox(TextBox box)
+    {
+        box.Background = Brush("#202630");
+        box.Foreground = Brushes.White;
+        box.CaretBrush = Brushes.White;
+        box.BorderBrush = Brush("#303946");
+        box.Padding = new Thickness(10, 7, 10, 7);
+        box.Height = 38;
+    }
+}

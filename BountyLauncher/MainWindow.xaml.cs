@@ -665,8 +665,10 @@ public partial class MainWindow : Window
 
             case "content":
                 AddPageHeader(root, "ФАЙЛЫ WINDOWS", "Игровые файлы", "Стандартная папка Minecraft Java для Windows и отдельная папка видео BL-Launcher.");
-                var paths = AddPageCard(root, "Minecraft Java — %APPDATA%\\.minecraft", "Стандартная Windows-структура Minecraft. Эти папки совместимы с другими PC-инструментами.");
-                AddButtonRow(paths, "Корневая папка Minecraft", "ОТКРЫТЬ", () => OpenFolder(_gameDir));
+                var paths = AddPageCard(root, "Игровые файлы Windows", "Активный профиль: " + _gameDir);
+                AddButtonRow(paths, "Папка активного игрового профиля", "ОТКРЫТЬ", () => OpenFolder(_gameDir));
+                AddDivider(paths);
+                AddButtonRow(paths, "Общая папка Minecraft (.minecraft)", "ОТКРЫТЬ", () => OpenFolder(_minecraftRoot));
                 AddDivider(paths);
                 AddButtonRow(paths, "Установленные версии", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "versions")));
                 AddDivider(paths);
@@ -714,7 +716,7 @@ public partial class MainWindow : Window
 
                 var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");
                 AddButtonRow(local, "Настройки и данные клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
-                AddPageNote(root, "Игровые данные хранятся в стандартной Windows-папке %APPDATA%\\.minecraft. Видео запускаются во встроенном окне BL-Launcher; доступные форматы зависят от Windows Media Foundation и установленных кодеков.");
+                AddPageNote(root, "Обычные данные Minecraft находятся в %APPDATA%\\.minecraft, а импортированные сборки — в её папке instances. Видео запускаются во встроенном окне BL-Launcher; доступные форматы зависят от кодеков Windows.");
                 break;
 
             case "updates":

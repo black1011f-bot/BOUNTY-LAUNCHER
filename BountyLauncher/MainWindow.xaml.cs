@@ -1359,7 +1359,7 @@ public partial class MainWindow : Window
     }
 
     private void Launcher_ByteProgressChanged(object? sender,
-        CmlLib.Core.Installers.ByteProgress e)
+        CmlLib.Core.ByteProgress e)
     {
         Dispatcher.Invoke(() =>
         {

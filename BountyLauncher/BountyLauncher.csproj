@@ -20,6 +20,8 @@
     <PackageReference Include="CmlLib.Core.Auth.Microsoft" Version="3.2.2" />
     <Resource Include="Resources\BOUNTY-CLIENT.ico" />
     <Resource Include="Resources\BOUNTY-CLIENT.png" />
+    <Resource Include="..\BL-CLIENT-ANDROID\assets\bl_home_background.webp" Link="Resources\bl_home_background.webp" />
+    <Resource Include="..\BL-CLIENT-ANDROID\assets\bl_client_icon.webp" Link="Resources\bl_client_icon.webp" />
     <EmbeddedResource Include="..\BountyLauncher.Native\bin\Release\bl-gpu-scaling-helper.dll"
                       LogicalName="BountyLauncher.bl-gpu-scaling-helper.dll"
                       Condition="Exists('..\BountyLauncher.Native\bin\Release\bl-gpu-scaling-helper.dll')" />

@@ -120,6 +120,23 @@ public partial class MainWindow : Window
     }
 
 
+    private void SaveDiagnostic(string source, Exception error)
+    {
+        if (!_profile.ShowCrashLogs) return;
+        try
+        {
+            var logPath = Path.Combine(_gameDir, "logs", "bl-launcher-errors.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+            File.AppendAllText(logPath,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {source}{Environment.NewLine}{error}{Environment.NewLine}{Environment.NewLine}",
+                new UTF8Encoding(false));
+        }
+        catch
+        {
+            // Diagnostics must never interrupt the launcher.
+        }
+    }
+
     private void EnsureGameDirectories()
     {
         string[] folders =
@@ -467,7 +484,7 @@ public partial class MainWindow : Window
         {
             case "stretch":
                 AddPageHeader(root, "ЭКРАН И МАСШТАБ", "Растяг", "Выбор режима изображения Minecraft для мониторов с разным разрешением и соотношением сторон.");
-                var stretch = AddPageCard(root, "Режим отображения", "Здесь настраивается профиль окна. Фактическое применение к игровому рендереру выполняется на этапе 5.");
+                var stretch = AddPageCard(root, "Режим отображения", "Параметры применяются к реальному окну Minecraft при запуске игры.");
                 AddChoiceRow(stretch, "Режим растягивания", "Выбери поведение изображения на экране.", new[] { "Сохранять пропорции", "Растянуть на весь экран", "По центру без растягивания" }, _profile.StretchMode, value => UpdateProfile(s => s.StretchMode = value));
                 AddDivider(stretch);
                 AddChoiceRow(stretch, "Соотношение сторон", "Базовый формат целевого изображения.", new[] { "16:9", "16:10", "4:3", "21:9", "Свободное" }, _profile.StretchAspect, value => UpdateProfile(s => s.StretchAspect = value));
@@ -476,12 +493,12 @@ public partial class MainWindow : Window
                 AddToggleRow(stretch, "Сохранять соотношение сторон", "Не допускать геометрического искажения изображения.", _profile.KeepAspectRatio, value => UpdateProfile(s => s.KeepAspectRatio = value));
                 AddDivider(stretch);
                 AddToggleRow(stretch, "Оконный режим без рамки", "Подготовить запуск в borderless fullscreen.", _profile.BorderlessFullscreen, value => UpdateProfile(s => s.BorderlessFullscreen = value));
-                AddPageNote(root, "Профиль применяется к настоящему окну Minecraft: изменяет размер, размещение, соотношение сторон и оконный режим без рамки. Геометрия пикселей внутри 3D-рендера Minecraft отдельно от окна не подменяется.");
+                AddPageNote(root, "Профиль применяется к реальному окну Minecraft. Он меняет размер, размещение и режим окна; отдельное преобразование пикселей внутри 3D-рендера не выполняется.");
                 break;
 
             case "recording":
                 AddPageHeader(root, "СОЗДАНИЕ КОНТЕНТА", "Запись и стриминг", "Параметры захвата игрового окна и режима стримера.");
-                var capture = AddPageCard(root, "Качество записи", "Настройки сохраняются для будущего встроенного модуля записи Windows.");
+                var capture = AddPageCard(root, "Качество записи", "Настройки профиля записи Windows. Встроенный захват видео пока не запускается из этого раздела.");
                 AddChoiceRow(capture, "Разрешение записи", "Выбери баланс качества и размера файлов.", new[] { "540p", "720p", "1080p", "1440p" }, _profile.CaptureQuality, value => UpdateProfile(s => s.CaptureQuality = value));
                 AddSliderRow(capture, "Частота кадров", "Частота кадров записи.", 24, 120, _profile.CaptureFps, value => UpdateProfile(s => s.CaptureFps = value), " FPS");
                 AddToggleRow(capture, "Скрывать HUD в записи", "Не включать игровые индикаторы BL-Client в захват.", _profile.CaptureHideHud, value => UpdateProfile(s => s.CaptureHideHud = value));
@@ -490,7 +507,7 @@ public partial class MainWindow : Window
                 AddToggleRow(capture, "Пауза при сворачивании", "Приостанавливать захват при сворачивании игры.", _profile.CapturePauseOnMinimize, value => UpdateProfile(s => s.CapturePauseOnMinimize = value));
                 var streamer = AddPageCard(root, "Режим стримера", "Быстрые параметры подготовки игрового окна к трансляции.");
                 AddToggleRow(streamer, "Режим стримера", "Сохраняет профиль без личных уведомлений и лишних элементов лаунчера.", _profile.StreamerModeEnabled, value => UpdateProfile(s => s.StreamerModeEnabled = value));
-                AddPageNote(root, "Параметры записи пока сохраняются в профиле. Сам захват окна, аудио и управление записью будут подключены отдельной реализацией после HUD и меню игры.");
+                AddPageNote(root, "Этот раздел пока хранит предпочтения записи и стриминга. Встроенный рекордер и захват системного звука не подключены.");
                 break;
 
             case "advanced":
@@ -514,7 +531,7 @@ public partial class MainWindow : Window
                 AddToggleRow(diagnostic, "Автоматическая оптимизация", "Применять поддерживаемые безопасные параметры Minecraft перед запуском.", _profile.AutomaticOptimization, value => UpdateProfile(s => s.AutomaticOptimization = value));
                 AddDivider(diagnostic);
                 AddButtonRow(diagnostic, "Открыть папку журналов", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "logs")));
-                AddPageNote(root, "Параметры JVM сохраняются. Передача пользовательских аргументов и диагностика будут связаны с запуском после проверки совместимости.");
+                AddPageNote(root, "Пользовательские JVM-аргументы добавляются к стандартным параметрам запуска. При включённом журнале ошибок подробности сбоев сохраняются в logs\\bl-launcher-errors.log.");
                 break;
 
             case "features":
@@ -522,7 +539,7 @@ public partial class MainWindow : Window
                 var hud = AddPageCard(root, "HUD во время игры", "Без CPS, Network HUD и дополнительных экранных кнопок.");
                 AddToggleRow(hud, "Клавиатура и мышь", "Показывать нажатия назначенных клавиш, ЛКМ, ПКМ и колесо мыши.", _profile.KeystrokesHudEnabled, value => UpdateProfile(s => s.KeystrokesHudEnabled = value));
                 AddDivider(hud);
-                AddToggleRow(hud, "CPU", "Показывать текущую общую загрузку процессора Windows.", _profile.CpuHudEnabled, value => UpdateProfile(s => s.CpuHudEnabled = value));
+                AddToggleRow(hud, "CPU", "Показывать загрузку процессора, которую использует процесс Minecraft.", _profile.CpuHudEnabled, value => UpdateProfile(s => s.CpuHudEnabled = value));
 
                 var menu = AddPageCard(root, "BL-Menu", "Отдельной кнопки вызова на экране нет. Меню открывается горячей клавишей во время игры.");
                 AddKeyBindingRow(menu, "Клавиша BL-Menu", "По умолчанию P. Назначь любую другую клавишу.", s => s.MenuHotkey, (s, v) => s.MenuHotkey = v);
@@ -558,7 +575,7 @@ public partial class MainWindow : Window
                 AddToggleRow(theme, "Плавные анимации", "Переходы между разделами и окнами.", _profile.SmoothUiAnimations, value => UpdateProfile(s => s.SmoothUiAnimations = value));
                 AddDivider(theme);
                 AddToggleRow(theme, "Контуры карточек", "Тонкие границы вокруг панелей.", _profile.PanelBorders, value => UpdateProfile(s => s.PanelBorders = value));
-                var scale = AddPageCard(root, "Масштаб и прозрачность", "Настройки сохраняются сейчас; применение ко всем экранам будет завершено на этапе растягивания.");
+                var scale = AddPageCard(root, "Масштаб и прозрачность", "Масштаб интерфейса и прозрачность карточек сохраняются в профиле клиента.");
                 AddSliderRow(scale, "Масштаб интерфейса", "Процент от базового размера.", 80, 150, _profile.UiScalePercent, value => UpdateProfile(s => s.UiScalePercent = value), "%");
                 AddSliderRow(scale, "Непрозрачность панелей", "Непрозрачность карточек.", 60, 100, _profile.PanelOpacityPercent, value => UpdateProfile(s => s.PanelOpacityPercent = value), "%");
                 break;
@@ -605,17 +622,17 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Добавить мод (.jar)", "ДОБАВИТЬ", () => AddMinecraftFile("mods", "Файлы модов (*.jar)|*.jar", "Выбери Java-мод"));
                 AddButtonRow(paths, "Добавить текстурпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("resourcepacks", "Пак ресурсов (*.zip)|*.zip", "Выбери текстурпак"));
                 AddButtonRow(paths, "Добавить шейдерпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("shaderpacks", "Шейдерпак (*.zip)|*.zip", "Выбери шейдерпак"));
-                AddButtonRow(paths, "Добавить модпак", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери модпак"));
+                AddButtonRow(paths, "Сохранить архив модпака", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери архив модпака"));
 
                 var loaders = AddPageCard(root, "Загрузчики модов", "Установи загрузчик для выбранной версии Minecraft Java. Затем добавляй совместимые .jar-файлы в папку mods.");
                 AddButtonRow(loaders, "Установить Fabric", "УСТАНОВИТЬ", () => InstallFabricButton_Click(this, new RoutedEventArgs()));
                 AddDivider(loaders);
                 AddButtonRow(loaders, "Установить Quilt", "УСТАНОВИТЬ", () => InstallQuiltButton_Click(this, new RoutedEventArgs()));
-                AddPageNote(root, "Fabric и Quilt устанавливаются как отдельные профили Minecraft. Моды должны соответствовать версии игры и установленному загрузчику. Forge и автоматический импорт модпаков будут отдельной функцией.");
+                AddPageNote(root, "Fabric и Quilt устанавливаются как отдельные профили Minecraft. Моды должны соответствовать версии игры и загрузчику. Архив модпака пока сохраняется в папке modpacks и не распаковывается автоматически; Forge пока не устанавливается через BL-Launcher.");
 
                 var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");
                 AddButtonRow(local, "Настройки и данные клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
-                AddPageNote(root, "Игровые данные хранятся в стандартной Windows-папке %APPDATA%\\.minecraft. Видео открываются установленным в Windows проигрывателем по умолчанию. Для модов может потребоваться соответствующий загрузчик Minecraft.");
+                AddPageNote(root, "Игровые данные хранятся в стандартной Windows-папке %APPDATA%\\.minecraft. Видео запускаются во встроенном окне BL-Launcher; доступные форматы зависят от Windows Media Foundation и установленных кодеков.");
                 break;
 
             case "updates":
@@ -919,6 +936,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            SaveDiagnostic($"Install {loaderName}", ex);
             StatusText.Text = $"Не удалось установить {loaderName}.";
             MessageBox.Show(ex.ToString(), "BL-Launcher — загрузчик модов",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1281,10 +1299,17 @@ public partial class MainWindow : Window
 
             var ramText = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             var ram = int.Parse(ramText.Split(' ')[0]);
+            var jvmArguments = MLaunchOption.DefaultExtraJvmArguments.AsEnumerable();
+            if (_profile.ExtraJvmArgsEnabled && !string.IsNullOrWhiteSpace(_profile.ExtraJvmArgs))
+            {
+                jvmArguments = jvmArguments.Append(MArgument.FromCommandLine(_profile.ExtraJvmArgs));
+            }
+
             var options = new MLaunchOption
             {
                 Session = session,
-                MaximumRamMb = ram
+                MaximumRamMb = ram,
+                ExtraJvmArguments = jvmArguments
             };
 
             StatusText.Text = "Подготавливаем запуск Minecraft...";
@@ -1317,6 +1342,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            SaveDiagnostic("Minecraft launch", ex);
             StatusText.Text = "Не удалось запустить Minecraft.";
             MessageBox.Show(ex.ToString(), "BL-Launcher — ошибка запуска",
                 MessageBoxButton.OK, MessageBoxImage.Error);

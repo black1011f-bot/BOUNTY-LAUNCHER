@@ -137,7 +137,7 @@ fun BountyLauncherApp(
     var desktopSettings by remember { mutableStateOf(LauncherDesktopSettings()) }
     var showWelcomeGuide by remember { mutableStateOf(false) }
     var welcomeGuideStep by remember { mutableStateOf(0) }
-    var storagePaths by remember { mutableStateOf<LauncherStoragePaths?>(null)
+    var storagePaths by remember { mutableStateOf<LauncherStoragePaths?>(null) }
     var keyBindings by remember { mutableStateOf<List<LauncherKeyBinding>>(emptyList()) }
     var controlsStatus by remember { mutableStateOf("") }
     var foldersStatus by remember { mutableStateOf("") }

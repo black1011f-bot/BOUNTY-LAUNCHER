@@ -30,6 +30,12 @@ kotlin {
 
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation("org.openjfx:javafx-media:21.0.6")
+            implementation("org.openjfx:javafx-swing:21.0.6")
+            runtimeOnly("org.openjfx:javafx-base:21.0.6:win")
+            runtimeOnly("org.openjfx:javafx-graphics:21.0.6:win")
+            runtimeOnly("org.openjfx:javafx-media:21.0.6:win")
+            runtimeOnly("org.openjfx:javafx-swing:21.0.6:win")
             implementation("com.google.code.gson:gson:2.14.0")
             implementation("com.squareup.okhttp3:okhttp:4.12.0")
             implementation("net.java.dev.jna:jna:5.18.0")
@@ -78,7 +84,8 @@ tasks.withType<ProcessResources>().configureEach {
             "bl_bmenu_logo.webp",
             "bl_manrope.ttf",
             "bl_onest.ttf.b64",
-            "bl_ru_ui.tsv"
+            "bl_ru_ui.tsv",
+            "bounty-launcher-background-muted.mp4"
         )
     }
 }
@@ -92,7 +99,8 @@ val copyBountyDesktopAssets by tasks.registering(Copy::class) {
             "bl_bmenu_logo.webp",
             "bl_manrope.ttf",
             "bl_onest.ttf.b64",
-            "bl_ru_ui.tsv"
+            "bl_ru_ui.tsv",
+            "bounty-launcher-background-muted.mp4"
         )
     }
     into(generatedDesktopResources)

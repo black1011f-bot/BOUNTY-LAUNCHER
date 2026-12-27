@@ -1,0 +1,4 @@
+project_id = "vnmwyltogbrkteddbztc"
+
+[functions.telegram-download]
+verify_jwt = false

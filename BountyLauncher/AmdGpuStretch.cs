@@ -64,7 +64,7 @@ public partial class MainWindow
         using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
         if (resource is null)
             throw new DllNotFoundException(
-                "В этой Windows-сборке отсутствует общий модуль GPU Scaling. Установи актуальную версию BOUNTY CLIENT.");
+                "В этой Windows-сборке отсутствует общий модуль GPU Scaling. Установи актуальную версию Bounty Launcher.");
 
         if (resource.Length <= 0 || resource.Length > 40 * 1024 * 1024)
             throw new BadImageFormatException("Встроенный модуль GPU Scaling имеет недопустимый размер.");
@@ -151,12 +151,12 @@ public partial class MainWindow
         }
         catch (EntryPointNotFoundException)
         {
-            diagnostic = "Общий модуль GPU Scaling несовместим с этой версией BOUNTY CLIENT.";
+            diagnostic = "Общий модуль GPU Scaling несовместим с этой версией Bounty Launcher.";
             return false;
         }
         catch (BadImageFormatException)
         {
-            diagnostic = "Разрядность общего GPU-модуля не совпадает с BOUNTY CLIENT x64.";
+            diagnostic = "Разрядность общего GPU-модуля не совпадает с Bounty Launcher x64.";
             return false;
         }
         catch (Exception ex)
@@ -190,7 +190,7 @@ public partial class MainWindow
                 string.IsNullOrWhiteSpace(diagnostic)
                     ? "Основной монитор не подключён к поддерживаемому AMD-, NVIDIA- или Intel-драйверу GPU Scaling."
                     : diagnostic,
-                "BOUNTY CLIENT — GPU Scaling",
+                "Bounty Launcher — GPU Scaling",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
@@ -202,7 +202,7 @@ public partial class MainWindow
                 enabled
                     ? $"{api.DisplayName}: GPU-растягивание уже включено."
                     : $"{api.DisplayName}: GPU-растягивание уже выключено.",
-                "BOUNTY CLIENT — GPU Scaling",
+                "Bounty Launcher — GPU Scaling",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
@@ -215,7 +215,7 @@ public partial class MainWindow
             {
                 MessageBox.Show(
                     api.DisplayName + ": " + DescribeGpuScalingError(api.Provider, result),
-                    "BOUNTY CLIENT — GPU Scaling",
+                    "Bounty Launcher — GPU Scaling",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -227,7 +227,7 @@ public partial class MainWindow
                 MessageBox.Show(
                     $"{api.DisplayName} не подтвердил новое состояние GPU Scaling. " +
                     "Возможно, видеодрайвер или дисплей не поддерживает выбранный режим.",
-                    "BOUNTY CLIENT — GPU Scaling",
+                    "Bounty Launcher — GPU Scaling",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -239,14 +239,14 @@ public partial class MainWindow
 
             MessageBox.Show(
                 StatusText.Text,
-                "BOUNTY CLIENT — GPU Scaling",
+                "Bounty Launcher — GPU Scaling",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
             SaveDiagnostic("GPU scaling", ex);
-            MessageBox.Show(ex.Message, "BOUNTY CLIENT — GPU Scaling",
+            MessageBox.Show(ex.Message, "Bounty Launcher — GPU Scaling",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -259,7 +259,7 @@ public partial class MainWindow
             return code switch
             {
                 3 => "AMD ADLX не смог запуститься. Проверь установленный драйвер Radeon.",
-                7 => "Служба AMD ADLX завершена. Перезапусти BOUNTY CLIENT.",
+                7 => "Служба AMD ADLX завершена. Перезапусти Bounty Launcher.",
                 8 => "Не удалось инициализировать компонент AMD ADL, необходимый драйверу.",
                 9 => "AMD ADLX не обнаружил подключённый дисплей.",
                 12 => "GPU-масштабирование не поддерживается выбранным дисплеем или драйвером.",

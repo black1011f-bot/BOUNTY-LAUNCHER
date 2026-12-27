@@ -1278,11 +1278,36 @@ internal sealed class GameOverlayWindow : Window
         public UIntPtr ExtraInfo;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT
+    {
+        public int Dx;
+        public int Dy;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public UIntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HARDWAREINPUT
+    {
+        public uint Message;
+        public ushort ParamLow;
+        public ushort ParamHigh;
+    }
+
     [StructLayout(LayoutKind.Explicit)]
     private struct INPUTUNION
     {
         [FieldOffset(0)]
+        public MOUSEINPUT Mouse;
+
+        [FieldOffset(0)]
         public KEYBDINPUT Keyboard;
+
+        [FieldOffset(0)]
+        public HARDWAREINPUT Hardware;
     }
 
     [StructLayout(LayoutKind.Sequential)]

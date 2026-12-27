@@ -138,8 +138,8 @@ if download_start < 0:
     raise SystemExit("Could not locate downloadFile().")
 attempt_anchor = "            for (attempt in 1..retries) {\n                try {"
 attempt_replacement = "            for (attempt in 1..retries) {\n                var activeCall: okhttp3.Call? = null\n                try {"
-downloader = once(downloader[download_start:], attempt_anchor, attempt_replacement, "track a call per download attempt")
-downloader = downloader[:download_start] + downloader[download_start:]
+download_tail = once(downloader[download_start:], attempt_anchor, attempt_replacement, "track a call per download attempt")
+downloader = downloader[:download_start] + download_tail
 
 execute_anchor = "                    val response = (if (useHttp1) http1Client else client).newCall(request).execute()"
 execute_replacement = '''                    activeCall = (if (useHttp1) http1Client else client).newCall(request)

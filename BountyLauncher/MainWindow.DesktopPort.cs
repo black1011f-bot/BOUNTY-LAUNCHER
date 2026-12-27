@@ -47,7 +47,7 @@ public partial class MainWindow
         if (AccountModeBox.SelectedIndex == 1 && _microsoftSession is null)
         {
             MessageBox.Show("Сначала войди через Microsoft. Для серверов с онлайн-авторизацией нужна лицензия Minecraft: Java Edition.",
-                "BOUNTY CLIENT — аккаунт", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Bounty Launcher — аккаунт", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -63,7 +63,7 @@ public partial class MainWindow
                 !System.Text.RegularExpressions.Regex.IsMatch(nick, "^[A-Za-z0-9_]{3,16}$"))
             {
                 MessageBox.Show("Офлайн-ник должен содержать 3–16 латинских букв, цифр или символов _.",
-                    "BOUNTY CLIENT — профиль", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "Bounty Launcher — профиль", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             session = MSession.CreateOfflineSession(nick);
@@ -134,7 +134,7 @@ public partial class MainWindow
         {
             StatusText.Text = "Не удалось запустить выбранную сборку.";
             SaveDiagnostic("Build manager launch", ex);
-            MessageBox.Show(ex.ToString(), "BOUNTY CLIENT — ошибка запуска",
+            MessageBox.Show(ex.ToString(), "Bounty Launcher — ошибка запуска",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally

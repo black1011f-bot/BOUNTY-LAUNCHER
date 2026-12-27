@@ -592,6 +592,8 @@
                                                 Click="OpenWindowsFolderButton_Click"/>
                                         <Button Content="ПЕРЕЙТИ К ФАЙЛАМ ПК" HorizontalAlignment="Left" Margin="0,14,0,0"
                                                 Click="OpenFilesPage_Click"/>
+                                        <Button Content="ПОВТОРИТЬ ПЕРВОЕ ЗНАКОМСТВО" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                                Click="ReplayFirstRunGuideButton_Click"/>
                                         <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,22,0,0">
                                             <StackPanel>
                                                 <TextBlock Text="ОФОРМЛЕНИЕ BOUNTY CLIENT" Style="{StaticResource FieldLabel}"/>

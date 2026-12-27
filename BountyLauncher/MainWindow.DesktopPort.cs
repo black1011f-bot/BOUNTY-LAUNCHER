@@ -28,6 +28,12 @@ public partial class MainWindow
         window.ShowDialog();
     }
 
+    private void OpenSoundSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new MinecraftSoundSettingsWindow(_gameDir, ConfigFolder) { Owner = this };
+        window.ShowDialog();
+    }
+
     private void OpenKeyboardSettingsButton_Click(object sender, RoutedEventArgs e)
     {
         var window = new MinecraftControlsSettingsWindow(_gameDir) { Owner = this };
@@ -77,6 +83,10 @@ public partial class MainWindow
                 Path.Combine(ConfigFolder, "minecraft-graphics.json"), profile.Directory);
             if (!graphics.WriteToOptions(profile.Directory))
                 throw new IOException("Не удалось применить графические параметры Minecraft к options.txt.");
+
+            var sound = BLMinecraftSoundOptions.Load(Path.Combine(ConfigFolder, "minecraft-sound.json"));
+            if (!sound.WriteToOptions(profile.Directory))
+                throw new IOException("Не удалось применить уровни звука Minecraft к options.txt.");
 
             var ramText = (RamBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             var ram = int.TryParse(ramText.Split(' ')[0], out var parsedRam) ? parsedRam : 4096;

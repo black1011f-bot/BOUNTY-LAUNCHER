@@ -118,8 +118,14 @@ internal sealed class WindowsFirstRunGuideWindow : Window
         _body.Margin = new Thickness(0, 15, 0, 0);
         pageStack.Children.Add(_body);
         pagePanel.Child = pageStack;
-        Grid.SetRow(pagePanel, 2);
-        root.Children.Add(pagePanel);
+        var pageScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = pagePanel
+        };
+        Grid.SetRow(pageScroll, 2);
+        root.Children.Add(pageScroll);
 
         var footer = new DockPanel { LastChildFill = false };
         var skipButton = CreateButton("ПРОПУСТИТЬ", false);

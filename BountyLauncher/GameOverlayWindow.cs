@@ -16,7 +16,10 @@ namespace BountyLauncher;
 
 internal sealed class GameOverlaySettings
 {
+    // ShowKeyboardMouse is retained only to migrate existing 1.0.53 Windows settings.
     public bool ShowKeyboardMouse { get; set; } = true;
+    public bool ShowKeyboard { get; set; } = true;
+    public bool ShowMouse { get; set; } = true;
     public bool ShowCpu { get; set; } = true;
     public string MenuHotkey { get; set; } = "P";
     public string StretchPreset { get; set; } = "Растянуть на весь экран";
@@ -27,6 +30,8 @@ internal sealed class GameOverlaySettings
     public int HudLayout { get; set; } = 0;
     public int KeysXPercent { get; set; } = 3;
     public int KeysYPercent { get; set; } = 72;
+    public int MouseXPercent { get; set; } = 3;
+    public int MouseYPercent { get; set; } = 47;
     public int CpuXPercent { get; set; } = 76;
     public int CpuYPercent { get; set; } = 3;
     public int HudScalePercent { get; set; } = 100;
@@ -82,6 +87,7 @@ internal sealed class GameOverlayWindow : Window
     private readonly DispatcherTimer _timer;
     private readonly Grid _root = new();
     private readonly Border _keysPanel;
+    private readonly Border _mousePanel;
     private readonly Border _cpuPanel;
     private readonly Grid _menuLayer;
     private readonly StackPanel _menuBody = new();
@@ -138,9 +144,15 @@ internal sealed class GameOverlayWindow : Window
         Topmost = true;
         Content = _root;
 
-        _keysPanel = BuildKeyboardMousePanel(out _activeKeyText);
-        _keysPanel.Visibility = _settings.ShowKeyboardMouse ? Visibility.Visible : Visibility.Collapsed;
+        _keysPanel = BuildKeyboardPanel(out _activeKeyText);
+        _keysPanel.Visibility = _settings.ShowKeyboard && !_photoModeActive
+            ? Visibility.Visible : Visibility.Collapsed;
         _root.Children.Add(_keysPanel);
+
+        _mousePanel = BuildMousePanel();
+        _mousePanel.Visibility = _settings.ShowMouse && !_photoModeActive
+            ? Visibility.Visible : Visibility.Collapsed;
+        _root.Children.Add(_mousePanel);
 
         _cpuText = new TextBlock
         {
@@ -204,16 +216,29 @@ internal sealed class GameOverlayWindow : Window
         SaveSettings(settingsPath, settings);
     }
 
-    private static GameOverlaySettings LoadSettings(string path)
+    internal static GameOverlaySettings LoadSettings(string path)
     {
         try
         {
-            if (File.Exists(path))
-                return JsonSerializer.Deserialize<GameOverlaySettings>(File.ReadAllText(path))
-                       ?? new GameOverlaySettings();
+            if (!File.Exists(path)) return new GameOverlaySettings();
+
+            var json = File.ReadAllText(path);
+            var settings = JsonSerializer.Deserialize<GameOverlaySettings>(json)
+                           ?? new GameOverlaySettings();
+
+            // Migrate old combined Keyboard/Mouse HUD switch without unexpectedly
+            // enabling overlays that the user had explicitly disabled.
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (!root.TryGetProperty(nameof(GameOverlaySettings.ShowKeyboard), out _))
+                settings.ShowKeyboard = settings.ShowKeyboardMouse;
+            if (!root.TryGetProperty(nameof(GameOverlaySettings.ShowMouse), out _))
+                settings.ShowMouse = settings.ShowKeyboardMouse;
+
+            settings.ShowKeyboardMouse = settings.ShowKeyboard || settings.ShowMouse;
+            return settings;
         }
-        catch { }
-        return new GameOverlaySettings();
+        catch { return new GameOverlaySettings(); }
     }
 
     private static void SaveSettings(string path, GameOverlaySettings settings)
@@ -225,7 +250,11 @@ internal sealed class GameOverlayWindow : Window
 
     private void SaveSettings()
     {
-        try { SaveSettings(_settingsPath, _settings); }
+        try
+        {
+            _settings.ShowKeyboardMouse = _settings.ShowKeyboard || _settings.ShowMouse;
+            SaveSettings(_settingsPath, _settings);
+        }
         catch { }
     }
 
@@ -255,12 +284,12 @@ internal sealed class GameOverlayWindow : Window
         }
     }
 
-    private Border BuildKeyboardMousePanel(out TextBlock activeKeys)
+    private Border BuildKeyboardPanel(out TextBlock activeKeys)
     {
         var root = new StackPanel();
         root.Children.Add(new TextBlock
         {
-            Text = "KEYBOARD  /  MOUSE",
+            Text = "KEYBOARD",
             Foreground = new SolidColorBrush(Color.FromRgb(177, 188, 201)),
             FontSize = 9,
             FontWeight = FontWeights.Bold,
@@ -294,7 +323,22 @@ internal sealed class GameOverlayWindow : Window
         };
         root.Children.Add(activeKeys);
 
-        var mouse = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 9, 0, 0) };
+        return CreateHudPanel(root);
+    }
+
+    private Border BuildMousePanel()
+    {
+        var root = new StackPanel();
+        root.Children.Add(new TextBlock
+        {
+            Text = "MOUSE",
+            Foreground = new SolidColorBrush(Color.FromRgb(177, 188, 201)),
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+
+        var mouse = new StackPanel { Orientation = Orientation.Horizontal };
         AddMouseCap(mouse, 0x01, "ЛКМ", 42);
         AddMouseCap(mouse, 0x02, "ПКМ", 42);
         AddMouseCap(mouse, 0x04, "СКМ", 42);
@@ -304,7 +348,12 @@ internal sealed class GameOverlayWindow : Window
         AddMouseCap(mouse, 0x106, "W-", 34);
         root.Children.Add(mouse);
 
-        var outer = new Border
+        return CreateHudPanel(root);
+    }
+
+    private static Border CreateHudPanel(UIElement content)
+    {
+        return new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(226, 11, 15, 20)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(170, 89, 103, 120)),
@@ -314,10 +363,9 @@ internal sealed class GameOverlayWindow : Window
             Margin = new Thickness(18),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Bottom,
-            Child = root,
+            Child = content,
             IsHitTestVisible = false
         };
-        return outer;
     }
 
     private void AddKeyCap(Grid grid, int vk, string label, int row, int column)
@@ -568,12 +616,20 @@ internal sealed class GameOverlayWindow : Window
         }
         else if (page == "controls")
         {
-            AddMenuHeading("Управление", "Оставлены только Keyboard HUD, Mouse HUD и CPU HUD. Остальные Android-сенсорные элементы не используются на ПК.");
-            AddMenuToggle("KEYBOARD / MOUSE HUD", "Показывать физические клавиши, WASD, Space, Shift, Ctrl и кнопки мыши.",
-                _settings.ShowKeyboardMouse, () =>
+            AddMenuHeading("Управление", "Три независимых индикатора Windows: клавиатура, мышь и процессор.");
+            AddMenuToggle("KEYBOARD HUD", "Отдельный индикатор WASD, Space, Shift, Ctrl и физических клавиш.",
+                _settings.ShowKeyboard, () =>
                 {
-                    _settings.ShowKeyboardMouse = !_settings.ShowKeyboardMouse;
-                    _keysPanel.Visibility = _settings.ShowKeyboardMouse && !_photoModeActive ? Visibility.Visible : Visibility.Collapsed;
+                    _settings.ShowKeyboard = !_settings.ShowKeyboard;
+                    _keysPanel.Visibility = _settings.ShowKeyboard && !_photoModeActive
+                        ? Visibility.Visible : Visibility.Collapsed;
+                });
+            AddMenuToggle("MOUSE HUD", "Отдельный индикатор ЛКМ, ПКМ, средней кнопки, боковых кнопок и колёсика.",
+                _settings.ShowMouse, () =>
+                {
+                    _settings.ShowMouse = !_settings.ShowMouse;
+                    _mousePanel.Visibility = _settings.ShowMouse && !_photoModeActive
+                        ? Visibility.Visible : Visibility.Collapsed;
                 });
             AddMenuToggle("CPU HUD", "Показывать загрузку процессора и использование памяти Minecraft.",
                 _settings.ShowCpu, () =>
@@ -676,12 +732,15 @@ internal sealed class GameOverlayWindow : Window
     {
         _settings.KeysXPercent = Math.Clamp(_settings.KeysXPercent, 0, 90);
         _settings.KeysYPercent = Math.Clamp(_settings.KeysYPercent, 0, 90);
+        _settings.MouseXPercent = Math.Clamp(_settings.MouseXPercent, 0, 90);
+        _settings.MouseYPercent = Math.Clamp(_settings.MouseYPercent, 0, 90);
         _settings.CpuXPercent = Math.Clamp(_settings.CpuXPercent, 0, 90);
         _settings.CpuYPercent = Math.Clamp(_settings.CpuYPercent, 0, 90);
         _settings.HudScalePercent = Math.Clamp(_settings.HudScalePercent, 60, 160);
         _settings.HudOpacityPercent = Math.Clamp(_settings.HudOpacityPercent, 25, 100);
 
         ApplyHudPanelPosition(_keysPanel, _settings.KeysXPercent, _settings.KeysYPercent);
+        ApplyHudPanelPosition(_mousePanel, _settings.MouseXPercent, _settings.MouseYPercent);
         ApplyHudPanelPosition(_cpuPanel, _settings.CpuXPercent, _settings.CpuYPercent);
     }
 
@@ -714,18 +773,22 @@ internal sealed class GameOverlayWindow : Window
         {
             case 0:
                 _settings.KeysXPercent = 3; _settings.KeysYPercent = 72;
+                _settings.MouseXPercent = 3; _settings.MouseYPercent = 47;
                 _settings.CpuXPercent = 76; _settings.CpuYPercent = 3;
                 break;
             case 1:
                 _settings.KeysXPercent = 3; _settings.KeysYPercent = 3;
+                _settings.MouseXPercent = 3; _settings.MouseYPercent = 28;
                 _settings.CpuXPercent = 76; _settings.CpuYPercent = 72;
                 break;
             case 2:
                 _settings.KeysXPercent = 76; _settings.KeysYPercent = 3;
+                _settings.MouseXPercent = 76; _settings.MouseYPercent = 28;
                 _settings.CpuXPercent = 3; _settings.CpuYPercent = 72;
                 break;
             default:
                 _settings.KeysXPercent = 76; _settings.KeysYPercent = 72;
+                _settings.MouseXPercent = 76; _settings.MouseYPercent = 47;
                 _settings.CpuXPercent = 3; _settings.CpuYPercent = 3;
                 break;
         }
@@ -737,8 +800,12 @@ internal sealed class GameOverlayWindow : Window
     private void TogglePhotoMode()
     {
         _photoModeActive = !_photoModeActive;
-        _keysPanel.Visibility = !_photoModeActive && _settings.ShowKeyboardMouse ? Visibility.Visible : Visibility.Collapsed;
-        _cpuPanel.Visibility = !_photoModeActive && _settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
+        _keysPanel.Visibility = !_photoModeActive && _settings.ShowKeyboard
+            ? Visibility.Visible : Visibility.Collapsed;
+        _mousePanel.Visibility = !_photoModeActive && _settings.ShowMouse
+            ? Visibility.Visible : Visibility.Collapsed;
+        _cpuPanel.Visibility = !_photoModeActive && _settings.ShowCpu
+            ? Visibility.Visible : Visibility.Collapsed;
         SetForegroundWindow(_gameHwnd);
         SendKeyToGame(0x70); // Minecraft F1 toggles the in-game HUD.
         if (_menuOpen) SetForegroundWindow(_overlayHwnd);

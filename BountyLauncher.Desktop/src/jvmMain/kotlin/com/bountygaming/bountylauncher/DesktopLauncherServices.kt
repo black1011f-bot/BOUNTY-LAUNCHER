@@ -274,6 +274,46 @@ class DesktopLauncherServices(
         Unit
     }
 
+    override suspend fun importExistingMinecraftData(profileId: String): String = withContext(Dispatchers.IO) {
+        val roaming = System.getenv("APPDATA")?.takeIf { it.isNotBlank() }
+            ?: File(System.getProperty("user.home"), "AppData/Roaming").absolutePath
+        val source = File(roaming, ".minecraft")
+        require(source.isDirectory) { "Стандартная папка Minecraft не найдена: $source" }
+
+        val destination = File(paths.profileDirectory(profileId), "minecraft")
+        require(destination.mkdirs() || destination.isDirectory) {
+            "Не удалось создать папку профиля: $destination"
+        }
+
+        val directories = listOf("saves", "resourcepacks", "shaderpacks", "mods", "config", "screenshots")
+        val files = listOf("options.txt", "servers.dat")
+        val copied = mutableListOf<String>()
+
+        directories.forEach { name ->
+            val from = File(source, name)
+            if (from.isDirectory) {
+                val to = File(destination, name)
+                require(from.copyRecursively(to, overwrite = true)) { "Не удалось скопировать папку $name." }
+                copied += name
+            }
+        }
+        files.forEach { name ->
+            val from = File(source, name)
+            if (from.isFile) {
+                val to = File(destination, name)
+                to.parentFile?.mkdirs()
+                from.copyTo(to, overwrite = true)
+                copied += name
+            }
+        }
+
+        if (copied.isEmpty()) {
+            "В стандартной папке Minecraft нет миров или пользовательских данных для импорта."
+        } else {
+            "Импортировано: ${copied.joinToString()}."
+        }
+    }
+
     override suspend fun loadKeyBindings(profileId: String?): List<LauncherKeyBinding> = withContext(Dispatchers.IO) {
         val gameDirectory = profileId?.let { File(paths.profileDirectory(it), "minecraft") }
         val optionsFile = gameDirectory?.let { File(it, "options.txt") }

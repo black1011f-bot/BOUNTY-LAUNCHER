@@ -991,7 +991,7 @@ public partial class MainWindow : Window
             "crosshair" => ("Прицел", "Раздел сохранён в навигации Android 1.0.53; дополнительные HUD в этой версии ПК отключены."),
             "files" => ("Файлы ПК", "Папки игры и Bounty Launcher в Windows."),
             "settings" => ("Настройки", "Параметры запуска, выделение оперативной памяти и расположение данных."),
-            "about" => ("О клиенте", "Bounty Launcher 1.0.53 для Windows x64."),
+            "about" => ("О клиенте", "Bounty Launcher 1.0.55 для Windows x64 — адаптивная версия для ноутбуков и ПК."),
             _ => ("Главная", "Bounty Launcher — адаптация Android 1.0.53 под Windows, мышь и клавиатуру.")
         };
         if (page == "files" || page == "settings") RefreshWindowsPaths();

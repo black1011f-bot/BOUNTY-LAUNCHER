@@ -2137,6 +2137,10 @@ public partial class MainWindow : Window
             return;
         }
 
+        var previousGameDirectory = _gameDir;
+        var previousVersion = _savedVersion;
+        var previousLauncher = _launcher;
+
         try
         {
             Directory.CreateDirectory(target);
@@ -2156,6 +2160,16 @@ public partial class MainWindow : Window
                 _profile.InstanceVersions[target] = _savedVersion;
 
             EnsureGameDirectories();
+            File.WriteAllText(
+                Path.Combine(target, "bl-launcher-instance.json"),
+                JsonSerializer.Serialize(new
+                {
+                    name = safeName,
+                    minecraft = _savedVersion,
+                    loader = "vanilla",
+                    createdAtUtc = DateTimeOffset.UtcNow
+                }, new JsonSerializerOptions { WriteIndented = true }),
+                new UTF8Encoding(false));
             SaveSettings();
             _ = InitializeLauncherAsync();
             ShowPage("home");
@@ -2164,8 +2178,13 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             try { if (Directory.Exists(target)) Directory.Delete(target, true); } catch { }
-            _gameDir = _minecraftRoot;
-            _launcher = new MinecraftLauncher(new MinecraftPath(_minecraftRoot));
+            _profile.InstanceVersions.Remove(target);
+            _gameDir = previousGameDirectory;
+            _savedVersion = previousVersion;
+            _launcher = previousLauncher ?? new MinecraftLauncher(new MinecraftPath(previousGameDirectory));
+            _profile.SelectedGameDirectory = previousGameDirectory;
+            _profile.Version = previousVersion;
+            SaveSettings();
             MessageBox.Show(ex.Message, "BL-Launcher — создание профиля",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -2174,8 +2193,10 @@ public partial class MainWindow : Window
     private void AddInstanceProfileRow(Panel host, string directory)
     {
         var name = Path.GetFileName(directory);
-        var version = "Версия не выбрана";
-        var loader = "Vanilla / неизвестно";
+        var version = _profile.InstanceVersions.TryGetValue(directory, out var savedVersion)
+            ? savedVersion
+            : "Версия не выбрана";
+        var loader = "Vanilla";
         var metadataPath = Path.Combine(directory, "bl-launcher-instance.json");
         try
         {

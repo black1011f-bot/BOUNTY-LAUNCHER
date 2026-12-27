@@ -26,7 +26,7 @@ for item in (
     "androidx.compose.animation.fadeOut",
     "androidx.compose.animation.slideInHorizontally",
     "androidx.compose.animation.togetherWith",
-    "androidx.compose.animation.core.animateColorAsState",
+    "androidx.compose.animation.animateColorAsState",
     "androidx.compose.animation.core.animateFloatAsState",
     "androidx.compose.animation.core.tween",
     "androidx.compose.foundation.interaction.MutableInteractionSource",
@@ -35,6 +35,8 @@ for item in (
     "androidx.compose.foundation.hoverable",
     "androidx.compose.ui.graphics.graphicsLayer",
     "androidx.compose.ui.Alignment",
+    "androidx.compose.material3.Switch",
+    "androidx.compose.material3.SwitchDefaults",
 ):
     ensure_import(item)
 
@@ -178,6 +180,40 @@ text = text[:start] + new_action + text[end:]
 
 start = text.index("@Composable\nprivate fun BMenuTabBar(")
 new_tabs = r'''@Composable
+private fun BMenuToggle(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(shape)
+            .background(BMenuCard)
+            .border(1.dp, BMenuLine.copy(alpha = 0.72f), shape)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = BMenuText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = BMenuMuted, fontSize = 8.5.sp, lineHeight = 11.sp, maxLines = 2)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFF315D75),
+                checkedTrackColor = Color(0xDCEBFAFF),
+                uncheckedThumbColor = BMenuMuted,
+                uncheckedTrackColor = Color(0x557A92A2),
+                uncheckedBorderColor = Color.White.copy(alpha = 0.28f)
+            )
+        )
+    }
+}
+
+@Composable
 private fun BMenuTabBar(selected: BMenuPage, onSelect: (BMenuPage) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))

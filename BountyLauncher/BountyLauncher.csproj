@@ -7,13 +7,14 @@
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>BOUNTY-CLIENT</AssemblyName>
+    <AssemblyName>BountyLauncher</AssemblyName>
     <RootNamespace>BountyLauncher</RootNamespace>
     <ApplicationIcon>Resources\BOUNTY-CLIENT.ico</ApplicationIcon>
-    <Version>1.0.53</Version>
-    <Product>BOUNTY CLIENT</Product>
+    <Version>1.0.54</Version>
+    <Product>Bounty Launcher</Product>
     <Company>Bounty Gaming</Company>
-    <Description>BOUNTY CLIENT Windows port for Minecraft Java Edition</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Description>Bounty Launcher Windows desktop launcher for Minecraft Java Edition</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CmlLib.Core" Version="4.1.0" />

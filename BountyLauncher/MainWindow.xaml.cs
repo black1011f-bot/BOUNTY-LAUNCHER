@@ -15,6 +15,8 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
+using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
@@ -45,6 +47,11 @@ public partial class MainWindow : Window
     private readonly List<LauncherVersionEntry> _versionCatalog = new();
     private readonly Dictionary<Border, Brush?> _originalPanelBackgrounds = new();
     private readonly Dictionary<Border, Brush?> _originalBorderBrushes = new();
+    private readonly DispatcherTimer _skinRotateTimer = new();
+    private AxisAngleRotation3D? _skinRotation;
+    private double _skinYaw;
+    private bool _skinDragActive;
+    private Point _skinDragPoint;
 
     private sealed record LauncherVersionEntry(string Name, string Category);
 
@@ -69,6 +76,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeSkinViewer();
         Directory.CreateDirectory(ConfigFolder);
         try { _loginHandler = JELoginHandlerBuilder.BuildDefault(); }
         catch (Exception ex) { SaveDiagnostic("Microsoft auth initialization", ex); }
@@ -668,11 +676,90 @@ public partial class MainWindow : Window
         }
 
         SkinViewport.Children.Clear();
-        SkinViewport.Camera = new PerspectiveCamera(
-            new Point3D(2.4, 2.15, 5.8),
-            new Vector3D(-2.4, -1.2, -5.8),
-            new Vector3D(0, 1, 0), 36);
-        SkinViewport.Children.Add(new ModelVisual3D { Content = group });
+        _skinRotation = new AxisAngleRotation3D(new Vector3D(0, 1, 0), _skinYaw);
+        var rotation = new RotateTransform3D(_skinRotation, new Point3D(0, 1.15, 0));
+        SkinViewport.Children.Add(new ModelVisual3D { Content = group, Transform = rotation });
+        SetSkinCamera("front");
+    }
+
+    private void InitializeSkinViewer()
+    {
+        _skinRotateTimer.Interval = TimeSpan.FromMilliseconds(35);
+        _skinRotateTimer.Tick += (_, _) =>
+        {
+            _skinYaw = (_skinYaw + 0.8) % 360.0;
+            if (_skinRotation is not null) _skinRotation.Angle = _skinYaw;
+        };
+
+        SkinViewport.MouseLeftButtonDown += SkinViewport_MouseLeftButtonDown;
+        SkinViewport.MouseLeftButtonUp += SkinViewport_MouseLeftButtonUp;
+        SkinViewport.MouseMove += SkinViewport_MouseMove;
+        SkinViewport.LostMouseCapture += (_, _) => _skinDragActive = false;
+    }
+
+    private void SkinRotate360Button_Click(object sender, RoutedEventArgs e)
+    {
+        if (_skinRotateTimer.IsEnabled)
+        {
+            _skinRotateTimer.Stop();
+            SkinRotate360Button.Content = "360°";
+        }
+        else
+        {
+            _skinRotateTimer.Start();
+            SkinRotate360Button.Content = "ОСТАНОВИТЬ";
+        }
+    }
+
+    private void SkinFrontButton_Click(object sender, RoutedEventArgs e) => SetSkinCamera("front");
+    private void SkinTopButton_Click(object sender, RoutedEventArgs e) => SetSkinCamera("top");
+    private void SkinBottomButton_Click(object sender, RoutedEventArgs e) => SetSkinCamera("bottom");
+
+    private void SetSkinCamera(string angle)
+    {
+        var camera = angle switch
+        {
+            "top" => new PerspectiveCamera(
+                new Point3D(0, 7.5, 0.01),
+                new Vector3D(0, -6.35, -0.01),
+                new Vector3D(0, 0, -1), 42),
+            "bottom" => new PerspectiveCamera(
+                new Point3D(0, -5.2, 0.01),
+                new Vector3D(0, 6.35, -0.01),
+                new Vector3D(0, 0, 1), 42),
+            _ => new PerspectiveCamera(
+                new Point3D(0, 2.05, 6.2),
+                new Vector3D(0, -0.9, -6.2),
+                new Vector3D(0, 1, 0), 36)
+        };
+        SkinViewport.Camera = camera;
+    }
+
+    private void SkinViewport_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _skinRotateTimer.Stop();
+        SkinRotate360Button.Content = "360°";
+        _skinDragActive = true;
+        _skinDragPoint = e.GetPosition(SkinViewport);
+        SkinViewport.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void SkinViewport_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_skinDragActive) return;
+        _skinDragActive = false;
+        SkinViewport.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void SkinViewport_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_skinDragActive || _skinRotation is null) return;
+        var point = e.GetPosition(SkinViewport);
+        _skinYaw = (_skinYaw + (point.X - _skinDragPoint.X) * 0.75 + 360.0) % 360.0;
+        _skinRotation.Angle = _skinYaw;
+        _skinDragPoint = point;
     }
 
     private static void AddSkinFace(Model3DGroup group, BitmapSource skin, Int32Rect region,
@@ -1095,6 +1182,8 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        _skinRotateTimer.Stop();
+        try { SkinViewport.ReleaseMouseCapture(); } catch { }
         try { _gameOverlay?.Close(); } catch { }
         try
         {

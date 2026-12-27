@@ -10,7 +10,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace BountyLauncher;
@@ -413,7 +412,7 @@ internal sealed class GameOverlayWindow : Window
         headerText.Children.Add(new TextBlock { Text = "BL-MENU", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
         headerText.Children.Add(new TextBlock { Text = "BOUNTY CLIENT  •  " + _gameVersion, FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(146, 159, 175)), Margin = new Thickness(1, 4, 0, 0) });
         header.Children.Add(headerText);
-        var close = MenuButton("ПРОДОЛЖИТЬ ИГРУ", CloseMenu);
+        var close = MenuButton("ПРОДОЛЖИТЬ ИГРУ", () => CloseMenu());
         close.Width = 165;
         Grid.SetColumn(close, 1);
         header.Children.Add(close);
@@ -525,7 +524,7 @@ internal sealed class GameOverlayWindow : Window
             SaveSettings();
             ShowMenuPage("controls");
         });
-        if (_menuBody.Children.LastOrDefault() is Border border &&
+        if (_menuBody.Children[_menuBody.Children.Count - 1] is Border border &&
             border.Child is Grid grid && grid.Children.OfType<Button>().FirstOrDefault() is Button button)
         {
             button.Content = enabled ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО";
@@ -538,7 +537,7 @@ internal sealed class GameOverlayWindow : Window
         if (page == "home")
         {
             AddMenuHeading("Игровая сессия", "Управление Minecraft и быстрый переход к настройкам Windows-клиента.");
-            AddMenuAction("ПРОДОЛЖИТЬ ИГРУ", "Закрыть BL-MENU и вернуться в Minecraft.", CloseMenu);
+            AddMenuAction("ПРОДОЛЖИТЬ ИГРУ", "Закрыть BL-MENU и вернуться в Minecraft.", () => CloseMenu());
             AddMenuAction("УПРАВЛЕНИЕ И HUD", "Клавиатура, мышь и индикатор CPU.", () => ShowMenuPage("controls"));
             AddMenuAction("ГРАФИКА И РАСТЯГИВАНИЕ", "Оконный режим, borderless и соотношение сторон.", () => ShowMenuPage("graphics"));
             AddMenuAction("ФАЙЛЫ ПК", "Папка игры, скриншоты и логи Windows.", () => ShowMenuPage("files"));
@@ -934,7 +933,7 @@ internal sealed class GameOverlayWindow : Window
                         (vk == VkEscape || vk == GetMenuVirtualKey()))
                     {
                         _suppressedKeys.Add(vk);
-                        Dispatcher.BeginInvoke(new Action(CloseMenu));
+                        Dispatcher.BeginInvoke(new Action(() => CloseMenu()));
                         return new IntPtr(1);
                     }
                 }

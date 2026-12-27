@@ -61,6 +61,7 @@ model = once(
     '''    val gyroSmoothing: Int = -1, // -1 or 0 - 100
     // Gyroscope profiles: ALWAYS, AIM (right mouse / use button), CUSTOM (dedicated on-screen toggle).
     val gyroActivationMode: String = "ALWAYS",
+    val gyroProfileVersion: Int = 0, // 0 = migrate the previous single sensitivity once.
     val gyroSensitivityX: Int = 100,
     val gyroSensitivityY: Int = 100,
     val gyroAimSensitivityX: Int = 100,
@@ -114,6 +115,7 @@ gyro = once(
     '''        val wasRunning = running
         running = false
         if (activeInstance === this) activeInstance = null
+        aimingPressed = false
 ''',
     "release active gyro instance"
 )
@@ -244,7 +246,11 @@ gyro = once(
     '''        val (sensitivityX, sensitivityY) = when (s.gyroActivationMode) {
             "AIM" -> s.gyroAimSensitivityX to s.gyroAimSensitivityY
             "CUSTOM" -> s.gyroCustomSensitivityX to s.gyroCustomSensitivityY
-            else -> s.gyroSensitivityX to s.gyroSensitivityY
+            else -> if (s.gyroProfileVersion < 1) {
+                s.gyroSensitivity to s.gyroSensitivity
+            } else {
+                s.gyroSensitivityX to s.gyroSensitivityY
+            }
         }
         val gainX = BASE_PIXELS_PER_RADIAN * (sensitivityX.coerceIn(25, 400) / 100f)
         val gainY = BASE_PIXELS_PER_RADIAN * (sensitivityY.coerceIn(25, 400) / 100f)
@@ -353,8 +359,12 @@ settings = once(
     var controlOpacity''',
     '''    var gyroSmoothing by remember(currentSettings.gyroSmoothing) { mutableIntStateOf(currentSettings.gyroSmoothing) }
     var gyroActivationMode by remember(currentSettings.gyroActivationMode) { mutableStateOf(currentSettings.gyroActivationMode) }
-    var gyroSensitivityX by remember(currentSettings.gyroSensitivityX) { mutableIntStateOf(currentSettings.gyroSensitivityX) }
-    var gyroSensitivityY by remember(currentSettings.gyroSensitivityY) { mutableIntStateOf(currentSettings.gyroSensitivityY) }
+    var gyroSensitivityX by remember(currentSettings.gyroSensitivityX, currentSettings.gyroSensitivity, currentSettings.gyroProfileVersion) {
+        mutableIntStateOf(if (currentSettings.gyroProfileVersion < 1) currentSettings.gyroSensitivity else currentSettings.gyroSensitivityX)
+    }
+    var gyroSensitivityY by remember(currentSettings.gyroSensitivityY, currentSettings.gyroSensitivity, currentSettings.gyroProfileVersion) {
+        mutableIntStateOf(if (currentSettings.gyroProfileVersion < 1) currentSettings.gyroSensitivity else currentSettings.gyroSensitivityY)
+    }
     var gyroAimSensitivityX by remember(currentSettings.gyroAimSensitivityX) { mutableIntStateOf(currentSettings.gyroAimSensitivityX) }
     var gyroAimSensitivityY by remember(currentSettings.gyroAimSensitivityY) { mutableIntStateOf(currentSettings.gyroAimSensitivityY) }
     var gyroCustomSensitivityX by remember(currentSettings.gyroCustomSensitivityX) { mutableIntStateOf(currentSettings.gyroCustomSensitivityX) }
@@ -369,6 +379,7 @@ settings = once(
             controlOpacityPercent = controlOpacity,''',
     '''            gyroSmoothing = gyroSmoothing,
             gyroActivationMode = gyroActivationMode,
+            gyroProfileVersion = 1,
             gyroSensitivityX = gyroSensitivityX,
             gyroSensitivityY = gyroSensitivityY,
             gyroAimSensitivityX = gyroAimSensitivityX,
@@ -501,7 +512,7 @@ new_gyro_ui = '''                            SettingsGroup("Gyro") {
                                             when (gyroActivationMode) {
                                                 "AIM" -> gyroAimSensitivityX = next
                                                 "CUSTOM" -> gyroCustomSensitivityX = next
-                                                else -> { gyroSensitivityX = next; gyroSensitivity = next }
+                                                else -> gyroSensitivityX = next
                                             }
                                             commitSettings()
                                         }
@@ -519,7 +530,7 @@ new_gyro_ui = '''                            SettingsGroup("Gyro") {
                                             when (gyroActivationMode) {
                                                 "AIM" -> gyroAimSensitivityY = next
                                                 "CUSTOM" -> gyroCustomSensitivityY = next
-                                                else -> { gyroSensitivityY = next; gyroSensitivity = next }
+                                                else -> gyroSensitivityY = next
                                             }
                                             commitSettings()
                                         }
@@ -554,10 +565,10 @@ new_gyro_ui = '''                            SettingsGroup("Gyro") {
                                     )
                                     SettingDivider()
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(onClick = { GyroLook.calibrateActive() }) {
+                                        Button(enabled = gyroEnabled, onClick = { GyroLook.calibrateActive() }) {
                                             Text("Калибровать")
                                         }
-                                        OutlinedButton(onClick = { GyroLook.resetCalibrationActive() }) {
+                                        OutlinedButton(enabled = gyroEnabled, onClick = { GyroLook.resetCalibrationActive() }) {
                                             Text("Сброс калибровки")
                                         }
                                     }
@@ -635,6 +646,7 @@ activity = once(
                     context,
                     launcherSettings.copy(
                         gyroSensitivity = value,
+                        gyroProfileVersion = 1,
                         gyroSensitivityX = value,
                         gyroSensitivityY = value
                     )

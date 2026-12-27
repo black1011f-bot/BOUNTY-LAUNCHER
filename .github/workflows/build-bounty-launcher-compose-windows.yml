@@ -20,9 +20,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  compile:
+  windows:
+    name: Test, build and package Bounty Launcher
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - name: Checkout Android baseline and pinned upstream source
         uses: actions/checkout@v4
@@ -43,8 +44,44 @@ jobs:
           Get-Content $wrapper
           if (-not (Test-Path "third_party/AmberLauncher/gradlew.bat")) { throw "Gradle wrapper script is missing." }
 
-      - name: Compile Bounty Launcher desktop JVM target
+      - name: Compile desktop JVM sources
         shell: pwsh
         run: |
-          & ".\third_party\AmberLauncher\gradlew.bat" -p ".\BountyLauncher.Desktop" --no-daemon clean compileKotlinJvm
+          & ".\third_party\AmberLauncher\gradlew.bat" -p ".\BountyLauncher.Desktop" --no-daemon --stacktrace clean compileKotlinJvm
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run desktop unit tests
+        shell: pwsh
+        run: |
+          & ".\third_party\AmberLauncher\gradlew.bat" -p ".\BountyLauncher.Desktop" --no-daemon --stacktrace jvmTest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package Windows EXE installer
+        shell: pwsh
+        run: |
+          & ".\third_party\AmberLauncher\gradlew.bat" -p ".\BountyLauncher.Desktop" --no-daemon --stacktrace packageExe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package Windows MSI installer
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          & ".\third_party\AmberLauncher\gradlew.bat" -p ".\BountyLauncher.Desktop" --no-daemon --stacktrace packageMsi
+          if ($LASTEXITCODE -ne 0) { Write-Warning "MSI packaging failed; the EXE installer remains the required deliverable." }
+
+      - name: Verify EXE package exists
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "BountyLauncher.Desktop/build/compose/binaries/main/exe" -Filter "*.exe" -File -ErrorAction SilentlyContinue
+          if (-not $exe) { throw "Windows EXE installer was not produced." }
+          $exe | ForEach-Object { Write-Host "$($_.FullName) $($_.Length) bytes" }
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bounty-Launcher-Windows-1.0.53-Compose
+          path: |
+            BountyLauncher.Desktop/build/compose/binaries/main/exe/*.exe
+            BountyLauncher.Desktop/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+          retention-days: 30

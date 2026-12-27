@@ -626,7 +626,7 @@ fun BountyLauncherApp(
                             )
                         }
 
-                        val animationsEnabled = desktopSettings.uiAnimations
+                        val animationsEnabled = LocalUiAnimations.current
                         AnimatedContent(
                             targetState = currentPage,
                             transitionSpec = {

@@ -24,19 +24,19 @@ public partial class MainWindow
 
     private void OpenGraphicsSettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new MinecraftGraphicsSettingsWindow(_gameDir, ConfigFolder) { Owner = this };
+        var window = new MinecraftGraphicsSettingsWindow(SelectedGameDirectory, ConfigFolder) { Owner = this };
         window.ShowDialog();
     }
 
     private void OpenSoundSettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new MinecraftSoundSettingsWindow(_gameDir, ConfigFolder) { Owner = this };
+        var window = new MinecraftSoundSettingsWindow(SelectedGameDirectory, ConfigFolder) { Owner = this };
         window.ShowDialog();
     }
 
     private void OpenKeyboardSettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new MinecraftControlsSettingsWindow(_gameDir) { Owner = this };
+        var window = new MinecraftControlsSettingsWindow(SelectedGameDirectory) { Owner = this };
         window.ShowDialog();
     }
 
@@ -119,6 +119,7 @@ public partial class MainWindow
             process.Exited += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
             {
                 try { _gameOverlay?.Close(); } catch { }
+                SyncGraphicsSettingsFromGame(profile.Directory);
                 _gameOverlay = null;
                 _runningMinecraftProcess = null;
                 StatusText.Text = $"Сеанс Minecraft {profile.Version} завершён.";

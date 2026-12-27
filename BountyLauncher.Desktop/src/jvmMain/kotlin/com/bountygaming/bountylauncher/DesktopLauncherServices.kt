@@ -120,6 +120,9 @@ class DesktopLauncherServices(
         if (!BLGraphicsPrefs.writeOptions(gameDirectory, graphics)) {
             throw IllegalStateException("Minecraft установлен, но не удалось записать графические настройки в options.txt.")
         }
+        if (!BLSoundPrefs.writeOptions(gameDirectory, BLSoundPrefs.load())) {
+            throw IllegalStateException("Minecraft установлен, но не удалось записать настройки звука в options.txt.")
+        }
         onProgress(1f, "Профиль Minecraft готов.")
     }
 
@@ -196,6 +199,24 @@ class DesktopLauncherServices(
             playerNameFile.toPath(),
             java.nio.file.StandardCopyOption.REPLACE_EXISTING
         )
+        Unit
+    }
+
+    override suspend fun loadSoundSettings(): LauncherSoundSettings =
+        BLSoundPrefs.load().toLauncherSoundSettings()
+
+    override suspend fun saveSoundSettings(
+        settings: LauncherSoundSettings,
+        profileId: String?
+    ) = withContext(Dispatchers.IO) {
+        val config = settings.toBLSoundConfig()
+        BLSoundPrefs.save(config)
+        if (!profileId.isNullOrBlank()) {
+            val gameDirectory = File(paths.profileDirectory(profileId), "minecraft")
+            if (!BLSoundPrefs.writeOptions(gameDirectory, config)) {
+                throw IllegalStateException("Не удалось записать уровни звука в options.txt.")
+            }
+        }
         Unit
     }
 
@@ -355,6 +376,32 @@ private fun DesktopMicrosoftAccount.toLauncherAccount(selected: Boolean = false)
         skinUrl = skinUrl,
         selected = selected
     )
+
+private fun BLSoundConfig.toLauncherSoundSettings() = LauncherSoundSettings(
+    master = master,
+    music = music,
+    weather = weather,
+    blocks = blocks,
+    hostile = hostile,
+    neutral = neutral,
+    players = players,
+    ambient = ambient,
+    voice = voice,
+    records = records
+)
+
+private fun LauncherSoundSettings.toBLSoundConfig() = BLSoundConfig(
+    master = master,
+    music = music,
+    weather = weather,
+    blocks = blocks,
+    hostile = hostile,
+    neutral = neutral,
+    players = players,
+    ambient = ambient,
+    voice = voice,
+    records = records
+)
 
 private fun BLGraphicsConfig.toLauncherGraphicsSettings() = LauncherGraphicsSettings(
     preset = preset,

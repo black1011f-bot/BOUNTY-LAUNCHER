@@ -39,6 +39,10 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
     private string ConfigFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BOUNTY CLIENT");
+    private string SelectedGameDirectory =>
+        _selectedHomeBuild is { } build && !string.IsNullOrWhiteSpace(build.Directory)
+            ? build.Directory
+            : _gameDir;
     private string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
     private string SkinFile => Path.Combine(ConfigFolder, "skin.png");
     private string? _savedVersion;
@@ -557,6 +561,7 @@ public partial class MainWindow : Window
             process.EnableRaisingEvents = true;
             process.Exited += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
             {
+                SyncGraphicsSettingsFromGame(_gameDir);
                 try { _gameOverlay?.Close(); } catch { }
                 _gameOverlay = null;
                 _runningMinecraftProcess = null;
@@ -1289,6 +1294,20 @@ public partial class MainWindow : Window
     {
         SetGpuStretchEnabled(false);
         GpuStretchStatusText.Text = GetGpuStretchStatusText();
+    }
+
+    private void SyncGraphicsSettingsFromGame(string gameDirectory)
+    {
+        try
+        {
+            var current = BLMinecraftGraphicsOptions.ReadOptions(gameDirectory);
+            if (current is null) return;
+            current.Save(Path.Combine(ConfigFolder, "minecraft-graphics.json"));
+        }
+        catch (Exception ex)
+        {
+            SaveDiagnostic("Sync Minecraft graphics settings", ex);
+        }
     }
 
     private void SaveDiagnostic(string source, Exception error)

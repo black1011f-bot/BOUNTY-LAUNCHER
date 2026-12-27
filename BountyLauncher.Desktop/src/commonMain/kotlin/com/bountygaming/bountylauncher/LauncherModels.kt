@@ -51,6 +51,24 @@ data class LauncherProfile(
     val lastPlayedAt: Long? = null
 )
 
+data class LauncherAccount(
+    val id: String,
+    val username: String,
+    val uuid: String,
+    val accountType: String,
+    val email: String = "",
+    val skinUrl: String? = null,
+    val selected: Boolean = false
+)
+
+data class MicrosoftLoginChallenge(
+    val deviceCode: String,
+    val userCode: String,
+    val verificationUri: String,
+    val expiresIn: Long,
+    val interval: Long
+)
+
 interface LauncherServices {
     suspend fun loadProfiles(): List<LauncherProfile>
     suspend fun fetchVersionCatalog(): List<MojangVersion>
@@ -71,4 +89,12 @@ interface LauncherServices {
     ): String
     suspend fun loadOfflinePlayerName(): String
     suspend fun saveOfflinePlayerName(name: String)
+    suspend fun loadAccounts(): List<LauncherAccount>
+    suspend fun loadSelectedAccountId(): String?
+    suspend fun createOfflineAccount(name: String): List<LauncherAccount>
+    suspend fun selectAccount(accountId: String): List<LauncherAccount>
+    suspend fun deleteAccount(accountId: String): List<LauncherAccount>
+    suspend fun startMicrosoftLogin(): MicrosoftLoginChallenge
+    suspend fun openMicrosoftVerificationPage(url: String)
+    suspend fun completeMicrosoftLogin(challenge: MicrosoftLoginChallenge, onStatus: (String) -> Unit): List<LauncherAccount>
 }

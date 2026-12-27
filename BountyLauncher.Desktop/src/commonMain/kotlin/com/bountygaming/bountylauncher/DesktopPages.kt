@@ -455,7 +455,7 @@ fun DesktopSettingsStorageCard(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                listOf(2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576).forEach { amount ->
+                listOf(1024, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576).forEach { amount ->
                     val label = when {
                         amount % 1024 == 0 -> "${amount / 1024} GB"
                         else -> "${amount / 1024.0} GB"

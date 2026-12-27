@@ -24,6 +24,7 @@ class DesktopLauncherServices(
     private val installer = DesktopMinecraftInstaller(paths)
     private val runtimeManager = DesktopJavaRuntimeManager(paths)
     private val gameLauncher = DesktopGameLauncher(paths, installer, runtimeManager)
+    private val overlayController = DesktopOverlayController(paths)
     private val profileFile = File(dataDirectory, "profiles.json")
     private val playerNameFile = File(dataDirectory, "offline-player.txt")
     private val accountStore = DesktopAccountStore(paths)
@@ -168,6 +169,7 @@ class DesktopLauncherServices(
         val launched = gameLauncher.launchInstalled(profile, player, installed) { progress ->
             onProgress(0.72f + progress.fraction * 0.28f, progress.message)
         }
+        overlayController.startForGame(launched.process.pid())
         val gameDirectory = File(paths.profileDirectory(profile.id), "minecraft")
         launched.process.onExit().thenRun {
             runCatching { BLGraphicsPrefs.readOptions(gameDirectory) }
@@ -201,6 +203,20 @@ class DesktopLauncherServices(
         )
         Unit
     }
+
+    override suspend fun loadOverlaySettings(): LauncherOverlaySettings =
+        overlayController.currentSettings()
+
+    override suspend fun saveOverlaySettings(settings: LauncherOverlaySettings) {
+        overlayController.updateSettings(settings)
+    }
+
+    override suspend fun togglePhotoMode() {
+        overlayController.togglePhotoMode()
+    }
+
+    override fun overlaySnapshot(): kotlinx.coroutines.flow.StateFlow<LauncherOverlaySnapshot> =
+        overlayController.snapshot
 
     override suspend fun loadSoundSettings(): LauncherSoundSettings =
         BLSoundPrefs.load().toLauncherSoundSettings()

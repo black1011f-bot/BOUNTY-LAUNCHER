@@ -113,18 +113,23 @@ object DesktopWindowController {
 
     private fun findWindow(processId: Long): HWND? {
         var result: HWND? = null
+        var largestArea = 0L
         val callback = WinUser.WNDENUMPROC { hwnd, _ ->
             val ownerPid = IntByReference()
             User32.INSTANCE.GetWindowThreadProcessId(hwnd, ownerPid)
-            if (ownerPid.value.toLong() == processId &&
-                User32.INSTANCE.IsWindowVisible(hwnd) &&
-                User32.INSTANCE.GetWindow(hwnd, WinUser.GW_OWNER) == null
-            ) {
-                result = hwnd
-                false
-            } else {
-                true
+            if (ownerPid.value.toLong() == processId && User32.INSTANCE.IsWindowVisible(hwnd)) {
+                val rect = RECT()
+                if (User32.INSTANCE.GetWindowRect(hwnd, rect)) {
+                    val width = (rect.right - rect.left).coerceAtLeast(0).toLong()
+                    val height = (rect.bottom - rect.top).coerceAtLeast(0).toLong()
+                    val area = width * height
+                    if (area > largestArea) {
+                        largestArea = area
+                        result = hwnd
+                    }
+                }
             }
+            true
         }
         User32.INSTANCE.EnumWindows(callback, null)
         return result

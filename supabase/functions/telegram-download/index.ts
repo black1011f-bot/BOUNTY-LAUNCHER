@@ -1,9 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const TELEGRAM_API = "https://api.telegram.org";
-const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
-const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const BOT_TOKEN = (Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "").trim();
+const WEBHOOK_SECRET = (Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "").trim();
+const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").trim().replace(/\/+$/, "");
 
 function readNewDatabaseSecret(): string {
   const keysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
@@ -74,10 +74,23 @@ async function telegram(method: string, payload: Record<string, unknown> = {}): 
     body: JSON.stringify(payload),
   });
 
-  const result = await response.json();
-  if (!response.ok || !result.ok) {
-    console.error(`Ошибка Telegram API (${method}):`, result);
-    throw new Error(result.description ?? "Ошибка Telegram API.");
+  const rawBody = await response.text();
+  let result: any = {};
+  try {
+    result = rawBody ? JSON.parse(rawBody) : {};
+  } catch {
+    result = {};
+  }
+
+  if (!response.ok || result.ok !== true) {
+    const errorCode = Number.isFinite(Number(result.error_code)) ? Number(result.error_code) : response.status;
+    const description = String(result.description ?? rawBody ?? "Пустой ответ Telegram API").trim();
+    console.error(`Ошибка Telegram API (${method}):`, {
+      httpStatus: response.status,
+      errorCode,
+      description,
+    });
+    throw new Error(`Telegram API ${method}: HTTP ${response.status}, код ${errorCode}: ${description}`);
   }
 
   return result.result;
@@ -343,9 +356,10 @@ async function handleMessage(message: any): Promise<void> {
 
     await sendMessage(
       chatId,
-      "Добро пожаловать в BOUNTY Downloads. Выберите приложение — отправлю установочный файл прямо сюда.",
+      "Привет! Это официальный бот BOUNTY. Здесь можно открыть Mini App или получить установочные файлы.",
       {
         inline_keyboard: [
+          [{ text: "Открыть BOUNTY CLIENT (Mini App)", url: "https://t.me/bl_projers_bot/bl_clien_launcher" }],
           [{ text: "Скачать BOUNTY CLIENT", callback_data: "download:client" }],
           [{ text: "Скачать BOUNTY LAUNCHER", callback_data: "download:launcher" }],
         ],
@@ -374,14 +388,141 @@ async function handleCallback(query: any): Promise<void> {
   }
 }
 
+
+async function configureTelegramWebhook(): Promise<any> {
+  let stage = "Проверка токена Telegram через getMe";
+  try {
+    if (!/^\d+:[A-Za-z0-9_-]+$/.test(BOT_TOKEN)) {
+      throw new Error("TELEGRAM_BOT_TOKEN имеет неверный формат. Вставьте токен целиком из @BotFather без слова bot и без пробелов.");
+    }
+    if (!/^[A-Za-z0-9_-]{1,256}$/.test(WEBHOOK_SECRET)) {
+      throw new Error("TELEGRAM_WEBHOOK_SECRET должен содержать от 1 до 256 символов: латинские буквы, цифры, дефис или подчёркивание.");
+    }
+
+    const bot = await telegram("getMe");
+
+    stage = "Установка webhook";
+    const webhookUrl = `${SUPABASE_URL}/functions/v1/telegram-download`;
+    await telegram("setWebhook", {
+      url: webhookUrl,
+      secret_token: WEBHOOK_SECRET,
+      allowed_updates: ["message", "callback_query"],
+      drop_pending_updates: false,
+    });
+
+    stage = "Регистрация команд";
+    await telegram("setMyCommands", {
+      commands: [
+        { command: "start", description: "Открыть меню BOUNTY" },
+        { command: "help", description: "Помощь" },
+        { command: "status", description: "Состояние файлов (владелец)" },
+      ],
+    });
+
+    stage = "Настройка кнопки меню";
+    let menuButtonConfigured = true;
+    try {
+      await telegram("setChatMenuButton", { menu_button: { type: "commands" } });
+    } catch (error) {
+      menuButtonConfigured = false;
+      console.warn("Не удалось настроить кнопку команд; webhook и команды уже установлены:", error);
+    }
+
+    stage = "Проверка сохранённого webhook";
+    const webhookInfo = await telegram("getWebhookInfo");
+    if (webhookInfo.url !== webhookUrl) {
+      throw new Error("Telegram не сохранил ожидаемый адрес webhook.");
+    }
+
+    return {
+      bot: {
+        id: bot.id,
+        username: bot.username,
+        first_name: bot.first_name,
+      },
+      webhook: webhookInfo,
+      menuButtonConfigured,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`[${stage}] ${message}`);
+  }
+}
+
 Deno.serve(async (request: Request) => {
+  const requestUrl = new URL(request.url);
+  const isSetupPath = requestUrl.pathname.endsWith("/setup");
+
+  if (isSetupPath && request.method === "GET") {
+    if (!BOT_TOKEN || !WEBHOOK_SECRET || !SUPABASE_URL) {
+      return json({
+        ok: false,
+        stage: "Проверка конфигурации",
+        error: "Не настроены TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET или SUPABASE_URL.",
+        botConfigured: Boolean(BOT_TOKEN),
+        webhookSecretConfigured: Boolean(WEBHOOK_SECRET),
+        supabaseUrlConfigured: Boolean(SUPABASE_URL),
+      }, 503);
+    }
+
+    try {
+      const configured = await configureTelegramWebhook();
+      return json({
+        ok: true,
+        description: "Webhook Telegram установлен, команды проверены.",
+        bot: configured.bot,
+        url: configured.webhook.url,
+        pending_update_count: configured.webhook.pending_update_count,
+        last_error_message: configured.webhook.last_error_message ?? null,
+        menuButtonConfigured: configured.menuButtonConfigured,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const stage = message.match(/^\\[([^\\]]+)\\]/)?.[1] ?? "Настройка Telegram";
+      const cleanMessage = message.replace(/^\\[[^\\]]+\\]\\s*/, "");
+      const hint = stage.includes("getMe")
+        ? "Telegram не распознаёт текущий токен. Проверьте, что TELEGRAM_BOT_TOKEN взят именно у @BotFather для @bl_projers_bot; токен не нужно присылать в чат."
+        : "Проверьте этап и сообщение ошибки. Токен и webhook-секрет не выводятся в ответ.";
+      console.error("Ошибка настройки Telegram webhook:", { stage, error: cleanMessage });
+      return json({ ok: false, stage, error: cleanMessage, hint }, 502);
+    }
+  }
+
+  if (isSetupPath && request.method === "POST") {
+    if (!BOT_TOKEN || !WEBHOOK_SECRET || !SUPABASE_URL) {
+      return json({ ok: false, error: "В Supabase не настроены параметры Telegram webhook." }, 503);
+    }
+    const suppliedSetupSecret = (request.headers.get("X-Bounty-Setup-Secret") ?? "").trim();
+    if (!safeEqual(suppliedSetupSecret, WEBHOOK_SECRET)) {
+      return json({ ok: false, error: "Секрет настройки не совпадает с TELEGRAM_WEBHOOK_SECRET в Supabase." }, 401);
+    }
+    try {
+      const configured = await configureTelegramWebhook();
+      return json({
+        ok: true,
+        description: "Webhook Telegram установлен, команды проверены.",
+        bot: configured.bot,
+        url: configured.webhook.url,
+        pending_update_count: configured.webhook.pending_update_count,
+        last_error_message: configured.webhook.last_error_message ?? null,
+        menuButtonConfigured: configured.menuButtonConfigured,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const stage = message.match(/^\\[([^\\]]+)\\]/)?.[1] ?? "Настройка Telegram";
+      const cleanMessage = message.replace(/^\\[[^\\]]+\\]\\s*/, "");
+      console.error("Ошибка POST-настройки Telegram webhook:", { stage, error: cleanMessage });
+      return json({ ok: false, stage, error: cleanMessage }, 502);
+    }
+  }
+
   if (request.method === "GET") {
     return json({
       ok: true,
       service: "BOUNTY Downloads",
       botConfigured: Boolean(BOT_TOKEN),
       webhookSecretConfigured: Boolean(WEBHOOK_SECRET),
-      databaseConfigured: Boolean(SUPABASE_URL && DATABASE_KEY),
+      databaseConfigured: Boolean(SUPABASE_URL && DATABASE_KEY)
     });
   }
 
@@ -409,7 +550,7 @@ Deno.serve(async (request: Request) => {
     const databaseReady = databaseIsConfigured();
     if (databaseReady && Number.isSafeInteger(update.update_id)) {
       const previous = await databaseRequest(
-        `telegram_download_updates?select=update_id&update_id=eq.${update.update_id}&limit=1`,
+        "telegram_download_updates?select=update_id&update_id=eq." + update.update_id + "&limit=1"
       );
       if (Array.isArray(previous) && previous.length > 0) {
         return json({ ok: true, duplicate: true });
@@ -423,7 +564,7 @@ Deno.serve(async (request: Request) => {
       await databaseRequest("telegram_download_updates?on_conflict=update_id", {
         method: "POST",
         headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-        body: JSON.stringify([{ update_id: update.update_id }]),
+        body: JSON.stringify([{ update_id: update.update_id }])
       });
     }
 

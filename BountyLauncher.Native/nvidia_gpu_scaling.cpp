@@ -93,11 +93,13 @@ namespace
         if (status != NVAPI_OK)
             return 2100 + static_cast<int>(status);
 
+        // Pass 1: get the number of active display paths.
         NvU32 pathCount = 0;
         status = context.getDisplayConfig(&pathCount, nullptr);
         if (status != NVAPI_OK || pathCount == 0 || pathCount > 64)
             return status == NVAPI_OK ? 2101 : 2100 + static_cast<int>(status);
 
+        // Pass 2: get path metadata, including each path's target count.
         config.paths.resize(pathCount);
         for (auto& path : config.paths)
         {
@@ -110,11 +112,11 @@ namespace
             return 2100 + static_cast<int>(status);
         if (pathCount == 0 || pathCount > 64)
             return 2102;
-
         config.paths.resize(pathCount);
+
+        // Pass 3: allocate each path's target array and NVIDIA advanced details.
         config.targets.resize(pathCount);
         config.details.resize(pathCount);
-
         for (size_t pathIndex = 0; pathIndex < config.paths.size(); ++pathIndex)
         {
             auto& path = config.paths[pathIndex];
@@ -123,12 +125,10 @@ namespace
 
             config.targets[pathIndex].resize(path.targetInfoCount);
             config.details[pathIndex].resize(path.targetInfoCount);
-
             for (size_t targetIndex = 0; targetIndex < path.targetInfoCount; ++targetIndex)
             {
                 auto& target = config.targets[pathIndex][targetIndex];
                 ZeroMemory(&target, sizeof(target));
-                target.details = nullptr;
 
                 if (!path.IsNonNVIDIAAdapter)
                 {
@@ -136,6 +136,10 @@ namespace
                     ZeroMemory(&details, sizeof(details));
                     details.version = NV_DISPLAYCONFIG_PATH_ADVANCED_TARGET_INFO_VER;
                     target.details = &details;
+                }
+                else
+                {
+                    target.details = nullptr;
                 }
             }
 

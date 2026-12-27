@@ -24,6 +24,7 @@ internal sealed class GameOverlaySettings
     public int StretchHeight { get; set; } = 1080;
     public string StretchAspect { get; set; } = "16:9";
     public bool BorderlessFullscreen { get; set; } = true;
+    public int HudLayout { get; set; } = 0;
 }
 
 internal sealed class GameOverlayWindow : Window
@@ -97,6 +98,10 @@ internal sealed class GameOverlayWindow : Window
     private DateTime _lastCpuUpdate = DateTime.MinValue;
     private bool _menuOpen;
     private bool _stretchApplied;
+    private bool _waitingForHotkey;
+    private bool _photoModeActive;
+    private bool _sessionRecorded;
+    private readonly DateTime _sessionStartedUtc = DateTime.UtcNow;
     private bool _disposed;
 
     public GameOverlayWindow(
@@ -421,9 +426,9 @@ internal sealed class GameOverlayWindow : Window
         var nav = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
         nav.Children.Add(MenuButton("Главная", () => ShowMenuPage("home")));
         nav.Children.Add(MenuButton("Управление", () => ShowMenuPage("controls")));
-        nav.Children.Add(MenuButton("Графика", () => ShowMenuPage("graphics")));
-        nav.Children.Add(MenuButton("Файлы ПК", () => ShowMenuPage("files")));
-        nav.Children.Add(MenuButton("Настройки", () => ShowMenuPage("settings")));
+        nav.Children.Add(MenuButton("Экран", () => ShowMenuPage("display")));
+        nav.Children.Add(MenuButton("Запись", () => ShowMenuPage("record")));
+        nav.Children.Add(MenuButton("Ещё", () => ShowMenuPage("more")));
         Grid.SetRow(nav, 1);
         shell.Children.Add(nav);
 
@@ -536,35 +541,44 @@ internal sealed class GameOverlayWindow : Window
         _menuBody.Children.Clear();
         if (page == "home")
         {
-            AddMenuHeading("Игровая сессия", "Управление Minecraft и быстрый переход к настройкам Windows-клиента.");
-            AddMenuAction("ПРОДОЛЖИТЬ ИГРУ", "Закрыть BL-MENU и вернуться в Minecraft.", () => CloseMenu());
-            AddMenuAction("УПРАВЛЕНИЕ И HUD", "Клавиатура, мышь и индикатор CPU.", () => ShowMenuPage("controls"));
-            AddMenuAction("ГРАФИКА И РАСТЯГИВАНИЕ", "Оконный режим, borderless и соотношение сторон.", () => ShowMenuPage("graphics"));
-            AddMenuAction("ФАЙЛЫ ПК", "Папка игры, скриншоты и логи Windows.", () => ShowMenuPage("files"));
-            AddMenuAction("ОТКРЫТЬ BOUNTY CLIENT", "Вернуться к разделам клиента и настройкам запуска.", () =>
-            {
-                CloseMenu();
-                _openLauncher();
-            });
-            AddMenuAction("ЗАВЕРШИТЬ ИГРУ", "Закрыть процесс Minecraft Java Edition.", () =>
-            {
-                CloseMenu(false);
-                try { if (!_gameProcess.HasExited) _gameProcess.CloseMainWindow(); } catch { }
-            });
+            AddMenuHeading("Игровая сессия", "BL-MENU для Windows: управление Minecraft с клавиатуры и мыши.");
+            AddMenuAction("ПРОДОЛЖИТЬ ИГРУ", "Вернуться в Minecraft.", () => CloseMenu());
+            AddMenuAction("УПРАВЛЕНИЕ", "Клавиши, горячая клавиша меню и три HUD-индикатора.", () => ShowMenuPage("controls"));
+            AddMenuAction("ЭКРАН И РАСТЯГИВАНИЕ", "Полноэкранный режим, соотношение сторон и настройки графики.", () => ShowMenuPage("display"));
+            AddMenuAction("ЗАПИСЬ И СКРИНШОТЫ", "Встроенная запись Windows Game Bar и скриншоты Minecraft.", () => ShowMenuPage("record"));
+            AddMenuAction("ЕЩЁ", "Текущий сеанс, файлы игры, журналы и выход.", () => ShowMenuPage("more"));
         }
         else if (page == "controls")
         {
-            AddMenuHeading("Управление и HUD", "Оставлены только три игровых индикатора: физическая клавиатура, мышь и CPU.");
-            AddMenuToggle("KEYBOARD / MOUSE HUD", "Показывать нажатия WASD, Space, Shift, Ctrl и кнопки мыши.", _settings.ShowKeyboardMouse,
-                () => { _settings.ShowKeyboardMouse = !_settings.ShowKeyboardMouse; _keysPanel.Visibility = _settings.ShowKeyboardMouse ? Visibility.Visible : Visibility.Collapsed; });
-            AddMenuToggle("CPU HUD", "Показывать использование процессора игровым процессом.", _settings.ShowCpu,
-                () => { _settings.ShowCpu = !_settings.ShowCpu; _cpuPanel.Visibility = _settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed; });
-            AddMenuAction("ГОРЯЧАЯ КЛАВИША BL-MENU", "Esc открывает меню, P можно использовать для открытия и закрытия.", () =>
-                MessageBox.Show("BL-MENU: Esc или P. Горячая клавиша P фиксирована в этой сборке.", "BOUNTY CLIENT"));
+            AddMenuHeading("Управление", "Оставлены только Keyboard HUD, Mouse HUD и CPU HUD. Остальные Android-сенсорные элементы не используются на ПК.");
+            AddMenuToggle("KEYBOARD / MOUSE HUD", "Показывать физические клавиши, WASD, Space, Shift, Ctrl и кнопки мыши.",
+                _settings.ShowKeyboardMouse, () =>
+                {
+                    _settings.ShowKeyboardMouse = !_settings.ShowKeyboardMouse;
+                    _keysPanel.Visibility = _settings.ShowKeyboardMouse && !_photoModeActive ? Visibility.Visible : Visibility.Collapsed;
+                });
+            AddMenuToggle("CPU HUD", "Показывать загрузку процессора и использование памяти Minecraft.",
+                _settings.ShowCpu, () =>
+                {
+                    _settings.ShowCpu = !_settings.ShowCpu;
+                    _cpuPanel.Visibility = _settings.ShowCpu && !_photoModeActive ? Visibility.Visible : Visibility.Collapsed;
+                });
+            AddMenuToggle("PHOTO MODE", "Скрывает HUD Minecraft клавишей F1 и временно убирает клиентские индикаторы.",
+                _photoModeActive, TogglePhotoMode);
+            AddMenuAction("ГОРЯЧАЯ КЛАВИША BL-MENU", "Сейчас: " + _settings.MenuHotkey + ". Нажми кнопку и затем выбери клавишу.",
+                BeginHotkeyCapture);
+            AddMenuAction("КЛАВИШИ MINECRAFT", "Открыть редактор назначений движения, прыжка, бега, инвентаря и действий.",
+                () =>
+                {
+                    var window = new MinecraftControlsSettingsWindow(_gameDirectory) { Owner = this };
+                    window.ShowDialog();
+                });
+            AddMenuAction("РАСПОЛОЖЕНИЕ HUD", "Переключить расположение Keyboard / Mouse и CPU по углам экрана.",
+                CycleHudLayout);
         }
-        else if (page == "graphics")
+        else if (page == "display")
         {
-            AddMenuHeading("Графика и растягивание", "Параметры применяются к окну Minecraft. Доступная область зависит от монитора и разрешения Windows.");
+            AddMenuHeading("Экран и растягивание", "Режим окна применяется к Minecraft прямо во время сеанса. Качество графики сохраняется в options.txt.");
             foreach (var preset in new[]
             {
                 "Растянуть на весь экран",
@@ -577,36 +591,160 @@ internal sealed class GameOverlayWindow : Window
             {
                 var selected = string.Equals(preset, _settings.StretchPreset, StringComparison.Ordinal);
                 AddMenuAction((selected ? "✓  " : "") + preset,
-                    "Применить режим для текущей игровой сессии.", () =>
+                    "Изменить размер и стиль окна Minecraft в текущей сессии.", () =>
                     {
                         ApplyPreset(_settings, preset);
                         _stretchApplied = false;
                         SaveSettings();
                         ApplyStretchProfile();
-                        ShowMenuPage("graphics");
+                        ShowMenuPage("display");
                     });
             }
+            AddMenuAction("НАСТРОЙКИ ГРАФИКИ MINECRAFT",
+                "Прорисовка, симуляция, FPS, графика, облака, частицы, mipmap и VSync.",
+                () =>
+                {
+                    var window = new MinecraftGraphicsSettingsWindow(_gameDirectory,
+                        Path.GetDirectoryName(_settingsPath) ?? _gameDirectory) { Owner = this };
+                    window.ShowDialog();
+                });
         }
-        else if (page == "files")
+        else if (page == "record")
         {
-            AddMenuHeading("Файлы Windows", "Открытие папок через Проводник Windows.");
-            AddMenuAction("ПАПКА MINECRAFT", _gameDirectory, () => OpenFolder(_gameDirectory));
-            AddMenuAction("СКРИНШОТЫ", Path.Combine(_gameDirectory, "screenshots"), () => OpenFolder(Path.Combine(_gameDirectory, "screenshots")));
-            AddMenuAction("ЛОГИ", Path.Combine(_gameDirectory, "logs"), () => OpenFolder(Path.Combine(_gameDirectory, "logs")));
-            AddMenuAction("МОДЫ", Path.Combine(_gameDirectory, "mods"), () => OpenFolder(Path.Combine(_gameDirectory, "mods")));
+            AddMenuHeading("Запись и скриншоты", "Используются штатные средства Windows и Minecraft. Дополнительные моды или плагины не устанавливаются.");
+            AddMenuAction("НАЧАТЬ / ОСТАНОВИТЬ ЗАПИСЬ", "Горячая клавиша Xbox Game Bar: Win + Alt + R. Требуется включённая Game Bar.",
+                SendGameBarRecordHotkey);
+            AddMenuAction("СДЕЛАТЬ СКРИНШОТ", "Передать Minecraft штатную клавишу F2.", () =>
+            {
+                CloseMenu(false);
+                SendKeyToGame(0x71);
+            });
+            AddMenuAction("ПАПКА СО СКРИНШОТАМИ", Path.Combine(_gameDirectory, "screenshots"),
+                () => OpenFolder(Path.Combine(_gameDirectory, "screenshots")));
         }
         else
         {
-            AddMenuHeading("Настройки BL-MENU", "Параметры отображения оверлея и игрового окна сохраняются в локальном профиле Windows.");
-            AddMenuAction("ПАПКА НАСТРОЕК", Path.GetDirectoryName(_settingsPath) ?? _gameDirectory,
-                () => OpenFolder(Path.GetDirectoryName(_settingsPath) ?? _gameDirectory));
-            AddMenuAction("СБРОСИТЬ РАСПОЛОЖЕНИЕ HUD", "Вернуть базовое положение Keyboard / Mouse и CPU.", () =>
+            var elapsed = DateTime.UtcNow - _sessionStartedUtc;
+            AddMenuHeading("Ещё", "Текущая сессия: " + elapsed.ToString(@"hh\:mm\:ss") + ". История сеансов сохраняется локально.");
+            AddMenuAction("ПАПКА MINECRAFT", _gameDirectory, () => OpenFolder(_gameDirectory));
+            AddMenuAction("ЖУРНАЛ ИГРЫ", "Открыть логи и crash-reports текущей сборки.", () =>
             {
-                _keysPanel.Margin = new Thickness(18);
-                _cpuPanel.Margin = new Thickness(18);
-                SaveSettings();
+                OpenFolder(Path.Combine(_gameDirectory, "logs"));
+            });
+            AddMenuAction("ПАПКА НАСТРОЕК BOUNTY CLIENT", Path.GetDirectoryName(_settingsPath) ?? _gameDirectory,
+                () => OpenFolder(Path.GetDirectoryName(_settingsPath) ?? _gameDirectory));
+            AddMenuAction("ОТКРЫТЬ BOUNTY CLIENT", "Вернуться к разделам клиента и библиотеке сборок.", () =>
+            {
+                CloseMenu();
+                _openLauncher();
+            });
+            AddMenuAction("ЗАВЕРШИТЬ ИГРУ", "Закрыть текущий процесс Minecraft Java Edition.", () =>
+            {
+                CloseMenu(false);
+                try { if (!_gameProcess.HasExited) _gameProcess.CloseMainWindow(); } catch { }
             });
         }
+    }
+
+    private void BeginHotkeyCapture()
+    {
+        _waitingForHotkey = true;
+        AddMenuHeading("Назначение клавиши", "Нажми любую клавишу, кроме Esc и системных клавиш. Текущая привязка: " + _settings.MenuHotkey);
+        AddMenuAction("ОЖИДАНИЕ КЛАВИШИ", "Нажми клавишу на физической клавиатуре. Esc отменяет назначение.",
+            () => { _waitingForHotkey = false; ShowMenuPage("controls"); });
+    }
+
+    private void CycleHudLayout()
+    {
+        _settings.HudLayout = (_settings.HudLayout + 1) % 4;
+        var left = _settings.HudLayout is 0 or 2;
+        var top = _settings.HudLayout is 1 or 2;
+        _keysPanel.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        _keysPanel.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+        _cpuPanel.HorizontalAlignment = left ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        _cpuPanel.VerticalAlignment = top ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        _keysPanel.Margin = new Thickness(18);
+        _cpuPanel.Margin = new Thickness(18);
+        SaveSettings();
+        ShowMenuPage("controls");
+    }
+
+    private void TogglePhotoMode()
+    {
+        _photoModeActive = !_photoModeActive;
+        _keysPanel.Visibility = !_photoModeActive && _settings.ShowKeyboardMouse ? Visibility.Visible : Visibility.Collapsed;
+        _cpuPanel.Visibility = !_photoModeActive && _settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
+        SetForegroundWindow(_gameHwnd);
+        SendKeyToGame(0x70); // Minecraft F1 toggles the in-game HUD.
+        if (_menuOpen) SetForegroundWindow(_overlayHwnd);
+    }
+
+    private void SendGameBarRecordHotkey()
+    {
+        CloseMenu(false);
+        var inputs = new[]
+        {
+            KeyInput(0x5B, false), KeyInput(0x12, false), KeyInput(0x52, false),
+            KeyInput(0x52, true), KeyInput(0x12, true), KeyInput(0x5B, true)
+        };
+        _ = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+    }
+
+    private void SendKeyToGame(ushort key)
+    {
+        if (_gameHwnd == IntPtr.Zero) return;
+        try
+        {
+            SetForegroundWindow(_gameHwnd);
+            var inputs = new[] { KeyInput(key, false), KeyInput(key, true) };
+            _ = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+        }
+        catch { }
+    }
+
+    private static INPUT KeyInput(ushort key, bool keyUp)
+    {
+        return new INPUT
+        {
+            Type = 1,
+            Data = new INPUTUNION
+            {
+                Keyboard = new KEYBDINPUT
+                {
+                    VirtualKey = key,
+                    Flags = keyUp ? 0x0002u : 0u
+                }
+            }
+        };
+    }
+
+    private void RecordSessionStats()
+    {
+        if (_sessionRecorded) return;
+        _sessionRecorded = true;
+        try
+        {
+            var file = Path.Combine(Path.GetDirectoryName(_settingsPath) ?? _gameDirectory, "session-stats.json");
+            var stats = new SessionStats();
+            if (File.Exists(file))
+                stats = JsonSerializer.Deserialize<SessionStats>(File.ReadAllText(file)) ?? new SessionStats();
+            var seconds = Math.Max(0, (DateTime.UtcNow - _sessionStartedUtc).TotalSeconds);
+            stats.TotalSessions++;
+            stats.TotalSeconds += seconds;
+            stats.LastSessionSeconds = seconds;
+            stats.LastPlayedUtc = DateTime.UtcNow;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, JsonSerializer.Serialize(stats, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { }
+    }
+
+    private sealed class SessionStats
+    {
+        public int TotalSessions { get; set; }
+        public double TotalSeconds { get; set; }
+        public double LastSessionSeconds { get; set; }
+        public DateTime? LastPlayedUtc { get; set; }
     }
 
     private void OpenFolder(string path)
@@ -910,6 +1048,29 @@ internal sealed class GameOverlayWindow : Window
                         return new IntPtr(1);
                     }
 
+                    if (_waitingForHotkey && _menuOpen && overlayHasFocus && isDown)
+                    {
+                        if (vk == VkEscape)
+                        {
+                            _waitingForHotkey = false;
+                            _suppressedKeys.Add(vk);
+                            Dispatcher.BeginInvoke(new Action(() => ShowMenuPage("controls")));
+                            return new IntPtr(1);
+                        }
+                        var captured = KeyInterop.KeyFromVirtualKey(vk);
+                        if (captured != Key.None && captured is not Key.LWin and not Key.RWin and
+                            not Key.LeftAlt and not Key.RightAlt and not Key.LeftCtrl and not Key.RightCtrl and
+                            not Key.LeftShift and not Key.RightShift)
+                        {
+                            _settings.MenuHotkey = captured.ToString();
+                            _waitingForHotkey = false;
+                            _suppressedKeys.Add(vk);
+                            SaveSettings();
+                            Dispatcher.BeginInvoke(new Action(() => ShowMenuPage("controls")));
+                            return new IntPtr(1);
+                        }
+                    }
+
                     if (gameHasFocus || (_menuOpen && overlayHasFocus))
                     {
                         if (isDown) _pressedVirtualKeys.Add(vk);
@@ -946,7 +1107,12 @@ internal sealed class GameOverlayWindow : Window
         return CallNextHookEx(_keyboardHook, code, wParam, lParam);
     }
 
-    private int GetMenuVirtualKey() => VkP;
+    private int GetMenuVirtualKey()
+    {
+        if (Enum.TryParse<Key>(_settings.MenuHotkey, true, out var key) && key != Key.None)
+            return KeyInterop.VirtualKeyFromKey(key);
+        return VkP;
+    }
 
     private IntPtr MouseHookCallback(int code, IntPtr wParam, IntPtr lParam)
     {
@@ -1013,6 +1179,7 @@ internal sealed class GameOverlayWindow : Window
     private void Cleanup()
     {
         if (_disposed) return;
+        RecordSessionStats();
         _disposed = true;
         _timer.Stop();
         if (_keyboardHook != IntPtr.Zero)

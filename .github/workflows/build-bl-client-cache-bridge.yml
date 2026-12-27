@@ -389,6 +389,15 @@ jobs:
           echo "Verified update-compatible APK signer: $APK_SIGNER"
           sha256sum "$APK"
 
+      - name: Stage stable ARM64 APK with a user-facing asset name
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          mkdir -p dist
+          cp third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk "dist/BOUNTY-CLIENT-Android-$VERSION-arm64.apk"
+          test -s "dist/BOUNTY-CLIENT-Android-$VERSION-arm64.apk"
+
       - name: Build ARMv7 APK for older 32-bit phones
         shell: bash
         run: |
@@ -422,8 +431,8 @@ jobs:
         with:
           name: BOUNTY-CLIENT-Android-Release
           path: |
+            dist/BOUNTY-CLIENT-Android-1.0.53-arm64.apk
             dist/BOUNTY-CLIENT-Android-1.0.53-armv7.apk
-            third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -435,7 +444,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
-          APK64="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
+          APK64="dist/BOUNTY-CLIENT-Android-$VERSION-arm64.apk"
           APK32="dist/BOUNTY-CLIENT-Android-$VERSION-armv7.apk"
           test -s "$APK64"
           test -s "$APK32"

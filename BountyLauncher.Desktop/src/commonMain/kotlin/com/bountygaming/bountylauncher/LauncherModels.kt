@@ -57,4 +57,16 @@ interface LauncherServices {
     suspend fun createProfile(name: String, versionId: String): LauncherProfile
     suspend fun renameProfile(profileId: String, newName: String): List<LauncherProfile>
     suspend fun deleteProfile(profileId: String): List<LauncherProfile>
+    suspend fun isProfileInstalled(profileId: String, versionId: String): Boolean
+    suspend fun installProfile(
+        profileId: String,
+        versionId: String,
+        onProgress: (Float, String) -> Unit
+    )
+    suspend fun launchProfile(
+        profileId: String,
+        versionId: String,
+        playerName: String,
+        onProgress: (Float, String) -> Unit
+    ): String
 }

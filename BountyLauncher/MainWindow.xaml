@@ -623,7 +623,7 @@
                             <TextBlock Text="ДАЛЬНОСТЬ ПРОРИСОВКИ" Style="{StaticResource FieldLabelStyle}"/>
                             <ComboBox x:Name="RenderDistanceBox" SelectionChanged="GameOption_SelectionChanged">
                                 <ComboBoxItem Content="2 чанка"/><ComboBoxItem Content="4 чанка"/>
-                                <ComboBoxItem Content="6 чанков"/><ComboBoxItem Content="8 чанков"/>
+                                <ComboBoxItem Content="6 чанков" IsSelected="True"/><ComboBoxItem Content="8 чанков" IsSelected="True"/>
                                 <ComboBoxItem Content="10 чанков"/><ComboBoxItem Content="12 чанков"/>
                                 <ComboBoxItem Content="16 чанков"/><ComboBoxItem Content="20 чанков"/>
                                 <ComboBoxItem Content="24 чанка"/><ComboBoxItem Content="32 чанка"/>
@@ -638,22 +638,22 @@
                             <TextBlock Text="ЛИМИТ FPS" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
                             <ComboBox x:Name="FpsLimitBox" SelectionChanged="GameOption_SelectionChanged">
                                 <ComboBoxItem Content="30 FPS"/><ComboBoxItem Content="45 FPS"/>
-                                <ComboBoxItem Content="60 FPS"/><ComboBoxItem Content="90 FPS"/>
+                                <ComboBoxItem Content="60 FPS" IsSelected="True"/><ComboBoxItem Content="90 FPS"/>
                                 <ComboBoxItem Content="120 FPS"/><ComboBoxItem Content="144 FPS"/>
                                 <ComboBoxItem Content="165 FPS"/><ComboBoxItem Content="240 FPS"/>
                                 <ComboBoxItem Content="Без ограничений"/>
                             </ComboBox>
                             <TextBlock Text="КАЧЕСТВО ГРАФИКИ" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
                             <ComboBox x:Name="GraphicsPresetBox" SelectionChanged="GameOption_SelectionChanged">
-                                <ComboBoxItem Content="Быстрая"/><ComboBoxItem Content="Красивая"/>
+                                <ComboBoxItem Content="Быстрая" IsSelected="True"/><ComboBoxItem Content="Красивая"/>
                             </ComboBox>
                             <TextBlock Text="ОБЛАКА" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
                             <ComboBox x:Name="CloudsBox" SelectionChanged="GameOption_SelectionChanged">
-                                <ComboBoxItem Content="Выключены"/><ComboBoxItem Content="Быстрые"/><ComboBoxItem Content="Красивые"/>
+                                <ComboBoxItem Content="Выключены"/><ComboBoxItem Content="Быстрые" IsSelected="True"/><ComboBoxItem Content="Красивые"/>
                             </ComboBox>
                             <TextBlock Text="ЧАСТИЦЫ" Style="{StaticResource FieldLabelStyle}" Margin="1,15,0,7"/>
                             <ComboBox x:Name="ParticlesBox" SelectionChanged="GameOption_SelectionChanged">
-                                <ComboBoxItem Content="Минимум"/><ComboBoxItem Content="Уменьшенные"/><ComboBoxItem Content="Все"/>
+                                <ComboBoxItem Content="Минимум"/><ComboBoxItem Content="Уменьшенные"/><ComboBoxItem Content="Все" IsSelected="True"/>
                             </ComboBox>
                         </StackPanel>
                     </Border>
@@ -664,7 +664,7 @@
                             <TextBlock Text="Настройки совместимы с обычным Minecraft Java. Никакие дополнительные моды или файлы не устанавливаются."
                                        Foreground="#AAB4C2" FontSize="11" Margin="0,7,0,22"
                                        TextWrapping="Wrap"/>
-                            <CheckBox x:Name="SmoothLightingCheck" Content="Плавное освещение"
+                            <CheckBox x:Name="SmoothLightingCheck" IsChecked="True" Content="Плавное освещение"
                                       Foreground="#FFFFFF" FontSize="13" Margin="0,8"
                                       Checked="GameOption_Toggled" Unchecked="GameOption_Toggled"/>
                             <TextBlock Text="Мягкие переходы освещения в мире."

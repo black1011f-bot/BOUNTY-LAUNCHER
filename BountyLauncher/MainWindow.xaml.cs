@@ -73,6 +73,9 @@ public partial class MainWindow : Window
         PageAccounts.Visibility = page == "accounts" ? Visibility.Visible : Visibility.Collapsed;
         PageSkins.Visibility = page == "skins" ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
+        PagePerformance.Visibility = page == "performance" ? Visibility.Visible : Visibility.Collapsed;
+        PageControls.Visibility = page == "controls" ? Visibility.Visible : Visibility.Collapsed;
+        PageAbout.Visibility = page == "about" ? Visibility.Visible : Visibility.Collapsed;
 
         PageTitleText.Text = page switch
         {
@@ -87,9 +90,6 @@ public partial class MainWindow : Window
         };
 
         SetNavActive(page);
-        PagePerformance.Visibility = page == "performance" ? Visibility.Visible : Visibility.Collapsed;
-        PageControls.Visibility = page == "controls" ? Visibility.Visible : Visibility.Collapsed;
-        PageAbout.Visibility = page == "about" ? Visibility.Visible : Visibility.Collapsed;
         if (page == "home") RefreshHomeSummary();
     }
 
@@ -200,10 +200,10 @@ public partial class MainWindow : Window
 
         values["renderDistance"] = SelectedNumber(RenderDistanceBox, 8).ToString();
         values["simulationDistance"] = SelectedNumber(SimulationDistanceBox, 6).ToString();
-        values["maxFps"] = SelectedNumber(FpsLimitBox, 60).ToString();
+        values["maxFps"] = (SelectedValue(FpsLimitBox) == "Без ограничений" ? 260 : SelectedNumber(FpsLimitBox, 60)).ToString();
         values["graphics"] = SelectedValue(GraphicsPresetBox) == "Красивая" ? "1" : "0";
         values["clouds"] = SelectedValue(CloudsBox) switch { "Выключены" => "0", "Красивые" => "2", _ => "1" };
-        values["particles"] = SelectedValue(ParticlesBox) switch { "Минимум" => "0", "Уменьшенные" => "1", _ => "2" };
+        values["particles"] = SelectedValue(ParticlesBox) switch { "Минимум" => "2", "Уменьшенные" => "1", _ => "0" };
         values["ao"] = SmoothLightingCheck.IsChecked == true ? "true" : "false";
         values["entityShadows"] = EntityShadowsCheck.IsChecked == true ? "true" : "false";
         values["enableVsync"] = VSyncCheck.IsChecked == true ? "true" : "false";
@@ -268,8 +268,8 @@ public partial class MainWindow : Window
             NickBox.Text = settings.Nickname;
             _savedVersion = settings.Version;
             AccountModeBox.SelectedIndex = Math.Clamp(settings.AccountMode, 0, 1);
-            SelectCombo(RenderDistanceBox, settings.RenderDistance + " чанка");
-            SelectCombo(SimulationDistanceBox, settings.SimulationDistance + " чанков");
+            SelectCombo(RenderDistanceBox, settings.RenderDistance);
+            SelectCombo(SimulationDistanceBox, settings.SimulationDistance);
             SelectCombo(FpsLimitBox, settings.FpsLimit >= 260 ? "Без ограничений" : settings.FpsLimit + " FPS");
             SelectCombo(GraphicsPresetBox, settings.GraphicsPreset == "fancy" ? "Красивая" : "Быстрая");
             SelectCombo(CloudsBox, settings.Clouds switch { "off" => "Выключены", "fancy" => "Красивые", _ => "Быстрые" });
@@ -306,7 +306,7 @@ public partial class MainWindow : Window
                 AccountMode = AccountModeBox.SelectedIndex,
                 RenderDistance = SelectedNumber(RenderDistanceBox, 8),
                 SimulationDistance = SelectedNumber(SimulationDistanceBox, 6),
-                FpsLimit = SelectedNumber(FpsLimitBox, 60),
+                FpsLimit = SelectedValue(FpsLimitBox) == "Без ограничений" ? 260 : SelectedNumber(FpsLimitBox, 60),
                 GraphicsPreset = SelectedValue(GraphicsPresetBox) == "Красивая" ? "fancy" : "fast",
                 Clouds = SelectedValue(CloudsBox) switch { "Выключены" => "off", "Красивые" => "fancy", _ => "fast" },
                 Particles = SelectedValue(ParticlesBox) switch { "Минимум" => "minimal", "Уменьшенные" => "decreased", _ => "all" },

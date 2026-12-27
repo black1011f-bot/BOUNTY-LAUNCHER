@@ -51,6 +51,31 @@ data class LauncherProfile(
     val lastPlayedAt: Long? = null
 )
 
+data class LauncherOverlaySettings(
+    val showKeyboard: Boolean = false,
+    val showMouse: Boolean = false,
+    val showCpu: Boolean = false,
+    val keyboardXPercent: Int = 4,
+    val keyboardYPercent: Int = 4,
+    val mouseXPercent: Int = 4,
+    val mouseYPercent: Int = 28,
+    val cpuXPercent: Int = 76,
+    val cpuYPercent: Int = 4,
+    val scalePercent: Int = 100,
+    val opacityPercent: Int = 90,
+    val photoMode: Boolean = false
+)
+
+data class LauncherOverlaySnapshot(
+    val pressedKeys: Set<String> = emptySet(),
+    val pressedMouse: Set<String> = emptySet(),
+    val cpuPercent: Int = 0,
+    val memoryMb: Int? = null,
+    val gamePid: Long? = null,
+    val running: Boolean = false,
+    val sessionSeconds: Long = 0
+)
+
 data class LauncherSoundSettings(
     val master: Int = 100,
     val music: Int = 70,
@@ -132,4 +157,8 @@ interface LauncherServices {
     suspend fun readGraphicsFromProfile(profileId: String): LauncherGraphicsSettings?
     suspend fun loadSoundSettings(): LauncherSoundSettings
     suspend fun saveSoundSettings(settings: LauncherSoundSettings, profileId: String?)
+    suspend fun loadOverlaySettings(): LauncherOverlaySettings
+    suspend fun saveOverlaySettings(settings: LauncherOverlaySettings)
+    suspend fun togglePhotoMode()
+    fun overlaySnapshot(): kotlinx.coroutines.flow.StateFlow<LauncherOverlaySnapshot>
 }

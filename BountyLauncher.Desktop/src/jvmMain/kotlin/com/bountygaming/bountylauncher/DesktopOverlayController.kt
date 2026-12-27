@@ -10,6 +10,9 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.User32
+import com.sun.jna.win32.StdCallLibrary
+import com.sun.jna.win32.W32APIOptions
+import com.sun.jna.platform.win32.WinDef.BOOL
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinDef.POINT
 import com.sun.jna.platform.win32.WinDef.RECT
@@ -33,6 +36,18 @@ import java.util.prefs.Preferences
 import javax.swing.JWindow
 import javax.swing.JPanel
 import javax.swing.SwingUtilities
+
+private interface User32ClientCoordinates : StdCallLibrary {
+    fun ClientToScreen(hwnd: HWND, point: POINT): BOOL
+
+    companion object {
+        val INSTANCE: User32ClientCoordinates = Native.load(
+            "user32",
+            User32ClientCoordinates::class.java,
+            W32APIOptions.DEFAULT_OPTIONS
+        )
+    }
+}
 
 /**
  * Local-only Windows game overlays for the three allowed BOUNTY indicators.
@@ -208,7 +223,7 @@ class DesktopOverlayController(
             GlobalScreen.removeNativeKeyListener(keyListener)
             GlobalScreen.removeNativeMouseListener(mouseListener)
         } catch (_: IllegalStateException) {
-            hookRegistered = GlobalScreen.isNativeHookRegistered
+            hookRegistered = GlobalScreen.isNativeHookRegistered()
         }
     }
 
@@ -226,7 +241,7 @@ class DesktopOverlayController(
             if (overlayWindow != null) return@invokeLater
             val window = JWindow()
             window.isAlwaysOnTop = true
-            window.isFocusableWindowState = false
+            window.focusableWindowState = false
             window.type = Window.Type.UTILITY
             window.background = Color(0, 0, 0, 0)
             val panel = HudPanel()
@@ -242,7 +257,7 @@ class DesktopOverlayController(
 
     private fun makeClickThrough(window: Window) {
         runCatching {
-            val handle = Native.getComponentPointer(window)
+            val handle = HWND(Native.getComponentPointer(window))
             val style = User32.INSTANCE.GetWindowLong(handle, WinUser.GWL_EXSTYLE)
             val flags = 0x00080000 or 0x00000020 or 0x00000080 or 0x08000000
             User32.INSTANCE.SetWindowLong(handle, WinUser.GWL_EXSTYLE, style or flags)
@@ -323,9 +338,9 @@ class DesktopOverlayController(
     private fun gameClientArea(pid: Long): java.awt.Rectangle? {
         val hwnd = findWindowForProcess(pid) ?: return null
         val rect = RECT()
-        if (!User32.INSTANCE.GetClientRect(hwnd, rect)) return null
+        if (!User32.INSTANCE.GetClientRect(hwnd, rect).booleanValue()) return null
         val point = POINT(rect.left, rect.top)
-        if (!User32.INSTANCE.ClientToScreen(hwnd, point)) return null
+        if (!User32ClientCoordinates.INSTANCE.ClientToScreen(hwnd, point).booleanValue()) return null
         return java.awt.Rectangle(point.x, point.y, rect.right - rect.left, rect.bottom - rect.top)
     }
 
@@ -344,9 +359,9 @@ class DesktopOverlayController(
         NativeKeyEvent.VC_S -> "S"
         NativeKeyEvent.VC_D -> "D"
         NativeKeyEvent.VC_SPACE -> "SPACE"
-        NativeKeyEvent.VC_SHIFT_L, NativeKeyEvent.VC_SHIFT_R -> "SHIFT"
-        NativeKeyEvent.VC_CONTROL_L, NativeKeyEvent.VC_CONTROL_R -> "CTRL"
-        NativeKeyEvent.VC_ALT_L, NativeKeyEvent.VC_ALT_R -> "ALT"
+        NativeKeyEvent.VC_SHIFT -> "SHIFT"
+        NativeKeyEvent.VC_CONTROL -> "CTRL"
+        NativeKeyEvent.VC_ALT -> "ALT"
         else -> null
     }
 

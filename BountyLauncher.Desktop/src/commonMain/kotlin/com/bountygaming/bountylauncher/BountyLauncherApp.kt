@@ -135,9 +135,16 @@ fun BountyLauncherApp(
     fun saveDesktopSettings() {
         scope.launch {
             storageBusy = true
+            val requestedRamMb = desktopSettings.maximumRamMb
             runCatching { services.saveDesktopSettings(desktopSettings) }
                 .onSuccess {
-                    desktopSettingsStatus = "Настройки сохранены. Память и режим окна применятся при следующем запуске Minecraft."
+                    val persisted = services.loadDesktopSettings()
+                    desktopSettings = persisted
+                    desktopSettingsStatus = if (persisted.maximumRamMb < requestedRamMb) {
+                        "Выделение RAM ограничено до ${persisted.maximumRamMb} MB с учётом памяти этого ПК."
+                    } else {
+                        "Настройки сохранены. Память и режим окна применятся при следующем запуске Minecraft."
+                    }
                 }
                 .onFailure { desktopSettingsStatus = it.message ?: "Не удалось сохранить параметры Windows." }
             storageBusy = false
@@ -154,6 +161,7 @@ fun BountyLauncherApp(
 
     fun chooseStorageDirectory() {
         if (overlaySnapshot.running || storageBusy) return
+        val previousRoot = storagePaths?.root
         scope.launch {
             storageBusy = true
             runCatching { services.chooseStorageDirectory() }
@@ -163,7 +171,11 @@ fun BountyLauncherApp(
                     installedProfileIds = profiles.filter { profile ->
                         runCatching { services.isProfileInstalled(profile.id, profile.versionId) }.getOrDefault(false)
                     }.map { it.id }.toSet()
-                    desktopSettingsStatus = "Папка хранения изменена. Исходная папка оставлена как резервная копия."
+                    desktopSettingsStatus = if (it.root == previousRoot) {
+                        "Папка хранения не изменена."
+                    } else {
+                        "Папка хранения изменена. Исходная папка оставлена как резервная копия."
+                    }
                 }
                 .onFailure { desktopSettingsStatus = it.message ?: "Не удалось сменить папку хранения." }
             storageBusy = false

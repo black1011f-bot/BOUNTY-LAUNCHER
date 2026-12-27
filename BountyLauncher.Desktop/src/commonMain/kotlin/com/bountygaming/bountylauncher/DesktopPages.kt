@@ -179,7 +179,10 @@ fun DesktopStretchPage(
 fun DesktopProfileFoldersPage(
     profileId: String?,
     storage: LauncherStoragePaths?,
-    onOpen: (String) -> Unit
+    status: String,
+    busy: Boolean,
+    onOpen: (String) -> Unit,
+    onImportDefault: (String) -> Unit
 ) {
     val profileRoot = if (storage != null && !profileId.isNullOrBlank()) {
         "${storage.instances.trimEnd('/', '\\')}/${fileSafeSegment(profileId)}/minecraft"
@@ -208,6 +211,18 @@ fun DesktopProfileFoldersPage(
             fontSize = 12.sp,
             lineHeight = 18.sp
         )
+        if (!profileId.isNullOrBlank()) {
+            Button(
+                onClick = { onImportDefault(profileId) },
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = BountyPalette.white, contentColor = BountyPalette.ink)
+            ) {
+                Text("ИМПОРТИРОВАТЬ ИЗ СТАНДАРТНОЙ ПАПКИ MINECRAFT", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (status.isNotBlank()) {
+            Text(status, color = BountyPalette.muted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
         if (profileRoot == null) {
             Surface(
                 Modifier.fillMaxWidth(),

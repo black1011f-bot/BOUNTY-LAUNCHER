@@ -773,7 +773,7 @@ public partial class MainWindow : Window
         body.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold });
         if (!string.IsNullOrWhiteSpace(description))
             body.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 11) });
-        var panelOpacity = (byte)Math.Clamp(_profile.PanelOpacityPercent, 60, 100) * 255 / 100;
+        var panelOpacity = (byte)(Math.Clamp(_profile.PanelOpacityPercent, 60, 100) * 255 / 100);
         root.Children.Add(new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(panelOpacity, 21, 26, 33)),

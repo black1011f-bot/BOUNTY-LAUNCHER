@@ -264,6 +264,25 @@
                         </StackPanel>
                     </Button>
 
+                    <Button x:Name="NavStretchButton" Style="{StaticResource NavButtonStyle}" Click="NavStretchButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Растяг" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavRecordingButton" Style="{StaticResource NavButtonStyle}" Click="NavRecordingButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE714;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Запись и стриминг" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavAdvancedButton" Style="{StaticResource NavButtonStyle}" Click="NavAdvancedButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="29"/>
+                            <TextBlock Text="Дополнительно" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
                     <TextBlock Text="ОФОРМЛЕНИЕ" Foreground="#667180" FontSize="9"
                                FontWeight="Bold" Margin="9,24,0,8"/>
                     <Button x:Name="NavThemesButton" Style="{StaticResource NavButtonStyle}" Click="NavThemesButton_Click">

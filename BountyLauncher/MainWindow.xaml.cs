@@ -71,6 +71,23 @@ public partial class MainWindow : Window
         public int UiScalePercent { get; set; } = 100;
         public int PanelOpacityPercent { get; set; } = 100;
         public string Theme { get; set; } = "Тёмная";
+
+        public string StretchMode { get; set; } = "Сохранять пропорции";
+        public string StretchAspect { get; set; } = "16:9";
+        public int StretchWidth { get; set; } = 1920;
+        public int StretchHeight { get; set; } = 1080;
+        public bool KeepAspectRatio { get; set; } = true;
+        public bool BorderlessFullscreen { get; set; }
+        public string CaptureQuality { get; set; } = "720p";
+        public int CaptureFps { get; set; } = 60;
+        public bool CaptureHideHud { get; set; } = true;
+        public bool CaptureSystemAudio { get; set; }
+        public bool CaptureMicrophone { get; set; }
+        public bool CapturePauseOnMinimize { get; set; } = true;
+        public bool ExtraJvmArgsEnabled { get; set; }
+        public string ExtraJvmArgs { get; set; } = "";
+        public bool ShowCrashLogs { get; set; } = true;
+        public bool AutomaticOptimization { get; set; } = true;
     }
 
     public MainWindow()
@@ -99,7 +116,8 @@ public partial class MainWindow : Window
 
         var extraPages = new HashSet<string>(StringComparer.Ordinal)
         {
-            "content", "features", "crosshair", "themes", "textures", "updates", "help"
+            "content", "features", "crosshair", "themes", "textures", "updates", "help",
+            "stretch", "recording", "advanced"
         };
         var showExtra = extraPages.Contains(page);
         PageExtra.Visibility = showExtra ? Visibility.Visible : Visibility.Collapsed;
@@ -125,6 +143,9 @@ public partial class MainWindow : Window
             "textures" => "Визуальные ресурсы",
             "updates" => "Обновления",
             "help" => "Помощь",
+            "stretch" => "Растяг",
+            "recording" => "Запись и стриминг",
+            "advanced" => "Дополнительно",
             _ => "Главная"
         };
 
@@ -150,6 +171,9 @@ public partial class MainWindow : Window
             (NavTexturesButton, "textures"),
             (NavUpdatesButton, "updates"),
             (NavHelpButton, "help"),
+            (NavStretchButton, "stretch"),
+            (NavRecordingButton, "recording"),
+            (NavAdvancedButton, "advanced"),
             (NavAboutButton, "about")
         };
 
@@ -172,6 +196,9 @@ public partial class MainWindow : Window
     private void NavTexturesButton_Click(object sender, RoutedEventArgs e) => ShowPage("textures");
     private void NavUpdatesButton_Click(object sender, RoutedEventArgs e) => ShowPage("updates");
     private void NavHelpButton_Click(object sender, RoutedEventArgs e) => ShowPage("help");
+    private void NavStretchButton_Click(object sender, RoutedEventArgs e) => ShowPage("stretch");
+    private void NavRecordingButton_Click(object sender, RoutedEventArgs e) => ShowPage("recording");
+    private void NavAdvancedButton_Click(object sender, RoutedEventArgs e) => ShowPage("advanced");
 
     private void RefreshHomeSummary()
     {
@@ -380,6 +407,58 @@ public partial class MainWindow : Window
         var root = new StackPanel { Margin = new Thickness(0, 0, 10, 4) };
         switch (page)
         {
+            case "stretch":
+                AddPageHeader(root, "ЭКРАН И МАСШТАБ", "Растяг", "Выбор режима изображения Minecraft для мониторов с разным разрешением и соотношением сторон.");
+                var stretch = AddPageCard(root, "Режим отображения", "Здесь настраивается профиль окна. Фактическое применение к игровому рендереру выполняется на этапе 5.");
+                AddChoiceRow(stretch, "Режим растягивания", "Выбери поведение изображения на экране.", new[] { "Сохранять пропорции", "Растянуть на весь экран", "По центру без растягивания" }, _profile.StretchMode, value => UpdateProfile(s => s.StretchMode = value));
+                AddDivider(stretch);
+                AddChoiceRow(stretch, "Соотношение сторон", "Базовый формат целевого изображения.", new[] { "16:9", "16:10", "4:3", "21:9", "Свободное" }, _profile.StretchAspect, value => UpdateProfile(s => s.StretchAspect = value));
+                AddSliderRow(stretch, "Ширина окна", "Целевая ширина в пикселях. Диапазон 800–7680.", 800, 7680, _profile.StretchWidth, value => UpdateProfile(s => s.StretchWidth = value), " px");
+                AddSliderRow(stretch, "Высота окна", "Целевая высота в пикселях. Диапазон 600–4320.", 600, 4320, _profile.StretchHeight, value => UpdateProfile(s => s.StretchHeight = value), " px");
+                AddToggleRow(stretch, "Сохранять соотношение сторон", "Не допускать геометрического искажения изображения.", _profile.KeepAspectRatio, value => UpdateProfile(s => s.KeepAspectRatio = value));
+                AddDivider(stretch);
+                AddToggleRow(stretch, "Оконный режим без рамки", "Подготовить запуск в borderless fullscreen.", _profile.BorderlessFullscreen, value => UpdateProfile(s => s.BorderlessFullscreen = value));
+                AddPageNote(root, "Эта страница пока сохраняет профиль экрана. Реальное масштабирование, выбор режима окна и растягивание игрового изображения будут связаны с рендерером на пятом этапе.");
+                break;
+
+            case "recording":
+                AddPageHeader(root, "СОЗДАНИЕ КОНТЕНТА", "Запись и стриминг", "Параметры захвата игрового окна и режима стримера.");
+                var capture = AddPageCard(root, "Качество записи", "Настройки сохраняются для будущего встроенного модуля записи Windows.");
+                AddChoiceRow(capture, "Разрешение записи", "Выбери баланс качества и размера файлов.", new[] { "540p", "720p", "1080p", "1440p" }, _profile.CaptureQuality, value => UpdateProfile(s => s.CaptureQuality = value));
+                AddSliderRow(capture, "Частота кадров", "Частота кадров записи.", 24, 120, _profile.CaptureFps, value => UpdateProfile(s => s.CaptureFps = value), " FPS");
+                AddToggleRow(capture, "Скрывать HUD в записи", "Не включать игровые индикаторы BL-Client в захват.", _profile.CaptureHideHud, value => UpdateProfile(s => s.CaptureHideHud = value));
+                AddToggleRow(capture, "Системный звук", "Захватывать звук игры и системы.", _profile.CaptureSystemAudio, value => UpdateProfile(s => s.CaptureSystemAudio = value));
+                AddToggleRow(capture, "Микрофон", "Добавить микрофон в будущую запись.", _profile.CaptureMicrophone, value => UpdateProfile(s => s.CaptureMicrophone = value));
+                AddToggleRow(capture, "Пауза при сворачивании", "Приостанавливать захват при сворачивании игры.", _profile.CapturePauseOnMinimize, value => UpdateProfile(s => s.CapturePauseOnMinimize = value));
+                var streamer = AddPageCard(root, "Режим стримера", "Быстрые параметры подготовки игрового окна к трансляции.");
+                AddToggleRow(streamer, "Режим стримера", "Сохраняет профиль без личных уведомлений и лишних элементов лаунчера.", _profile.StreamerModeEnabled, value => UpdateProfile(s => s.StreamerModeEnabled = value));
+                AddPageNote(root, "Параметры записи пока сохраняются в профиле. Сам захват окна, аудио и управление записью будут подключены отдельной реализацией после HUD и меню игры.");
+                break;
+
+            case "advanced":
+                AddPageHeader(root, "РАСШИРЕННЫЕ ПАРАМЕТРЫ", "Дополнительно", "Системные параметры и диагностика BL-Launcher.");
+                var jvm = AddPageCard(root, "Java Virtual Machine", "Дополнительные аргументы JVM передаются игре при запуске. Используй только параметры, в назначении которых уверен.");
+                AddToggleRow(jvm, "Включить дополнительные JVM-аргументы", "Передавать строку ниже в команду запуска.", _profile.ExtraJvmArgsEnabled, value => UpdateProfile(s => s.ExtraJvmArgsEnabled = value));
+                var argsBox = new TextBox
+                {
+                    Text = _profile.ExtraJvmArgs,
+                    Height = 82,
+                    AcceptsReturn = true,
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Margin = new Thickness(0, 9, 0, 4)
+                };
+                argsBox.TextChanged += (_, _) => { if (IsLoaded) UpdateProfile(s => s.ExtraJvmArgs = argsBox.Text); };
+                jvm.Children.Add(argsBox);
+                var diagnostic = AddPageCard(root, "Диагностика", "Настройки журналов и запуска.");
+                AddToggleRow(diagnostic, "Показывать сведения о сбоях", "Сохранять и показывать сообщения об ошибках запуска.", _profile.ShowCrashLogs, value => UpdateProfile(s => s.ShowCrashLogs = value));
+                AddDivider(diagnostic);
+                AddToggleRow(diagnostic, "Автоматическая оптимизация", "Применять поддерживаемые безопасные параметры Minecraft перед запуском.", _profile.AutomaticOptimization, value => UpdateProfile(s => s.AutomaticOptimization = value));
+                AddDivider(diagnostic);
+                AddButtonRow(diagnostic, "Открыть папку журналов", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "logs")));
+                AddPageNote(root, "Параметры JVM сохраняются. Передача пользовательских аргументов и диагностика будут связаны с запуском после проверки совместимости.");
+                break;
+
             case "features":
                 AddPageHeader(root, "ВСТРОЕННЫЕ ИНСТРУМЕНТЫ", "BL-Features", "Игровые функции клиента. Это настройки Windows-профиля; игровые оверлеи будут подключены на этапе переноса HUD.");
                 var features = AddPageCard(root, "Игровые индикаторы", "Встроенные возможности клиента, без внешних модов и дополнительных файлов.");

@@ -22,6 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -106,4 +111,32 @@ internal fun TextButton(
         interactionSource = source,
         content = content
     )
+}
+
+
+@Composable
+internal fun Modifier.revealOnScroll(): Modifier {
+    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    var inViewport by remember { mutableStateOf(false) }
+    val alpha by animateFloatAsState(
+        targetValue = if (inViewport) 1f else 0.88f,
+        animationSpec = tween(190),
+        label = "bounty-scroll-reveal-alpha"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (inViewport) 1f else 0.985f,
+        animationSpec = tween(190),
+        label = "bounty-scroll-reveal-scale"
+    )
+    return this
+        .onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInWindow()
+            val viewportHeight = windowInfo.containerSize.height.toFloat()
+            inViewport = bounds.bottom > 0f && bounds.top < viewportHeight
+        }
+        .graphicsLayer {
+            this.alpha = alpha
+            scaleX = scale
+            scaleY = scale
+        }
 }

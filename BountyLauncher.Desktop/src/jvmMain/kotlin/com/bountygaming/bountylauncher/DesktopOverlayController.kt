@@ -338,7 +338,7 @@ class DesktopOverlayController(
     private fun gameClientArea(pid: Long): java.awt.Rectangle? {
         val hwnd = findWindowForProcess(pid) ?: return null
         val rect = RECT()
-        if (!User32.INSTANCE.GetClientRect(hwnd, rect).booleanValue()) return null
+        if (!User32.INSTANCE.GetClientRect(hwnd, rect)) return null
         val point = POINT(rect.left, rect.top)
         if (!User32ClientCoordinates.INSTANCE.ClientToScreen(hwnd, point).booleanValue()) return null
         return java.awt.Rectangle(point.x, point.y, rect.right - rect.left, rect.bottom - rect.top)

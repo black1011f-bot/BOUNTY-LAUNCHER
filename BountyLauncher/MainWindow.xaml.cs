@@ -601,6 +601,11 @@ public partial class MainWindow : Window
                 AddMinecraftControlRow(gameplay, "Выбросить предмет", "key_key.drop", "key.keyboard.q");
                 AddMinecraftControlRow(gameplay, "Чат", "key_key.chat", "key.keyboard.t");
                 AddMinecraftControlRow(gameplay, "Список игроков", "key_key.playerlist", "key.keyboard.tab");
+                AddMinecraftControlRow(gameplay, "Скриншот", "key_key.screenshot", "key.keyboard.f2");
+                AddMinecraftControlRow(gameplay, "Сменить вид", "key_key.togglePerspective", "key.keyboard.f5");
+                AddMinecraftControlRow(gameplay, "Сменить руку", "key_key.swapOffhand", "key.keyboard.f");
+                for (var slot = 1; slot <= 9; slot++)
+                    AddMinecraftControlRow(gameplay, "Слот " + slot, "key_key.hotbar." + slot, "key.keyboard." + slot);
                 AddMinecraftMouseControlRow(gameplay, "Взять блок (пипетка)", "key_key.pickItem", "key.mouse.middle");
                 AddMinecraftMouseControlRow(gameplay, "Атака / разрушение", "key_key.attack", "key.mouse.left");
                 AddMinecraftMouseControlRow(gameplay, "Использовать / поставить", "key_key.use", "key.mouse.right");

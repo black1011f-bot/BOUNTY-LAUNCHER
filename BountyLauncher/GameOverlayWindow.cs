@@ -90,6 +90,8 @@ internal sealed class GameOverlayWindow : Window
     private readonly Dictionary<string, string> _keyBindings = new(StringComparer.Ordinal);
     private readonly Dictionary<int, Border> _mouseCaps = new();
     private readonly Dictionary<int, TextBlock> _mouseLabels = new();
+    private readonly HashSet<int> _pressedVirtualKeys = new();
+    private TextBlock? _pressedKeysText;
     private readonly StackPanel _menuContent = new();
     private readonly HashSet<int> _suppressedKeys = new();
     private LowLevelKeyboardProc? _keyboardHookProc;
@@ -205,6 +207,11 @@ internal sealed class GameOverlayWindow : Window
             _stretchApplied = false;
             _keysPanel.Visibility = settings.ShowKeystrokes ? Visibility.Visible : Visibility.Collapsed;
             _cpuPanel.Visibility = settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
+            if (!settings.ShowKeystrokes)
+            {
+                _pressedVirtualKeys.Clear();
+                if (_pressedKeysText is not null) _pressedKeysText.Text = "—";
+            }
 
             _keyBindings["forward"] = settings.KeyForward;
             _keyBindings["left"] = settings.KeyLeft;
@@ -270,6 +277,27 @@ internal sealed class GameOverlayWindow : Window
         AddMouseCap(mouse, WheelUpToken, "WHEEL+");
         AddMouseCap(mouse, WheelDownToken, "WHEEL-");
         outer.Children.Add(mouse);
+
+        var pressed = new StackPanel { Margin = new Thickness(0, 9, 0, 0) };
+        pressed.Children.Add(new TextBlock
+        {
+            Text = "НАЖАТЫЕ КЛАВИШИ",
+            Foreground = new SolidColorBrush(Color.FromRgb(133, 147, 164)),
+            FontSize = 8,
+            FontWeight = FontWeights.Bold
+        });
+        _pressedKeysText = new TextBlock
+        {
+            Text = "—",
+            Foreground = Brushes.White,
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 210,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+        pressed.Children.Add(_pressedKeysText);
+        outer.Children.Add(pressed);
 
         return new Border
         {
@@ -962,6 +990,15 @@ internal sealed class GameOverlayWindow : Window
                     var foreground = GetForegroundWindow();
                     var gameHasFocus = foreground == _gameHwnd;
                     var overlayHasFocus = _overlayHwnd != IntPtr.Zero && foreground == _overlayHwnd;
+
+                    if (gameHasFocus)
+                    {
+                        if (isDown)
+                            _pressedVirtualKeys.Add(key);
+                        else if (isUp)
+                            _pressedVirtualKeys.Remove(key);
+                        UpdatePressedKeysDisplay();
+                    }
                     if (isDown && _menuOpen && key == VkEscape && (gameHasFocus || overlayHasFocus))
                     {
                         _suppressedKeys.Add(key);
@@ -985,6 +1022,53 @@ internal sealed class GameOverlayWindow : Window
 
         return CallNextHookEx(_keyboardHook, code, wParam, lParam);
     }
+
+    private void UpdatePressedKeysDisplay()
+    {
+        if (_pressedKeysText is null || !_settings.ShowKeystrokes) return;
+
+        var names = _pressedVirtualKeys
+            .Select(vk => KeyInterop.KeyFromVirtualKey(vk))
+            .Where(key => key != Key.None && !IsModifierOnlyKey(key))
+            .Select(FormatPressedKey)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+
+        _pressedKeysText.Text = names.Count == 0 ? "—" : string.Join("   ", names);
+    }
+
+    private static bool IsModifierOnlyKey(Key key) =>
+        key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or
+            Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
+
+    private static string FormatPressedKey(Key key) => key switch
+    {
+        Key.Space => "SPACE",
+        Key.Return => "ENTER",
+        Key.Back => "BACK",
+        Key.Tab => "TAB",
+        Key.Prior => "PGUP",
+        Key.Next => "PGDN",
+        Key.LeftShift => "LSHIFT",
+        Key.RightShift => "RSHIFT",
+        Key.LeftCtrl => "LCTRL",
+        Key.RightCtrl => "RCTRL",
+        Key.LeftAlt => "LALT",
+        Key.RightAlt => "RALT",
+        Key.Oem1 => ";",
+        Key.Oem2 => "/",
+        Key.Oem3 => "`",
+        Key.Oem4 => "[",
+        Key.Oem5 => "\\",
+        Key.Oem6 => "]",
+        Key.Oem7 => "'",
+        Key.OemComma => ",",
+        Key.OemPeriod => ".",
+        Key.OemMinus => "-",
+        Key.OemPlus => "=",
+        _ => key.ToString().ToUpperInvariant()
+    };
 
     private IntPtr MouseHookCallback(int code, IntPtr wParam, IntPtr lParam)
     {

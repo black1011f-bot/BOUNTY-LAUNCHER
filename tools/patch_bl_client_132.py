@@ -228,11 +228,14 @@ chrome = chrome.replace("private val BLNavWhite = Color(0xFFF4F6F8)", "private v
 chrome = chrome.replace("private val BLNavMuted = Color(0xFF9AA4B0)", "private val BLNavMuted = Color(0xFFBDBDBD)")
 write(chrome_rel, chrome)
 
-# Hard checks: don't silently build a partial or changed home layout.
-if "bl_home_background" not in home or "ContentScale.Crop" not in home:
-    raise SystemExit("Home background reference was unexpectedly changed.")
+# Hard checks: keep the current BOUNTY home layout, but do not require a static image.
+# The shared 1.1.0 anime video is owned by DashboardScreen and stays behind all pages.
+if "BoxWithConstraints" not in home:
+    raise SystemExit("Home root container was unexpectedly changed.")
+if "painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)" in home:
+    raise SystemExit("A legacy static home wallpaper would cover the shared video background.")
 if "label = \"Восстановить игру\"" not in home or "label = \"Играть\"" not in home or "label = \"Моды и текстурпаки\"" not in home:
     raise SystemExit("One or more home actions are missing.")
 if "BLNavBlack = Color(0xF2050505)" not in chrome:
     raise SystemExit("Dark Glass navigation palette was not applied.")
-print("BL-Client 1.0.31 home Dark Glass styling applied; original background and Play/Mods layout retained.")
+print("BOUNTY Launcher 1.0.32 home integration applied; shared video background and Play/Mods layout retained.")

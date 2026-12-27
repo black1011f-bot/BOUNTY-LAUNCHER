@@ -77,8 +77,9 @@ internal sealed class WindowsBuildStore
 
     public bool IsInstalled(WindowsBuildProfile profile)
     {
-        return File.Exists(Path.Combine(profile.Directory, "versions", profile.Version, profile.Version + ".json")) ||
-               Directory.Exists(Path.Combine(profile.Directory, "versions", profile.Version));
+        var versionDirectory = Path.Combine(profile.Directory, "versions", profile.Version);
+        return File.Exists(Path.Combine(versionDirectory, profile.Version + ".json")) &&
+               File.Exists(Path.Combine(versionDirectory, profile.Version + ".jar"));
     }
 
     public bool Delete(WindowsBuildProfile profile)
@@ -98,7 +99,7 @@ internal sealed class WindowsBuildManagerWindow : Window
     private readonly string _manifestDirectory;
     private readonly List<WindowsBuildProfile> _profiles;
     private readonly Dictionary<string, string> _versionTypes = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, DateTime> _versionDates = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _versionDates = new(StringComparer.OrdinalIgnoreCase);
     private readonly ComboBox _category = new();
     private readonly TextBox _search = new();
     private readonly ListBox _versions = new();
@@ -298,7 +299,7 @@ internal sealed class WindowsBuildManagerWindow : Window
         var previous = _versions.SelectedItem?.ToString();
         _versions.Items.Clear();
         foreach (var item in _versionTypes.OrderByDescending(x =>
-            _versionDates.TryGetValue(x.Key, out var releaseDate) ? releaseDate : DateTime.MinValue))
+            _versionDates.TryGetValue(x.Key, out var releaseDate) ? releaseDate : DateTimeOffset.MinValue))
         {
             var type = item.Value;
             var matchType = category == "Все" ||
@@ -363,6 +364,7 @@ internal sealed class WindowsBuildManagerWindow : Window
         _operationCts?.Dispose();
         _operationCts = new CancellationTokenSource();
         _cancel.IsEnabled = true;
+        _progress.IsIndeterminate = false;
         _progress.Value = 0;
         EventHandler<InstallerProgressChangedEventArgs> progressHandler = (_, progress) =>
         {

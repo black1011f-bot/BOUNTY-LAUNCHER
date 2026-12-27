@@ -301,6 +301,11 @@ public partial class MainWindow : Window
             await _launcher.InstallAsync(version, _installCts.Token);
             _installCts.Token.ThrowIfCancellationRequested();
 
+            var graphics = BLMinecraftGraphicsOptions.Load(
+                Path.Combine(ConfigFolder, "minecraft-graphics.json"), _gameDir);
+            if (!graphics.WriteToOptions(_gameDir))
+                throw new IOException("Не удалось применить графический профиль к Minecraft options.txt.");
+
             var ramText = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             var ram = int.Parse(ramText.Split(' ')[0]);
             var options = new MLaunchOption

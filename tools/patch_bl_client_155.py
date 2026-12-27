@@ -156,12 +156,17 @@ components = once(
     "        !filled && resolvedBackground.alpha < 0.5f && contentColor != Color.Unspecified &&\n",
     "NuxButton contrast uses resolved background"
 )
-components = once(
-    components,
-    ".background(if (enabled) backgroundColor else NuxColors.SurfaceWhite, shape)",
-    ".background(if (enabled) resolvedBackground else NuxColors.SurfaceWhite, shape)",
-    "apply resolved NuxButton fill"
-)
+background_start = components.find(".background(", components.find("fun NuxButton("))
+if background_start < 0:
+    raise SystemExit("NuxButton background modifier is missing.")
+background_open = components.find("(", background_start)
+background_close = matching_call_paren(components, background_open)
+background_call = components[background_start:background_close + 1]
+if "backgroundColor" in background_call:
+    background_call = background_call.replace("backgroundColor", "resolvedBackground", 1)
+elif "resolvedBackground" not in background_call:
+    raise SystemExit("NuxButton background modifier does not use a recognized color expression.")
+components = components[:background_start] + background_call + components[background_close + 1:]
 write("ui/components/NuxComponents.kt", components)
 
 home = once(
@@ -623,6 +628,10 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
     }
 }
 '''
+hud_editor = hud_editor.replace(".pointerInput(cpsX, cpsY, previewWidthPx, previewHeightPx)", ".pointerInput(previewWidthPx, previewHeightPx)")
+hud_editor = hud_editor.replace(".pointerInput(keysX, keysY, previewWidthPx, previewHeightPx)", ".pointerInput(previewWidthPx, previewHeightPx)")
+hud_editor = hud_editor.replace(".pointerInput(networkX, networkY, previewWidthPx, previewHeightPx)", ".pointerInput(previewWidthPx, previewHeightPx)")
+hud_editor = hud_editor.replace(".pointerInput(cpuX, cpuY, previewWidthPx, previewHeightPx)", ".pointerInput(previewWidthPx, previewHeightPx)")
 features = features[:start] + hud_editor + features[end:]
 write("ui/screens/BLFeaturesScreen.kt", features)
 

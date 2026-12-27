@@ -61,195 +61,195 @@ jobs:
         run: python3 tools/brand_bl_java.py
 
       - name: Apply BL-Client B-Menu
-        run: python3 tools/patch_bl_client_bmenu.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_bmenu.py
 
       - name: Apply BL-Client 0.8.9 fixes
-        run: python3 tools/patch_bl_client_087.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_087.py
 
       - name: Apply BL-Client 0.9.0 fixes
-        run: python3 tools/patch_bl_client_090.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_090.py
 
       - name: Apply BL-Client 0.9.2 liquid glass interface
-        run: python3 tools/patch_bl_client_092.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_092.py
 
       - name: Apply BL-Client 0.9.3 HUD, gallery buttons and tutorial fixes
-        run: python3 tools/patch_bl_client_093.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_093.py
 
       - name: Apply BL-Client 0.9.4 full Liquid Glass redesign
-        run: python3 tools/patch_bl_client_094.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_094.py
 
       - name: Apply BL-Client 0.9.5 complete landscape redesign
-        run: python3 tools/patch_bl_client_095.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_095.py
 
       - name: Apply BL-Client 0.9.6 complete landscape and gameplay redesign
-        run: python3 tools/patch_bl_client_096.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_096.py
 
       - name: Apply BL-Client 0.9.7 import, navigation, glass buttons and update fixes
-        run: python3 tools/patch_bl_client_097.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_097.py
 
       - name: Apply BL-Client 0.9.8 redesigned home screen and user wallpaper
-        run: python3 tools/patch_bl_client_098.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_098.py
 
       - name: Apply BL-Client 0.9.9 Versions redesign and main screen compile fixes
-        run: python3 tools/patch_bl_client_099.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_099.py
 
       - name: Apply BL-Client 0.9.10 HUD image management and versions compile fix
-        run: python3 tools/patch_bl_client_100.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_100.py
 
       - name: Apply BL-Client 0.9.11 HUD image ownership, replacement and rendering fixes
-        run: python3 tools/patch_bl_client_101.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_101.py
 
       - name: Apply BL-Client 1.0.1 controls and two-thumb Java layout redesign
-        run: python3 tools/patch_bl_client_102.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_102.py
 
       - name: Apply BL-Client 1.0.2 graphics settings and Java options
-        run: python3 tools/patch_bl_client_103.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_103.py
 
       - name: Apply BL-Client 1.0.3 redesigned Mods section and personal content
-        run: python3 tools/patch_bl_client_104.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_104.py
 
       - name: Apply BL-Client 1.0.4 CurseForge public metadata fallback
-        run: python3 tools/patch_bl_client_105.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_105.py
 
       - name: Apply BL-Client 1.0.5 native Vanilla Stretch
-        run: python3 tools/patch_bl_client_106.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_106.py
 
       - name: Apply BL-Client 1.0.6 unified FPS and Graphics section
-        run: python3 tools/patch_bl_client_107.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_107.py
 
       - name: Apply BL-Client 1.0.7 Accounts and remove Themes
-        run: python3 tools/patch_bl_client_108.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_108.py
 
       - name: Apply BL-Client 1.0.8 in-game Crosshair
-        run: python3 tools/patch_bl_client_109.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_109.py
 
       - name: Apply BL-Client 1.0.9 settings, sound and localization
-        run: python3 tools/patch_bl_client_110.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_110.py
 
       - name: Apply BL-Client 1.0.10 About Client and RU/EN language selector
-        run: python3 tools/patch_bl_client_111.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_111.py
 
       - name: Apply BL-Client 1.0.11 native B-Menu and stable RU/EN localization
-        run: python3 tools/patch_bl_client_112.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_112.py
 
       - name: Apply BL-Client 1.0.12 unified BL dashboard and fixed BL button
-        run: python3 tools/patch_bl_client_113.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_113.py
 
       - name: Apply BL-Client 1.0.13 completion and integration fixes
-        run: python3 tools/patch_bl_client_114.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_114.py
 
       - name: Apply BL-Client 1.0.14 hamburger-only animated navigation
-        run: python3 tools/patch_bl_client_115.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_115.py
 
       - name: Apply BL-Client 1.0.15 functional UI and gameplay fixes
-        run: python3 tools/patch_bl_client_116.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_116.py
 
       - name: Apply BL-Client 1.0.16 interface and loading fixes
-        run: python3 tools/patch_bl_client_117.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_117.py
 
       - name: Apply BL-Client 1.0.17 English default and fullscreen download screen
-        run: python3 tools/patch_bl_client_118.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_118.py
 
       - name: Apply BL-Client 1.0.18 resumable downloads and Play-only install
-        run: python3 tools/patch_bl_client_119.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_119.py
 
       - name: Apply BL-Client 1.0.19 Minecraft Stretch, HUD and menu icon fixes
-        run: python3 tools/patch_bl_client_120.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_120.py
 
       - name: Apply BOUNTY CLIENT 1.0.21 controls, FPS sync, skin and tutorial fixes
-        run: python3 tools/patch_bl_client_121.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_121.py
 
       - name: Apply BOUNTY CLIENT 1.0.22 media, navigation, settings and mobile fixes
-        run: python3 tools/patch_bl_client_122.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_122.py
       - name: Apply BOUNTY CLIENT 1.0.27 backgrounds, navigation and settings integration
-        run: python3 tools/patch_bl_client_127.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_127.py
 
       - name: Apply BL-Client 1.0.30 direct touch migration
-        run: python3 tools/patch_bl_client_130.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_130.py
 
       - name: Add community sources and local skin library
-        run: python3 tools/patch_bl_client_131.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_131.py
 
       - name: Apply BL-Client 1.0.31 Dark Glass home screen
-        run: python3 tools/patch_bl_client_132.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_132.py
 
       - name: Apply BL-Client 1.0.32 native animated home eyes
-        run: python3 tools/patch_bl_client_133.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_133.py
 
       - name: Apply BL-Client 1.0.33 Versions redesign
-        run: python3 tools/patch_bl_client_134.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_134.py
 
       - name: Apply BL-Client 1.0.34 Dark Glass controls and live CPU monitor
-        run: python3 tools/patch_bl_client_135.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_135.py
 
       - name: Apply BL-Client 1.0.35 exact Stretch dimensions and Dark Class B-Menu
-        run: python3 tools/patch_bl_client_136.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_136.py
 
       - name: Apply BL-Client 1.0.36 Mods workspace and community catalogs
-        run: python3 tools/patch_bl_client_137.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_137.py
 
       - name: Apply BL-Client 1.0.37 FPS screen and Minecraft settings sync
-        run: python3 tools/patch_bl_client_138.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_138.py
 
       - name: Apply BL-Client 1.0.38 Accounts and local photo capes
-        run: python3 tools/patch_bl_client_139.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_139.py
 
       - name: Apply BL-Client 1.0.39 Crosshair and live Minecraft overlay
-        run: python3 tools/patch_bl_client_140.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_140.py
 
       - name: Apply BL-Client 1.0.40 Settings Dark Glass redesign
-        run: python3 tools/patch_bl_client_141.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_141.py
 
       - name: Decode BL-Client 1.0.41 global theme patch
         run: python3 -c "import base64,gzip,pathlib; p=pathlib.Path('tools/patch_bl_client_142.py.gz.b64'); pathlib.Path('tools/patch_bl_client_142.py').write_bytes(gzip.decompress(base64.b64decode(p.read_bytes())))"
 
       - name: Apply BL-Client 1.0.41 global Dark Glass and animated dialogs
-        run: python3 tools/patch_bl_client_142.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_142.py
 
       - name: Finalize 1.0.41 Dark Glass update buttons
-        run: python3 tools/patch_bl_client_143.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_143.py
 
       - name: Fix root theme and phone/tablet cutout adaptation
-        run: python3 tools/patch_bl_client_144.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_144.py
 
       - name: Rebuild BL-Menu after legacy UI patches
-        run: python3 tools/patch_bl_client_bmenu.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_bmenu.py
 
       - name: Apply BL-Features 1.0.42 and performance telemetry
-        run: python3 tools/patch_bl_client_145.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_145.py
 
       - name: Apply 1.0.43 Keyboard Panning, thermal protection and session history
-        run: python3 tools/patch_bl_client_146.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_146.py
 
       - name: Apply 1.0.45 MineUtils section and remove BOUNTY TOOLS
-        run: python3 tools/patch_bl_client_147.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_147.py
 
       - name: Apply 1.0.46 persistent download notification progress
-        run: python3 tools/patch_bl_client_148.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_148.py
 
       - name: Apply 1.0.47 stable package version metadata
-        run: python3 tools/patch_bl_client_149.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_149.py
 
       - name: Apply 1.0.48 HUD, navigation, cape and download fixes
-        run: python3 tools/patch_bl_client_150.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_150.py
 
       - name: Fix 1.0.48 Compose compilation errors
-        run: python3 tools/patch_bl_client_151.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_151.py
 
       - name: Apply 1.0.49 transfer telemetry, pause, HUD edit and ping
-        run: python3 tools/patch_bl_client_152.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_152.py
 
       - name: Remove obsolete community tools and catalogs
-        run: python3 tools/patch_bl_client_153.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_153.py
 
       - name: Apply 1.0.50 restore, renderer, audio, HUD and app icon fixes
-        run: python3 tools/patch_bl_client_154.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_154.py
 
       - name: Apply 1.0.51 navigation, buttons, ETA, Minecraft ping and HUD editor fixes
-        run: python3 tools/patch_bl_client_155.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_155.py
 
       - name: Apply 1.0.52 single live Stretch switch
-        run: python3 tools/patch_bl_client_156.py
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_156.py
 
       - name: Verify stable release version
         shell: bash

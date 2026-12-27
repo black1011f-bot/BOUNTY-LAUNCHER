@@ -10,6 +10,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.util.UUID
+import javax.swing.JFileChooser
+import javax.swing.SwingUtilities
 
 /**
  * JVM implementation of the platform services used by the Compose desktop UI.
@@ -17,16 +19,17 @@ import java.util.UUID
  * does not remove profiles.
  */
 class DesktopLauncherServices(
-    private val dataDirectory: File = defaultDataDirectory(),
-    private val paths: DesktopPaths = DesktopPaths(dataDirectory)
+    private val paths: DesktopPaths = DesktopPaths()
 ) : LauncherServices {
+    private val dataDirectory: File get() = paths.root
+    private val profileFile: File get() = File(dataDirectory, "profiles.json")
+    private val playerNameFile: File get() = File(dataDirectory, "offline-player.txt")
+    private val desktopSettingsFile: File get() = File(dataDirectory, "desktop-settings.json")
     private val gson = Gson()
     private val installer = DesktopMinecraftInstaller(paths)
     private val runtimeManager = DesktopJavaRuntimeManager(paths)
     private val gameLauncher = DesktopGameLauncher(paths, installer, runtimeManager)
     private val overlayController = DesktopOverlayController(paths)
-    private val profileFile = File(dataDirectory, "profiles.json")
-    private val playerNameFile = File(dataDirectory, "offline-player.txt")
     private val accountStore = DesktopAccountStore(paths)
     private val manifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 
@@ -218,6 +221,102 @@ class DesktopLauncherServices(
     override fun overlaySnapshot(): kotlinx.coroutines.flow.StateFlow<LauncherOverlaySnapshot> =
         overlayController.snapshot
 
+    override suspend fun loadDesktopSettings(): LauncherDesktopSettings = withContext(Dispatchers.IO) {
+        dataDirectory.mkdirs()
+        if (!desktopSettingsFile.isFile) return@withContext LauncherDesktopSettings()
+        runCatching {
+            gson.fromJson(desktopSettingsFile.readText(Charsets.UTF_8), LauncherDesktopSettings::class.java)
+        }.getOrNull() ?: LauncherDesktopSettings()
+    }
+
+    override suspend fun saveDesktopSettings(settings: LauncherDesktopSettings) = withContext(Dispatchers.IO) {
+        val safe = settings.copy(
+            maximumRamMb = settings.maximumRamMb.coerceIn(1024, 32768),
+            windowMode = settings.windowMode.takeIf { it in setOf("native", "borderless", "16:9", "16:10", "4:3") } ?: "native"
+        )
+        dataDirectory.mkdirs()
+        val temporary = File(dataDirectory, "desktop-settings.json.tmp")
+        temporary.writeText(gson.toJson(safe), Charsets.UTF_8)
+        java.nio.file.Files.move(
+            temporary.toPath(),
+            desktopSettingsFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
+        Unit
+    }
+
+    override suspend fun loadKeyBindings(profileId: String?): List<LauncherKeyBinding> = withContext(Dispatchers.IO) {
+        val gameDirectory = profileId?.let { File(paths.profileDirectory(it), "minecraft") }
+        val optionsFile = gameDirectory?.let { File(it, "options.txt") }
+        val values = optionsFile?.takeIf { it.isFile }?.readLines(Charsets.UTF_8)
+            ?.mapNotNull { line ->
+                val separator = line.indexOf(':')
+                if (separator <= 0) null else line.substring(0, separator) to line.substring(separator + 1)
+            }?.toMap().orEmpty()
+        defaultKeyBindings().map { binding -> binding.copy(key = values[binding.id] ?: binding.key) }
+    }
+
+    override suspend fun saveKeyBindings(profileId: String?, bindings: List<LauncherKeyBinding>) = withContext(Dispatchers.IO) {
+        require(!profileId.isNullOrBlank()) { "Сначала выберите профиль Minecraft." }
+        val gameDirectory = File(paths.profileDirectory(profileId), "minecraft")
+        require(gameDirectory.isDirectory) { "Сначала установите выбранный профиль Minecraft." }
+        val optionsFile = File(gameDirectory, "options.txt")
+        val existing = if (optionsFile.isFile) optionsFile.readLines(Charsets.UTF_8).toMutableList() else mutableListOf()
+        val allowedIds = defaultKeyBindings().map { it.id }.toSet()
+        val updated = bindings.filter { it.id in allowedIds }.associate { it.id to normalizeMinecraftKey(it.key) }
+        updated.forEach { (id, value) ->
+            val index = existing.indexOfFirst { it.substringBefore(':') == id }
+            val line = "$id:$value"
+            if (index >= 0) existing[index] = line else existing += line
+        }
+        val temporary = File(gameDirectory, "options.txt.tmp")
+        temporary.writeText(existing.joinToString(System.lineSeparator()), Charsets.UTF_8)
+        java.nio.file.Files.move(
+            temporary.toPath(),
+            optionsFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
+        Unit
+    }
+
+    override suspend fun loadStoragePaths(): LauncherStoragePaths = withContext(Dispatchers.IO) {
+        paths.createDirectories()
+        LauncherStoragePaths(
+            root = paths.root.absolutePath,
+            gameRoot = paths.gameRoot.absolutePath,
+            versions = paths.versions.absolutePath,
+            libraries = paths.libraries.absolutePath,
+            assets = paths.assets.absolutePath,
+            runtimes = paths.runtimes.absolutePath,
+            instances = paths.instances.absolutePath,
+            logs = paths.logs.absolutePath
+        )
+    }
+
+    override suspend fun chooseStorageDirectory(): LauncherStoragePaths = withContext(Dispatchers.IO) {
+        var selected: File? = null
+        SwingUtilities.invokeAndWait {
+            val chooser = JFileChooser(paths.root.parentFile ?: paths.root).apply {
+                dialogTitle = "Выберите папку для Bounty Launcher"
+                fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                isAcceptAllFileFilterUsed = false
+            }
+            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                selected = chooser.selectedFile
+            }
+        }
+        selected?.let { paths.changeStorageBase(it) }
+        loadStoragePaths()
+    }
+
+    override suspend fun openDirectory(path: String) = withContext(Dispatchers.IO) {
+        val directory = File(path).canonicalFile
+        require(directory.isDirectory) { "Папка не найдена: $directory" }
+        require(java.awt.Desktop.isDesktopSupported()) { "Проводник недоступен в этой среде Windows." }
+        java.awt.Desktop.getDesktop().open(directory)
+        Unit
+    }
+
     override suspend fun loadSoundSettings(): LauncherSoundSettings =
         BLSoundPrefs.load().toLauncherSoundSettings()
 
@@ -368,12 +467,56 @@ class DesktopLauncherServices(
     }
 
     companion object {
-        private fun defaultDataDirectory(): File {
-            val localAppData = System.getenv("LOCALAPPDATA")
-                ?.takeIf { it.isNotBlank() }
-                ?.let(::File)
-                ?: File(System.getProperty("user.home"), "AppData/Local")
-            return File(localAppData, "Bounty Launcher")
+        private fun defaultKeyBindings() = listOf(
+            LauncherKeyBinding("key_key.forward", "Движение вперёд", "key.keyboard.w"),
+            LauncherKeyBinding("key_key.left", "Движение влево", "key.keyboard.a"),
+            LauncherKeyBinding("key_key.back", "Движение назад", "key.keyboard.s"),
+            LauncherKeyBinding("key_key.right", "Движение вправо", "key.keyboard.d"),
+            LauncherKeyBinding("key_key.jump", "Прыжок", "key.keyboard.space"),
+            LauncherKeyBinding("key_key.sneak", "Присесть", "key.keyboard.left.shift"),
+            LauncherKeyBinding("key_key.sprint", "Бег", "key.keyboard.left.control"),
+            LauncherKeyBinding("key_key.inventory", "Инвентарь", "key.keyboard.e"),
+            LauncherKeyBinding("key_key.drop", "Выбросить предмет", "key.keyboard.q"),
+            LauncherKeyBinding("key_key.chat", "Чат", "key.keyboard.t"),
+            LauncherKeyBinding("key_key.playerlist", "Список игроков", "key.keyboard.tab"),
+            LauncherKeyBinding("key_key.attack", "Атака", "key.mouse.left"),
+            LauncherKeyBinding("key_key.use", "Использовать предмет", "key.mouse.right")
+        )
+
+        private fun normalizeMinecraftKey(input: String): String {
+            val raw = input.trim().lowercase()
+            require(raw.isNotBlank()) { "Клавиша не может быть пустой." }
+            if (raw.startsWith("key.keyboard.") || raw.startsWith("key.mouse.")) {
+                require(raw.matches(Regex("key\\.(keyboard\\.[a-z0-9._-]+|mouse\\.[a-z0-9._-]+)"))) {
+                    "Некорректный формат клавиши Minecraft: $input"
+                }
+                return raw
+            }
+            val aliases = mapOf(
+                "space" to "key.keyboard.space",
+                "enter" to "key.keyboard.enter",
+                "return" to "key.keyboard.enter",
+                "shift" to "key.keyboard.left.shift",
+                "ctrl" to "key.keyboard.left.control",
+                "control" to "key.keyboard.left.control",
+                "alt" to "key.keyboard.left.alt",
+                "tab" to "key.keyboard.tab",
+                "esc" to "key.keyboard.escape",
+                "escape" to "key.keyboard.escape",
+                "backspace" to "key.keyboard.backspace",
+                "delete" to "key.keyboard.delete",
+                "up" to "key.keyboard.up",
+                "down" to "key.keyboard.down",
+                "left" to "key.keyboard.left",
+                "right" to "key.keyboard.right",
+                "mouse1" to "key.mouse.left",
+                "mouse2" to "key.mouse.right",
+                "mouse3" to "key.mouse.middle"
+            )
+            aliases[raw]?.let { return it }
+            if (raw.length == 1 && raw[0].isLetterOrDigit()) return "key.keyboard.$raw"
+            if (raw.matches(Regex("f([1-9]|1[0-2])"))) return "key.keyboard.$raw"
+            throw IllegalArgumentException("Неизвестная клавиша «$input». Используй W, Space, Shift, F1, Mouse1 или key.keyboard.*.")
         }
     }
 }

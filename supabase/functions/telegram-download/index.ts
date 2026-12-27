@@ -22,6 +22,10 @@ const NEW_DATABASE_SECRET = readNewDatabaseSecret();
 const DATABASE_KEY = NEW_DATABASE_SECRET || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const DATABASE_KEY_IS_SECRET = Boolean(NEW_DATABASE_SECRET);
 
+function databaseIsConfigured(): boolean {
+  return Boolean(SUPABASE_URL && DATABASE_KEY);
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -116,6 +120,10 @@ function isOwner(config: any, userId: number): boolean {
 }
 
 async function setupOwner(message: any, commandParts: string[]): Promise<void> {
+  if (!databaseIsConfigured()) {
+    await sendMessage(Number(message.chat.id), "Хранилище файлов ещё не подключено. Команда /start уже доступна, а добавление сборок включится после настройки базы.");
+    return;
+  }
   const chatId = Number(message.chat.id);
   const userId = Number(message.from.id);
 
@@ -175,6 +183,10 @@ function parseCommand(value: string): string[] {
 }
 
 async function registerFile(message: any, commandParts: string[]): Promise<void> {
+  if (!databaseIsConfigured()) {
+    await sendMessage(Number(message.chat.id), "Хранилище файлов ещё не подключено. Обратитесь к администратору проекта.");
+    return;
+  }
   const chatId = Number(message.chat.id);
   const userId = Number(message.from.id);
   const config = await getConfig();
@@ -228,6 +240,10 @@ async function registerFile(message: any, commandParts: string[]): Promise<void>
 }
 
 async function showStatus(chatId: number, userId: number): Promise<void> {
+  if (!databaseIsConfigured()) {
+    await sendMessage(chatId, "Хранилище файлов ещё не подключено.");
+    return;
+  }
   const config = await getConfig();
   if (!isOwner(config, userId)) {
     await sendMessage(chatId, "Команда доступна только владельцу бота.");
@@ -256,6 +272,11 @@ async function showStatus(chatId: number, userId: number): Promise<void> {
 async function deliverFile(chatId: number, product: string): Promise<void> {
   if (product !== "client" && product !== "launcher") {
     await sendMessage(chatId, "Неизвестный тип загрузки. Выберите приложение в меню.");
+    return;
+  }
+
+  if (!databaseIsConfigured()) {
+    await sendMessage(chatId, "Меню BOUNTY работает, но отправка установщиков ещё не подключена. Сначала завершается настройка хранилища и добавляются файлы.");
     return;
   }
 
@@ -368,8 +389,8 @@ Deno.serve(async (request: Request) => {
     return json({ ok: false, error: "Метод не поддерживается." }, 405);
   }
 
-  if (!BOT_TOKEN || !WEBHOOK_SECRET || !SUPABASE_URL || !DATABASE_KEY) {
-    return json({ ok: false, error: "Сервер ещё не настроен. Проверьте секреты Supabase." }, 503);
+  if (!BOT_TOKEN || !WEBHOOK_SECRET) {
+    return json({ ok: false, error: "Не настроены TELEGRAM_BOT_TOKEN и/или TELEGRAM_WEBHOOK_SECRET." }, 503);
   }
 
   const receivedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";
@@ -385,7 +406,8 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    if (Number.isSafeInteger(update.update_id)) {
+    const databaseReady = databaseIsConfigured();
+    if (databaseReady && Number.isSafeInteger(update.update_id)) {
       const previous = await databaseRequest(
         `telegram_download_updates?select=update_id&update_id=eq.${update.update_id}&limit=1`,
       );
@@ -397,7 +419,7 @@ Deno.serve(async (request: Request) => {
     if (update.message) await handleMessage(update.message);
     if (update.callback_query) await handleCallback(update.callback_query);
 
-    if (Number.isSafeInteger(update.update_id)) {
+    if (databaseReady && Number.isSafeInteger(update.update_id)) {
       await databaseRequest("telegram_download_updates?on_conflict=update_id", {
         method: "POST",
         headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },

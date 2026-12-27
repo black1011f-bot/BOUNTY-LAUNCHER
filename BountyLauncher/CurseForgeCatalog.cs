@@ -74,6 +74,16 @@ public partial class MainWindow
         };
         footer.Children.Add(status);
 
+        var results = new ListBox
+        {
+            Background = new SolidColorBrush(Color.FromRgb(20, 26, 34)),
+            Foreground = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(48, 60, 76)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(5),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+
         var footerButtons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -164,15 +174,6 @@ public partial class MainWindow
         DockPanel.SetDock(searchPanel, Dock.Top);
         root.Children.Add(searchPanel);
 
-        var results = new ListBox
-        {
-            Background = new SolidColorBrush(Color.FromRgb(20, 26, 34)),
-            Foreground = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(48, 60, 76)),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(5),
-            HorizontalContentAlignment = HorizontalAlignment.Stretch
-        };
         root.Children.Add(results);
         dialog.Content = root;
 

@@ -17,12 +17,15 @@ The application is designed specifically for Windows PC. It uses a desktop navig
 - Standard Windows Java Edition directory: `%APPDATA%\\.minecraft`, including `mods`, `resourcepacks`, `shaderpacks`, `saves`, `screenshots`, `logs`, `versions`, `libraries`, and `assets`.
 - Official Fabric, Quilt, Forge, and NeoForge installation for the selected Minecraft version; compatible mod `.jar` files can be added to `mods`.
 - Clean Vanilla profiles can be created beside imported modpacks, with their own version selection and game directory.
-- Import of Modrinth `.mrpack` files into isolated Windows game profiles under `%APPDATA%\\.minecraft\\instances`, including client files and overrides. Vanilla, Fabric, Quilt, Forge, and NeoForge loader profiles are supported. Loader installers run in the background with cancellation and cleanup.
+- Import of Modrinth `.mrpack` files into isolated Windows game profiles under `%APPDATA%\\.minecraft\\instances`, including client files and overrides. Vanilla, Fabric, Quilt, Forge, and NeoForge loader profiles are supported. Loader installers run with cancellation and cleanup.
+- CurseForge modpack search through the official API, latest-file installation, and ZIP manifest import into isolated profiles. Fabric, Quilt, Forge, and NeoForge loaders are recognized; manifest files and their SHA-1/MD5 hashes are checked before installation.
+- CurseForge uses a user-supplied API key. The key is encrypted with Windows DPAPI for the current Windows user; BL-Launcher does not ship a shared CurseForge key.
 - Manual installation of `.jar` mods, zipped resource packs, and shader packs into the active profile's standard Minecraft folders.
 - Editable PC keyboard and mouse controls written to the active profile's `options.txt`, including movement, actions, hotbar slots, screenshots, view switching, and mouse buttons, with a reset-to-default option.
-- Configurable keystrokes/mouse HUD, live display of physically pressed keyboard keys, mouse buttons and wheel, Minecraft-process CPU meter, custom crosshair, and hotkey-only desktop BL-Menu (default `P`).
-- Actual Windows game-window size/position and borderless mode adjustments, plus configurable BL-Launcher UI scale, panel opacity, and page transitions.
-- Launcher settings and skin preview data stored in `%APPDATA%\\BL-Launcher`. Videos are played in a built-in WPF player with system-player fallback for unsupported codecs; the launcher video folder is `%USERPROFILE%\\Videos\\BL-Launcher`.
+- Configurable keystrokes/mouse HUD, live display of physically pressed keyboard keys, mouse buttons and wheel, Minecraft-process CPU meter, custom crosshair, and hotkey-only desktop BL-Menu (default `P`). The configurable Escape replacement opens BL-Menu instead of Minecraft's pause screen.
+- Actual Windows game-window size/position and borderless mode adjustments. Optional GPU scaling switches the monitor to a supported display mode temporarily and restores the original mode when the overlay closes; the fill/aspect policy itself remains controlled by the GPU driver.
+- Native MP4 game-window recording with system audio/microphone options and H.264 hardware encoding when available. RTMP/RTMPS live streaming is available from BL-Menu through an external FFmpeg executable, with optional WASAPI system-audio loopback and x264/NVENC/AMF/QSV encoders.
+- Configurable BL-Launcher UI scale, panel opacity, and page transitions. Launcher settings and skin preview data are stored in `%APPDATA%\\BL-Launcher`. Videos are played in a built-in WPF player with system-player fallback for unsupported codecs; the launcher video folder is `%USERPROFILE%\\Videos\\BL-Launcher`.
 
 ## Build from source
 
@@ -48,7 +51,11 @@ The first launch needs an internet connection to download Minecraft libraries, a
 
 ## Third-party software
 
-BL-Launcher uses [CmlLib.Core](https://github.com/CmlLib/CmlLib.Core) for Minecraft installation and launching, and its Microsoft authentication package.
+BL-Launcher uses [CmlLib.Core](https://github.com/CmlLib/CmlLib.Core) for Minecraft installation and launching, [ScreenRecorderLib](https://github.com/sskodje/ScreenRecorderLib) for Windows game-window recording, and the official CurseForge REST API for modpack metadata and downloads.
+
+For live streaming, install a Windows FFmpeg build that includes the `gdigrab` input and, when system audio is enabled, the `wasapi` input. BL-Launcher does not bundle FFmpeg; select the local `ffmpeg.exe` in the Recording page. The streaming key is stored using Windows DPAPI under the current Windows user.
+
+CurseForge API access is not anonymous. A third-party launcher needs its own API key approved by CurseForge; enter that key in the CurseForge section. The key is never embedded in the repository or shipped by BL-Launcher.
 
 ## Disclaimer
 
@@ -57,4 +64,4 @@ BL-Launcher is an unofficial third-party project and is not affiliated with, end
 
 ## Platform limitations
 
-The Windows edition launches Minecraft Java as a normal Windows process. BL-Menu is a separate PC desktop overlay that pauses the native Minecraft pause screen underneath; it does not inject into or replace Minecraft's Java GUI/render code. Stretching changes the real game window's client resolution, position, and borderless mode; it does not replace the Minecraft GPU render pipeline. Modrinth `.mrpack` supports Vanilla, Fabric, Quilt, Forge, and NeoForge. CurseForge archives are stored but their external mod dependencies are not automatically downloaded; files inside `overrides` must be installed manually. Built-in gameplay recording/streaming is not yet connected. Runtime gameplay has not been validated on a user's Windows PC; CI verifies compilation and packaging.
+The Windows edition launches Minecraft Java as a normal Windows process. BL-Menu remains a separate desktop overlay; the Escape replacement suppresses Minecraft's pause-screen input and opens BL-Menu, but it does not inject into or replace Minecraft's Java title screen or render code. GPU scaling uses Windows' supported display modes and relies on the NVIDIA/AMD/Intel driver for the actual Full-screen or Aspect-ratio policy; unavailable monitor modes are rejected and the original display mode is restored when the game overlay closes. RTMP live streaming requires a compatible external FFmpeg build; hardware encoders are only available when the matching GPU driver and FFmpeg codec are present. CurseForge API access requires an approved key, and files whose authors or project settings block external distribution cannot be downloaded by the launcher. Windows gameplay and device-specific capture/scaling behavior still require runtime testing on real PCs.

@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - bl-launcher-windows
+      - bl-launcher-windows-feature-pack-*
     paths:
       - 'BountyLauncher/**'
       - '.github/workflows/build-windows.yml'
@@ -53,7 +54,9 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      # Only the main Windows branch may update the stable EXE release.
       - name: Publish direct EXE download
+        if: github.ref == 'refs/heads/bl-launcher-windows'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "BL-Launcher");
     private GameOverlayWindow? _overlay;
     private GameRecordingService? _recordingService;
+    private GameStreamingService? _streamingService;
     private string? _savedVersion;
     private LauncherSettings _profile = new();
     private readonly List<VersionEntry> _versionCatalog = new();
@@ -104,7 +105,17 @@ public partial class MainWindow : Window
         public int StretchHeight { get; set; } = 1080;
         public bool KeepAspectRatio { get; set; } = true;
         public bool BorderlessFullscreen { get; set; }
+        public bool GpuScalingEnabled { get; set; }
+        public bool ReplaceMinecraftPauseMenu { get; set; } = true;
         public string CaptureQuality { get; set; } = "720p";
+        public string FfmpegPath { get; set; } = "";
+        public string StreamServerUrl { get; set; } = "rtmp://a.rtmp.youtube.com/live2";
+        public string StreamKeyProtected { get; set; } = "";
+        public int StreamFramerate { get; set; } = 60;
+        public string StreamEncoder { get; set; } = "libx264";
+        public string StreamBitrate { get; set; } = "6000k";
+        public bool StreamCaptureSystemAudio { get; set; } = true;
+        public string CurseForgeApiKeyProtected { get; set; } = "";
         public int CaptureFps { get; set; } = 60;
         public bool CaptureHideHud { get; set; } = true;
         public bool CaptureSystemAudio { get; set; } = true;
@@ -198,8 +209,62 @@ public partial class MainWindow : Window
         StretchHeight = _profile.StretchHeight,
         KeepAspectRatio = _profile.KeepAspectRatio,
         BorderlessFullscreen = _profile.BorderlessFullscreen,
-        CapturePauseOnMinimize = _profile.CapturePauseOnMinimize
+        CapturePauseOnMinimize = _profile.CapturePauseOnMinimize,
+        GpuScalingEnabled = _profile.GpuScalingEnabled,
+        ReplacePauseMenu = _profile.ReplaceMinecraftPauseMenu
     };
+
+    private GameStreamingSettings CreateGameStreamingSettings() => new(
+        _profile.FfmpegPath,
+        _profile.StreamServerUrl,
+        UnprotectSecret(_profile.StreamKeyProtected),
+        Math.Clamp(_profile.StreamFramerate, 24, 120),
+        _profile.StreamEncoder,
+        _profile.StreamBitrate,
+        _profile.StreamCaptureSystemAudio);
+
+    private static string ProtectSecret(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        var protectedBytes = ProtectedData.Protect(
+            Encoding.UTF8.GetBytes(value.Trim()),
+            optionalEntropy: null,
+            scope: DataProtectionScope.CurrentUser);
+        return Convert.ToBase64String(protectedBytes);
+    }
+
+    private static string UnprotectSecret(string? protectedValue)
+    {
+        if (string.IsNullOrWhiteSpace(protectedValue)) return string.Empty;
+        try
+        {
+            var bytes = Convert.FromBase64String(protectedValue);
+            return Encoding.UTF8.GetString(ProtectedData.Unprotect(
+                bytes,
+                optionalEntropy: null,
+                scope: DataProtectionScope.CurrentUser));
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private string GetCurseForgeApiKey() => UnprotectSecret(_profile.CurseForgeApiKeyProtected);
+
+    private void SaveCurseForgeApiKey(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidOperationException("Введи CurseForge API key.");
+        _profile.CurseForgeApiKeyProtected = ProtectSecret(value);
+        SaveSettings();
+    }
+
+    private void SaveStreamKey(string value)
+    {
+        _profile.StreamKeyProtected = ProtectSecret(value);
+        SaveSettings();
+    }
 
     private void PersistOverlaySettings(GameOverlaySettings settings)
     {
@@ -225,6 +290,8 @@ public partial class MainWindow : Window
         _profile.StretchHeight = settings.StretchHeight;
         _profile.KeepAspectRatio = settings.KeepAspectRatio;
         _profile.BorderlessFullscreen = settings.BorderlessFullscreen;
+        _profile.GpuScalingEnabled = settings.GpuScalingEnabled;
+        _profile.ReplaceMinecraftPauseMenu = settings.ReplacePauseMenu;
         SaveSettings();
     }
 
@@ -661,9 +728,10 @@ public partial class MainWindow : Window
                 AddSliderRow(stretch, "Ширина окна", "Целевая ширина в пикселях. Диапазон 800–7680.", 800, 7680, _profile.StretchWidth, value => UpdateProfile(s => s.StretchWidth = value), " px");
                 AddSliderRow(stretch, "Высота окна", "Целевая высота в пикселях. Диапазон 600–4320.", 600, 4320, _profile.StretchHeight, value => UpdateProfile(s => s.StretchHeight = value), " px");
                 AddToggleRow(stretch, "Сохранять соотношение сторон", "Не допускать геометрического искажения изображения.", _profile.KeepAspectRatio, value => UpdateProfile(s => s.KeepAspectRatio = value));
+                AddToggleRow(stretch, "GPU-масштабирование", "Переключать монитор на выбранный режим вывода, чтобы видеодрайвер масштабировал изображение. Поддержка зависит от монитора и настроек драйвера.", _profile.GpuScalingEnabled, value => UpdateProfile(s => s.GpuScalingEnabled = value));
                 AddDivider(stretch);
                 AddToggleRow(stretch, "Оконный режим без рамки", "Подготовить запуск в borderless fullscreen.", _profile.BorderlessFullscreen, value => UpdateProfile(s => s.BorderlessFullscreen = value));
-                AddPageNote(root, "Размер игрового окна и начальное разрешение передаются Minecraft при запуске. Для изменения размера во время игры используется реальная клиентская область окна; режим Borderless разворачивает её на монитор.");
+                AddPageNote(root, "BL-Launcher проверяет, поддерживается ли выбранное разрешение монитором, временно переключает режим вывода Windows и возвращает исходный режим после закрытия игры. Фактический режим Full-screen/Aspect ratio задаётся драйвером NVIDIA, AMD или Intel; включи нужное правило масштабирования в панели видеокарты.");
                 break;
 
             case "recording":
@@ -678,7 +746,52 @@ public partial class MainWindow : Window
                 var files = AddPageCard(root, "ФАЙЛЫ ЗАПИСИ И ДОСТУП", "Готовые MP4 сохраняются в папку Видео\\BL-Launcher.");
                 AddButtonRow(files, "Открыть папку записей", "ОТКРЫТЬ", () => OpenFolder(VideoFolder));
                 AddButtonRow(files, "Разрешение микрофона Windows", "НАСТРОИТЬ", OpenMicrophonePrivacySettings);
-                AddPageNote(root, "Во время игры нажми назначенную клавишу BL-Menu → «Запись экрана» → «Начать запись». BL-Launcher захватывает окно Minecraft напрямую; отдельную кнопку Game Bar нажимать не нужно. HUD-оверлей лаунчера в ролик не попадает.");
+                AddPageNote(root, "Во время игры открой BL-Menu → «Запись экрана» → «Начать запись». BL-Launcher захватывает только окно Minecraft, создаёт MP4 и использует аппаратное H.264-кодирование, если оно доступно.");
+
+                var stream = AddPageCard(root, "ПРЯМОЙ ЭФИР RTMP", "Запуск трансляции из BL-Menu во время игры. Для захвата окна нужен ffmpeg.exe со входами gdigrab и, при включённом звуке, wasapi.");
+                var ffmpegLabel = new TextBlock { Text = "ПУТЬ К FFMPEG.EXE", Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 9, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 5) };
+                stream.Children.Add(ffmpegLabel);
+                var ffmpegBox = new TextBox { Text = _profile.FfmpegPath, Height = 38, Margin = new Thickness(0, 0, 0, 7) };
+                ffmpegBox.LostFocus += (_, _) => UpdateProfile(s => s.FfmpegPath = ffmpegBox.Text.Trim().Trim('"'));
+                stream.Children.Add(ffmpegBox);
+                AddButtonRow(stream, "Выбрать ffmpeg.exe", "ОБЗОР", () =>
+                {
+                    var dialog = new OpenFileDialog { Title = "Выбери ffmpeg.exe", Filter = "FFmpeg (ffmpeg.exe)|ffmpeg.exe|Программы (*.exe)|*.exe", CheckFileExists = true };
+                    if (dialog.ShowDialog(this) == true)
+                    {
+                        ffmpegBox.Text = dialog.FileName;
+                        UpdateProfile(s => s.FfmpegPath = dialog.FileName);
+                    }
+                });
+
+                var serverLabel = new TextBlock { Text = "RTMP-СЕРВЕР", Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 9, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 12, 0, 5) };
+                stream.Children.Add(serverLabel);
+                var serverBox = new TextBox { Text = _profile.StreamServerUrl, Height = 38, Margin = new Thickness(0, 0, 0, 8) };
+                serverBox.LostFocus += (_, _) => UpdateProfile(s => s.StreamServerUrl = serverBox.Text.Trim());
+                stream.Children.Add(serverBox);
+
+                var keyLabel = new TextBlock { Text = "КЛЮЧ ТРАНСЛЯЦИИ", Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 9, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 5, 0, 5) };
+                stream.Children.Add(keyLabel);
+                var streamKeyBox = new PasswordBox { Height = 38, Padding = new Thickness(11, 7, 11, 7), Background = new SolidColorBrush(Color.FromRgb(32, 38, 48)), Foreground = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(48, 57, 70)), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 7) };
+                stream.Children.Add(streamKeyBox);
+                var streamKeyStatus = new TextBlock { Text = string.IsNullOrWhiteSpace(_profile.StreamKeyProtected) ? "Ключ ещё не сохранён." : "Ключ сохранён в зашифрованном виде для текущего пользователя Windows.", Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+                stream.Children.Add(streamKeyStatus);
+                AddButtonRow(stream, "Сохранить ключ трансляции", "СОХРАНИТЬ", () =>
+                {
+                    if (string.IsNullOrWhiteSpace(streamKeyBox.Password))
+                    {
+                        MessageBox.Show("Введи ключ трансляции перед сохранением.", "BL-Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
+                    }
+                    SaveStreamKey(streamKeyBox.Password);
+                    streamKeyBox.Clear();
+                    streamKeyStatus.Text = "Ключ сохранён в зашифрованном виде для текущего пользователя Windows.";
+                });
+                AddChoiceRow(stream, "Кодировщик видео", "Аппаратные варианты доступны только при поддержке FFmpeg и драйвера видеокарты.", new[] { "libx264", "h264_nvenc", "h264_amf", "h264_qsv" }, _profile.StreamEncoder, value => UpdateProfile(s => s.StreamEncoder = value));
+                AddChoiceRow(stream, "Битрейт видео", "Ориентировочная пропускная способность эфира.", new[] { "4500k", "6000k", "8000k", "12000k" }, _profile.StreamBitrate, value => UpdateProfile(s => s.StreamBitrate = value));
+                AddSliderRow(stream, "FPS трансляции", "Частота кадров прямого эфира.", 24, 120, _profile.StreamFramerate, value => UpdateProfile(s => s.StreamFramerate = value), " FPS");
+                AddToggleRow(stream, "Звук системы", "Передавать системный звук через WASAPI loopback. Нужна сборка FFmpeg с поддержкой wasapi.", _profile.StreamCaptureSystemAudio, value => UpdateProfile(s => s.StreamCaptureSystemAudio = value));
+                AddPageNote(root, "Трансляция запускается из BL-Menu → «Трансляция». Используй RTMP/RTMPS-адрес сервера и ключ, полученные у своей платформы. Ключ хранится через Windows DPAPI; FFmpeg запускается отдельно и не включается в EXE лаунчера.");
                 break;
 
             case "advanced":
@@ -714,6 +827,7 @@ public partial class MainWindow : Window
 
                 var menu = AddPageCard(root, "BL-Menu", "Отдельной кнопки вызова на экране нет. Меню открывается горячей клавишей во время игры.");
                 AddKeyBindingRow(menu, "Клавиша BL-Menu", "По умолчанию P. Назначь любую другую клавишу.", s => s.MenuHotkey, (s, v) => s.MenuHotkey = v);
+                AddToggleRow(menu, "Заменять меню паузы Minecraft (Esc)", "Перехватывать Esc в игровом окне и открывать BL-Menu вместо стандартного экрана паузы Minecraft.", _profile.ReplaceMinecraftPauseMenu, value => UpdateProfile(s => s.ReplaceMinecraftPauseMenu = value));
 
                 var keys = AddPageCard(root, "Клавиши Keystrokes HUD", "Измени физические клавиши, которые отображаются в игровом оверлее.");
                 AddKeyBindingRow(keys, "Вперёд", "Клавиша движения вперёд.", s => s.HudKeyForward, (s, v) => s.HudKeyForward = v);
@@ -798,7 +912,65 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Сохранить архив модпака", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери архив модпака"));
                 AddButtonRow(paths, "Импортировать Modrinth (.mrpack)", "ИМПОРТ", () => ImportModrinthPackButton_Click(this, new RoutedEventArgs()));
 
-                var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
+                var curseForge = AddPageCard(root, "CURSEFORGE", "Поиск Minecraft-модпаков и установка ZIP-архивов CurseForge. Нужен собственный API key из Console CurseForge.");
+                var curseKeyStatus = new TextBlock
+                {
+                    Text = string.IsNullOrWhiteSpace(_profile.CurseForgeApiKeyProtected)
+                        ? "API key не сохранён."
+                        : "API key сохранён в зашифрованном виде для текущего пользователя Windows.",
+                    Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)),
+                    FontSize = 10,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 8)
+                };
+                curseForge.Children.Add(curseKeyStatus);
+                var curseKeyBox = new PasswordBox
+                {
+                    Height = 38,
+                    Padding = new Thickness(11, 7, 11, 7),
+                    Background = new SolidColorBrush(Color.FromRgb(32, 38, 48)),
+                    Foreground = Brushes.White,
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(48, 57, 70)),
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(0, 0, 0, 7)
+                };
+                curseForge.Children.Add(curseKeyBox);
+                AddButtonRow(curseForge, "Сохранить CurseForge API key", "СОХРАНИТЬ", () =>
+                {
+                    try
+                    {
+                        SaveCurseForgeApiKey(curseKeyBox.Password);
+                        curseKeyBox.Clear();
+                        curseKeyStatus.Text = "API key сохранён в зашифрованном виде для текущего пользователя Windows.";
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, "BL-Launcher — CurseForge", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                });
+                AddButtonRow(curseForge, "Открыть Console CurseForge", "ОТКРЫТЬ", () => OpenExternalUrl("https://console.curseforge.com/"));
+                var curseSearchBox = new TextBox { Height = 38, Margin = new Thickness(0, 12, 0, 7), ToolTip = "Название модпака CurseForge" };
+                curseForge.Children.Add(curseSearchBox);
+                var curseResults = new StackPanel();
+                var curseSearchButton = new Button
+                {
+                    Content = "ПОИСК МОДПАКОВ",
+                    Height = 38,
+                    Margin = new Thickness(0, 0, 0, 8),
+                    Padding = new Thickness(15, 0, 15, 0),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Background = new SolidColorBrush(Color.FromRgb(43, 51, 63)),
+                    Foreground = Brushes.White,
+                    BorderThickness = new Thickness(0),
+                    FontWeight = FontWeights.SemiBold,
+                    Cursor = Cursors.Hand
+                };
+                curseSearchButton.Click += async (_, _) => await SearchCurseForgeModpacksAsync(curseSearchBox.Text, curseResults);
+                curseForge.Children.Add(curseSearchButton);
+                curseForge.Children.Add(curseResults);
+                AddButtonRow(curseForge, "Импортировать архив CurseForge (.zip)", "ИМПОРТ", () => ImportCurseForgePackButton_Click(this, new RoutedEventArgs()));
+
+                var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth- и CurseForge-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
                 AddButtonRow(instances, "Обычная папка Minecraft", "ВЫБРАТЬ", UseDefaultGameDirectory);
                 AddButtonRow(instances, "Создать чистый профиль Vanilla", "СОЗДАТЬ", () => CreateVanillaProfileButton_Click(this, new RoutedEventArgs()));
                 IEnumerable<string> instanceDirectories = Directory.Exists(Path.Combine(_minecraftRoot, "instances"))
@@ -1562,6 +1734,385 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrWhiteSpace(installedVersion))
             await InitializeLauncherAsync();
+    }
+
+    private void ImportCurseForgePackButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выбери ZIP-модпак CurseForge",
+            Filter = "CurseForge Modpack (*.zip)|*.zip",
+            Multiselect = false,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) == true)
+            _ = ImportCurseForgePackAsync(dialog.FileName);
+    }
+
+    private async Task SearchCurseForgeModpacksAsync(string searchText, StackPanel resultsHost)
+    {
+        resultsHost.Children.Clear();
+        var key = GetCurseForgeApiKey();
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            MessageBox.Show("Сначала сохрани собственный CurseForge API key.", "BL-Launcher — CurseForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
+            var api = new CurseForgeApiClient(http);
+            var results = await api.SearchModpacksAsync(key, searchText, CancellationToken.None);
+            if (results.Count == 0)
+            {
+                resultsHost.Children.Add(new TextBlock
+                {
+                    Text = "Модпаки не найдены.",
+                    Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)),
+                    FontSize = 11,
+                    Margin = new Thickness(0, 8, 0, 0)
+                });
+                return;
+            }
+
+            foreach (var hit in results)
+            {
+                var card = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromRgb(25, 30, 38)),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(48, 57, 70)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(9),
+                    Padding = new Thickness(11),
+                    Margin = new Thickness(0, 5, 0, 5)
+                };
+                var body = new StackPanel();
+                body.Children.Add(new TextBlock
+                {
+                    Text = hit.Name,
+                    Foreground = Brushes.White,
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                if (!string.IsNullOrWhiteSpace(hit.Summary))
+                    body.Children.Add(new TextBlock
+                    {
+                        Text = hit.Summary,
+                        Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)),
+                        FontSize = 10,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 4, 0, 7)
+                    });
+                var install = new Button
+                {
+                    Content = hit.LatestFileId > 0 ? "УСТАНОВИТЬ ПОСЛЕДНЮЮ ВЕРСИЮ" : "ПОСЛЕДНИЙ ZIP НЕ НАЙДЕН",
+                    IsEnabled = hit.LatestFileId > 0,
+                    Height = 34,
+                    Padding = new Thickness(12, 0, 12, 0),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = new SolidColorBrush(Color.FromRgb(43, 51, 63)),
+                    Foreground = Brushes.White,
+                    BorderThickness = new Thickness(0),
+                    FontSize = 10,
+                    FontWeight = FontWeights.SemiBold,
+                    Cursor = Cursors.Hand
+                };
+                install.Click += async (_, _) => await InstallCurseForgeLatestAsync(hit);
+                body.Children.Add(install);
+                card.Child = body;
+                resultsHost.Children.Add(card);
+            }
+        }
+        catch (Exception ex)
+        {
+            SaveDiagnostic("CurseForge search", ex);
+            MessageBox.Show(ex.Message, "BL-Launcher — поиск CurseForge",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task InstallCurseForgeLatestAsync(CurseForgeModpackSearchResult hit)
+    {
+        if (hit.LatestFileId <= 0)
+            return;
+        var apiKey = GetCurseForgeApiKey();
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new InvalidOperationException("Сначала сохрани CurseForge API key.");
+
+        var temporaryDirectory = Path.Combine(Path.GetTempPath(), "BL-Launcher", "CurseForge");
+        Directory.CreateDirectory(temporaryDirectory);
+        var archivePath = Path.Combine(temporaryDirectory, hit.Id + "-" + hit.LatestFileId + ".zip");
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            var api = new CurseForgeApiClient(http);
+            var info = await api.GetFileInfoAsync(apiKey, hit.Id, hit.LatestFileId, CancellationToken.None);
+            var url = await api.GetDownloadUrlAsync(apiKey, hit.Id, hit.LatestFileId, CancellationToken.None);
+            StatusText.Text = "Скачиваем модпак CurseForge: " + hit.Name;
+            await api.DownloadFileAsync(apiKey, url, archivePath, info, CancellationToken.None,
+                (received, total) => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var currentMb = received / (1024d * 1024d);
+                    var totalMb = total > 0 ? total / (1024d * 1024d) : 0;
+                    StatusText.Text = totalMb > 0
+                        ? $"CurseForge: {currentMb:0.0} / {totalMb:0.0} МБ"
+                        : $"CurseForge: {currentMb:0.0} МБ";
+                })));
+            await ImportCurseForgePackAsync(archivePath);
+        }
+        catch (Exception ex)
+        {
+            SaveDiagnostic("CurseForge latest pack download", ex);
+            MessageBox.Show(ex.Message, "BL-Launcher — CurseForge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            try { if (File.Exists(archivePath)) File.Delete(archivePath); } catch { }
+        }
+    }
+
+    private async Task ImportCurseForgePackAsync(string archivePath)
+    {
+        if (_busy) return;
+
+        var apiKey = GetCurseForgeApiKey();
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            MessageBox.Show("Для загрузки файлов CurseForge нужен собственный API key. Сохрани его в разделе «Игровые файлы».",
+                "BL-Launcher — CurseForge", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var previousGameDirectory = _gameDir;
+        var previousVersion = _savedVersion;
+        var previousLauncher = _launcher;
+        string? createdProfilePath = null;
+        var importCompleted = false;
+
+        _busy = true;
+        _installCts = new CancellationTokenSource();
+        LaunchButton.IsEnabled = false;
+        CancelDownloadButton.IsEnabled = true;
+        RefreshButton.IsEnabled = false;
+        AuthButton.IsEnabled = false;
+        DownloadProgress.Value = 0;
+
+        try
+        {
+            EnsureGameDirectories();
+            using var archive = ZipFile.OpenRead(archivePath);
+            if (archive.Entries.Count > 50000)
+                throw new InvalidDataException("В архиве слишком много элементов (лимит 50 000).");
+            var manifestEntry = archive.GetEntry("manifest.json")
+                ?? throw new InvalidDataException("В ZIP CurseForge отсутствует manifest.json.");
+            using var manifestStream = manifestEntry.Open();
+            using var manifest = await JsonDocument.ParseAsync(manifestStream, cancellationToken: _installCts.Token);
+            var root = manifest.RootElement;
+
+            var manifestVersion = root.TryGetProperty("manifestVersion", out var manifestVersionElement)
+                ? manifestVersionElement.GetInt32()
+                : 0;
+            if (manifestVersion != 1)
+                throw new NotSupportedException("Поддерживается формат CurseForge Minecraft Modpack manifestVersion 1.");
+
+            var packName = root.TryGetProperty("name", out var nameElement)
+                ? nameElement.GetString() ?? "CurseForge pack"
+                : "CurseForge pack";
+            var minecraft = root.GetProperty("minecraft");
+            var gameVersion = minecraft.GetProperty("version").GetString();
+            if (string.IsNullOrWhiteSpace(gameVersion) ||
+                !Regex.IsMatch(gameVersion, "^[0-9A-Za-z._-]{1,64}$"))
+                throw new InvalidDataException("Манифест CurseForge содержит недопустимую версию Minecraft.");
+
+            string? loaderId = null;
+            string? loaderVersion = null;
+            if (minecraft.TryGetProperty("modLoaders", out var modLoaders) &&
+                modLoaders.ValueKind == JsonValueKind.Array)
+            {
+                var loaders = modLoaders.EnumerateArray().ToList();
+                var selectedLoader = loaders.FirstOrDefault(item =>
+                    item.TryGetProperty("primary", out var primary) && primary.ValueKind == JsonValueKind.True);
+                if (selectedLoader.ValueKind != JsonValueKind.Object && loaders.Count > 0)
+                    selectedLoader = loaders[0];
+
+                if (selectedLoader.ValueKind == JsonValueKind.Object &&
+                    selectedLoader.TryGetProperty("id", out var idElement))
+                {
+                    var loaderSpec = idElement.GetString() ?? string.Empty;
+                    var separator = loaderSpec.IndexOf('-');
+                    if (separator <= 0 || separator == loaderSpec.Length - 1)
+                        throw new InvalidDataException("Манифест CurseForge содержит некорректный загрузчик: " + loaderSpec);
+                    loaderId = loaderSpec[..separator].ToLowerInvariant();
+                    loaderVersion = loaderSpec[(separator + 1)..];
+                    if (loaderId is not ("fabric" or "quilt" or "forge" or "neoforge"))
+                        throw new NotSupportedException("Загрузчик CurseForge не поддерживается: " + loaderId);
+                    if (!Regex.IsMatch(loaderVersion, "^[0-9A-Za-z._-]{1,64}$"))
+                        throw new InvalidDataException("Манифест содержит недопустимую версию загрузчика.");
+                }
+            }
+
+            var cleanName = Regex.Replace(packName, @"[^\p{L}\p{N} _.-]", "_").Trim(' ', '.');
+            if (string.IsNullOrWhiteSpace(cleanName)) cleanName = "CurseForge pack";
+            var instancesRoot = Path.Combine(_minecraftRoot, "instances");
+            Directory.CreateDirectory(instancesRoot);
+            var targetDir = Path.Combine(instancesRoot, cleanName);
+            var suffix = 2;
+            while (Directory.Exists(targetDir))
+            {
+                targetDir = Path.Combine(instancesRoot, cleanName + " (" + suffix + ")");
+                suffix++;
+            }
+            Directory.CreateDirectory(targetDir);
+            createdProfilePath = targetDir;
+
+            var archiveTarget = Path.Combine(_minecraftRoot, "modpacks", Path.GetFileName(archivePath));
+            if (File.Exists(archiveTarget))
+                archiveTarget = Path.Combine(_minecraftRoot, "modpacks",
+                    Path.GetFileNameWithoutExtension(archivePath) + " (" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ")" + Path.GetExtension(archivePath));
+            File.Copy(archivePath, archiveTarget);
+
+            var overrides = root.TryGetProperty("overrides", out var overridesElement)
+                ? overridesElement.GetString() ?? "overrides"
+                : "overrides";
+            overrides = overrides.Trim().Trim('/');
+            if (string.IsNullOrWhiteSpace(overrides) || overrides.Contains("..") || overrides.Contains(':') ||
+                Path.IsPathRooted(overrides))
+                throw new InvalidDataException("Манифест содержит небезопасный путь overrides.");
+            ExtractPackOverrides(archive, overrides + "/", targetDir, _installCts.Token);
+
+            var packFiles = root.GetProperty("files").EnumerateArray().ToList();
+            if (packFiles.Count > 50000)
+                throw new InvalidDataException("В модпаке слишком много файлов (лимит 50 000).");
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("BL-Launcher/1.0");
+            var api = new CurseForgeApiClient(http);
+            long declaredBytes = 0;
+            long completed = 0;
+            var requiredFiles = packFiles.Where(item =>
+                !item.TryGetProperty("required", out var required) || required.ValueKind != JsonValueKind.False).ToList();
+            foreach (var item in requiredFiles)
+            {
+                _installCts.Token.ThrowIfCancellationRequested();
+                var projectId = item.GetProperty("projectID").GetInt32();
+                var fileId = item.GetProperty("fileID").GetInt32();
+                var info = await api.GetFileInfoAsync(apiKey, projectId, fileId, _installCts.Token);
+                declaredBytes = checked(declaredBytes + Math.Max(0, info.FileLength));
+                if (declaredBytes > 20L * 1024 * 1024 * 1024)
+                    throw new InvalidDataException("Общий размер файлов модпака превышает лимит 20 ГБ.");
+                var fileName = Path.GetFileName(info.FileName);
+                if (string.IsNullOrWhiteSpace(fileName) ||
+                    !string.Equals(fileName, info.FileName, StringComparison.Ordinal) ||
+                    fileName.Contains('/') || fileName.Contains('\\'))
+                    throw new InvalidDataException("CurseForge вернул недопустимое имя файла.");
+                var destination = GetSafePackPath(targetDir, Path.Combine("mods", fileName));
+                var url = await api.GetDownloadUrlAsync(apiKey, projectId, fileId, _installCts.Token);
+                await api.DownloadFileAsync(apiKey, url, destination, info, _installCts.Token,
+                    (received, total) => Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        var currentMb = received / (1024d * 1024d);
+                        var totalMb = total > 0 ? total / (1024d * 1024d) : 0;
+                        StatusText.Text = totalMb > 0
+                            ? $"CurseForge {fileName}: {currentMb:0.0} / {totalMb:0.0} МБ"
+                            : $"CurseForge {fileName}: {currentMb:0.0} МБ";
+                    })));
+                completed++;
+                DownloadProgress.Value = requiredFiles.Count == 0 ? 0 : completed * 100.0 / requiredFiles.Count;
+                StatusText.Text = $"Модпак {packName}: файлы {completed}/{requiredFiles.Count}";
+            }
+
+            var packLauncher = new MinecraftLauncher(new MinecraftPath(targetDir));
+            packLauncher.FileProgressChanged += Launcher_FileProgressChanged;
+            packLauncher.ByteProgressChanged += Launcher_ByteProgressChanged;
+            string launchVersion;
+            try
+            {
+                StatusText.Text = $"Подготавливаем Minecraft {gameVersion}...";
+                if (loaderId == "fabric")
+                    launchVersion = await new FabricInstaller(http).Install(gameVersion, loaderVersion!, packLauncher.MinecraftPath);
+                else if (loaderId == "quilt")
+                    launchVersion = await new QuiltInstaller(http).Install(gameVersion, loaderVersion!, packLauncher.MinecraftPath);
+                else if (loaderId is "forge" or "neoforge")
+                    launchVersion = await InstallModLoaderFromInstallerJarAsync(
+                        packLauncher, http, targetDir, gameVersion, loaderId, loaderVersion!, _installCts.Token);
+                else
+                    launchVersion = gameVersion;
+                await packLauncher.InstallAsync(launchVersion, _installCts.Token);
+            }
+            finally
+            {
+                packLauncher.FileProgressChanged -= Launcher_FileProgressChanged;
+                packLauncher.ByteProgressChanged -= Launcher_ByteProgressChanged;
+            }
+
+            _launcher = packLauncher;
+            _gameDir = targetDir;
+            _savedVersion = launchVersion;
+            _profile.SelectedGameDirectory = targetDir;
+            _profile.Version = launchVersion;
+            _profile.InstanceVersions[targetDir] = launchVersion;
+            SaveSettings();
+            File.WriteAllText(
+                Path.Combine(targetDir, "bl-launcher-instance.json"),
+                JsonSerializer.Serialize(new
+                {
+                    name = packName,
+                    minecraft = gameVersion,
+                    loader = loaderId ?? "vanilla",
+                    loaderVersion,
+                    importedAtUtc = DateTimeOffset.UtcNow
+                }, new JsonSerializerOptions { WriteIndented = true }),
+                new UTF8Encoding(false));
+
+            importCompleted = true;
+            StatusText.Text = $"Модпак «{packName}» установлен. Профиль: {Path.GetFileName(targetDir)}.";
+            DownloadProgress.Value = 100;
+            await InitializeLauncherAsync();
+            ShowPage("content");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Импорт CurseForge отменён. Уже загруженные файлы оставлены в папке профиля.";
+            DownloadProgress.Value = 0;
+        }
+        catch (Exception ex)
+        {
+            SaveDiagnostic("CurseForge modpack import", ex);
+            StatusText.Text = "Не удалось импортировать модпак CurseForge.";
+            MessageBox.Show(ex.ToString(), "BL-Launcher — CurseForge",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (!importCompleted && !string.IsNullOrWhiteSpace(createdProfilePath))
+            {
+                try
+                {
+                    if (Directory.Exists(createdProfilePath))
+                        Directory.Delete(createdProfilePath, true);
+                    _launcher = previousLauncher ?? new MinecraftLauncher(new MinecraftPath(previousGameDirectory));
+                    _gameDir = previousGameDirectory;
+                    _savedVersion = previousVersion;
+                    _profile.SelectedGameDirectory = previousGameDirectory;
+                    _profile.Version = previousVersion;
+                    SaveSettings();
+                }
+                catch (Exception cleanupError)
+                {
+                    SaveDiagnostic("CurseForge profile cleanup", cleanupError);
+                }
+            }
+
+            _installCts?.Dispose();
+            _installCts = null;
+            LaunchButton.IsEnabled = true;
+            CancelDownloadButton.IsEnabled = false;
+            RefreshButton.IsEnabled = true;
+            AuthButton.IsEnabled = true;
+            _busy = false;
+        }
     }
 
     private async void ImportModrinthPackButton_Click(object sender, RoutedEventArgs e)
@@ -2958,8 +3509,10 @@ public partial class MainWindow : Window
             StatusText.Text = "Подготавливаем запуск Minecraft...";
             var process = await _launcher.BuildProcessAsync(version, options);
             _overlay?.Close();
+            _streamingService?.Dispose();
             process.Start();
             _recordingService = new GameRecordingService(VideoFolder);
+            _streamingService = new GameStreamingService();
             _overlay = new GameOverlayWindow(
                 process.Id,
                 version,
@@ -2980,6 +3533,8 @@ public partial class MainWindow : Window
                 },
                 _recordingService,
                 CreateGameRecordingSettings,
+                _streamingService,
+                CreateGameStreamingSettings,
                 message => Dispatcher.BeginInvoke(new Action(() =>
                     MessageBox.Show(message, "BL-Launcher — запись экрана", MessageBoxButton.OK, MessageBoxImage.Warning))));
             _overlay.Start();

@@ -36,6 +36,8 @@ internal sealed class GameOverlaySettings
     public int StretchHeight { get; set; } = 1080;
     public bool KeepAspectRatio { get; set; } = true;
     public bool BorderlessFullscreen { get; set; }
+    public bool GpuScalingEnabled { get; set; }
+    public bool ReplacePauseMenu { get; set; } = true;
     public bool CapturePauseOnMinimize { get; set; } = true;
 }
 
@@ -117,6 +119,9 @@ internal sealed class GameOverlayWindow : Window
     private string _currentMenuPage = "home";
     private readonly GameRecordingService _recordingService;
     private readonly Func<GameRecordingSettings> _getRecordingSettings;
+    private readonly GameStreamingService _streamingService;
+    private readonly Func<GameStreamingSettings> _getStreamingSettings;
+    private readonly DisplayModeService _displayModeService = new();
     private readonly Action<string> _reportRecordingError;
     private bool _stretchApplied;
     private DateTime _lastCpuSample = DateTime.MinValue;
@@ -135,6 +140,8 @@ internal sealed class GameOverlayWindow : Window
         Action<GameOverlaySettings> persistSettings,
         GameRecordingService recordingService,
         Func<GameRecordingSettings> getRecordingSettings,
+        GameStreamingService streamingService,
+        Func<GameStreamingSettings> getStreamingSettings,
         Action<string> reportRecordingError)
     {
         _processId = processId;
@@ -145,8 +152,11 @@ internal sealed class GameOverlayWindow : Window
         _persistSettings = persistSettings;
         _recordingService = recordingService;
         _getRecordingSettings = getRecordingSettings;
+        _streamingService = streamingService;
+        _getStreamingSettings = getStreamingSettings;
         _reportRecordingError = reportRecordingError;
         _recordingService.StateChanged += RecordingService_StateChanged;
+        _streamingService.StateChanged += StreamingService_StateChanged;
 
         Title = "BL-Launcher Game Overlay";
         Width = 1280;
@@ -436,6 +446,7 @@ internal sealed class GameOverlayWindow : Window
         nav.Children.Add(CreateMenuNavButton("Управление", () => ShowMenuPage("hud")));
         nav.Children.Add(CreateMenuNavButton("Окно игры", () => ShowMenuPage("display")));
         nav.Children.Add(CreateMenuNavButton("Запись экрана", () => ShowMenuPage("recording")));
+        nav.Children.Add(CreateMenuNavButton("Трансляция", () => ShowMenuPage("streaming")));
         nav.Children.Add(new Border
         {
             Height = 1,
@@ -629,6 +640,73 @@ internal sealed class GameOverlayWindow : Window
                 _openLauncher();
             });
         }
+        else if (page == "streaming")
+        {
+            AddMenuHeading("Прямой эфир", "Передача игрового окна Minecraft на RTMP/RTMPS-сервер. BL-Menu и HUD не захватываются.");
+            var live = AddMenuCard("СОСТОЯНИЕ ТРАНСЛЯЦИИ");
+            var liveStatus = new TextBlock
+            {
+                Text = _streamingService.StatusText,
+                Foreground = _streamingService.IsStreaming
+                    ? new SolidColorBrush(Color.FromRgb(145, 220, 167))
+                    : new SolidColorBrush(Color.FromRgb(174, 184, 197)),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            live.Children.Add(liveStatus);
+
+            if (_streamingService.IsStreaming)
+            {
+                AddMenuAction(live, "ЗАВЕРШИТЬ ЭФИР", "Остановить FFmpeg и закрыть RTMP-поток.", () =>
+                {
+                    _streamingService.Stop();
+                    ShowMenuPage("streaming");
+                });
+            }
+            else
+            {
+                AddMenuAction(live, "НАЧАТЬ ТРАНСЛЯЦИЮ", "Захватывать окно Minecraft и отправлять видеопоток на заданный сервер.", () =>
+                {
+                    CloseMenu();
+                    try
+                    {
+                        _streamingService.Start(
+                            _gameHwnd,
+                            "BL-Launcher | Minecraft " + _gameVersion,
+                            _getStreamingSettings());
+                    }
+                    catch (Exception ex)
+                    {
+                        _reportRecordingError(ex.Message);
+                    }
+                });
+            }
+
+            if (!string.IsNullOrWhiteSpace(_streamingService.LastError))
+                live.Children.Add(new TextBlock
+                {
+                    Text = _streamingService.LastError,
+                    Foreground = new SolidColorBrush(Color.FromRgb(232, 157, 145)),
+                    FontSize = 10,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 8, 0, 0)
+                });
+            AddMenuAction(live, "НАСТРОЙКИ ТРАНСЛЯЦИИ", "FFmpeg, RTMP-сервер, ключ и кодировщик в BL-Launcher.", () =>
+            {
+                CloseMenu(false);
+                _openLauncher();
+            });
+            live.Children.Add(new TextBlock
+            {
+                Text = "Для аппаратного кодирования выбери NVENC, AMF или QSV, если этот кодировщик поддерживается установленной сборкой FFmpeg и твоей видеокартой.",
+                Foreground = new SolidColorBrush(Color.FromRgb(153, 165, 181)),
+                FontSize = 10,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0)
+            });
+        }
         else if (page == "recording")
         {
             AddMenuHeading("Запись экрана", "Запись игрового окна Minecraft в MP4. Меню и HUD BL-Launcher не попадают в видеозапись.");
@@ -759,6 +837,16 @@ internal sealed class GameOverlayWindow : Window
         {
             if (_menuOpen && _currentMenuPage == "recording")
                 ShowMenuPage("recording");
+        }));
+    }
+
+    private void StreamingService_StateChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_menuOpen && _currentMenuPage == "streaming")
+                ShowMenuPage("streaming");
         }));
     }
 
@@ -1200,10 +1288,15 @@ internal sealed class GameOverlayWindow : Window
                             _pressedVirtualKeys.Remove(key);
                         UpdatePressedKeysDisplay();
                     }
-                    if (isDown && _menuOpen && key == VkEscape && (gameHasFocus || overlayHasFocus))
+                    if (isDown && key == VkEscape && (gameHasFocus || overlayHasFocus) &&
+                        (_menuOpen || (gameHasFocus && _settings.ReplacePauseMenu)))
                     {
                         _suppressedKeys.Add(key);
-                        Dispatcher.BeginInvoke(new Action(() => CloseMenu()));
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (_menuOpen) CloseMenu();
+                            else OpenMenu();
+                        }));
                         return new IntPtr(1);
                     }
 
@@ -1417,6 +1510,20 @@ internal sealed class GameOverlayWindow : Window
 
     private void ApplyStretchProfile()
     {
+        try
+        {
+            if (!_displayModeService.ApplyForWindow(
+                _gameHwnd,
+                _settings.GpuScalingEnabled,
+                _settings.StretchWidth,
+                _settings.StretchHeight))
+                _reportRecordingError(_displayModeService.StatusText);
+        }
+        catch (Exception ex)
+        {
+            _reportRecordingError(ex.Message);
+        }
+
         var monitor = MonitorFromWindow(_gameHwnd, MonitorDefaultToNearest);
         var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
         if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
@@ -1523,7 +1630,11 @@ internal sealed class GameOverlayWindow : Window
     {
         _timer.Stop();
         _recordingService.StateChanged -= RecordingService_StateChanged;
+        _streamingService.StateChanged -= StreamingService_StateChanged;
         try { _recordingService.Stop(); } catch { }
+        try { _streamingService.Stop(); } catch { }
+        try { _streamingService.Dispose(); } catch { }
+        try { _displayModeService.Restore(); } catch { }
         if (_keyboardHook != IntPtr.Zero)
         {
             try { UnhookWindowsHookEx(_keyboardHook); } catch { }

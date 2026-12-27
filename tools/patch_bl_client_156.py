@@ -153,11 +153,22 @@ if "var stretchConfig by remember(context) { mutableStateOf(BLStretchPrefs.load(
 if "BLStretchPrefs.ACTION_STRETCH_CHANGED" not in game or "pushResolutionToSurface(\"Растяг\")" not in game:
     raise SystemExit("The live Stretch broadcast receiver/surface resize path is missing.")
 
+# Find the actual B-Menu call and edit only its arguments. GameActivity also
+# mounts GameMenuSheet, which legitimately receives the old display setting for other
+# compatibility paths; a global replacement would collide with that second call.
+bmenu_start = game.find("BLClientBMenu(")
+if bmenu_start < 0:
+    raise SystemExit("Could not locate the in-game BLClientBMenu call.")
+bmenu_open = game.find("(", bmenu_start)
+bmenu_close = matching_paren(game, bmenu_open)
+bmenu_call = game[bmenu_start:bmenu_close + 1]
+if bmenu_call.count("stretchMinecraft = launcherSettings.stretchMinecraft") != 1:
+    raise SystemExit("BLClientBMenu no longer has exactly one legacy Stretch argument.")
 old_call = '''            stretchMinecraft = launcherSettings.stretchMinecraft,
 '''
 new_call = '''            stretchEnabled = stretchConfig.enabled,
 '''
-game = once(game, old_call, new_call, "use live Stretch state in B-Menu")
+bmenu_call = once(bmenu_call, old_call, new_call, "use live Stretch state in B-Menu")
 old_callback = '''            onStretchMinecraftChange = onStretchMinecraftChange,
 '''
 new_callback = '''            onStretchEnabledChange = { enabled ->
@@ -166,10 +177,15 @@ new_callback = '''            onStretchEnabledChange = { enabled ->
                 BLStretchPrefs.save(context, next)
             },
 '''
-game = once(game, old_callback, new_callback, "connect B-Menu switch to live Stretch prefs")
-if "onStretchMinecraftChange = onStretchMinecraftChange" in game:
+bmenu_call = once(bmenu_call, old_callback, new_callback, "connect B-Menu switch to live Stretch prefs")
+game = game[:bmenu_start] + bmenu_call + game[bmenu_close + 1:]
+if "stretchEnabled = stretchConfig.enabled" not in bmenu_call:
+    raise SystemExit("B-Menu was not rebound to the live Stretch state.")
+if "onStretchEnabledChange = { enabled ->" not in bmenu_call:
+    raise SystemExit("B-Menu live Stretch callback was not installed.")
+if "onStretchMinecraftChange = onStretchMinecraftChange" in bmenu_call:
     raise SystemExit("The legacy next-launch FOV callback is still connected to B-Menu.")
-if "BLStretchPrefs.save(context, next)" not in game:
+if "BLStretchPrefs.save(context, next)" not in bmenu_call:
     raise SystemExit("B-Menu does not broadcast the changed Stretch configuration.")
 write("GameActivity.kt", game)
 
@@ -223,45 +239,35 @@ write("BLClientBMenu.kt", menu)
 # 4) The old GameMenuSheet also had a second 'Включить растяг' toggle.
 # Keep its axis mode and width/height sliders, but remove only that duplicate switch.
 game_menu = read("ui/dialogs/GameMenuSheet.kt")
+toggle_marker = 'title = "Включить растяг"'
+marker_at = game_menu.find(toggle_marker)
 toggle_removed = 0
-while "MenuToggleRow(" in game_menu:
-    call_start = game_menu.find("MenuToggleRow(")
-    opening = game_menu.find("(", call_start)
-    closing = matching_paren(game_menu, opening)
-    call_text = game_menu[call_start:closing + 1]
-    if 'title = "Включить растяг"' not in call_text:
-        # This is an unrelated game setting toggle.
-        search_from = closing + 1
-        next_call = game_menu.find("MenuToggleRow(", search_from)
-        if next_call < 0:
-            break
-        # Temporarily skip this call and look for the specific Stretch toggle.
-        following = game_menu[next_call:]
-        marker = 'title = "Включить растяг"'
-        if marker not in following:
-            break
-        call_start = next_call
-        opening = game_menu.find("(", call_start)
-        closing = matching_paren(game_menu, opening)
-        call_text = game_menu[call_start:closing + 1]
-    if 'title = "Включить растяг"' in call_text:
-        line_start = game_menu.rfind("\n", 0, call_start) + 1
-        line_end = game_menu.find("\n", closing + 1)
-        if line_end < 0:
-            line_end = len(game_menu)
-        after = game_menu[line_end + 1:] if line_end < len(game_menu) else ""
-        divider_match = re.match(r"\s*MenuDivider\(\)\s*\n", after)
-        if divider_match:
-            line_end += 1 + divider_match.end()
-        else:
-            line_end += 1 if line_end < len(game_menu) else 0
-        game_menu = game_menu[:line_start] + game_menu[line_end:]
-        toggle_removed += 1
-        break
-if toggle_removed != 1 and 'title = "Включить растяг"' in game_menu:
-    raise SystemExit("Could not safely remove the duplicate GameMenuSheet Stretch switch.")
-if 'title = "Включить растяг"' in game_menu:
-    raise SystemExit("A second in-game Stretch switch remains in GameMenuSheet.")
+if marker_at >= 0:
+    call_start = game_menu.rfind("MenuToggleRow(", 0, marker_at)
+    if call_start < 0:
+        raise SystemExit("Found the Stretch label but not its MenuToggleRow call.")
+    call_open = game_menu.find("(", call_start)
+    call_close = matching_paren(game_menu, call_open)
+    call_text = game_menu[call_start:call_close + 1]
+    if toggle_marker not in call_text:
+        raise SystemExit("Stretch switch label does not belong to the located MenuToggleRow.")
+    line_start = game_menu.rfind("\n", 0, call_start) + 1
+    line_end = game_menu.find("\n", call_close + 1)
+    if line_end < 0:
+        line_end = len(game_menu)
+    # Remove the switch's following divider too; the existing axis controls remain.
+    following = game_menu[line_end + 1:] if line_end < len(game_menu) else ""
+    divider = re.match(r"[ \t]*MenuDivider\(\)[ \t]*\r?\n", following)
+    if divider:
+        line_end = line_end + 1 + divider.end()
+    else:
+        line_end = line_end + (1 if line_end < len(game_menu) else 0)
+    game_menu = game_menu[:line_start] + game_menu[line_end:]
+    toggle_removed = 1
+elif 'title = "Включить растяг"' not in game_menu:
+    # Idempotent only when the duplicate was already removed by a prior application.
+    if "Настройки растяжения" not in game_menu:
+        raise SystemExit("Expected the old Stretch switch or its already-patched section.")
 if "MenuSegmented(" not in game_menu or "label = \"Ширина растяжения\"" not in game_menu:
     raise SystemExit("The live width/height Stretch controls were removed accidentally.")
 game_menu = game_menu.replace(
@@ -327,7 +333,12 @@ if "MenuSegmented(" not in game_menu or "MenuSliderRow(" not in game_menu:
     raise SystemExit("Stretch shape/size controls are missing.")
 if "Расширенный обзор мира" in settings:
     raise SystemExit("The obsolete next-launch FOV switch remains visible.")
-if 'stretchMinecraft = launcherSettings.stretchMinecraft' in game:
+bmenu_start = game.find("BLClientBMenu(")
+if bmenu_start < 0:
+    raise SystemExit("B-Menu is missing after Stretch integration.")
+bmenu_close = matching_paren(game, game.find("(", bmenu_start))
+bmenu_check = game[bmenu_start:bmenu_close + 1]
+if 'stretchMinecraft = launcherSettings.stretchMinecraft' in bmenu_check:
     raise SystemExit("B-Menu is still bound to the legacy LauncherSettings flag.")
 if "applyMinecraftStretch(" in game:
     # The legacy helper must not be called from the running B-Menu path.

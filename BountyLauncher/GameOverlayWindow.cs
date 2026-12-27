@@ -287,6 +287,8 @@ internal sealed class GameOverlayWindow : Window
         AddMouseCap(mouse, 0x04, "СКМ", 42);
         AddMouseCap(mouse, 0x05, "X1", 34);
         AddMouseCap(mouse, 0x06, "X2", 34);
+        AddMouseCap(mouse, 0x105, "W+", 34);
+        AddMouseCap(mouse, 0x106, "W-", 34);
         root.Children.Add(mouse);
 
         var outer = new Border
@@ -794,9 +796,12 @@ internal sealed class GameOverlayWindow : Window
     {
         foreach (var item in _mouseCaps)
         {
-            var pressed = _pressedVirtualKeys.Contains(item.Key);
-            if (item.Key == 0x05 || item.Key == 0x06)
-                pressed = _pressedVirtualKeys.Contains(item.Key);
+            var pressed = item.Key switch
+            {
+                0x105 => DateTime.UtcNow < _wheelUpUntil,
+                0x106 => DateTime.UtcNow < _wheelDownUntil,
+                _ => _pressedVirtualKeys.Contains(item.Key)
+            };
             item.Value.Background = new SolidColorBrush(pressed
                 ? Color.FromArgb(248, 220, 228, 236)
                 : Color.FromArgb(220, 37, 45, 55));
@@ -875,9 +880,9 @@ internal sealed class GameOverlayWindow : Window
     {
         if (_overlayHwnd == IntPtr.Zero) return;
         var style = GetWindowLongPtr(_overlayHwnd, GwlExStyle).ToInt64();
-        style |= WsExLayered | WsExToolWindow | WsExNoActivate;
-        if (clickThrough) style |= WsExTransparent;
-        else style &= ~WsExTransparent;
+        style |= WsExLayered | WsExToolWindow;
+        if (clickThrough) style |= WsExTransparent | WsExNoActivate;
+        else style &= ~(WsExTransparent | WsExNoActivate);
         SetWindowLongPtr(_overlayHwnd, GwlExStyle, new IntPtr(style));
     }
 

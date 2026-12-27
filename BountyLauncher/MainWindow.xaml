@@ -247,6 +247,7 @@
                                             <ListBox x:Name="InstalledVersionsList" Height="250"
                                                      Background="#99101822" Foreground="#FFFFFF"
                                                      BorderThickness="0" FontSize="13"
+                                                     SelectionChanged="InstalledVersionsList_SelectionChanged"
                                                      ScrollViewer.VerticalScrollBarVisibility="Auto"/>
                                             <TextBlock Text="Выбери уже установленную версию или добавь новую из официального каталога."
                                                        Foreground="#D1D8E1" FontSize="12"

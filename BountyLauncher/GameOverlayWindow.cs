@@ -132,7 +132,7 @@ internal sealed class GameOverlayWindow : Window
         _openLauncher = openLauncher;
         _settings = LoadSettings(settingsPath);
 
-        Title = "BOUNTY CLIENT — Game Overlay";
+        Title = "Bounty Launcher — Game Overlay";
         Width = 1280;
         Height = 720;
         WindowStyle = WindowStyle.None;
@@ -473,7 +473,7 @@ internal sealed class GameOverlayWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var headerText = new StackPanel();
         headerText.Children.Add(new TextBlock { Text = "BL-MENU", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
-        headerText.Children.Add(new TextBlock { Text = "BOUNTY CLIENT  •  " + _gameVersion, FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(146, 159, 175)), Margin = new Thickness(1, 4, 0, 0) });
+        headerText.Children.Add(new TextBlock { Text = "Bounty Launcher  •  " + _gameVersion, FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(146, 159, 175)), Margin = new Thickness(1, 4, 0, 0) });
         header.Children.Add(headerText);
         var close = MenuButton("ПРОДОЛЖИТЬ ИГРУ", () => CloseMenu());
         close.Width = 165;
@@ -705,9 +705,9 @@ internal sealed class GameOverlayWindow : Window
             {
                 OpenFolder(Path.Combine(_gameDirectory, "logs"));
             });
-            AddMenuAction("ПАПКА НАСТРОЕК BOUNTY CLIENT", Path.GetDirectoryName(_settingsPath) ?? _gameDirectory,
+            AddMenuAction("ПАПКА НАСТРОЕК Bounty Launcher", Path.GetDirectoryName(_settingsPath) ?? _gameDirectory,
                 () => OpenFolder(Path.GetDirectoryName(_settingsPath) ?? _gameDirectory));
-            AddMenuAction("ОТКРЫТЬ BOUNTY CLIENT", "Вернуться к разделам клиента и библиотеке сборок.", () =>
+            AddMenuAction("ОТКРЫТЬ Bounty Launcher", "Вернуться к разделам клиента и библиотеке сборок.", () =>
             {
                 CloseMenu();
                 _openLauncher();
@@ -894,7 +894,7 @@ internal sealed class GameOverlayWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "BOUNTY CLIENT — файлы ПК",
+            MessageBox.Show(ex.Message, "Bounty Launcher — файлы ПК",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }

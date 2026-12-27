@@ -1,5 +1,5 @@
 name: Publish BL-Client Stable Release
-# Build, verify, and publish stable BL-Client 1.0.53 for ARM64 and ARMv7 (never DEV).
+# Build, verify, and publish stable BL-Client 1.0.53 for ARM64 and ARMv7 (never DEV); rerun after cancellation/session patch.
 # All screen backgrounds are images; video playback and MP4 packaging are disabled.
 
 on:

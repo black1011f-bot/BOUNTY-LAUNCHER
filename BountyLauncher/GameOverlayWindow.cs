@@ -120,7 +120,9 @@ internal sealed class GameOverlayWindow : Window
     private bool _resumeRecordingAfterMinimize;
     private string _currentMenuPage = "home";
     private readonly GameRecordingService _recordingService;
+    private readonly GameStreamingService _streamingService;
     private readonly Func<GameRecordingSettings> _getRecordingSettings;
+    private readonly Func<GameStreamingSettings> _getStreamingSettings;
     private readonly Action<string> _reportRecordingError;
     private bool _stretchApplied;
     private DateTime _lastCpuSample = DateTime.MinValue;
@@ -138,7 +140,9 @@ internal sealed class GameOverlayWindow : Window
         Action openGameFolder,
         Action<GameOverlaySettings> persistSettings,
         GameRecordingService recordingService,
+        GameStreamingService streamingService,
         Func<GameRecordingSettings> getRecordingSettings,
+        Func<GameStreamingSettings> getStreamingSettings,
         Action<string> reportRecordingError)
     {
         _processId = processId;
@@ -148,9 +152,12 @@ internal sealed class GameOverlayWindow : Window
         _openGameFolder = openGameFolder;
         _persistSettings = persistSettings;
         _recordingService = recordingService;
+        _streamingService = streamingService;
         _getRecordingSettings = getRecordingSettings;
+        _getStreamingSettings = getStreamingSettings;
         _reportRecordingError = reportRecordingError;
         _recordingService.StateChanged += RecordingService_StateChanged;
+        _streamingService.StateChanged += StreamingService_StateChanged;
 
         Title = "BL-Launcher Game Overlay";
         Width = 1280;
@@ -447,6 +454,7 @@ internal sealed class GameOverlayWindow : Window
         nav.Children.Add(CreateMenuNavButton("Управление", () => ShowMenuPage("hud")));
         nav.Children.Add(CreateMenuNavButton("Окно игры", () => ShowMenuPage("display")));
         nav.Children.Add(CreateMenuNavButton("Запись экрана", () => ShowMenuPage("recording")));
+        nav.Children.Add(CreateMenuNavButton("Прямой эфир", () => ShowMenuPage("streaming")));
         nav.Children.Add(new Border
         {
             Height = 1,
@@ -666,6 +674,16 @@ internal sealed class GameOverlayWindow : Window
                     TextWrapping = TextWrapping.Wrap
                 });
             }
+            else if (_streamingService.IsStreaming)
+            {
+                capture.Children.Add(new TextBlock
+                {
+                    Text = "Сначала останови прямой эфир. Одновременная запись и трансляция пока не поддерживаются.",
+                    Foreground = new SolidColorBrush(Color.FromRgb(230, 190, 130)),
+                    FontSize = 10,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
             else if (_recordingService.IsRecording || _recordingService.IsPaused || _recordingService.IsStarting)
             {
                 AddMenuAction(capture, "ОСТАНОВИТЬ И СОХРАНИТЬ", "Завершить текущий ролик и сохранить MP4.", () =>
@@ -703,6 +721,46 @@ internal sealed class GameOverlayWindow : Window
             });
             if (!string.IsNullOrWhiteSpace(_recordingService.LastSavedPath))
                 AddMenuInfo(capture, "Последний файл", System.IO.Path.GetFileName(_recordingService.LastSavedPath));
+        }
+        else if (page == "streaming")
+        {
+            AddMenuHeading("Прямой эфир", "Встроенный захват окна Minecraft и передача видеопотока на RTMP/RTMPS-сервер.");
+            var live = AddMenuCard("СОСТОЯНИЕ ТРАНСЛЯЦИИ");
+            live.Children.Add(new TextBlock
+            {
+                Text = _streamingService.StatusText,
+                Foreground = _streamingService.IsStreaming
+                    ? new SolidColorBrush(Color.FromRgb(145, 220, 167))
+                    : new SolidColorBrush(Color.FromRgb(174, 184, 197)),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+
+            if (_streamingService.IsStreaming)
+            {
+                AddMenuAction(live, "ОСТАНОВИТЬ ЭФИР", "Завершить трансляцию и закрыть RTMP-подключение.",
+                    () => _ = StopStreamingFromMenuAsync());
+            }
+            else
+            {
+                AddMenuAction(live, "НАЧАТЬ ПРЯМОЙ ЭФИР", "Открыть трансляцию с текущего игрового окна.",
+                    StartStreamingFromMenu);
+            }
+            AddMenuAction(live, "НАСТРОИТЬ ТРАНСЛЯЦИЮ", "Адрес сервера, FFmpeg и ключ трансляции в BL-Launcher.", () =>
+            {
+                CloseMenu(false);
+                _openLauncher();
+            });
+            live.Children.Add(new TextBlock
+            {
+                Text = "Нужен FFmpeg для Windows. Выбери ffmpeg.exe в настройках или добавь его в PATH. Ключ трансляции хранится в профиле Windows в зашифрованном виде.",
+                Foreground = new SolidColorBrush(Color.FromRgb(153, 165, 181)),
+                FontSize = 10,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0)
+            });
         }
         else
         {
@@ -761,6 +819,57 @@ internal sealed class GameOverlayWindow : Window
         {
             // Windows privacy settings may be unavailable on restricted devices.
         }
+    }
+
+    private void StartStreamingFromMenu()
+    {
+        if (_recordingService.IsRecording || _recordingService.IsPaused ||
+            _recordingService.IsStarting || _resumeRecordingAfterMenuClose)
+        {
+            _reportRecordingError("Сначала останови текущую запись. Одновременная запись и трансляция пока не поддерживаются.");
+            return;
+        }
+
+        var settings = _getStreamingSettings();
+        CloseMenu();
+        try
+        {
+            _streamingService.Start(_gameHwnd, _gameVersion, settings);
+        }
+        catch (Exception ex)
+        {
+            _reportRecordingError(ex.Message);
+        }
+    }
+
+    private async Task StopStreamingFromMenuAsync()
+    {
+        try
+        {
+            await _streamingService.StopAsync();
+        }
+        catch (Exception ex)
+        {
+            _reportRecordingError(ex.Message);
+        }
+
+        if (_menuOpen && _currentMenuPage == "streaming")
+            ShowMenuPage("streaming");
+    }
+
+    private void StreamingService_StateChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+            return;
+
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => StreamingService_StateChanged(sender, e)));
+            return;
+        }
+
+        if (_menuOpen && _currentMenuPage == "streaming")
+            ShowMenuPage("streaming");
     }
 
     private void RecordingService_StateChanged(object? sender, EventArgs e)
@@ -1568,7 +1677,9 @@ internal sealed class GameOverlayWindow : Window
     {
         _timer.Stop();
         _recordingService.StateChanged -= RecordingService_StateChanged;
+        _streamingService.StateChanged -= StreamingService_StateChanged;
         try { _recordingService.Stop(); } catch { }
+        _ = _streamingService.StopAsync();
         if (_keyboardHook != IntPtr.Zero)
         {
             try { UnhookWindowsHookEx(_keyboardHook); } catch { }

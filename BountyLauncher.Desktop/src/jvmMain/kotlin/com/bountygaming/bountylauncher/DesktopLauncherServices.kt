@@ -248,14 +248,20 @@ class DesktopLauncherServices(
         }.getOrNull() ?: LauncherDesktopSettings()
         stored.copy(
             maximumRamMb = stored.maximumRamMb.coerceIn(1024, recommendedRamCeilingMb()),
-            windowMode = stored.windowMode.takeIf { it in setOf("native", "borderless", "16:9", "16:10", "4:3") } ?: "native"
+            windowMode = stored.windowMode.takeIf { it in setOf("native", "borderless", "16:9", "16:10", "4:3") } ?: "native",
+            uiScalePercent = stored.uiScalePercent.coerceIn(80, 130),
+            panelOpacityPercent = stored.panelOpacityPercent.coerceIn(45, 100),
+            backgroundDimPercent = stored.backgroundDimPercent.coerceIn(0, 90)
         )
     }
 
     override suspend fun saveDesktopSettings(settings: LauncherDesktopSettings) = withContext(Dispatchers.IO) {
         val safe = settings.copy(
             maximumRamMb = settings.maximumRamMb.coerceIn(1024, recommendedRamCeilingMb()),
-            windowMode = settings.windowMode.takeIf { it in setOf("native", "borderless", "16:9", "16:10", "4:3") } ?: "native"
+            windowMode = settings.windowMode.takeIf { it in setOf("native", "borderless", "16:9", "16:10", "4:3") } ?: "native",
+            uiScalePercent = settings.uiScalePercent.coerceIn(80, 130),
+            panelOpacityPercent = settings.panelOpacityPercent.coerceIn(45, 100),
+            backgroundDimPercent = settings.backgroundDimPercent.coerceIn(0, 90)
         )
         dataDirectory.mkdirs()
         val temporary = File(dataDirectory, "desktop-settings.json.tmp")

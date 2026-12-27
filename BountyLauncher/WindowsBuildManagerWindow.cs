@@ -102,6 +102,8 @@ internal sealed class WindowsBuildManagerWindow : Window
     private readonly Dictionary<string, DateTimeOffset> _versionDates = new(StringComparer.OrdinalIgnoreCase);
     private readonly ComboBox _category = new();
     private readonly TextBox _search = new();
+    private readonly ComboBox _buildFilter = new();
+    private readonly TextBox _buildSearch = new();
     private readonly ListBox _versions = new();
     private readonly ListBox _builds = new();
     private readonly TextBox _name = new();
@@ -143,6 +145,8 @@ internal sealed class WindowsBuildManagerWindow : Window
         _versions.SelectionChanged += (_, _) => UpdateButtons();
         _category.SelectionChanged += (_, _) => FilterVersions();
         _search.TextChanged += (_, _) => FilterVersions();
+        _buildFilter.SelectionChanged += (_, _) => RefreshBuilds(SelectedBuild()?.Id);
+        _buildSearch.TextChanged += (_, _) => RefreshBuilds(SelectedBuild()?.Id);
     }
 
     private UIElement BuildUi()
@@ -201,6 +205,24 @@ internal sealed class WindowsBuildManagerWindow : Window
         buildCard.Margin = new Thickness(12, 0, 0, 0);
         var buildStack = new StackPanel();
         buildStack.Children.Add(SectionTitle("ТВОИ УСТАНОВКИ"));
+
+        var buildFilterRow = new Grid { Margin = new Thickness(0, 9, 0, 4) };
+        buildFilterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(138) });
+        buildFilterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _buildFilter.Items.Add("Все");
+        _buildFilter.Items.Add("Установленные");
+        _buildFilter.Items.Add("Ожидают установки");
+        _buildFilter.SelectedIndex = 0;
+        StyleCombo(_buildFilter);
+        _buildSearch.Height = 38;
+        _buildSearch.Margin = new Thickness(7, 0, 0, 0);
+        _buildSearch.ToolTip = "Поиск по названию, версии или загрузчику";
+        StyleTextBox(_buildSearch);
+        buildFilterRow.Children.Add(_buildFilter);
+        Grid.SetColumn(_buildSearch, 1);
+        buildFilterRow.Children.Add(_buildSearch);
+        buildStack.Children.Add(buildFilterRow);
+
         _builds.Height = 255;
         _builds.Margin = new Thickness(0, 10, 0, 12);
         _builds.Background = Brush("#10151B");
@@ -466,9 +488,18 @@ internal sealed class WindowsBuildManagerWindow : Window
     private void RefreshBuilds(string? selectedId = null)
     {
         _builds.Items.Clear();
+        var statusFilter = _buildFilter.SelectedItem?.ToString() ?? "Все";
+        var query = _buildSearch.Text.Trim();
         foreach (var profile in _profiles.OrderByDescending(x => x.LastPlayed ?? x.CreatedAt))
         {
             var installed = _store.IsInstalled(profile);
+            if (statusFilter == "Установленные" && !installed) continue;
+            if (statusFilter == "Ожидают установки" && installed) continue;
+            if (!string.IsNullOrWhiteSpace(query) &&
+                !profile.Name.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                !profile.Version.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                !profile.Loader.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+
             var row = new StackPanel { Margin = new Thickness(7, 5, 7, 5) };
             row.Children.Add(new TextBlock { Text = profile.Name, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
             row.Children.Add(new TextBlock
@@ -504,6 +535,8 @@ internal sealed class WindowsBuildManagerWindow : Window
         _search.IsEnabled = !value;
         _versions.IsEnabled = !value;
         _name.IsEnabled = !value;
+        _buildFilter.IsEnabled = !value;
+        _buildSearch.IsEnabled = !value;
         _progress.IsIndeterminate = value && _operationCts is null;
     }
 

@@ -136,7 +136,7 @@ private fun BLIntroSplash() {
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "BL-CLIENT",
+                        "BOUNTY LAUNCHER",
                         color = BLIntroWhite,
                         fontSize = 23.sp,
                         fontWeight = FontWeight.Black,
@@ -182,7 +182,7 @@ private fun BLIntroSplash() {
             )
         }
         Text(
-            "BL-CLIENT  •  ANDROID",
+            "BOUNTY LAUNCHER  •  ANDROID",
             Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
             color = Color.White.copy(alpha = 0.72f),
             fontSize = 8.sp,
@@ -198,8 +198,8 @@ private data class GuidePage(val title: String, val body: String, val counter: S
 fun BLGuideDialog(onDismiss: () -> Unit) {
     val pages = remember {
         listOf(
-            GuidePage("ТВОЙ BL-CLIENT",
-                "Это клиент Minecraft Java Edition для Android. На главной странице выбирай сборку, запускай игру и открывай остальные разделы.", "01 / 05"),
+            GuidePage("ТВОЙ BOUNTY LAUNCHER",
+                "BOUNTY Launcher — клиент Minecraft Java Edition для Android. На главной странице выбирай сборку, запускай игру и открывай остальные разделы.", "01 / 05"),
             GuidePage("АККАУНТЫ",
                 "Добавь Microsoft для официальной авторизации или офлайн-профиль для одиночной игры и серверов, которые разрешают такой вход.", "02 / 05"),
             GuidePage("ВЕРСИИ И УСТАНОВКА",
@@ -215,15 +215,13 @@ fun BLGuideDialog(onDismiss: () -> Unit) {
     BackHandler(enabled = pageIndex > 0) { pageIndex-- }
 
     Dialog(onDismissRequest = complete, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF151A20), Color(0xFF090C10), BLIntroBlack))
-        )) {
+        Box(Modifier.fillMaxSize().background(Color(0x3D0A1420))) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("ПЕРВОЕ ЗНАКОМСТВО", color = BLIntroMuted, fontSize = 9.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                        Text("Настрой BL-Client под себя", color = BLIntroWhite,
+                        Text("Настрой BOUNTY Launcher под себя", color = BLIntroWhite,
                             fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(pages[pageIndex].counter, color = BLIntroMuted, fontSize = 11.sp,

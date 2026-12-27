@@ -18,6 +18,8 @@ public partial class MainWindow
             Owner = this
         };
         window.ShowDialog();
+        RefreshInstalledVersions();
+        UpdateHomeVersionLabel();
     }
 
     private void OpenGraphicsSettingsButton_Click(object sender, RoutedEventArgs e)

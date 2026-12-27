@@ -51,12 +51,20 @@ class DesktopGameLauncher(
         profile: LauncherProfile,
         player: DesktopPlayer,
         onProgress: (InstallationProgress) -> Unit = {}
-    ): DesktopLaunchResult = withContext(Dispatchers.IO) {
+    ): DesktopLaunchResult {
         require(profile.loader.equals("vanilla", ignoreCase = true)) {
             "Этот этап переноса запускает чистый Vanilla Minecraft. Поддержка загрузчиков переносится отдельно."
         }
-
         val installed = installer.install(profile.versionId, profile.id, onProgress)
+        return launchInstalled(profile, player, installed, onProgress)
+    }
+
+    suspend fun launchInstalled(
+        profile: LauncherProfile,
+        player: DesktopPlayer,
+        installed: InstalledMinecraftVersion,
+        onProgress: (InstallationProgress) -> Unit = {}
+    ): DesktopLaunchResult = withContext(Dispatchers.IO) {
         val versionJson = JsonParser.parseString(
             installed.jsonFile.readText(Charsets.UTF_8)
         ).asJsonObject

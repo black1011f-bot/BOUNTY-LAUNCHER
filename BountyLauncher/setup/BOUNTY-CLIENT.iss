@@ -1,5 +1,5 @@
 #define MyAppName "Bounty Launcher"
-#define MyAppVersion "1.0.54"
+#define MyAppVersion "1.0.55"
 #define MyAppPublisher "Bounty Gaming"
 #define MyAppExeName "BountyLauncher.exe"
 
@@ -15,7 +15,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
-OutputBaseFilename=Bounty-Launcher-Setup-1.0.54
+OutputBaseFilename=Bounty-Launcher-Setup-1.0.55
 SetupIconFile=..\Resources\BOUNTY-CLIENT.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64

@@ -39,10 +39,16 @@ public partial class MainWindow : Window
     private string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
     private string SkinFile => Path.Combine(ConfigFolder, "skin.png");
     private string? _savedVersion;
+    private WindowsBuildProfile? _selectedHomeBuild;
     private bool _isFilteringVersions;
     private readonly List<LauncherVersionEntry> _versionCatalog = new();
 
     private sealed record LauncherVersionEntry(string Name, string Category);
+
+    private sealed record HomeVersionEntry(string Label, string Version, WindowsBuildProfile? ManagedBuild)
+    {
+        public override string ToString() => Label;
+    }
 
     private sealed class LauncherSettings
     {
@@ -201,12 +207,23 @@ public partial class MainWindow : Window
 
     private void VersionBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_isFilteringVersions) UpdateHomeVersionLabel();
+        if (!_isFilteringVersions)
+        {
+            _selectedHomeBuild = null;
+            UpdateHomeVersionLabel();
+        }
     }
 
     private void UpdateHomeVersionLabel()
     {
         if (HomeSelectedVersionText is null) return;
+        if (_selectedHomeBuild is not null)
+        {
+            HomeSelectedVersionText.Text =
+                $"\${_selectedHomeBuild.Name}  ·  Minecraft \${_selectedHomeBuild.Version}";
+            return;
+        }
+
         var version = VersionBox.SelectedItem?.ToString();
         HomeSelectedVersionText.Text = string.IsNullOrWhiteSpace(version)
             ? "Версия не выбрана. Открой «Версии», чтобы добавить Minecraft."
@@ -216,6 +233,12 @@ public partial class MainWindow : Window
     private void RefreshInstalledVersions()
     {
         if (InstalledVersionsList is null) return;
+
+        var previouslySelectedBuildId = _selectedHomeBuild?.Id;
+        var previouslySelectedVersion = _selectedHomeBuild is null
+            ? (InstalledVersionsList.SelectedItem as HomeVersionEntry)?.Version
+            : null;
+
         InstalledVersionsList.Items.Clear();
         var versionsDirectory = Path.Combine(_gameDir, "versions");
         if (Directory.Exists(versionsDirectory))
@@ -227,19 +250,69 @@ public partial class MainWindow : Window
                 var json = Path.Combine(directory, name + ".json");
                 var jar = Path.Combine(directory, name + ".jar");
                 if (File.Exists(json) && File.Exists(jar))
-                    InstalledVersionsList.Items.Add(name);
+                    InstalledVersionsList.Items.Add(new HomeVersionEntry(name, name, null));
             }
         }
 
+        // Match Android's installed-instance library: include separate BOUNTY build profiles,
+        // not only versions from the default .minecraft folder.
+        try
+        {
+            var store = new WindowsBuildStore(ConfigFolder);
+            foreach (var profile in store.Load()
+                         .Where(store.IsInstalled)
+                         .OrderByDescending(x => x.LastPlayed ?? x.CreatedAt))
+            {
+                InstalledVersionsList.Items.Add(new HomeVersionEntry(
+                    $"\${profile.Name}  ·  Minecraft \${profile.Version}",
+                    profile.Version,
+                    profile));
+            }
+        }
+        catch (Exception ex)
+        {
+            SaveDiagnostic("Home installed-build library", ex);
+        }
+
         if (InstalledVersionsList.Items.Count == 0)
+        {
+            _selectedHomeBuild = null;
             InstalledVersionsList.Items.Add("Пока нет установленных версий Minecraft");
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(previouslySelectedBuildId))
+        {
+            var matchingBuild = InstalledVersionsList.Items
+                .OfType<HomeVersionEntry>()
+                .FirstOrDefault(x => x.ManagedBuild?.Id == previouslySelectedBuildId);
+            if (matchingBuild is not null)
+                InstalledVersionsList.SelectedItem = matchingBuild;
+        }
+        else if (!string.IsNullOrWhiteSpace(previouslySelectedVersion))
+        {
+            var matchingVersion = InstalledVersionsList.Items
+                .OfType<HomeVersionEntry>()
+                .FirstOrDefault(x => x.ManagedBuild is null &&
+                                     x.Version.Equals(previouslySelectedVersion, StringComparison.OrdinalIgnoreCase));
+            if (matchingVersion is not null)
+                InstalledVersionsList.SelectedItem = matchingVersion;
+        }
     }
 
     private void InstalledVersionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var selected = InstalledVersionsList.SelectedItem?.ToString();
-        if (string.IsNullOrWhiteSpace(selected) || selected.StartsWith("Пока нет", StringComparison.Ordinal))
+        if (InstalledVersionsList.SelectedItem is not HomeVersionEntry selectedEntry)
             return;
+
+        _selectedHomeBuild = selectedEntry.ManagedBuild;
+        if (_selectedHomeBuild is not null)
+        {
+            HomeSelectedVersionText.Text =
+                $"\${_selectedHomeBuild.Name}  ·  Minecraft \${_selectedHomeBuild.Version}";
+            StatusText.Text = $"\${_selectedHomeBuild.Name} выбрана. Нажми «Играть» для запуска.";
+            return;
+        }
 
         if (_versionCatalog.Count == 0)
         {
@@ -249,7 +322,7 @@ public partial class MainWindow : Window
 
         VersionCategoryBox.SelectedIndex = 0;
         VersionSearchBox.Clear();
-        ApplyVersionFilters(selected);
+        ApplyVersionFilters(selectedEntry.Version);
         UpdateHomeVersionLabel();
     }
 
@@ -352,6 +425,13 @@ public partial class MainWindow : Window
     private async void LaunchButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
+
+        // A selected instance from the BOUNTY library must use its isolated game directory.
+        if (_selectedHomeBuild is not null)
+        {
+            await LaunchManagedBuildAsync(_selectedHomeBuild);
+            return;
+        }
 
         var version = VersionBox.SelectedItem?.ToString();
         if (string.IsNullOrWhiteSpace(version) || _launcher is null)

@@ -910,7 +910,7 @@ private fun TopBar(
             border = BorderStroke(1.dp, BountyPalette.border)
         ) {
             Text(
-                "1.0.53 WINDOWS",
+                "1.0.56 WINDOWS",
                 color = BountyPalette.muted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,

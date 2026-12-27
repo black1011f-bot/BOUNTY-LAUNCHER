@@ -113,6 +113,7 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="АККАУНТ" FontSize="10" Width="90" Height="42" Padding="8,0" Margin="0,0,8,0" ToolTip="Открыть аккаунты" Click="OpenAccountsPage_Click"/>
                     <Button Content="☰" FontSize="20" Width="48" Height="42" Padding="0" Margin="0,0,12,0" ToolTip="Разделы BOUNTY CLIENT" Click="ToggleNavigationMenu_Click"/>
                     <Border Background="#1B222B" CornerRadius="8" Padding="12,7" Margin="0,0,10,0">
                         <TextBlock Text="WINDOWS x64" FontSize="10" FontWeight="Bold" Foreground="#C5CDD6"/>
@@ -219,75 +220,80 @@
                         <!-- HOME -->
                         <Grid x:Name="PageHome" Visibility="Visible">
                             <Image Source="pack://application:,,,/BountyLauncher;component/Resources/bl_home_background.webp"
-                                   Stretch="UniformToFill" Opacity="0.34" IsHitTestVisible="False"/>
-                            <Border Background="#A0080B10" IsHitTestVisible="False"/>
-                            <StackPanel>
-                                <Border Background="#171D25" CornerRadius="18" Padding="25" Margin="0,0,0,16">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="ГОТОВ К ИГРЕ" Foreground="#AAB5C2"
-                                                       FontSize="10" FontWeight="Bold"/>
-                                            <TextBlock Text="Твой Minecraft.\\nТвой BOUNTY CLIENT."
-                                                       FontSize="29" FontWeight="Bold" Foreground="#F5F7F9"
-                                                       Margin="0,9,0,0"/>
-                                            <TextBlock Text="Windows-версия с управлением клавиатурой и мышью, BL-Menu и настройкой окна игры."
-                                                       Foreground="#AEB8C5" FontSize="12"
-                                                       TextWrapping="Wrap" MaxWidth="580" Margin="0,10,0,0"/>
-                                            <Button x:Name="LaunchButton" Content="УСТАНОВИТЬ / ЗАПУСТИТЬ MINECRAFT"
-                                                    Style="{StaticResource PrimaryButton}" Width="300" Height="50"
-                                                    HorizontalAlignment="Left" Margin="0,22,0,0"
-                                                    Click="LaunchButton_Click"/>
-                                            <Button x:Name="CancelDownloadButton" Content="ОТМЕНИТЬ ЗАГРУЗКУ"
-                                                    Width="200" Height="38" Margin="0,9,0,0"
-                                                    Background="#6E343B" IsEnabled="False"
-                                                    HorizontalAlignment="Left" Click="CancelDownloadButton_Click"/>
-                                        </StackPanel>
-                                        <Border Grid.Column="1" Background="#0E1217" CornerRadius="15"
-                                                Width="180" Height="180" Padding="25" VerticalAlignment="Center">
-                                            <Image Source="/Resources/BOUNTY-CLIENT.png" Stretch="Uniform"/>
-                                        </Border>
-                                    </Grid>
-                                </Border>
+                                   Stretch="UniformToFill" Opacity="0.76" IsHitTestVisible="False"/>
+                            <Border Background="#61060A10" IsHitTestVisible="False"/>
+                            <Border Background="#34000000" IsHitTestVisible="False"/>
+                            <Grid Margin="22,18,22,18">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0.95*"/>
+                                    <ColumnDefinition Width="1.05*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
 
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="1.1*"/>
-                                        <ColumnDefinition Width="0.9*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0" Background="{StaticResource Panel}" CornerRadius="14"
-                                            Padding="19" Margin="0,0,9,0">
+                                <StackPanel Grid.Column="1" Grid.Row="0" HorizontalAlignment="Right"
+                                            VerticalAlignment="Top" Width="560" Margin="0,14,10,0">
+                                    <TextBlock Text="BL-Client" FontSize="34" LineHeight="40"
+                                               FontWeight="Black" Foreground="#FFFFFF"
+                                               TextAlignment="Right" Margin="0,0,2,12"/>
+                                    <Border Background="#D90B1119" BorderBrush="#637180" BorderThickness="1"
+                                            CornerRadius="18" Padding="16">
                                         <StackPanel>
-                                            <TextBlock Text="СОСТОЯНИЕ И ЗАГРУЗКА" Foreground="#AAB5C2"
-                                                       FontSize="10" FontWeight="Bold"/>
-                                            <ProgressBar x:Name="DownloadProgress" Height="8" Minimum="0"
-                                                         Maximum="100" Value="0" Margin="0,16,0,12"
+                                            <TextBlock Text="УСТАНОВЛЕННЫЕ ВЕРСИИ" FontSize="11"
+                                                       FontWeight="Bold" Foreground="#EAF0F6"
+                                                       Margin="2,0,0,12"/>
+                                            <ListBox x:Name="InstalledVersionsList" Height="250"
+                                                     Background="#99101822" Foreground="#FFFFFF"
+                                                     BorderThickness="0" FontSize="13"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                                            <TextBlock Text="Выбери уже установленную версию или добавь новую из официального каталога."
+                                                       Foreground="#D1D8E1" FontSize="12"
+                                                       TextWrapping="Wrap" Margin="2,12,2,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Button Content="ДОБАВИТЬ ВЕРСИЮ" Width="220" Height="44"
+                                            HorizontalAlignment="Right" Margin="0,12,0,0"
+                                            Click="OpenVersionsPage_Click"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="0" Grid.Row="1" VerticalAlignment="Bottom"
+                                            HorizontalAlignment="Left" MaxWidth="520" Margin="0,0,10,8">
+                                    <TextBlock Text="MINECRAFT JAVA EDITION" FontSize="11"
+                                               FontWeight="Bold" Foreground="#E2E8EF" Margin="0,0,0,7"/>
+                                    <TextBlock x:Name="HomeSelectedVersionText" Text="Выбрана версия: загрузка каталога..."
+                                               FontSize="13" Foreground="#FFFFFF"
+                                               TextWrapping="Wrap" Margin="0,0,0,15"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                        <Button x:Name="LaunchButton" Content="ИГРАТЬ"
+                                                Style="{StaticResource PrimaryButton}"
+                                                Width="180" Height="48" Margin="0,0,9,0"
+                                                Click="LaunchButton_Click"/>
+                                        <Button Content="МОДЫ И ТЕКСТУРПАКИ" Width="205" Height="48"
+                                                Background="#D91A222C" Foreground="#FFFFFF"
+                                                Click="OpenModsPage_Click"/>
+                                    </StackPanel>
+                                    <Button x:Name="CancelDownloadButton" Content="ОТМЕНИТЬ ЗАГРУЗКУ"
+                                            Width="190" Height="36" Margin="0,9,0,0"
+                                            Background="#753B43" IsEnabled="False" Visibility="Collapsed"
+                                            HorizontalAlignment="Left" Click="CancelDownloadButton_Click"/>
+                                    <Border Background="#E6111720" BorderBrush="#637180" BorderThickness="1"
+                                            CornerRadius="12" Padding="14" Margin="0,16,0,0">
+                                        <StackPanel>
+                                            <ProgressBar x:Name="DownloadProgress" Height="7" Minimum="0"
+                                                         Maximum="100" Value="0"
                                                          Background="#303844" Foreground="#E8EDF2"/>
                                             <TextBlock x:Name="StatusText"
                                                        Text="Подключаемся к официальному каталогу Minecraft..."
-                                                       Foreground="#EDF1F5" FontSize="12" TextWrapping="Wrap"/>
+                                                       Foreground="#FFFFFF" FontSize="12"
+                                                       TextWrapping="Wrap" Margin="0,10,0,0"/>
                                             <TextBlock x:Name="AccountStatusText" Text="Режим: офлайн-профиль"
-                                                       Foreground="#98A4B1" FontSize="10" Margin="0,10,0,0"/>
+                                                       Foreground="#D2DAE3" FontSize="11" Margin="0,7,0,0"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="14"
-                                            Padding="19" Margin="9,0,0,0">
-                                        <StackPanel>
-                                            <TextBlock Text="БЫСТРЫЙ ДОСТУП" Foreground="#AAB5C2"
-                                                       FontSize="10" FontWeight="Bold"/>
-                                            <Button Content="ВЕРСИИ MINECRAFT" Margin="0,12,0,0"
-                                                    HorizontalAlignment="Stretch" Click="OpenVersionsPage_Click"/>
-                                            <Button Content="ПАПКА ИГРЫ" Margin="0,8,0,0"
-                                                    HorizontalAlignment="Stretch" Click="OpenGameFolderButton_Click"/>
-                                            <Button Content="НАСТРОЙКИ BL-MENU" Margin="0,8,0,0"
-                                                    HorizontalAlignment="Stretch" Click="OpenControlsPage_Click"/>
-                                        </StackPanel>
-                                    </Border>
-                                </Grid>
-                            </StackPanel>
+                                </StackPanel>
+                            </Grid>
                         </Grid>
 
                         <!-- VERSIONS -->
@@ -314,7 +320,7 @@
                                 <Border Background="{StaticResource Panel}" CornerRadius="15" Padding="20">
                                     <StackPanel>
                                         <TextBlock Text="ВЕРСИЯ MINECRAFT" Style="{StaticResource FieldLabel}"/>
-                                        <ComboBox x:Name="VersionBox" Height="48"/>
+                                        <ComboBox x:Name="VersionBox" Height="48" SelectionChanged="VersionBox_SelectionChanged"/>
                                         <Button x:Name="RefreshButton" Content="ОБНОВИТЬ СПИСОК ВЕРСИЙ"
                                                 Margin="0,13,0,0" Height="43"
                                                 HorizontalAlignment="Left" Width="245"

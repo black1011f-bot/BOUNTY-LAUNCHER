@@ -323,7 +323,10 @@ class DesktopLauncherServices(
 
     override suspend fun openDirectory(path: String) = withContext(Dispatchers.IO) {
         val directory = File(path).canonicalFile
-        require(directory.isDirectory) { "Папка не найдена: $directory" }
+        if (!directory.exists() && !directory.mkdirs()) {
+            error("Не удалось создать папку: $directory")
+        }
+        require(directory.isDirectory) { "Указанный путь не является папкой: $directory" }
         require(java.awt.Desktop.isDesktopSupported()) { "Проводник недоступен в этой среде Windows." }
         java.awt.Desktop.getDesktop().open(directory)
         Unit

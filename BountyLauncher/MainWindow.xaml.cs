@@ -484,10 +484,10 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(ConfigFolder);
             _profile.Nickname = NickBox.Text.Trim();
             var selectedVersion = VersionBox.SelectedItem?.ToString();
-            if (!string.IsNullOrWhiteSpace(selectedVersion))
-                _profile.Version = selectedVersion;
-            else if (!string.IsNullOrWhiteSpace(_savedVersion))
+            if (!string.IsNullOrWhiteSpace(_savedVersion))
                 _profile.Version = _savedVersion;
+            else if (!string.IsNullOrWhiteSpace(selectedVersion))
+                _profile.Version = selectedVersion;
             _profile.SelectedGameDirectory = _gameDir;
             _profile.Ram = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             _profile.AccountMode = AccountModeBox.SelectedIndex;
@@ -682,7 +682,7 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Добавить текстурпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("resourcepacks", "Пак ресурсов (*.zip)|*.zip", "Выбери текстурпак"));
                 AddButtonRow(paths, "Добавить шейдерпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("shaderpacks", "Шейдерпак (*.zip)|*.zip", "Выбери шейдерпак"));
                 AddButtonRow(paths, "Сохранить архив модпака", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери архив модпака"));
-                AddButtonRow(paths, "Импортировать Modrinth (.mrpack)", "ИМПОРТ", ImportModrinthPackButton_Click);
+                AddButtonRow(paths, "Импортировать Modrinth (.mrpack)", "ИМПОРТ", () => ImportModrinthPackButton_Click(this, new RoutedEventArgs()));
 
                 var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
                 AddButtonRow(instances, "Обычная папка Minecraft", "ВЫБРАТЬ", UseDefaultGameDirectory);
@@ -1494,6 +1494,8 @@ public partial class MainWindow : Window
             _savedVersion = launchVersion;
             _profile.SelectedGameDirectory = targetDir;
             _profile.Version = launchVersion;
+            _savedVersion = launchVersion;
+            VersionBox.SelectedIndex = -1;
             SaveSettings();
             StatusText.Text = $"Модпак «{packName}» установлен. Профиль: {Path.GetFileName(targetDir)}.";
             DownloadProgress.Value = 100;
@@ -1567,6 +1569,8 @@ public partial class MainWindow : Window
             _gameDir = full;
             _launcher = null;
             _savedVersion = null;
+            _profile.Version = null;
+            VersionBox.SelectedIndex = -1;
             _profile.SelectedGameDirectory = full;
             SaveSettings();
             EnsureGameDirectories();
@@ -1585,6 +1589,8 @@ public partial class MainWindow : Window
         _gameDir = _minecraftRoot;
         _launcher = null;
         _savedVersion = null;
+        _profile.Version = null;
+        VersionBox.SelectedIndex = -1;
         _profile.SelectedGameDirectory = _gameDir;
         SaveSettings();
         EnsureGameDirectories();

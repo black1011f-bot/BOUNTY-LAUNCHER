@@ -408,7 +408,7 @@
                                                         Click="SkinTopButton_Click"/>
                                                 <Button Content="СНИЗУ" Height="34" Padding="10,6" Margin="6,0,0,0"
                                                         Click="SkinBottomButton_Click"/>
-                                            </StackPanel>
+                                            </WrapPanel>
                                             <Button x:Name="SkinButton" Grid.Row="3" Content="ВЫБРАТЬ PNG-СКИН"
                                                     HorizontalAlignment="Right" Height="42"
                                                     Click="SkinButton_Click"/>

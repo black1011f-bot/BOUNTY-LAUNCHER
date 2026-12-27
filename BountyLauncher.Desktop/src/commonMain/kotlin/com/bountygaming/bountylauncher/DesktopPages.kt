@@ -206,7 +206,7 @@ fun DesktopProfileFoldersPage(
     ) {
         Text("Файлы Minecraft", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Папки принадлежат выбранному профилю и создаются при открытии, если их ещё нет. Миры, resource packs и datapacks поддерживаются самим Minecraft. Моды и шейдеры требуют отдельного совместимого загрузчика; этот экран не устанавливает сторонние файлы.",
+            "Папки принадлежат выбранному профилю и создаются при открытии, если их ещё нет. Миры, resource packs и datapacks поддерживаются самим Minecraft. Эта сборка пока устанавливает Vanilla: Fabric/Forge/NeoForge и импорт модпаков ещё не реализованы, поэтому моды и шейдеры здесь пока не запускаются.",
             color = BountyPalette.muted,
             fontSize = 12.sp,
             lineHeight = 18.sp

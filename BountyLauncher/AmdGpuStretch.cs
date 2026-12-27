@@ -271,7 +271,7 @@ public partial class MainWindow
         if (provider == GpuScalingProvider.Nvidia)
         {
             if (result >= 2000 && result < 3000)
-                return "NVAPI: " + result switch
+                return "NVAPI: " + (result switch
                 {
                     2001 => "драйвер NVIDIA или nvapi64.dll не найден.",
                     2002 => "в драйвере отсутствует nvapi_QueryInterface.",
@@ -282,7 +282,7 @@ public partial class MainWindow
                     2201 => "основной дисплей не подключён к NVIDIA GPU.",
                     2202 => "NVIDIA не предоставила параметры масштабирования основного дисплея.",
                     _ => "код ошибки " + (result - 2000) + "."
-                };
+                });
 
             return "NVAPI вернул ошибку " + result + ". Проверь драйвер NVIDIA.";
         }

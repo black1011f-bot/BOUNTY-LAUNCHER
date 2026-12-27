@@ -860,6 +860,8 @@ internal sealed class GameOverlayWindow : Window
 
             if (!_menuOpen && !gameIsForeground)
             {
+                _pressedVirtualKeys.Clear();
+                UpdatePressedKeysDisplay();
                 if (IsVisible) Hide();
                 _lastHotkeyDown = false;
                 return;
@@ -983,7 +985,12 @@ internal sealed class GameOverlayWindow : Window
                     var key = (int)Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam).VirtualKey;
                     if (_suppressedKeys.Contains(key))
                     {
-                        if (isUp) _suppressedKeys.Remove(key);
+                        if (isUp)
+                        {
+                            _suppressedKeys.Remove(key);
+                            _pressedVirtualKeys.Remove(key);
+                            UpdatePressedKeysDisplay();
+                        }
                         return new IntPtr(1);
                     }
 

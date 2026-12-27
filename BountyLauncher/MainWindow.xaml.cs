@@ -1173,6 +1173,7 @@ public partial class MainWindow : Window
             ApplyGameOptions();
             StatusText.Text = $"Проверяем и устанавливаем Minecraft {version}...";
             _launcher.FileProgressChanged += Launcher_FileProgressChanged;
+            _launcher.ByteProgressChanged += Launcher_ByteProgressChanged;
             await _launcher.InstallAsync(version, _installCts.Token);
             _installCts.Token.ThrowIfCancellationRequested();
 
@@ -1221,7 +1222,10 @@ public partial class MainWindow : Window
         finally
         {
             if (_launcher is not null)
+            {
                 _launcher.FileProgressChanged -= Launcher_FileProgressChanged;
+                _launcher.ByteProgressChanged -= Launcher_ByteProgressChanged;
+            }
 
             _installCts?.Dispose();
             _installCts = null;
@@ -1247,9 +1251,29 @@ public partial class MainWindow : Window
         Dispatcher.Invoke(() =>
         {
             StatusText.Text = $"{e.Name} ({e.ProgressedTasks}/{e.TotalTasks})";
-            DownloadProgress.Value = e.TotalTasks > 0
-                ? e.ProgressedTasks * 100.0 / e.TotalTasks
-                : 0;
+            if (e.TotalTasks > 0 && DownloadProgress.Value <= 0)
+                DownloadProgress.Value = e.ProgressedTasks * 100.0 / e.TotalTasks;
+        });
+    }
+
+    private void Launcher_ByteProgressChanged(object? sender,
+        CmlLib.Core.Installers.ByteProgress e)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            const double megabyte = 1024d * 1024d;
+            var downloaded = e.ProgressedBytes / megabyte;
+            var total = e.TotalBytes / megabyte;
+            if (e.TotalBytes > 0)
+            {
+                DownloadProgress.Value = Math.Clamp(
+                    e.ProgressedBytes * 100.0 / e.TotalBytes, 0, 100);
+                StatusText.Text = $"Загрузка Minecraft: {downloaded:0.0} / {total:0.0} МБ";
+            }
+            else
+            {
+                StatusText.Text = $"Загружено: {downloaded:0.0} МБ";
+            }
         });
     }
 

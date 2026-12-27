@@ -744,8 +744,8 @@ chat = once(
     }
 
     /** Replace the current draft by routing backspaces and characters through the normal Minecraft input bridge. */
-    fun insertText(value: String) {
-        val next = value.take(256)
+    fun insertText(value: String, keepHistoryPosition: Boolean = false) {
+        val next = value.replace('\n', ' ').replace('\r', ' ').take(256)
         val previousLength = smartDraft.length
         repeat(previousLength) { mListener?.onBackspace() }
         smartDraft.setLength(0)
@@ -757,16 +757,21 @@ chat = once(
         setText(TEXT_FILLER + next)
         setSelection(text?.length ?: 0)
         mIsDoingInternalChanges = false
-        historyPosition = -1
+        if (!keepHistoryPosition) historyPosition = -1
         updateCommandInputType()
+    }
+
+    fun appendText(value: String) {
+        if (value.isNotEmpty()) insertText(smartDraft.toString() + value)
     }
 
     private fun navigateHistory(direction: Int) {
         if (recentHistory.isEmpty()) return
         if (historyPosition < 0) draftBeforeHistory = smartDraft.toString()
         val next = (historyPosition + direction).coerceIn(-1, recentHistory.lastIndex)
+        val value = if (next < 0) draftBeforeHistory else recentHistory[next]
+        insertText(value, keepHistoryPosition = true)
         historyPosition = next
-        insertText(if (next < 0) draftBeforeHistory else recentHistory[next])
     }
 
     private fun updateCommandInputType() {
@@ -905,7 +910,7 @@ chat = once(
 ''',
     '''            }.also { view0 ->
                 view0.setHistoryListener(mirror::updateHistory)
-                mirror.setQuickInsertAction { value -> view0.insertText(value) }
+                mirror.setQuickInsertAction { value -> view0.appendText(value) }
                 view = view0.also {
 ''',
     "connect Smart Chat toolbar to native input"

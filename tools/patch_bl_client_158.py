@@ -606,6 +606,19 @@ write("ui/screens/SettingsScreen.kt", settings)
 activity = read("GameActivity.kt")
 activity = once(
     activity,
+    '''    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+''',
+    '''    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Keep Minecraft's SurfaceView at its original size while the Android IME is open.
+        // The Smart Chat preview uses the IME inset as an overlay; the game surface itself is not resized or panned.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+''',
+    "keep game viewport stable while Android keyboard opens"
+)
+activity = once(
+    activity,
     '''    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
 ''',
     '''    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {

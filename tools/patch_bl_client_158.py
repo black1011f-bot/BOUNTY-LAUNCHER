@@ -634,8 +634,10 @@ for index in range(gyro_open, len(settings)):
             break
 if gyro_end < 0:
     raise SystemExit("Unclosed SettingsGroup(Gyro) block in SettingsScreen.kt.")
-group_decl = gyro_match.group(0).strip()
+group_decl = gyro_match.group(0).strip().rstrip("{").rstrip()
 new_gyro_ui = new_gyro_ui.replace('SettingsGroup("Gyro")', group_decl)
+if new_gyro_ui.count("{") != new_gyro_ui.count("}"):
+    raise SystemExit("Generated gyro settings block has unbalanced braces.")
 settings = settings[:gyro_match.start()] + new_gyro_ui.rstrip("\n") + settings[gyro_end + 1:]
 write("ui/screens/SettingsScreen.kt", settings)
 

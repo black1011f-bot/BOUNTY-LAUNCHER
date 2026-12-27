@@ -1,8 +1,8 @@
 <Window x:Class="BountyLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="BOUNTY CLIENT" Icon="/Resources/BOUNTY-CLIENT.ico"
-        Width="1360" Height="860" MinWidth="900" MinHeight="620"
+        Title="Bounty Launcher" Icon="/Resources/BOUNTY-CLIENT.ico"
+        Width="1360" Height="860" MinWidth="560" MinHeight="460"
         WindowStartupLocation="CenterScreen" Background="#090B0E"
         Foreground="#F4F6F8" FontFamily="Segoe UI"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
@@ -107,7 +107,7 @@
         </Style>
     </Window.Resources>
 
-    <Grid>
+    <Grid x:Name="WindowRootGrid">
         <Grid.RowDefinitions>
             <RowDefinition Height="76"/>
             <RowDefinition Height="*"/>
@@ -124,18 +124,18 @@
                         <Image Source="/Resources/BOUNTY-CLIENT.png" Stretch="Uniform"/>
                     </Border>
                     <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="BOUNTY CLIENT" FontSize="18" FontWeight="Bold" Foreground="#F5F7F9"/>
+                        <TextBlock Text="Bounty Launcher" FontSize="18" FontWeight="Bold" Foreground="#F5F7F9"/>
                         <TextBlock Text="MINECRAFT JAVA EDITION  •  WINDOWS" FontSize="9"
                                    Foreground="#94A0AE" Margin="1,3,0,0"/>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="АККАУНТ" FontSize="10" Width="90" Height="42" Padding="8,0" Margin="0,0,8,0" ToolTip="Открыть аккаунты" Click="OpenAccountsPage_Click"/>
-                    <Button Content="☰" FontSize="20" Width="48" Height="42" Padding="0" Margin="0,0,12,0" ToolTip="Разделы BOUNTY CLIENT" Click="ToggleNavigationMenu_Click"/>
-                    <Border Background="#1B222B" CornerRadius="8" Padding="12,7" Margin="0,0,10,0">
+                    <Button x:Name="HeaderAccountButton" Content="АККАУНТ" FontSize="10" Width="90" Height="42" Padding="8,0" Margin="0,0,8,0" ToolTip="Открыть аккаунты" Click="OpenAccountsPage_Click"/>
+                    <Button Content="☰" FontSize="20" Width="48" Height="42" Padding="0" Margin="0,0,12,0" ToolTip="Разделы Bounty Launcher" Click="ToggleNavigationMenu_Click"/>
+                    <Border x:Name="HeaderPlatformBadge" Background="#1B222B" CornerRadius="8" Padding="12,7" Margin="0,0,10,0">
                         <TextBlock Text="WINDOWS x64" FontSize="10" FontWeight="Bold" Foreground="#C5CDD6"/>
                     </Border>
-                    <TextBlock Text="1.0.53 PORT" FontSize="10" Foreground="#8894A2"
+                    <TextBlock x:Name="HeaderVersionText" Text="1.0.54 WINDOWS" FontSize="10" Foreground="#8894A2"
                                VerticalAlignment="Center" Margin="0,0,6,0"/>
                 </StackPanel>
             </Grid>
@@ -162,7 +162,7 @@
                     <StackPanel DockPanel.Dock="Bottom">
                         <Border Height="1" Background="#252C35" Margin="8,12,8,14"/>
                         <Button Style="{StaticResource NavButton}" Tag="settings" Click="NavigateButton_Click" Content="Настройки"/>
-                        <TextBlock Text="BOUNTY CLIENT" Foreground="#65717E" FontSize="9"
+                        <TextBlock Text="Bounty Launcher" Foreground="#65717E" FontSize="9"
                                    FontWeight="Bold" Margin="13,18,0,0"/>
                         <TextBlock Text="Windows edition" Foreground="#65717E" FontSize="9"
                                    Margin="13,4,0,0"/>
@@ -189,7 +189,7 @@
                                     <Image Source="/Resources/BOUNTY-CLIENT.png" Stretch="Uniform"/>
                                 </Border>
                                 <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="BOUNTY CLIENT" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <TextBlock Text="Bounty Launcher" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
                                     <TextBlock Text="РАЗДЕЛЫ КЛИЕНТА" FontSize="9" FontWeight="Bold" Foreground="#AAB5C2" Margin="0,3,0,0"/>
                                 </StackPanel>
                             </StackPanel>
@@ -212,7 +212,7 @@
                         </ScrollViewer>
                     </DockPanel>
                 </Border>
-                <Grid Grid.Row="0" Margin="32,25,32,14">
+                <Grid x:Name="MainPageHeader" Grid.Row="0" Margin="32,25,32,14">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
@@ -221,7 +221,7 @@
                         <TextBlock x:Name="PageTitleText" Text="Главная" FontSize="28"
                                    FontWeight="Bold" Foreground="#F5F7F9"/>
                         <TextBlock x:Name="PageSubtitleText"
-                                   Text="Клиент BOUNTY CLIENT — адаптация Android 1.0.53 под Windows, мышь и клавиатуру."
+                                   Text="Клиент Bounty Launcher — адаптация Android 1.0.53 под Windows, мышь и клавиатуру."
                                    Foreground="#C0C9D3" FontSize="13" Margin="0,5,0,0"/>
                     </StackPanel>
                     <Border Grid.Column="1" Background="#151A21" CornerRadius="8"
@@ -230,7 +230,7 @@
                     </Border>
                 </Grid>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                <ScrollViewer x:Name="MainContentScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                     <Grid x:Name="ClientPagesRoot" Margin="32,0,32,28">
 
@@ -240,7 +240,7 @@
                                    Stretch="UniformToFill" Opacity="0.76" IsHitTestVisible="False"/>
                             <Border x:Name="HomeDimScrim" Background="#FF060A10" IsHitTestVisible="False"/>
                             <Border Background="#34000000" IsHitTestVisible="False"/>
-                            <Grid Margin="22,18,22,18">
+                            <Grid x:Name="HomeContentGrid" Margin="22,18,22,18">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="0.95*"/>
                                     <ColumnDefinition Width="1.05*"/>
@@ -250,9 +250,9 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <StackPanel Grid.Column="1" Grid.Row="0" HorizontalAlignment="Right"
+                                <StackPanel x:Name="HomeInstalledPanel" Grid.Column="1" Grid.Row="0" HorizontalAlignment="Right"
                                             VerticalAlignment="Top" Width="560" Margin="0,14,10,0">
-                                    <TextBlock Text="BL-Client" FontSize="34" LineHeight="40"
+                                    <TextBlock x:Name="HomeBrandText" Text="Bounty Launcher" FontSize="34" LineHeight="40"
                                                FontWeight="Black" Foreground="#FFFFFF"
                                                TextAlignment="Right" Margin="0,0,2,12"/>
                                     <Border Background="#D90B1119" BorderBrush="#637180" BorderThickness="1"
@@ -276,22 +276,22 @@
                                             Click="OpenVersionsPage_Click"/>
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="0" Grid.Row="1" VerticalAlignment="Bottom"
-                                            HorizontalAlignment="Left" MaxWidth="520" Margin="0,0,10,8">
+                                <StackPanel x:Name="HomeActionsPanel" Grid.Column="0" Grid.Row="1" VerticalAlignment="Bottom"
+                                            HorizontalAlignment="Left" MaxWidth="560" Margin="0,0,10,8">
                                     <TextBlock Text="MINECRAFT JAVA EDITION" FontSize="11"
                                                FontWeight="Bold" Foreground="#E2E8EF" Margin="0,0,0,7"/>
                                     <TextBlock x:Name="HomeSelectedVersionText" Text="Выбрана версия: загрузка каталога..."
                                                FontSize="13" Foreground="#FFFFFF"
                                                TextWrapping="Wrap" Margin="0,0,0,15"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                    <WrapPanel x:Name="HomeActionButtons" HorizontalAlignment="Left">
                                         <Button x:Name="LaunchButton" Content="ИГРАТЬ"
                                                 Style="{StaticResource PrimaryButton}"
                                                 Width="180" Height="48" Margin="0,0,9,0"
                                                 Click="LaunchButton_Click"/>
-                                        <Button Content="МОДЫ И ТЕКСТУРПАКИ" Width="205" Height="48"
+                                        <Button x:Name="HomeModsButton" Content="МОДЫ И ТЕКСТУРПАКИ" Width="205" Height="48"
                                                 Background="#D91A222C" Foreground="#FFFFFF"
                                                 Click="OpenModsPage_Click"/>
-                                    </StackPanel>
+                                    </WrapPanel>
                                     <Button x:Name="CancelDownloadButton" Content="ОТМЕНИТЬ ЗАГРУЗКУ"
                                             Width="190" Height="36" Margin="0,9,0,0"
                                             Background="#753B43" IsEnabled="False" Visibility="Collapsed"
@@ -359,12 +359,12 @@
                             <StackPanel>
                                 <TextBlock Text="Профиль запуска Minecraft и внешний вид персонажа."
                                            Foreground="#AAB5C2" FontSize="12" Margin="0,0,0,18"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
+                                <Grid x:Name="AccountLayoutGrid">
+                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1*"/>
                                         <ColumnDefinition Width="1*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0" Background="{StaticResource Panel}" CornerRadius="15"
+                                    <Border x:Name="AccountProfilePanel" Grid.Column="0" Background="{StaticResource Panel}" CornerRadius="15"
                                             Padding="20" Margin="0,0,9,0">
                                         <StackPanel>
                                             <TextBlock Text="НИКНЕЙМ" Style="{StaticResource FieldLabel}"/>
@@ -380,7 +380,7 @@
                                                     Click="AuthButton_Click"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="15"
+                                    <Border x:Name="AccountSkinPanel" Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="15"
                                             Padding="20" Margin="9,0,0,0">
                                         <Grid>
                                             <Grid.RowDefinitions>
@@ -398,7 +398,7 @@
                                                     Margin="0,15,0,15" MinHeight="250">
                                                 <Viewport3D x:Name="SkinViewport" ClipToBounds="True"/>
                                             </Border>
-                                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center"
+                                            <WrapPanel Grid.Row="2" HorizontalAlignment="Center"
                                                         Margin="0,0,0,10">
                                                 <Button x:Name="SkinRotate360Button" Content="360°" Height="34" Padding="12,6"
                                                         Click="SkinRotate360Button_Click"/>
@@ -520,7 +520,7 @@
                         <!-- FILES -->
                         <Grid x:Name="PageFiles" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Папки Minecraft и BOUNTY CLIENT в Windows. Открываются в Проводнике."
+                                <TextBlock Text="Папки Minecraft и Bounty Launcher в Windows. Открываются в Проводнике."
                                            Foreground="#AAB5C2" FontSize="12" Margin="0,0,0,18"/>
                                 <Border Background="{StaticResource Panel}" CornerRadius="15" Padding="20">
                                     <StackPanel>
@@ -539,7 +539,7 @@
                                         <Button Content="ОТКРЫТЬ LOGS" Tag="logs"
                                                 HorizontalAlignment="Left" Margin="0,8,0,18"
                                                 Click="OpenWindowsFolderButton_Click"/>
-                                        <TextBlock Text="ДАННЫЕ BOUNTY CLIENT" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Text="ДАННЫЕ Bounty Launcher" Style="{StaticResource FieldLabel}"/>
                                         <TextBlock x:Name="ClientFolderPathText" TextWrapping="Wrap" Foreground="#DDE2E8" FontSize="11"/>
                                         <Button Content="ОТКРЫТЬ ПАПКУ КЛИЕНТА" Tag="client"
                                                 HorizontalAlignment="Left" Margin="0,8,0,0"
@@ -571,7 +571,7 @@
                                                 Click="OpenSoundSettingsButton_Click"/>
                                         <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,14,0,0">
                                             <StackPanel>
-                                                <TextBlock Text="ОБНОВЛЕНИЯ BOUNTY CLIENT" Style="{StaticResource FieldLabel}"/>
+                                                <TextBlock Text="ОБНОВЛЕНИЯ Bounty Launcher" Style="{StaticResource FieldLabel}"/>
                                                 <TextBlock x:Name="WindowsUpdateVersionText" Text="Версия Windows-клиента: 1.0.53"
                                                            Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold"/>
                                                 <TextBlock x:Name="WindowsUpdateStatusText" Text="Нажми «Проверить обновления», чтобы проверить официальный Windows-релиз."
@@ -596,7 +596,7 @@
                                                 Click="ReplayFirstRunGuideButton_Click"/>
                                         <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,22,0,0">
                                             <StackPanel>
-                                                <TextBlock Text="ОФОРМЛЕНИЕ BOUNTY CLIENT" Style="{StaticResource FieldLabel}"/>
+                                                <TextBlock Text="ОФОРМЛЕНИЕ Bounty Launcher" Style="{StaticResource FieldLabel}"/>
                                                 <TextBlock Text="Чёрно-белая палитра используется по умолчанию. Настрой масштаб и поведение интерфейса Windows."
                                                            Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                                 <CheckBox x:Name="UiAnimationsCheckBox" Content="Плавные переходы между разделами"
@@ -638,7 +638,7 @@
                                     </StackPanel>
                                 </Border>
                                 <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="20">
-                                    <TextBlock Text="Изменения записываются в профиль BOUNTY CLIENT и в options.txt выбранной папки Minecraft. Настройки применяются игрой после перезапуска, если конкретный параметр не поддерживает горячее обновление."
+                                    <TextBlock Text="Изменения записываются в профиль Bounty Launcher и в options.txt выбранной папки Minecraft. Настройки применяются игрой после перезапуска, если конкретный параметр не поддерживает горячее обновление."
                                                Foreground="#C0C9D3" FontSize="12" TextWrapping="Wrap"/>
                                 </Border>
                             </StackPanel>
@@ -647,7 +647,7 @@
                         <!-- BL-FEATURES -->
                         <Grid x:Name="PageFeatures" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Встроенные игровые инструменты BOUNTY CLIENT для Windows."
+                                <TextBlock Text="Встроенные игровые инструменты Bounty Launcher для Windows."
                                            Foreground="#D0D7E0" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,18"/>
                                 <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="22">
                                     <StackPanel>
@@ -713,7 +713,7 @@
                                 <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="22">
                                     <StackPanel>
                                         <TextBlock Text="ЧИСТЫЙ MINECRAFT JAVA" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
-                                        <TextBlock Text="В Windows-версии BOUNTY CLIENT игровые функции реализуются непосредственно в клиенте. Эта сборка не скачивает и не устанавливает сторонние моды, текстурпаки или дополнительные игровые файлы."
+                                        <TextBlock Text="В Windows-версии Bounty Launcher игровые функции реализуются непосредственно в клиенте. Эта сборка не скачивает и не устанавливает сторонние моды, текстурпаки или дополнительные игровые файлы."
                                                    Foreground="#C0C9D3" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0"/>
                                     </StackPanel>
                                 </Border>
@@ -740,9 +740,9 @@
                             <StackPanel>
                                 <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="24">
                                     <StackPanel>
-                                        <TextBlock Text="BOUNTY CLIENT" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Bounty Launcher" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF"/>
                                         <TextBlock Text="Windows edition · 1.0.53" FontSize="14" Foreground="#C0C9D3" Margin="0,6,0,0"/>
-                                        <TextBlock Text="ПК-адаптация структуры и возможностей BL-Client Android 1.0.53. Интерфейс рассчитан на широкие экраны, мышь и физическую клавиатуру."
+                                        <TextBlock Text="ПК-адаптация структуры и возможностей Bounty Launcher Android 1.0.53. Интерфейс рассчитан на широкие экраны, мышь и физическую клавиатуру."
                                                    Foreground="#C0C9D3" FontSize="13" TextWrapping="Wrap" Margin="0,18,0,0"/>
                                         <TextBlock Text="Minecraft Java Edition · Windows x64" Foreground="#AAB5C2" FontSize="12" Margin="0,15,0,0"/>
                                         <Button Content="ОТКРЫТЬ ФАЙЛЫ КЛИЕНТА" HorizontalAlignment="Left" Margin="0,18,0,0"

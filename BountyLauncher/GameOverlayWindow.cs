@@ -42,6 +42,18 @@ internal sealed class GameOverlayWindow : Window
 {
     private const int GwlExStyle = -20;
     private const int GwlStyle = -16;
+    private const int WhKeyboardLl = 13;
+    private const int WhMouseLl = 14;
+    private const int WmKeyDown = 0x0100;
+    private const int WmSysKeyDown = 0x0104;
+    private const int WmKeyUp = 0x0101;
+    private const int WmSysKeyUp = 0x0105;
+    private const int WmMouseWheel = 0x020A;
+    private const int VkEscape = 0x1B;
+    private const int VkXButton1 = 0x05;
+    private const int VkXButton2 = 0x06;
+    private const int WheelUpToken = 0x10001;
+    private const int WheelDownToken = 0x10002;
     private const long WsExTransparent = 0x00000020L;
     private const long WsExToolWindow = 0x00000080L;
     private const long WsExLayered = 0x00080000L;
@@ -59,6 +71,7 @@ internal sealed class GameOverlayWindow : Window
     private const uint MonitorDefaultToNearest = 2;
 
     private readonly int _processId;
+    private readonly string _gameVersion;
     private GameOverlaySettings _settings;
     private readonly Action _openLauncher;
     private readonly Action _openGameFolder;
@@ -77,6 +90,14 @@ internal sealed class GameOverlayWindow : Window
     private readonly Dictionary<string, string> _keyBindings = new(StringComparer.Ordinal);
     private readonly Dictionary<int, Border> _mouseCaps = new();
     private readonly Dictionary<int, TextBlock> _mouseLabels = new();
+    private readonly StackPanel _menuContent = new();
+    private readonly HashSet<int> _suppressedKeys = new();
+    private LowLevelKeyboardProc? _keyboardHookProc;
+    private LowLevelMouseProc? _mouseHookProc;
+    private IntPtr _keyboardHook;
+    private IntPtr _mouseHook;
+    private DateTime _wheelUpUntil = DateTime.MinValue;
+    private DateTime _wheelDownUntil = DateTime.MinValue;
 
     private Process? _gameProcess;
     private IntPtr _gameHwnd;
@@ -89,9 +110,10 @@ internal sealed class GameOverlayWindow : Window
     private TimeSpan _lastProcessCpu;
     private bool _hasCpuSample;
 
-    public GameOverlayWindow(int processId, GameOverlaySettings settings, Action openLauncher, Action openGameFolder)
+    public GameOverlayWindow(int processId, string gameVersion, GameOverlaySettings settings, Action openLauncher, Action openGameFolder)
     {
         _processId = processId;
+        _gameVersion = gameVersion;
         _settings = settings;
         _openLauncher = openLauncher;
         _openGameFolder = openGameFolder;
@@ -156,7 +178,15 @@ internal sealed class GameOverlayWindow : Window
         _timer.Tick += (_, _) => Tick();
     }
 
-    public void Start() => _timer.Start();
+    public void Start()
+    {
+        _keyboardHookProc = KeyboardHookCallback;
+        _mouseHookProc = MouseHookCallback;
+        var module = GetModuleHandle(null);
+        _keyboardHook = SetWindowsHookEx(WhKeyboardLl, _keyboardHookProc, module, 0);
+        _mouseHook = SetWindowsHookEx(WhMouseLl, _mouseHookProc, module, 0);
+        _timer.Start();
+    }
 
     public void UpdateSettings(GameOverlaySettings settings)
     {
@@ -232,8 +262,10 @@ internal sealed class GameOverlayWindow : Window
         AddMouseCap(mouse, 0x01, "LMB");
         AddMouseCap(mouse, 0x02, "RMB");
         AddMouseCap(mouse, 0x04, "MMB");
-        AddMouseCap(mouse, 0x05, "X1");
-        AddMouseCap(mouse, 0x06, "X2");
+        AddMouseCap(mouse, VkXButton1, "X1");
+        AddMouseCap(mouse, VkXButton2, "X2");
+        AddMouseCap(mouse, WheelUpToken, "WHEEL+");
+        AddMouseCap(mouse, WheelDownToken, "WHEEL-");
         outer.Children.Add(mouse);
 
         return new Border
@@ -245,7 +277,7 @@ internal sealed class GameOverlayWindow : Window
             Padding = new Thickness(13),
             Margin = new Thickness(18),
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Bottom,
             Child = outer
         };
     }
@@ -308,67 +340,334 @@ internal sealed class GameOverlayWindow : Window
 
     private Border BuildMenuPanel()
     {
-        var body = new StackPanel { Width = 320 };
-        body.Children.Add(new TextBlock
+        var panelWidth = Math.Min(940, Math.Max(780, SystemParameters.PrimaryScreenWidth * 0.78));
+        var panelHeight = Math.Min(620, Math.Max(480, SystemParameters.PrimaryScreenHeight * 0.82));
+        var shell = new Grid
+        {
+            Width = panelWidth,
+            Height = panelHeight
+        };
+        shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(216) });
+        shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var sidebar = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(14, 18, 24)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 50, 62)),
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            CornerRadius = new CornerRadius(15, 0, 0, 15),
+            Padding = new Thickness(18, 22, 14, 18)
+        };
+        var nav = new StackPanel();
+        nav.Children.Add(new TextBlock
         {
             Text = "BL-MENU",
             Foreground = Brushes.White,
-            FontSize = 24,
+            FontSize = 23,
             FontWeight = FontWeights.Bold,
-            HorizontalAlignment = HorizontalAlignment.Center
+            Margin = new Thickness(2, 0, 0, 4)
         });
-        body.Children.Add(new TextBlock
+        nav.Children.Add(new TextBlock
         {
-            Text = "Меню клиента для Windows",
-            Foreground = new SolidColorBrush(Color.FromRgb(172, 181, 194)),
-            FontSize = 11,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 4, 0, 18)
+            Text = "PC GAME OVERLAY",
+            Foreground = new SolidColorBrush(Color.FromRgb(123, 136, 153)),
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(3, 0, 0, 28)
         });
-        body.Children.Add(CreateMenuButton("ПРОДОЛЖИТЬ ИГРУ", CloseMenu));
-        _keysToggleButton = CreateMenuButton("", ToggleKeyboardMouseHud);
-        body.Children.Add(_keysToggleButton);
-        _cpuToggleButton = CreateMenuButton("", ToggleCpuHud);
-        body.Children.Add(_cpuToggleButton);
-        _crosshairToggleButton = CreateMenuButton("", ToggleCrosshair);
-        body.Children.Add(_crosshairToggleButton);
-        UpdateMenuToggleLabels();
-        body.Children.Add(CreateMenuButton("ОТКРЫТЬ BL-LAUNCHER", () =>
+        nav.Children.Add(CreateMenuNavButton("Главная", () => ShowMenuPage("home")));
+        nav.Children.Add(CreateMenuNavButton("Игровой HUD", () => ShowMenuPage("hud")));
+        nav.Children.Add(CreateMenuNavButton("Окно игры", () => ShowMenuPage("display")));
+        nav.Children.Add(new Border
         {
-            CloseMenu();
+            Height = 1,
+            Background = new SolidColorBrush(Color.FromRgb(42, 50, 62)),
+            Margin = new Thickness(4, 18, 8, 15)
+        });
+        nav.Children.Add(new TextBlock
+        {
+            Text = "СЕССИЯ",
+            Foreground = new SolidColorBrush(Color.FromRgb(108, 120, 137)),
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(4, 0, 0, 8)
+        });
+        nav.Children.Add(CreateMenuNavButton("Открыть BL-Launcher", () =>
+        {
+            CloseMenu(false);
             _openLauncher();
         }));
-        body.Children.Add(CreateMenuButton("ОТКРЫТЬ ПАПКУ MINECRAFT", () =>
+        nav.Children.Add(CreateMenuNavButton("Папка Minecraft", () =>
         {
-            CloseMenu();
+            CloseMenu(false);
             _openGameFolder();
         }));
-        body.Children.Add(CreateMenuButton("ЗАКРЫТЬ MINECRAFT", () =>
+        nav.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(42, 50, 62)), Margin = new Thickness(4, 18, 8, 15) });
+        nav.Children.Add(CreateMenuNavButton("Завершить игру", () =>
         {
-            CloseMenu();
-            try { _gameProcess?.CloseMainWindow(); } catch { }
+            CloseMenu(false);
+            try
+            {
+                if (_gameProcess is not null && !_gameProcess.HasExited)
+                    _gameProcess.CloseMainWindow();
+            }
+            catch { }
         }));
-        body.Children.Add(new TextBlock
-        {
-            Text = "Меню вызывается назначенной клавишей в разделе BL-Features.",
-            Foreground = new SolidColorBrush(Color.FromRgb(135, 146, 161)),
-            FontSize = 10,
-            TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
-            Margin = new Thickness(0, 12, 0, 0)
-        });
+        sidebar.Child = nav;
+        shell.Children.Add(sidebar);
 
+        var right = new Grid { Margin = new Thickness(25, 21, 25, 22) };
+        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        right.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var header = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var headerText = new StackPanel();
+        headerText.Children.Add(new TextBlock
+        {
+            Text = "Игровое пространство",
+            Foreground = Brushes.White,
+            FontSize = 21,
+            FontWeight = FontWeights.Bold
+        });
+        headerText.Children.Add(new TextBlock
+        {
+            Text = "BL-Launcher управляет игровыми индикаторами и окном Minecraft.",
+            Foreground = new SolidColorBrush(Color.FromRgb(153, 165, 181)),
+            FontSize = 10,
+            Margin = new Thickness(1, 4, 0, 0)
+        });
+        header.Children.Add(headerText);
+        var closeButton = CreateMenuButton("×", () => CloseMenu());
+        closeButton.Width = 42;
+        closeButton.Height = 38;
+        closeButton.FontSize = 22;
+        closeButton.Margin = new Thickness(12, 0, 0, 0);
+        closeButton.Padding = new Thickness(0);
+        Grid.SetColumn(closeButton, 1);
+        header.Children.Add(closeButton);
+        right.Children.Add(header);
+        Grid.SetRow(_menuContent, 1);
+        _menuContent.Margin = new Thickness(0);
+        right.Children.Add(new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = _menuContent
+        });
+        Grid.SetColumn(right, 1);
+        Grid.SetRow(right, 0);
+        shell.Children.Add(right);
+
+        ShowMenuPage("home");
         return new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(246, 15, 19, 25)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(95, 107, 124)),
+            Width = panelWidth,
+            Height = panelHeight,
+            Background = new SolidColorBrush(Color.FromArgb(250, 13, 17, 23)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(76, 89, 106)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(16),
-            Padding = new Thickness(24),
+            ClipToBounds = true,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = body
+            Child = shell
         };
+    }
+
+    private Button CreateMenuNavButton(string label, Action action)
+    {
+        var button = new Button
+        {
+            Content = label,
+            Height = 42,
+            Margin = new Thickness(0, 3, 0, 3),
+            Padding = new Thickness(13, 0, 10, 0),
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Background = new SolidColorBrush(Color.FromRgb(26, 32, 41)),
+            Foreground = new SolidColorBrush(Color.FromRgb(213, 220, 230)),
+            BorderThickness = new Thickness(0),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    private void ShowMenuPage(string page)
+    {
+        _menuContent.Children.Clear();
+
+        if (page == "home")
+        {
+            AddMenuHeading("Текущая сессия", "Minecraft Java Edition запущен в отдельном окне Windows.");
+            var session = AddMenuCard("ИГРА");
+            session.Children.Add(new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(_gameVersion) ? "Minecraft Java Edition" : "Minecraft " + _gameVersion,
+                Foreground = Brushes.White,
+                FontSize = 19,
+                FontWeight = FontWeights.Bold
+            });
+            session.Children.Add(new TextBlock
+            {
+                Text = "Окно: " + (_settings.BorderlessFullscreen || _settings.StretchMode == "Растянуть на весь экран" ? "Без рамки" : "Оконный режим"),
+                Foreground = new SolidColorBrush(Color.FromRgb(158, 171, 188)),
+                FontSize = 11,
+                Margin = new Thickness(0, 7, 0, 0)
+            });
+            var actions = AddMenuCard("БЫСТРЫЕ ДЕЙСТВИЯ");
+            AddMenuAction(actions, "ПРОДОЛЖИТЬ ИГРУ", "Вернуться в активное окно Minecraft.", () => CloseMenu());
+            AddMenuAction(actions, "НАСТРОИТЬ HUD", "Клавиатура, мышь, CPU и прицел.", () => ShowMenuPage("hud"));
+            AddMenuAction(actions, "BL-LAUNCHER", "Открыть настройки и остальные разделы клиента.", () =>
+            {
+                CloseMenu(false);
+                _openLauncher();
+            });
+            AddMenuAction(actions, "ЗАВЕРШИТЬ ИГРУ", "Закрыть запущенный процесс Minecraft.", () =>
+            {
+                CloseMenu(false);
+                try
+                {
+                    if (_gameProcess is not null && !_gameProcess.HasExited)
+                        _gameProcess.CloseMainWindow();
+                }
+                catch { }
+            });
+        }
+        else if (page == "hud")
+        {
+            AddMenuHeading("Игровой HUD", "Только те элементы, которые остаются на экране во время игры.");
+            var toggles = AddMenuCard("ИНДИКАТОРЫ");
+            _keysToggleButton = CreateMenuButton("", ToggleKeyboardMouseHud);
+            _cpuToggleButton = CreateMenuButton("", ToggleCpuHud);
+            _crosshairToggleButton = CreateMenuButton("", ToggleCrosshair);
+            toggles.Children.Add(_keysToggleButton);
+            toggles.Children.Add(_cpuToggleButton);
+            toggles.Children.Add(_crosshairToggleButton);
+            UpdateMenuToggleLabels();
+            var info = AddMenuCard("РАСПОЛОЖЕНИЕ");
+            info.Children.Add(new TextBlock
+            {
+                Text = "Клавиатура и мышь — снизу слева. CPU — сверху справа. Прицел — по центру игрового окна.",
+                Foreground = new SolidColorBrush(Color.FromRgb(164, 176, 191)),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap
+            });
+            AddMenuAction(info, "ИЗМЕНИТЬ НАЗНАЧЕНИЯ", "Открыть расширенные параметры BL-Launcher.", () =>
+            {
+                CloseMenu(false);
+                _openLauncher();
+            });
+        }
+        else
+        {
+            AddMenuHeading("Окно Minecraft", "Параметры размера и режима окна задаются в разделе «Растяг» лаунчера.");
+            var display = AddMenuCard("ТЕКУЩИЕ ПАРАМЕТРЫ");
+            AddMenuInfo(display, "Режим", _settings.BorderlessFullscreen ? "Borderless" : _settings.StretchMode);
+            AddMenuInfo(display, "Соотношение", _settings.StretchAspect);
+            AddMenuInfo(display, "Размер", _settings.StretchWidth + " × " + _settings.StretchHeight);
+            AddMenuInfo(display, "Сохранять пропорции", _settings.KeepAspectRatio ? "Да" : "Нет");
+            AddMenuAction(display, "ОТКРЫТЬ НАСТРОЙКИ РАСТЯГА", "Изменить размер, формат и режим окна.", () =>
+            {
+                CloseMenu(false);
+                _openLauncher();
+            });
+        }
+    }
+
+    private void AddMenuHeading(string title, string description)
+    {
+        _menuContent.Children.Add(new TextBlock
+        {
+            Text = title,
+            Foreground = Brushes.White,
+            FontSize = 24,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+        _menuContent.Children.Add(new TextBlock
+        {
+            Text = description,
+            Foreground = new SolidColorBrush(Color.FromRgb(153, 165, 181)),
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(1, 0, 0, 18)
+        });
+    }
+
+    private StackPanel AddMenuCard(string title)
+    {
+        var content = new StackPanel { Margin = new Thickness(17, 14, 17, 14) };
+        content.Children.Add(new TextBlock
+        {
+            Text = title,
+            Foreground = new SolidColorBrush(Color.FromRgb(129, 143, 160)),
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 11)
+        });
+        _menuContent.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(21, 27, 35)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(45, 54, 66)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Margin = new Thickness(0, 0, 0, 13),
+            Child = content
+        });
+        return content;
+    }
+
+    private void AddMenuAction(Panel host, string title, string description, Action action)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        info.Children.Add(new TextBlock
+        {
+            Text = title,
+            Foreground = Brushes.White,
+            FontSize = 11,
+            FontWeight = FontWeights.Bold
+        });
+        info.Children.Add(new TextBlock
+        {
+            Text = description,
+            Foreground = new SolidColorBrush(Color.FromRgb(150, 162, 178)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 3, 12, 0)
+        });
+        grid.Children.Add(info);
+        var button = CreateMenuButton("ОТКРЫТЬ", action);
+        button.MinWidth = 100;
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(button);
+        host.Children.Add(grid);
+        host.Children.Add(new Border
+        {
+            Height = 1,
+            Background = new SolidColorBrush(Color.FromRgb(43, 52, 64)),
+            Margin = new Thickness(0, 8, 0, 4)
+        });
+    }
+
+    private void AddMenuInfo(Panel host, string label, string value)
+    {
+        var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(new TextBlock { Text = label, Foreground = new SolidColorBrush(Color.FromRgb(157, 169, 184)), FontSize = 11 });
+        var valueText = new TextBlock { Text = value, Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.SemiBold };
+        Grid.SetColumn(valueText, 1);
+        row.Children.Add(valueText);
+        host.Children.Add(row);
     }
 
     private void ToggleKeyboardMouseHud()
@@ -409,11 +708,13 @@ internal sealed class GameOverlayWindow : Window
             Content = text,
             Height = 42,
             Margin = new Thickness(0, 5, 0, 5),
+            Padding = new Thickness(14, 0, 14, 0),
             Background = new SolidColorBrush(Color.FromRgb(43, 51, 63)),
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             FontWeight = FontWeights.Bold,
-            FontSize = 11,
+            FontSize = 10,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
             Cursor = System.Windows.Input.Cursors.Hand
         };
         button.Click += (_, _) => action();
@@ -532,7 +833,7 @@ internal sealed class GameOverlayWindow : Window
 
             if (_menuOpen && !gameIsForeground && !overlayIsForeground)
             {
-                CloseMenu();
+                CloseMenu(false);
                 if (IsVisible) Hide();
                 return;
             }
@@ -563,7 +864,7 @@ internal sealed class GameOverlayWindow : Window
             SetClickThrough(!_menuOpen);
 
             var hotkeyDown = gameIsForeground && IsKeyDown(_settings.MenuHotkey);
-            if (hotkeyDown && !_lastHotkeyDown && !_menuOpen)
+            if (_keyboardHook == IntPtr.Zero && hotkeyDown && !_lastHotkeyDown && !_menuOpen)
                 OpenMenu();
             _lastHotkeyDown = hotkeyDown;
 
@@ -582,20 +883,129 @@ internal sealed class GameOverlayWindow : Window
 
     private void OpenMenu()
     {
+        if (_menuOpen) return;
+
+        if (_gameHwnd != IntPtr.Zero)
+        {
+            SetForegroundWindow(_gameHwnd);
+            SendGameEscape();
+        }
+
         _menuOpen = true;
+        ShowMenuPage("home");
         _menuPanel.Visibility = Visibility.Visible;
         SetClickThrough(false);
         if (_overlayHwnd != IntPtr.Zero)
             SetForegroundWindow(_overlayHwnd);
     }
 
-    private void CloseMenu()
+    private void CloseMenu(bool resumeGame = true)
     {
+        if (!_menuOpen) return;
         _menuOpen = false;
         _menuPanel.Visibility = Visibility.Collapsed;
         SetClickThrough(true);
-        if (_gameHwnd != IntPtr.Zero)
+        if (resumeGame && _gameHwnd != IntPtr.Zero)
+        {
             SetForegroundWindow(_gameHwnd);
+            SendGameEscape();
+        }
+    }
+
+    private void SendGameEscape()
+    {
+        SendKeyboardInput(VkEscape, false);
+        SendKeyboardInput(VkEscape, true);
+    }
+
+    private static void SendKeyboardInput(int virtualKey, bool keyUp)
+    {
+        var input = new INPUT
+        {
+            Type = 1,
+            Data = new INPUTUNION
+            {
+                Keyboard = new KEYBDINPUT
+                {
+                    VirtualKey = (ushort)virtualKey,
+                    Flags = keyUp ? 0x0002u : 0u
+                }
+            }
+        };
+        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+    }
+
+    private IntPtr KeyboardHookCallback(int code, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            if (code >= 0)
+            {
+                var message = wParam.ToInt32();
+                var isDown = message == WmKeyDown || message == WmSysKeyDown;
+                var isUp = message == WmKeyUp || message == WmSysKeyUp;
+                if (isDown || isUp)
+                {
+                    var key = (int)Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam).VirtualKey;
+                    if (_suppressedKeys.Contains(key))
+                    {
+                        if (isUp) _suppressedKeys.Remove(key);
+                        return new IntPtr(1);
+                    }
+
+                    var foreground = GetForegroundWindow();
+                    var gameHasFocus = foreground == _gameHwnd;
+                    var overlayHasFocus = _overlayHwnd != IntPtr.Zero && foreground == _overlayHwnd;
+                    if (isDown && _menuOpen && key == VkEscape && (gameHasFocus || overlayHasFocus))
+                    {
+                        _suppressedKeys.Add(key);
+                        Dispatcher.BeginInvoke(new Action(() => CloseMenu()));
+                        return new IntPtr(1);
+                    }
+
+                    if (isDown && !_menuOpen && gameHasFocus && key == GetMenuVirtualKey())
+                    {
+                        _suppressedKeys.Add(key);
+                        Dispatcher.BeginInvoke(new Action(OpenMenu));
+                        return new IntPtr(1);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Never block system keyboard input because an overlay callback failed.
+        }
+
+        return CallNextHookEx(_keyboardHook, code, wParam, lParam);
+    }
+
+    private IntPtr MouseHookCallback(int code, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            if (code >= 0 && wParam.ToInt32() == WmMouseWheel)
+            {
+                var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+                var delta = unchecked((short)(data.MouseData >> 16));
+                if (delta > 0) _wheelUpUntil = DateTime.UtcNow.AddMilliseconds(180);
+                else if (delta < 0) _wheelDownUntil = DateTime.UtcNow.AddMilliseconds(180);
+            }
+        }
+        catch
+        {
+            // Mouse-wheel display is optional.
+        }
+
+        return CallNextHookEx(_mouseHook, code, wParam, lParam);
+    }
+
+    private int GetMenuVirtualKey()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.MenuHotkey) ||
+            !Enum.TryParse<Key>(_settings.MenuHotkey, true, out var key))
+            return KeyInterop.VirtualKeyFromKey(Key.P);
+        return KeyInterop.VirtualKeyFromKey(key);
     }
 
     private void SetClickThrough(bool enabled)
@@ -628,7 +1038,12 @@ internal sealed class GameOverlayWindow : Window
 
             foreach (var item in _mouseCaps)
             {
-                var active = IsVirtualKeyDown(item.Key);
+                var active = item.Key switch
+                {
+                    WheelUpToken => DateTime.UtcNow <= _wheelUpUntil,
+                    WheelDownToken => DateTime.UtcNow <= _wheelDownUntil,
+                    _ => IsVirtualKeyDown(item.Key)
+                };
                 item.Value.Background = active
                     ? new SolidColorBrush(Color.FromRgb(242, 245, 249))
                     : new SolidColorBrush(Color.FromRgb(31, 39, 50));
@@ -703,53 +1118,89 @@ internal sealed class GameOverlayWindow : Window
         if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
             return;
 
-        var left = info.Monitor.Left;
-        var top = info.Monitor.Top;
-        var monitorWidth = Math.Max(800, info.Monitor.Right - info.Monitor.Left);
-        var monitorHeight = Math.Max(600, info.Monitor.Bottom - info.Monitor.Top);
         var fullScreen = _settings.BorderlessFullscreen ||
                          string.Equals(_settings.StretchMode, "Растянуть на весь экран", StringComparison.Ordinal);
+        var bounds = fullScreen ? info.Monitor : info.Work;
+        var left = bounds.Left;
+        var top = bounds.Top;
+        var availableWidth = Math.Max(800, bounds.Right - bounds.Left);
+        var availableHeight = Math.Max(600, bounds.Bottom - bounds.Top);
 
-        int width;
-        int height;
-        int x;
-        int y;
-
-        {
-            var style = GetWindowLongPtr(_gameHwnd, GwlStyle).ToInt64();
-            if (fullScreen)
-                style &= ~(WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox);
-            else
-                style |= WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox;
-            SetWindowLongPtr(_gameHwnd, GwlStyle, new IntPtr(style));
-        }
-
+        int clientWidth;
+        int clientHeight;
         if (fullScreen)
         {
-            width = monitorWidth;
-            height = monitorHeight;
-            x = left;
-            y = top;
+            clientWidth = availableWidth;
+            clientHeight = availableHeight;
         }
         else
         {
-            width = Math.Clamp(_settings.StretchWidth, 800, monitorWidth);
-            height = Math.Clamp(_settings.StretchHeight, 600, monitorHeight);
-            if (_settings.KeepAspectRatio &&
-                string.Equals(_settings.StretchMode, "Сохранять пропорции", StringComparison.Ordinal))
+            clientWidth = Math.Clamp(_settings.StretchWidth, 800, availableWidth);
+            clientHeight = Math.Clamp(_settings.StretchHeight, 600, availableHeight);
+
+            var preserveRatio = _settings.KeepAspectRatio ||
+                                string.Equals(_settings.StretchMode, "По центру без растягивания", StringComparison.Ordinal);
+            if (preserveRatio)
             {
                 var ratio = GetAspectRatio();
-                if (width / (double)height > ratio)
-                    width = (int)Math.Round(height * ratio);
+                if (clientWidth / (double)clientHeight > ratio)
+                    clientWidth = Math.Max(800, (int)Math.Round(clientHeight * ratio));
                 else
-                    height = (int)Math.Round(width / ratio);
+                    clientHeight = Math.Max(600, (int)Math.Round(clientWidth / ratio));
             }
-            x = left + (monitorWidth - width) / 2;
-            y = top + (monitorHeight - height) / 2;
         }
 
-        SetWindowPos(_gameHwnd, IntPtr.Zero, x, y, width, height,
-            SwpNoZOrder | SwpFrameChanged | SwpShowWindow);
+        var style = GetWindowLongPtr(_gameHwnd, GwlStyle).ToInt64();
+        var extendedStyle = GetWindowLongPtr(_gameHwnd, GwlExStyle).ToInt64();
+        if (fullScreen)
+            style &= ~(WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox);
+        else
+            style |= WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox;
+
+        SetWindowLongPtr(_gameHwnd, GwlStyle, new IntPtr(style));
+
+        var x = left;
+        var y = top;
+        var outerWidth = clientWidth;
+        var outerHeight = clientHeight;
+
+        if (!fullScreen)
+        {
+            var clientRect = new RECT { Left = 0, Top = 0, Right = clientWidth, Bottom = clientHeight };
+            if (AdjustWindowRectEx(ref clientRect, unchecked((uint)style), false, unchecked((uint)extendedStyle)))
+            {
+                outerWidth = Math.Max(1, clientRect.Right - clientRect.Left);
+                outerHeight = Math.Max(1, clientRect.Bottom - clientRect.Top);
+            }
+
+            // Keep the entire native game frame inside the active monitor work area.
+            if (outerWidth > availableWidth || outerHeight > availableHeight)
+            {
+                var scale = Math.Min(
+                    availableWidth / (double)Math.Max(1, outerWidth),
+                    availableHeight / (double)Math.Max(1, outerHeight));
+                clientWidth = Math.Max(800, (int)Math.Floor(clientWidth * scale));
+                clientHeight = Math.Max(600, (int)Math.Floor(clientHeight * scale));
+                clientRect = new RECT { Left = 0, Top = 0, Right = clientWidth, Bottom = clientHeight };
+                if (AdjustWindowRectEx(ref clientRect, unchecked((uint)style), false, unchecked((uint)extendedStyle)))
+                {
+                    outerWidth = clientRect.Right - clientRect.Left;
+                    outerHeight = clientRect.Bottom - clientRect.Top;
+                }
+            }
+
+            x = left + Math.Max(0, (availableWidth - outerWidth) / 2);
+            y = top + Math.Max(0, (availableHeight - outerHeight) / 2);
+        }
+
+        SetWindowPos(
+            _gameHwnd,
+            IntPtr.Zero,
+            x,
+            y,
+            outerWidth,
+            outerHeight,
+            SwpNoZOrder | SwpNoActivate | SwpFrameChanged | SwpShowWindow);
     }
 
     private double GetAspectRatio()
@@ -766,8 +1217,72 @@ internal sealed class GameOverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        if (_keyboardHook != IntPtr.Zero)
+        {
+            try { UnhookWindowsHookEx(_keyboardHook); } catch { }
+            _keyboardHook = IntPtr.Zero;
+        }
+        if (_mouseHook != IntPtr.Zero)
+        {
+            try { UnhookWindowsHookEx(_mouseHook); } catch { }
+            _mouseHook = IntPtr.Zero;
+        }
         try { _gameProcess?.Dispose(); } catch { }
         base.OnClosed(e);
+    }
+
+    private delegate IntPtr LowLevelKeyboardProc(int code, IntPtr wParam, IntPtr lParam);
+    private delegate IntPtr LowLevelMouseProc(int code, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KBDLLHOOKSTRUCT
+    {
+        public uint VirtualKey;
+        public uint ScanCode;
+        public uint Flags;
+        public uint Time;
+        public UIntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSLLHOOKSTRUCT
+    {
+        public POINT Point;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public UIntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT
+    {
+        public ushort VirtualKey;
+        public ushort ScanCode;
+        public uint Flags;
+        public uint Time;
+        public UIntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct INPUTUNION
+    {
+        [FieldOffset(0)]
+        public KEYBDINPUT Keyboard;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT
+    {
+        public uint Type;
+        public INPUTUNION Data;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -790,6 +1305,27 @@ internal sealed class GameOverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int virtualKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(int hookId, LowLevelKeyboardProc callback, IntPtr module, uint threadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(int hookId, LowLevelMouseProc callback, IntPtr module, uint threadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hook);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr GetModuleHandle(string? moduleName);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool AdjustWindowRectEx(ref RECT rect, uint style, bool hasMenu, uint extendedStyle);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();

@@ -161,8 +161,4 @@ interface LauncherServices {
     suspend fun saveOverlaySettings(settings: LauncherOverlaySettings)
     suspend fun togglePhotoMode()
     fun overlaySnapshot(): kotlinx.coroutines.flow.StateFlow<LauncherOverlaySnapshot>
-    suspend fun loadOverlaySettings(): LauncherOverlaySettings
-    suspend fun saveOverlaySettings(settings: LauncherOverlaySettings)
-    suspend fun togglePhotoMode()
-    fun overlaySnapshot(): kotlinx.coroutines.flow.StateFlow<LauncherOverlaySnapshot>
 }

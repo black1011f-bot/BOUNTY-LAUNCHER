@@ -117,6 +117,8 @@ internal sealed class GameStreamingService : IDisposable
             Add(startInfo, "-an");
         }
 
+        Add(startInfo, "-vf");
+        Add(startInfo, "scale=trunc(iw/2)*2:trunc(ih/2)*2");
         Add(startInfo, "-c:v");
         Add(startInfo, encoder);
         if (encoder == "libx264")

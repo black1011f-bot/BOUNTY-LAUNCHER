@@ -387,6 +387,7 @@
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="*"/>
                                                 <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
                                             </Grid.RowDefinitions>
                                             <StackPanel>
                                                 <TextBlock Text="СКИН ПЕРСОНАЖА" FontSize="12" FontWeight="Bold"/>
@@ -397,7 +398,18 @@
                                                     Margin="0,15,0,15" MinHeight="250">
                                                 <Viewport3D x:Name="SkinViewport" ClipToBounds="True"/>
                                             </Border>
-                                            <Button x:Name="SkinButton" Grid.Row="2" Content="ВЫБРАТЬ PNG-СКИН"
+                                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center"
+                                                        Margin="0,0,0,10">
+                                                <Button x:Name="SkinRotate360Button" Content="360°" Height="34" Padding="12,6"
+                                                        Click="SkinRotate360Button_Click"/>
+                                                <Button Content="СПЕРЕДИ" Height="34" Padding="10,6" Margin="6,0,0,0"
+                                                        Click="SkinFrontButton_Click"/>
+                                                <Button Content="СВЕРХУ" Height="34" Padding="10,6" Margin="6,0,0,0"
+                                                        Click="SkinTopButton_Click"/>
+                                                <Button Content="СНИЗУ" Height="34" Padding="10,6" Margin="6,0,0,0"
+                                                        Click="SkinBottomButton_Click"/>
+                                            </StackPanel>
+                                            <Button x:Name="SkinButton" Grid.Row="3" Content="ВЫБРАТЬ PNG-СКИН"
                                                     HorizontalAlignment="Right" Height="42"
                                                     Click="SkinButton_Click"/>
                                         </Grid>

@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
     private string SkinFile => Path.Combine(ConfigFolder, "skin.png");
     private string? _savedVersion;
+    private LauncherSettings _profile = new();
 
     private sealed class LauncherSettings
     {
@@ -51,6 +52,25 @@ public partial class MainWindow : Window
         public bool SmoothLighting { get; set; } = true;
         public bool EntityShadows { get; set; }
         public bool VSync { get; set; }
+
+        public bool CpsCounterEnabled { get; set; }
+        public bool NetworkHudEnabled { get; set; }
+        public bool PhotoModeEnabled { get; set; }
+        public bool KeystrokesHudEnabled { get; set; }
+        public bool KeyboardPanningEnabled { get; set; } = true;
+        public bool ThermalProtectionEnabled { get; set; } = true;
+        public bool SessionStatsEnabled { get; set; } = true;
+        public bool CrosshairEnabled { get; set; } = true;
+        public int CrosshairSize { get; set; } = 18;
+        public int CrosshairThickness { get; set; } = 2;
+        public int CrosshairGap { get; set; } = 4;
+        public int CrosshairOpacity { get; set; } = 100;
+        public string CrosshairStyle { get; set; } = "Крест";
+        public bool SmoothUiAnimations { get; set; } = true;
+        public bool PanelBorders { get; set; } = true;
+        public int UiScalePercent { get; set; } = 100;
+        public int PanelOpacityPercent { get; set; } = 100;
+        public string Theme { get; set; } = "Тёмная";
     }
 
     public MainWindow()
@@ -77,6 +97,18 @@ public partial class MainWindow : Window
         PageControls.Visibility = page == "controls" ? Visibility.Visible : Visibility.Collapsed;
         PageAbout.Visibility = page == "about" ? Visibility.Visible : Visibility.Collapsed;
 
+        var extraPages = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "content", "features", "crosshair", "themes", "textures", "updates", "help"
+        };
+        var showExtra = extraPages.Contains(page);
+        PageExtra.Visibility = showExtra ? Visibility.Visible : Visibility.Collapsed;
+        if (showExtra)
+        {
+            ExtraPageContent.Children.Clear();
+            ExtraPageContent.Children.Add(BuildExtraPage(page));
+        }
+
         PageTitleText.Text = page switch
         {
             "versions" => "Версии",
@@ -86,6 +118,13 @@ public partial class MainWindow : Window
             "performance" => "Графика и FPS",
             "controls" => "Управление",
             "about" => "О лаунчере",
+            "content" => "Игровые файлы",
+            "features" => "BL-Features",
+            "crosshair" => "Прицел",
+            "themes" => "Темы",
+            "textures" => "Визуальные ресурсы",
+            "updates" => "Обновления",
+            "help" => "Помощь",
             _ => "Главная"
         };
 
@@ -101,9 +140,16 @@ public partial class MainWindow : Window
             (NavVersionsButton, "versions"),
             (NavAccountsButton, "accounts"),
             (NavSkinsButton, "skins"),
-            (NavSettingsButton, "settings"),
             (NavPerformanceButton, "performance"),
             (NavControlsButton, "controls"),
+            (NavSettingsButton, "settings"),
+            (NavContentButton, "content"),
+            (NavFeaturesButton, "features"),
+            (NavCrosshairButton, "crosshair"),
+            (NavThemesButton, "themes"),
+            (NavTexturesButton, "textures"),
+            (NavUpdatesButton, "updates"),
+            (NavHelpButton, "help"),
             (NavAboutButton, "about")
         };
 
@@ -118,6 +164,14 @@ public partial class MainWindow : Window
                 : Color.FromRgb(154, 164, 178));
         }
     }
+
+    private void NavContentButton_Click(object sender, RoutedEventArgs e) => ShowPage("content");
+    private void NavFeaturesButton_Click(object sender, RoutedEventArgs e) => ShowPage("features");
+    private void NavCrosshairButton_Click(object sender, RoutedEventArgs e) => ShowPage("crosshair");
+    private void NavThemesButton_Click(object sender, RoutedEventArgs e) => ShowPage("themes");
+    private void NavTexturesButton_Click(object sender, RoutedEventArgs e) => ShowPage("textures");
+    private void NavUpdatesButton_Click(object sender, RoutedEventArgs e) => ShowPage("updates");
+    private void NavHelpButton_Click(object sender, RoutedEventArgs e) => ShowPage("help");
 
     private void RefreshHomeSummary()
     {
@@ -264,6 +318,7 @@ public partial class MainWindow : Window
             if (!File.Exists(SettingsFile)) return;
             var settings = JsonSerializer.Deserialize<LauncherSettings>(File.ReadAllText(SettingsFile));
             if (settings is null) return;
+            _profile = settings;
 
             NickBox.Text = settings.Nickname;
             _savedVersion = settings.Version;
@@ -298,28 +353,294 @@ public partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(ConfigFolder);
-            var settings = new LauncherSettings
-            {
-                Nickname = NickBox.Text.Trim(),
-                Version = VersionBox.SelectedItem?.ToString(),
-                Ram = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB",
-                AccountMode = AccountModeBox.SelectedIndex,
-                RenderDistance = SelectedNumber(RenderDistanceBox, 8),
-                SimulationDistance = SelectedNumber(SimulationDistanceBox, 6),
-                FpsLimit = SelectedValue(FpsLimitBox) == "Без ограничений" ? 260 : SelectedNumber(FpsLimitBox, 60),
-                GraphicsPreset = SelectedValue(GraphicsPresetBox) == "Красивая" ? "fancy" : "fast",
-                Clouds = SelectedValue(CloudsBox) switch { "Выключены" => "off", "Красивые" => "fancy", _ => "fast" },
-                Particles = SelectedValue(ParticlesBox) switch { "Минимум" => "minimal", "Уменьшенные" => "decreased", _ => "all" },
-                SmoothLighting = SmoothLightingCheck.IsChecked == true,
-                EntityShadows = EntityShadowsCheck.IsChecked == true,
-                VSync = VSyncCheck.IsChecked == true
-            };
+            _profile.Nickname = NickBox.Text.Trim();
+            _profile.Version = VersionBox.SelectedItem?.ToString();
+            _profile.Ram = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
+            _profile.AccountMode = AccountModeBox.SelectedIndex;
+            _profile.RenderDistance = SelectedNumber(RenderDistanceBox, 8);
+            _profile.SimulationDistance = SelectedNumber(SimulationDistanceBox, 6);
+            _profile.FpsLimit = SelectedValue(FpsLimitBox) == "Без ограничений" ? 260 : SelectedNumber(FpsLimitBox, 60);
+            _profile.GraphicsPreset = SelectedValue(GraphicsPresetBox) == "Красивая" ? "fancy" : "fast";
+            _profile.Clouds = SelectedValue(CloudsBox) switch { "Выключены" => "off", "Красивые" => "fancy", _ => "fast" };
+            _profile.Particles = SelectedValue(ParticlesBox) switch { "Минимум" => "minimal", "Уменьшенные" => "decreased", _ => "all" };
+            _profile.SmoothLighting = SmoothLightingCheck.IsChecked == true;
+            _profile.EntityShadows = EntityShadowsCheck.IsChecked == true;
+            _profile.VSync = VSyncCheck.IsChecked == true;
             File.WriteAllText(SettingsFile,
-                JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+                JsonSerializer.Serialize(_profile, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex)
         {
             StatusText.Text = "Не удалось сохранить настройки: " + ex.Message;
+        }
+    }
+
+    private StackPanel BuildExtraPage(string page)
+    {
+        var root = new StackPanel { Margin = new Thickness(0, 0, 10, 4) };
+        switch (page)
+        {
+            case "features":
+                AddPageHeader(root, "ВСТРОЕННЫЕ ИНСТРУМЕНТЫ", "BL-Features", "Игровые функции клиента. Это настройки Windows-профиля; игровые оверлеи будут подключены на этапе переноса HUD.");
+                var features = AddPageCard(root, "Игровые индикаторы", "Встроенные возможности клиента, без внешних модов и дополнительных файлов.");
+                AddToggleRow(features, "CPS Counter", "Счётчик кликов левой и правой кнопки мыши.", _profile.CpsCounterEnabled, value => UpdateProfile(s => s.CpsCounterEnabled = value));
+                AddDivider(features);
+                AddToggleRow(features, "Network HUD", "Сетевой индикатор. Реальный ping отображается только при наличии игрового источника данных.", _profile.NetworkHudEnabled, value => UpdateProfile(s => s.NetworkHudEnabled = value));
+                AddDivider(features);
+                AddToggleRow(features, "Photo Mode", "Профиль для скриншотов и скрытия игровых индикаторов.", _profile.PhotoModeEnabled, value => UpdateProfile(s => s.PhotoModeEnabled = value));
+                AddDivider(features);
+                AddToggleRow(features, "Keystrokes HUD", "Отображение WASD, Space, Shift и других нажатий физической клавиатуры.", _profile.KeystrokesHudEnabled, value => UpdateProfile(s => s.KeystrokesHudEnabled = value));
+                var tools = AddPageCard(root, "Дополнительные встроенные функции", "Сохраняются в профиле BL-Launcher.");
+                AddToggleRow(tools, "Keyboard Panning", "Перемещение камеры с физической клавиатуры.", _profile.KeyboardPanningEnabled, value => UpdateProfile(s => s.KeyboardPanningEnabled = value));
+                AddDivider(tools);
+                AddToggleRow(tools, "Термозащита", "Автоматическое снижение нагрузки при перегреве, если системные датчики доступны.", _profile.ThermalProtectionEnabled, value => UpdateProfile(s => s.ThermalProtectionEnabled = value));
+                AddDivider(tools);
+                AddToggleRow(tools, "Статистика игровых сессий", "Учёт длительности и истории игровых запусков.", _profile.SessionStatsEnabled, value => UpdateProfile(s => s.SessionStatsEnabled = value));
+                AddPageNote(root, "Состояние переключателей сохраняется в %APPDATA%\\BL-Launcher\\settings.json. Отрисовка поверх Minecraft появится после отдельного переноса HUD.");
+                break;
+
+            case "crosshair":
+                AddPageHeader(root, "ИГРОВОЙ ИНТЕРФЕЙС", "Прицел", "Настройка прицела поверх игрового мира Minecraft.");
+                var crosshair = AddPageCard(root, "Основные параметры", "Настройки сохраняются отдельно от графики.");
+                AddToggleRow(crosshair, "Показывать прицел", "Включать прицел во время игры.", _profile.CrosshairEnabled, value => UpdateProfile(s => s.CrosshairEnabled = value));
+                AddDivider(crosshair);
+                AddChoiceRow(crosshair, "Тип прицела", "Форма центрального маркера.", new[] { "Крест", "Точка", "Круг", "Квадрат" }, _profile.CrosshairStyle, value => UpdateProfile(s => s.CrosshairStyle = value));
+                AddSliderRow(crosshair, "Размер", "Размер маркера.", 8, 64, _profile.CrosshairSize, value => UpdateProfile(s => s.CrosshairSize = value), " px");
+                AddSliderRow(crosshair, "Толщина", "Толщина линий.", 1, 8, _profile.CrosshairThickness, value => UpdateProfile(s => s.CrosshairThickness = value), " px");
+                AddSliderRow(crosshair, "Зазор", "Расстояние между линиями и центром.", 0, 24, _profile.CrosshairGap, value => UpdateProfile(s => s.CrosshairGap = value), " px");
+                AddSliderRow(crosshair, "Прозрачность", "Непрозрачность прицела.", 10, 100, _profile.CrosshairOpacity, value => UpdateProfile(s => s.CrosshairOpacity = value), "%");
+                AddPageNote(root, "Параметры прицела сохраняются. Его отрисовка поверх игрового окна относится к следующему этапу — переносу HUD.");
+                break;
+
+            case "themes":
+                AddPageHeader(root, "ОФОРМЛЕНИЕ КЛИЕНТА", "Темы", "Внешний вид BL-Launcher на Windows.");
+                var theme = AddPageCard(root, "Цветовая схема", "Базовая палитра остаётся тёмной, чёрно-белой и графитовой.");
+                AddChoiceRow(theme, "Тема", "Профиль оформления.", new[] { "Тёмная", "Высокий контраст" }, _profile.Theme, value => UpdateProfile(s => s.Theme = value));
+                AddToggleRow(theme, "Плавные анимации", "Переходы между разделами и окнами.", _profile.SmoothUiAnimations, value => UpdateProfile(s => s.SmoothUiAnimations = value));
+                AddDivider(theme);
+                AddToggleRow(theme, "Контуры карточек", "Тонкие границы вокруг панелей.", _profile.PanelBorders, value => UpdateProfile(s => s.PanelBorders = value));
+                var scale = AddPageCard(root, "Масштаб и прозрачность", "Настройки сохраняются сейчас; применение ко всем экранам будет завершено на этапе растягивания.");
+                AddSliderRow(scale, "Масштаб интерфейса", "Процент от базового размера.", 80, 150, _profile.UiScalePercent, value => UpdateProfile(s => s.UiScalePercent = value), "%");
+                AddSliderRow(scale, "Непрозрачность панелей", "Непрозрачность карточек.", 60, 100, _profile.PanelOpacityPercent, value => UpdateProfile(s => s.PanelOpacityPercent = value), "%");
+                break;
+
+            case "textures":
+                AddPageHeader(root, "ВСТРОЕННЫЕ ВИЗУАЛЫ", "Визуальные ресурсы", "Внутренние элементы интерфейса BL-Client и BL-Launcher.");
+                var visual = AddPageCard(root, "Встроенные ресурсы", "Windows-порт не требует сторонних текстурных паков, шейдеров или модификаций.");
+                AddInfoRow(visual, "Иконки", "Пиктограммы Windows и системный набор значков.");
+                AddDivider(visual);
+                AddInfoRow(visual, "Шрифты", "Системная типографика Segoe UI.");
+                AddDivider(visual);
+                AddInfoRow(visual, "Игровые HUD-элементы", "Будут адаптированы в отдельном этапе переноса HUD.");
+                AddDivider(visual);
+                AddInfoRow(visual, "Фоновые элементы", "Встроенные ресурсы приложения.");
+                AddPageNote(root, "Внешние текстуры, шейдеры и мод-паки не устанавливаются. Этот раздел описывает только ресурсы, встроенные в приложение.");
+                break;
+
+            case "content":
+                AddPageHeader(root, "ДАННЫЕ ИГРЫ", "Игровые файлы", "Быстрый доступ к локальным файлам BL-Launcher и Minecraft.");
+                var paths = AddPageCard(root, "Папки игры", "Открываются в проводнике Windows.");
+                AddButtonRow(paths, "Корневая папка игрового клиента", "ОТКРЫТЬ", () => OpenFolder(_gameDir));
+                AddDivider(paths);
+                AddButtonRow(paths, "Миры Minecraft", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "saves")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Скриншоты", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "screenshots")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Игровые журналы", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "logs")));
+                AddDivider(paths);
+                AddButtonRow(paths, "Настройки клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
+                AddPageNote(root, "Данные Windows-версии отделены от Android-клиента и хранятся в %APPDATA%\\BL-Launcher.");
+                break;
+
+            case "updates":
+                AddPageHeader(root, "ВЕРСИЯ И ОБНОВЛЕНИЯ", "Обновления", "Информация о текущей Windows-сборке.");
+                var update = AddPageCard(root, "Текущая версия", "Первый Windows-порт на базе официального BL-Client 1.0.52.");
+                AddInfoRow(update, "Продукт", "BL-Launcher");
+                AddDivider(update);
+                AddInfoRow(update, "Исходная версия", "BL-Client 1.0.52");
+                AddDivider(update);
+                AddInfoRow(update, "Платформа", "Windows 10/11 x64");
+                AddDivider(update);
+                AddButtonRow(update, "Открыть страницу релизов", "ОТКРЫТЬ", () => OpenExternalUrl("https://github.com/black1011f-bot/BOUNTY-LAUNCHER/releases"));
+                AddPageNote(root, "Автоматическая проверка обновлений будет добавлена отдельным системным этапом. Сейчас доступна страница релизов проекта.");
+                break;
+
+            case "help":
+                AddPageHeader(root, "СПРАВОЧНЫЙ ЦЕНТР", "Помощь", "Пояснения по запуску Minecraft Java Edition.");
+                var account = AddPageCard(root, "Аккаунты", "Для серверов с онлайн-аутентификацией требуется Microsoft-аккаунт с лицензией Minecraft: Java Edition.");
+                AddInfoRow(account, "Microsoft", "Используй аккаунт, которому принадлежит Java Edition.");
+                AddDivider(account);
+                AddInfoRow(account, "Офлайн-профиль", "Подходит для одиночной игры и серверов, допускающих офлайн-вход.");
+                var launch = AddPageCard(root, "Первый запуск", "Для загрузки игровых библиотек, ресурсов и Java потребуется интернет.");
+                AddInfoRow(launch, "Версия", "Выбери нужную версию в разделе «Версии».");
+                AddDivider(launch);
+                AddInfoRow(launch, "Память", "Не выделяй игре всю доступную оперативную память.");
+                AddDivider(launch);
+                AddButtonRow(launch, "Открыть папку игрового клиента", "ОТКРЫТЬ", () => OpenFolder(_gameDir));
+                break;
+        }
+        return root;
+    }
+
+    private void AddPageHeader(Panel root, string eyebrow, string title, string subtitle)
+    {
+        root.Children.Add(new TextBlock
+        {
+            Text = eyebrow,
+            Foreground = new SolidColorBrush(Color.FromRgb(128, 141, 158)),
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(2, 0, 0, 8)
+        });
+        root.Children.Add(new TextBlock
+        {
+            Text = title,
+            Foreground = Brushes.White,
+            FontSize = 28,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 6)
+        });
+        root.Children.Add(new TextBlock
+        {
+            Text = subtitle,
+            Foreground = new SolidColorBrush(Color.FromRgb(170, 180, 194)),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 20)
+        });
+    }
+
+    private StackPanel AddPageCard(Panel root, string title, string description)
+    {
+        var body = new StackPanel { Margin = new Thickness(18, 15, 18, 15) };
+        body.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold });
+        if (!string.IsNullOrWhiteSpace(description))
+            body.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 11) });
+        root.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(21, 26, 33)), BorderBrush = new SolidColorBrush(Color.FromRgb(37, 45, 56)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 0, 0, 12), Child = body });
+        return body;
+    }
+
+    private void AddToggleRow(Panel host, string title, string description, bool value, Action<bool> changed)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 10, 0) });
+        grid.Children.Add(text);
+        var check = new CheckBox { IsChecked = value, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        check.Checked += (_, _) => changed(true);
+        check.Unchecked += (_, _) => changed(false);
+        Grid.SetColumn(check, 1);
+        grid.Children.Add(check);
+        host.Children.Add(grid);
+    }
+
+    private void AddChoiceRow(Panel host, string title, string description, string[] options, string selected, Action<string> changed)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 7, 0, 7) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+        var text = new StackPanel();
+        text.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 10, 0) });
+        grid.Children.Add(text);
+        var combo = new ComboBox { Height = 36, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        foreach (var option in options) combo.Items.Add(option);
+        combo.SelectedItem = options.Contains(selected) ? selected : options[0];
+        combo.SelectionChanged += (_, _) => { if (combo.SelectedItem is string choice) changed(choice); };
+        Grid.SetColumn(combo, 1);
+        grid.Children.Add(combo);
+        host.Children.Add(grid);
+    }
+
+    private void AddSliderRow(Panel host, string title, string description, int min, int max, int value, Action<int> changed, string suffix = "")
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 7, 0, 7) };
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold });
+        var valueText = new TextBlock { Text = value + suffix, Foreground = new SolidColorBrush(Color.FromRgb(220, 226, 235)), FontSize = 11, FontWeight = FontWeights.SemiBold };
+        Grid.SetColumn(valueText, 1);
+        header.Children.Add(valueText);
+        panel.Children.Add(header);
+        panel.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) });
+        var slider = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), TickFrequency = Math.Max(1, (max - min) / 20), IsSnapToTickEnabled = false, Margin = new Thickness(0, 2, 0, 0) };
+        slider.ValueChanged += (_, _) => { var current = (int)Math.Round(slider.Value); valueText.Text = current + suffix; changed(current); };
+        panel.Children.Add(slider);
+        host.Children.Add(panel);
+    }
+
+    private void AddDivider(Panel host)
+    {
+        host.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(39, 47, 58)), Margin = new Thickness(0, 6, 0, 6) });
+    }
+
+    private void AddInfoRow(Panel host, string title, string description)
+    {
+        var row = new StackPanel { Margin = new Thickness(0, 5, 0, 5) };
+        row.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.SemiBold });
+        row.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
+        host.Children.Add(row);
+    }
+
+    private void AddButtonRow(Panel host, string title, string buttonText, Action action)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
+        var button = new Button { Content = buttonText, Height = 34, MinWidth = 100, Padding = new Thickness(12, 0, 12, 0), Background = new SolidColorBrush(Color.FromRgb(42, 50, 62)), Foreground = Brushes.White, BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand };
+        button.Click += (_, _) => action();
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(button);
+        host.Children.Add(grid);
+    }
+
+    private void AddPageNote(Panel root, string note)
+    {
+        root.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(16, 21, 27)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(37, 45, 56)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14),
+            Margin = new Thickness(0, 3, 0, 12),
+            Child = new TextBlock { Text = note, Foreground = new SolidColorBrush(Color.FromRgb(158, 170, 185)), FontSize = 10, TextWrapping = TextWrapping.Wrap }
+        });
+    }
+
+    private void UpdateProfile(Action<LauncherSettings> update)
+    {
+        update(_profile);
+        SaveSettings();
+    }
+
+    private void OpenFolder(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + path + "\"", UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OpenExternalUrl(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = url, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

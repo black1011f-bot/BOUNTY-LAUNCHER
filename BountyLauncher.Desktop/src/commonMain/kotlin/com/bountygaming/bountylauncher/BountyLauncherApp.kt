@@ -150,26 +150,22 @@ fun BountyLauncherApp(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().background(BountyPalette.background)
         ) {
-            val widthClass = when {
-                maxWidth >= 1180.dp -> 2 // Full desktop navigation
-                maxWidth >= 880.dp -> 1 // Compact icon rail
-                else -> 0 // Laptop-width compact navigation
-            }
-            val shortWindow = maxHeight < 680.dp
+            val layout = ResponsivePolicy.resolve(maxWidth.value.toInt(), maxHeight.value.toInt())
+            val navigationCollapsed = layout.navigation == NavigationMode.COLLAPSED
 
             Column(Modifier.fillMaxSize()) {
                 TopBar(
                     page = currentPage,
-                    compactNavigation = widthClass == 0,
+                    compactNavigation = navigationCollapsed,
                     onOpenMenu = { compactMenuOpen = true },
                     onOpenAccounts = { currentPage = LauncherPage.ACCOUNTS }
                 )
 
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    if (widthClass > 0) {
+                    if (!navigationCollapsed) {
                         NavigationRail(
                             currentPage = currentPage,
-                            expanded = widthClass == 2,
+                            expanded = layout.navigation == NavigationMode.EXPANDED,
                             onNavigate = { currentPage = it }
                         )
                     }
@@ -177,7 +173,7 @@ fun BountyLauncherApp(
                     Column(
                         Modifier.weight(1f).fillMaxHeight()
                     ) {
-                        if (widthClass == 0) {
+                        if (navigationCollapsed) {
                             CompactNavigation(
                                 currentPage = currentPage,
                                 onOpenMenu = { compactMenuOpen = true }
@@ -189,7 +185,7 @@ fun BountyLauncherApp(
                                 profiles = profiles,
                                 selectedProfileId = selectedProfileId,
                                 background = homeBackground,
-                                shortWindow = shortWindow,
+                                shortWindow = layout.compactSpacing,
                                 onSelectProfile = { selectedProfileId = it },
                                 onOpenVersions = { currentPage = LauncherPage.VERSIONS },
                                 onOpenAccounts = { currentPage = LauncherPage.ACCOUNTS }
@@ -504,7 +500,7 @@ private fun HomePage(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 980.dp
-        val bodyPadding = if (compact) 18.dp else 28.dp
+        val bodyPadding = if (shortWindow) 12.dp else if (compact) 18.dp else 28.dp
         Box(Modifier.fillMaxSize().background(BountyPalette.background)) {
             if (background != null) {
                 Image(

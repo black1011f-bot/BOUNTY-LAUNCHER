@@ -55,7 +55,7 @@ VERSION_FILE.write_text("1.0.54\n", encoding="utf-8")
 
 # 2) Persistent, backward-compatible gyro profiles.
 model = read("core/models/LauncherSettings.kt")
-gyro_field = re.search(r"(?m)^(\\s*val gyroSmoothing: Int\\s*=\\s*[^,\\n]+,[^\\n]*)$", model)
+gyro_field = re.search(r"(?m)^(\s*val gyroSmoothing: Int\s*=\s*[^,\n]+,[^\n]*)$", model)
 if not gyro_field:
     gyro_lines = [line for line in model.splitlines() if "gyro" in line.lower()]
     raise SystemExit("Could not locate gyroSmoothing in LauncherSettings.kt. Existing gyro fields: " + repr(gyro_lines))
@@ -72,7 +72,7 @@ gyro_additions = """    // Gyroscope profiles: ALWAYS, AIM (right mouse / use bu
     val gyroCalibrationX: Float = 0f,
     val gyroCalibrationY: Float = 0f,"""
 if "gyroActivationMode" not in model:
-    model = model.replace(gyro_field.group(0), gyro_field.group(0) + "\\n" + gyro_additions, 1)
+    model = model.replace(gyro_field.group(0), gyro_field.group(0) + "\n" + gyro_additions, 1)
 write("core/models/LauncherSettings.kt", model)
 
 # 3) Extend the existing gyro sensor path; do not register a second SensorManager listener.

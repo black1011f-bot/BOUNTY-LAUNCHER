@@ -104,6 +104,9 @@ internal sealed class GameOverlayWindow : Window
     private Process? _gameProcess;
     private IntPtr _gameHwnd;
     private IntPtr _overlayHwnd;
+    private IntPtr _gameMonitor;
+    private int _lastMonitorWidth;
+    private int _lastMonitorHeight;
     private bool _menuOpen;
     private bool _lastHotkeyDown;
     private bool _stretchApplied;
@@ -852,7 +855,27 @@ internal sealed class GameOverlayWindow : Window
             if (handle != _gameHwnd)
             {
                 _gameHwnd = handle;
+                _gameMonitor = IntPtr.Zero;
+                _lastMonitorWidth = 0;
+                _lastMonitorHeight = 0;
                 _stretchApplied = false;
+            }
+
+            var currentMonitor = MonitorFromWindow(_gameHwnd, MonitorDefaultToNearest);
+            var monitorInfo = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+            if (currentMonitor != IntPtr.Zero && GetMonitorInfo(currentMonitor, ref monitorInfo))
+            {
+                var monitorWidth = monitorInfo.Monitor.Right - monitorInfo.Monitor.Left;
+                var monitorHeight = monitorInfo.Monitor.Bottom - monitorInfo.Monitor.Top;
+                if (currentMonitor != _gameMonitor ||
+                    monitorWidth != _lastMonitorWidth ||
+                    monitorHeight != _lastMonitorHeight)
+                {
+                    _gameMonitor = currentMonitor;
+                    _lastMonitorWidth = monitorWidth;
+                    _lastMonitorHeight = monitorHeight;
+                    _stretchApplied = false;
+                }
             }
 
             var foreground = GetForegroundWindow();

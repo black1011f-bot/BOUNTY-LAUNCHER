@@ -119,7 +119,7 @@ object DesktopWindowController {
             User32.INSTANCE.GetWindowThreadProcessId(hwnd, ownerPid)
             if (ownerPid.value.toLong() == processId && User32.INSTANCE.IsWindowVisible(hwnd)) {
                 val rect = RECT()
-                if (User32.INSTANCE.GetWindowRect(hwnd, rect)) {
+                if (User32.INSTANCE.GetWindowRect(hwnd, rect).booleanValue()) {
                     val width = (rect.right - rect.left).coerceAtLeast(0).toLong()
                     val height = (rect.bottom - rect.top).coerceAtLeast(0).toLong()
                     val area = width * height
@@ -140,7 +140,7 @@ object DesktopWindowController {
             ?: error("Не удалось определить монитор окна Minecraft.")
         val info = WinUser.MONITORINFO()
         info.cbSize = info.size()
-        require(User32.INSTANCE.GetMonitorInfo(monitor, info)) {
+        require(User32.INSTANCE.GetMonitorInfo(monitor, info).booleanValue()) {
             "Не удалось получить рабочую область монитора Minecraft."
         }
         // rcWork excludes the taskbar and is already expressed in Win32 physical coordinates.

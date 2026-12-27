@@ -50,6 +50,15 @@ if '?: "1.0.54"' not in gradle:
     raise SystemExit("Could not set Android versionName to 1.0.54.")
 if 'applicationId = "com.bountygaming.blclient"' not in gradle:
     raise SystemExit("BOUNTY CLIENT application ID changed unexpectedly.")
+# This CI produces a side-by-side test APK, never an update to the stable installation.
+# The separate package ID lets the workflow use a fresh CI debug certificate safely.
+if 'applicationIdSuffix = ".featuretest"' not in gradle:
+    gradle = once(
+        gradle,
+        '        release {\\n            isMinifyEnabled = true',
+        '        release {\\n            applicationIdSuffix = ".featuretest"\\n            isMinifyEnabled = true',
+        "isolate feature-test Android package"
+    )
 gradle_path.write_text(gradle, encoding="utf-8")
 VERSION_FILE.write_text("1.0.54\n", encoding="utf-8")
 

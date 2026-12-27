@@ -76,7 +76,7 @@ for name in ("BLHomeScene.kt", "BLLaunchExperience.kt", "BLDesignSystem.kt", "BL
 strings = APP / "src/main/res/values/strings.xml"
 replace_once(
     strings,
-    '<string name="app_name">AmberLauncher</string>',
+    '<string name="app_name">BL-Client</string>',
     '<string name="app_name">Bounty Launcher</string>',
     "app label"
 )

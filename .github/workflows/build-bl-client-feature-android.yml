@@ -271,6 +271,16 @@ jobs:
         run: |
           set -euo pipefail
           unset AMBER_KEYSTORE_FILE AMBER_KEYSTORE_PASSWORD || true
+          # Create a CI-only debug key for the side-by-side .featuretest package.
+          # This key is deliberately not the stable BOUNTY CLIENT signing key.
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US" -noprompt
+          fi
           cd third_party/AmberLauncher
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleRelease

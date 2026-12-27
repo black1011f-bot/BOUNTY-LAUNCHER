@@ -333,7 +333,7 @@
             </DockPanel>
         </Border>
 
-        <Grid Grid.Column="1" Margin="28,22,28,18">
+        <Grid x:Name="MainContentRoot" Grid.Column="1" Margin="28,22,28,18">
             <Grid.RowDefinitions>
                 <RowDefinition Height="64"/>
                 <RowDefinition Height="*"/>

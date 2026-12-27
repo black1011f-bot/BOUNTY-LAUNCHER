@@ -13,6 +13,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using Microsoft.Win32;
@@ -117,6 +118,7 @@ public partial class MainWindow : Window
         Directory.CreateDirectory(ConfigFolder);
         _loginHandler = JELoginHandlerBuilder.BuildDefault();
         LoadSettings();
+        ApplyUiProfile();
         EnsureGameDirectories();
         RefreshHomeSummary();
         BuildSkinPreview(null);
@@ -233,6 +235,7 @@ public partial class MainWindow : Window
         };
 
         SetNavActive(page);
+        AnimateActivePage(page);
         if (page == "home") RefreshHomeSummary();
     }
 
@@ -770,7 +773,16 @@ public partial class MainWindow : Window
         body.Children.Add(new TextBlock { Text = title, Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold });
         if (!string.IsNullOrWhiteSpace(description))
             body.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 11) });
-        root.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(21, 26, 33)), BorderBrush = new SolidColorBrush(Color.FromRgb(37, 45, 56)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 0, 0, 12), Child = body });
+        var panelOpacity = (byte)Math.Clamp(_profile.PanelOpacityPercent, 60, 100) * 255 / 100;
+        root.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(panelOpacity, 21, 26, 33)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb((byte)Math.Min(255, panelOpacity + 30), 37, 45, 56)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Margin = new Thickness(0, 0, 0, 12),
+            Child = body
+        });
         return body;
     }
 
@@ -1705,7 +1717,50 @@ public partial class MainWindow : Window
     private void UpdateProfile(Action<LauncherSettings> update)
     {
         update(_profile);
+        ApplyUiProfile();
         SaveSettings();
+    }
+
+    private void ApplyUiProfile()
+    {
+        if (MainContentRoot is not null)
+        {
+            var scale = Math.Clamp(_profile.UiScalePercent, 80, 150) / 100.0;
+            MainContentRoot.LayoutTransform = new ScaleTransform(scale, scale);
+        }
+    }
+
+    private void AnimateActivePage(string page)
+    {
+        FrameworkElement activePage = page switch
+        {
+            "home" => PageHome,
+            "versions" => PageVersions,
+            "accounts" => PageAccounts,
+            "skins" => PageSkins,
+            "settings" => PageSettings,
+            "performance" => PagePerformance,
+            "about" => PageAbout,
+            "controls" or "content" or "features" or "crosshair" or "themes" or "textures" or
+                "updates" or "help" or "stretch" or "recording" or "advanced" => PageExtra,
+            _ => PageHome
+        };
+
+        if (!_profile.SmoothUiAnimations)
+        {
+            activePage.BeginAnimation(UIElement.OpacityProperty, null);
+            activePage.Opacity = 1;
+            return;
+        }
+
+        activePage.BeginAnimation(UIElement.OpacityProperty, null);
+        activePage.Opacity = 0;
+        activePage.BeginAnimation(
+            UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            });
     }
 
     private void OpenFolder(string path)

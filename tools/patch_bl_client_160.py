@@ -186,6 +186,34 @@ replace_once(
     "remove opaque dashboard background"
 )
 
+replace_once(
+    dashboard,
+    """    if (currentTab == "gui_editor") {
+        CustomGuiEditorScreen(
+            onNavigateBack = { currentTab = "settings" },
+            modifier = Modifier.fillMaxSize()
+        )
+    } else {""",
+    """    if (currentTab == "gui_editor") {
+        Box(Modifier.fillMaxSize()) {
+            HomeBackground(
+                customFile = if (hasCustomBg) bgFile else null,
+                version = bgVersion,
+                videoFile = if (hasVideoBg) bgVideoFile else null,
+                animate = true,
+                videoVolume = 0f,
+                ambient = null,
+                modifier = Modifier.fillMaxSize()
+            )
+            CustomGuiEditorScreen(
+                onNavigateBack = { currentTab = "settings" },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {""",
+    "universal video behind GUI editor"
+)
+
 # Dialog surfaces and legacy screen backgrounds now reveal the shared video beneath them.
 tokens = JAVA / "ui/theme/NuxDesignTokens.kt"
 replace_once(tokens, "val Background = Color(0xFF0E0E0D)", "val Background = Color.Transparent", "transparent theme background")

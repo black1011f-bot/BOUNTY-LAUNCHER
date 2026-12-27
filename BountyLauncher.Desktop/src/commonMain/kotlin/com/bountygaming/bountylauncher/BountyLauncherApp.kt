@@ -140,6 +140,7 @@ fun BountyLauncherApp(
     var storagePaths by remember { mutableStateOf<LauncherStoragePaths?>(null)
     var keyBindings by remember { mutableStateOf<List<LauncherKeyBinding>>(emptyList()) }
     var controlsStatus by remember { mutableStateOf("") }
+    var foldersStatus by remember { mutableStateOf("") }
     var desktopSettingsStatus by remember { mutableStateOf("") }
     var storageBusy by remember { mutableStateOf(false) }
     val overlaySnapshot by services.overlaySnapshot().collectAsState()
@@ -229,6 +230,21 @@ fun BountyLauncherApp(
         scope.launch {
             runCatching { services.openDirectory(path) }
                 .onFailure { desktopSettingsStatus = it.message ?: "Не удалось открыть папку." }
+        }
+    }
+
+    fun importDefaultMinecraftData() {
+        val profileId = selectedProfileId
+        if (profileId.isNullOrBlank()) {
+            foldersStatus = "Сначала выбери профиль Minecraft."
+            return
+        }
+        scope.launch {
+            storageBusy = true
+            runCatching { services.importExistingMinecraftData(profileId) }
+                .onSuccess { foldersStatus = it }
+                .onFailure { foldersStatus = it.message ?: "Не удалось импортировать игровые данные." }
+            storageBusy = false
         }
     }
 
@@ -749,7 +765,10 @@ fun BountyLauncherApp(
                             LauncherPage.MODS -> DesktopProfileFoldersPage(
                                 profileId = selectedProfileId,
                                 storage = storagePaths,
-                                onOpen = ::openDirectory
+                                status = foldersStatus,
+                                busy = storageBusy || overlaySnapshot.running,
+                                onOpen = ::openDirectory,
+                                onImportDefault = { importDefaultMinecraftData() }
                             )
                             LauncherPage.CROSSHAIR -> DesktopCrosshairPage()
                             LauncherPage.ABOUT -> DesktopAboutPage(

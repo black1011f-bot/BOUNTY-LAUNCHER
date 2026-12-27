@@ -19,6 +19,7 @@ internal sealed class MinecraftGraphicsSettingsWindow : Window
     private readonly Slider _mipmap = new() { Minimum = 0, Maximum = 4, TickFrequency = 1, IsSnapToTickEnabled = true };
     private readonly Slider _entityDistance = new() { Minimum = 50, Maximum = 200, TickFrequency = 5, IsSnapToTickEnabled = true };
     private readonly Slider _biome = new() { Minimum = 0, Maximum = 7, TickFrequency = 1, IsSnapToTickEnabled = true };
+    private readonly UniformGrid _profileButtons = new() { Columns = 4 };
     private readonly ComboBox _graphics = new();
     private readonly ComboBox _clouds = new();
     private readonly ComboBox _particles = new();
@@ -39,11 +40,18 @@ internal sealed class MinecraftGraphicsSettingsWindow : Window
         MinHeight = 660;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowsWindowSizing.FitToWorkArea(this, 850, 820, 560, 440);
+        SizeChanged += (_, _) => ApplyResponsiveLayout();
         Background = Brush("#090B0E");
         Foreground = Brushes.White;
         FontFamily = new FontFamily("Segoe UI");
         Content = BuildUi();
+        Loaded += (_, _) => ApplyResponsiveLayout();
         LoadControls();
+    }
+
+    private void ApplyResponsiveLayout()
+    {
+        _profileButtons.Columns = ActualWidth < 720 ? 2 : 4;
     }
 
     private UIElement BuildUi()
@@ -90,7 +98,7 @@ internal sealed class MinecraftGraphicsSettingsWindow : Window
 
     private UIElement BuildProfiles()
     {
-        var row = new UniformGrid { Columns = 4 };
+        var row = _profileButtons;
         foreach (var pair in new[]
         {
             ("auto", "Авто"), ("performance", "Производительность"),

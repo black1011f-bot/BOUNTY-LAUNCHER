@@ -126,12 +126,13 @@ internal sealed class MinecraftSoundSettingsWindow : Window
         _settingsFile = Path.Combine(clientDirectory, "minecraft-sound.json");
         _settings = BLMinecraftSoundOptions.Load(_settingsFile);
 
-        Title = "BOUNTY CLIENT — звук Minecraft";
+        Title = "Bounty Launcher — звук Minecraft";
         Width = 760;
         Height = 820;
         MinWidth = 640;
         MinHeight = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowsWindowSizing.FitToWorkArea(this, 760, 820, 540, 440);
         Background = Brush("#090B0E");
         Foreground = Brushes.White;
         FontFamily = new FontFamily("Segoe UI");

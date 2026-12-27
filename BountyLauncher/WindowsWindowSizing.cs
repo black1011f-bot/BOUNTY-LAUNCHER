@@ -51,9 +51,12 @@ internal static class WindowsWindowSizing
 
     private static void Apply(Window window, SizingState state, bool usePreferredSize)
     {
-        var workArea = TryGetCurrentMonitorWorkArea(window) ?? SystemParameters.WorkArea;
-        var maximumWidth = Math.Max(360, workArea.Width - 24);
-        var maximumHeight = Math.Max(320, workArea.Height - 24);
+        var monitorWorkArea = TryGetCurrentMonitorWorkArea(window);
+        var fallbackWorkArea = SystemParameters.WorkArea;
+        var workAreaWidth = monitorWorkArea?.Width ?? fallbackWorkArea.Width;
+        var workAreaHeight = monitorWorkArea?.Height ?? fallbackWorkArea.Height;
+        var maximumWidth = Math.Max(360, workAreaWidth - 24);
+        var maximumHeight = Math.Max(320, workAreaHeight - 24);
 
         window.MinWidth = Math.Min(state.MinimumWidth, maximumWidth);
         window.MinHeight = Math.Min(state.MinimumHeight, maximumHeight);

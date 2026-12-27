@@ -191,6 +191,7 @@ download_method = r'''    internal fun downloadFile(
                                         val read = input.read(buffer)
                                         if (read == -1) break
                                         output.write(buffer, 0, read)
+                                        InstallSession.progress.reportTransfer(tempFile, tempFile.length(), totalLength)
                                         digest?.update(buffer, 0, read)
                                         bytesCopied += read
                                         if (onProgress != null) {
@@ -325,7 +326,7 @@ if repair_start >= 0:
         raise SystemExit("Could not add cancellation propagation to verifyAndRepairInstance().")
     downloader = downloader[:repair_start] + repair_body + downloader[repair_end:]
 
-if "MinecraftDownloadCallRegistry.register(activeCall)" not in downloader:
+if "MinecraftDownloadCallRegistry.register(call)" not in downloader:
     raise SystemExit("Active OkHttp call registration is missing.")
 if "MinecraftDownloadCallRegistry.unregister(it)" not in downloader:
     raise SystemExit("Active OkHttp call cleanup is missing.")

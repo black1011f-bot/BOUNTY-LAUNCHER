@@ -36,11 +36,6 @@ public partial class MainWindow
         return new[]
         {
             new GpuScalingApi(
-                GpuScalingProvider.Amd,
-                "AMD Radeon",
-                Export<NativeGetGpuStretchState>(module, "BLLauncher_GetAmdGpuStretchState"),
-                Export<NativeSetGpuStretch>(module, "BLLauncher_SetAmdGpuStretch")),
-            new GpuScalingApi(
                 GpuScalingProvider.Nvidia,
                 "NVIDIA",
                 Export<NativeGetGpuStretchState>(module, "BLLauncher_GetNvidiaGpuStretchState"),
@@ -49,7 +44,12 @@ public partial class MainWindow
                 GpuScalingProvider.Intel,
                 "Intel Graphics",
                 Export<NativeGetGpuStretchState>(module, "BLLauncher_GetIntelGpuStretchState"),
-                Export<NativeSetGpuStretch>(module, "BLLauncher_SetIntelGpuStretch"))
+                Export<NativeSetGpuStretch>(module, "BLLauncher_SetIntelGpuStretch")),
+            new GpuScalingApi(
+                GpuScalingProvider.Amd,
+                "AMD Radeon",
+                Export<NativeGetGpuStretchState>(module, "BLLauncher_GetAmdGpuStretchState"),
+                Export<NativeSetGpuStretch>(module, "BLLauncher_SetAmdGpuStretch"))
         };
     });
 
@@ -166,7 +166,7 @@ public partial class MainWindow
         }
     }
 
-    private string GetAmdGpuStretchStatusText()
+    private string GetGpuStretchStatusText()
     {
         if (TryGetActiveGpuScalingApi(out var api, out var enabled, out var diagnostic) &&
             api is not null)
@@ -181,7 +181,7 @@ public partial class MainWindow
             : "GPU Scaling недоступен. " + diagnostic;
     }
 
-    private void SetAmdGpuStretchEnabled(bool enabled)
+    private void SetGpuStretchEnabled(bool enabled)
     {
         if (!TryGetActiveGpuScalingApi(out var api, out var current, out var diagnostic) ||
             api is null)

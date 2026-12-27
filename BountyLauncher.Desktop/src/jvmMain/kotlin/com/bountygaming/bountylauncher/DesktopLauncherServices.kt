@@ -159,6 +159,10 @@ class DesktopLauncherServices(
         val launched = gameLauncher.launchInstalled(profile, player, installed) { progress ->
             onProgress(0.72f + progress.fraction * 0.28f, progress.message)
         }
+        val gameDirectory = File(paths.profileDirectory(profile.id), "minecraft")
+        launched.process.onExit().thenRun {
+            runCatching { BLGraphicsPrefs.readOptions(gameDirectory) }
+        }
         val updated = loadProfiles().map {
             if (it.id == profileId) it.copy(lastPlayedAt = System.currentTimeMillis()) else it
         }
@@ -188,6 +192,35 @@ class DesktopLauncherServices(
         )
         Unit
     }
+
+    override suspend fun loadGraphicsSettings(): LauncherGraphicsSettings =
+        BLGraphicsPrefs.load().toLauncherGraphicsSettings()
+
+    override suspend fun saveGraphicsSettings(
+        settings: LauncherGraphicsSettings,
+        profileId: String?
+    ) = withContext(Dispatchers.IO) {
+        val config = settings.toBLGraphicsConfig()
+        BLGraphicsPrefs.save(config)
+        if (!profileId.isNullOrBlank()) {
+            val gameDirectory = File(paths.profileDirectory(profileId), "minecraft")
+            if (!BLGraphicsPrefs.writeOptions(gameDirectory, config)) {
+                throw IllegalStateException("Не удалось записать графические настройки в options.txt.")
+            }
+        }
+        Unit
+    }
+
+    override suspend fun applyGraphicsPreset(preset: String, profileId: String?) {
+        val next = BLGraphicsPrefs.profile(preset)
+        saveGraphicsSettings(next.toLauncherGraphicsSettings(), profileId)
+    }
+
+    override suspend fun readGraphicsFromProfile(profileId: String): LauncherGraphicsSettings? =
+        withContext(Dispatchers.IO) {
+            val gameDirectory = File(paths.profileDirectory(profileId), "minecraft")
+            BLGraphicsPrefs.readOptions(gameDirectory)?.toLauncherGraphicsSettings()
+        }
 
     override suspend fun loadAccounts(): List<LauncherAccount> {
         val accounts = accountStore.loadAccounts()
@@ -316,3 +349,36 @@ private fun DesktopMicrosoftAccount.toLauncherAccount(selected: Boolean = false)
         skinUrl = skinUrl,
         selected = selected
     )
+
+private fun BLGraphicsConfig.toLauncherGraphicsSettings() = LauncherGraphicsSettings(
+    preset = preset,
+    renderDistance = renderDistance,
+    simulationDistance = simulationDistance,
+    fpsLimit = fpsLimit,
+    graphicsPreset = graphicsPreset,
+    clouds = clouds,
+    particles = particles,
+    smoothLighting = smoothLighting,
+    entityShadows = entityShadows,
+    mipmapLevels = mipmapLevels,
+    entityDistancePercent = entityDistancePercent,
+    biomeBlendRadius = biomeBlendRadius,
+    vsync = vsync
+)
+
+private fun LauncherGraphicsSettings.toBLGraphicsConfig() = BLGraphicsConfig(
+    preset = preset,
+    renderDistance = renderDistance,
+    simulationDistance = simulationDistance,
+    fpsLimit = fpsLimit,
+    graphicsPreset = graphicsPreset,
+    clouds = clouds,
+    particles = particles,
+    smoothLighting = smoothLighting,
+    entityShadows = entityShadows,
+    mipmapLevels = mipmapLevels,
+    entityDistancePercent = entityDistancePercent,
+    biomeBlendRadius = biomeBlendRadius,
+    vsync = vsync
+)
+

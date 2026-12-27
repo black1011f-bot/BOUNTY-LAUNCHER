@@ -91,9 +91,34 @@ main_activity = JAVA / "MainActivity.kt"
 replace_once(
     main_activity,
     "import androidx.compose.ui.Modifier",
-    "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Color",
+    "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Color\nimport androidx.compose.material3.darkColorScheme",
     "transparent root surface import"
 )
+replace_once(
+    main_activity,
+    "                MaterialTheme {",
+    """                MaterialTheme(
+                    colorScheme = darkColorScheme(
+                        primary = Color(0xFF9BB9D6),
+                        onPrimary = Color(0xFF101820),
+                        secondary = Color(0xFFB7C7DA),
+                        onSecondary = Color(0xFF101820),
+                        background = Color.Transparent,
+                        onBackground = Color.White,
+                        surface = Color(0xB04D637D),
+                        onSurface = Color.White,
+                        surfaceVariant = Color(0x884D637D),
+                        onSurfaceVariant = Color(0xFFE5EDF5),
+                        primaryContainer = Color(0x994F6F8F),
+                        onPrimaryContainer = Color.White,
+                        secondaryContainer = Color(0x885B7897),
+                        onSecondaryContainer = Color.White,
+                        surfaceTint = Color(0xFF9BB9D6)
+                    )
+                ) {""",
+    "global translucent glass Material theme"
+)
+
 replace_once(
     main_activity,
     "color = NuxColors.Background\n                        ) {",

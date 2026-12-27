@@ -116,7 +116,7 @@ fun DesktopStretchPage(
 ) {
     val modes = listOf(
         "Окно по настройкам Minecraft" to "native",
-        "Без рамки на весь монитор" to "borderless",
+        "Без рамки на рабочую область монитора" to "borderless",
         "Окно 16:9" to "16:9",
         "Окно 16:10" to "16:10",
         "Окно 4:3" to "4:3"

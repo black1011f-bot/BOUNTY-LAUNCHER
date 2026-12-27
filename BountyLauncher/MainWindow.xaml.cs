@@ -1033,7 +1033,7 @@ public partial class MainWindow : Window
 
     private static Brush WithOpacity(Brush brush, double opacity)
     {
-        var clone = brush.Clone();
+        var clone = (Brush)brush.Clone();
         clone.Opacity = Math.Clamp(opacity, 0.0, 1.0);
         return clone;
     }

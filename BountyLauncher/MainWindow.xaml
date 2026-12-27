@@ -135,7 +135,7 @@
                     <Border x:Name="HeaderPlatformBadge" Background="#1B222B" CornerRadius="8" Padding="12,7" Margin="0,0,10,0">
                         <TextBlock Text="WINDOWS x64" FontSize="10" FontWeight="Bold" Foreground="#C5CDD6"/>
                     </Border>
-                    <TextBlock x:Name="HeaderVersionText" Text="1.0.54 WINDOWS" FontSize="10" Foreground="#8894A2"
+                    <TextBlock x:Name="HeaderVersionText" Text="1.0.55 WINDOWS" FontSize="10" Foreground="#8894A2"
                                VerticalAlignment="Center" Margin="0,0,6,0"/>
                 </StackPanel>
             </Grid>

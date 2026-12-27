@@ -1,26 +1,73 @@
 using System;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Linq;
 using System.Windows;
 
 namespace BountyLauncher;
 
 public partial class MainWindow
 {
-    [DllImport("bl-adlx-helper.dll",
-        EntryPoint = "BLLauncher_GetAmdGpuStretchState",
-        CallingConvention = CallingConvention.Cdecl)]
-    private static extern int GetAmdGpuStretchState(out int supported, out int enabled);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int NativeGetAmdGpuStretchState(out int supported, out int enabled);
 
-    [DllImport("bl-adlx-helper.dll",
-        EntryPoint = "BLLauncher_SetAmdGpuStretch",
-        CallingConvention = CallingConvention.Cdecl)]
-    private static extern int SetAmdGpuStretch(int enabled);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int NativeSetAmdGpuStretch(int enabled);
+
+    private static readonly Lazy<IntPtr> AmdGpuHelperModule = new(LoadAmdGpuHelperModule);
+    private static readonly Lazy<NativeGetAmdGpuStretchState> AmdGpuGetState =
+        new(() => Marshal.GetDelegateForFunctionPointer<NativeGetAmdGpuStretchState>(
+            NativeLibrary.GetExport(AmdGpuHelperModule.Value, "BLLauncher_GetAmdGpuStretchState")));
+    private static readonly Lazy<NativeSetAmdGpuStretch> AmdGpuSetState =
+        new(() => Marshal.GetDelegateForFunctionPointer<NativeSetAmdGpuStretch>(
+            NativeLibrary.GetExport(AmdGpuHelperModule.Value, "BLLauncher_SetAmdGpuStretch")));
+
+    private static IntPtr LoadAmdGpuHelperModule()
+    {
+        const string resourceName = "BountyLauncher.bl-adlx-helper.dll";
+        using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
+        if (resource is null)
+            throw new DllNotFoundException(
+                "В этой сборке отсутствует AMD ADLX helper. Используй официальный Windows build BL-Launcher.");
+
+        if (resource.Length <= 0 || resource.Length > 20 * 1024 * 1024)
+            throw new BadImageFormatException("Встроенный AMD ADLX helper имеет недопустимый размер.");
+
+        using var memory = new MemoryStream();
+        resource.CopyTo(memory);
+        var bytes = memory.ToArray();
+        var digest = SHA256.HashData(bytes);
+        var fileName = "bl-adlx-helper-" + Convert.ToHexString(digest.AsSpan(0, 8)) + ".dll";
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "BL-Launcher", "native");
+        Directory.CreateDirectory(directory);
+        var destination = Path.Combine(directory, fileName);
+
+        if (!File.Exists(destination) || new FileInfo(destination).Length != bytes.Length)
+        {
+            var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(temporary, bytes);
+                File.Move(temporary, destination, true);
+            }
+            finally
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            }
+        }
+
+        return NativeLibrary.Load(destination);
+    }
 
     private string GetAmdGpuStretchStatusText()
     {
         try
         {
-            var result = GetAmdGpuStretchState(out var supported, out var enabled);
+            var result = AmdGpuGetState.Value(out var supported, out var enabled);
             if (result != 0)
                 return DescribeAdlxError(result);
 
@@ -31,9 +78,9 @@ public partial class MainWindow
                 ? "GPU-масштабирование AMD включено."
                 : "GPU-масштабирование AMD выключено.";
         }
-        catch (DllNotFoundException)
+        catch (DllNotFoundException ex)
         {
-            return "AMD ADLX-модуль не включён в эту сборку. Для работы нужен драйвер AMD Radeon.";
+            return ex.Message;
         }
         catch (EntryPointNotFoundException)
         {
@@ -53,7 +100,7 @@ public partial class MainWindow
     {
         try
         {
-            var result = GetAmdGpuStretchState(out var supported, out var current);
+            var result = AmdGpuGetState.Value(out var supported, out var current);
             if (result != 0)
             {
                 MessageBox.Show(DescribeAdlxError(result), "BL-Launcher — GPU-масштабирование",
@@ -78,7 +125,7 @@ public partial class MainWindow
                 return;
             }
 
-            result = SetAmdGpuStretch(enabled ? 1 : 0);
+            result = AmdGpuSetState.Value(enabled ? 1 : 0);
             if (result != 0)
             {
                 MessageBox.Show(DescribeAdlxError(result), "BL-Launcher — GPU-масштабирование",
@@ -92,11 +139,9 @@ public partial class MainWindow
             MessageBox.Show(StatusText.Text, "BL-Launcher",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
-        catch (DllNotFoundException)
+        catch (DllNotFoundException ex)
         {
-            MessageBox.Show(
-                "AMD ADLX-модуль не найден. Установи актуальный драйвер AMD Radeon и используй Windows-сборку с native ADLX helper.",
-                "BL-Launcher — GPU-масштабирование",
+            MessageBox.Show(ex.Message, "BL-Launcher — GPU-масштабирование",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (EntryPointNotFoundException)

@@ -97,6 +97,8 @@ internal sealed class GameOverlayWindow : Window
     private IntPtr _mouseHook;
     private IntPtr _overlayHwnd;
     private IntPtr _gameHwnd;
+    private int _lastHudLayoutWidth;
+    private int _lastHudLayoutHeight;
     private TimeSpan _lastCpuTime;
     private DateTime _lastCpuSample = DateTime.MinValue;
     private DateTime _wheelUpUntil = DateTime.MinValue;
@@ -916,6 +918,12 @@ internal sealed class GameOverlayWindow : Window
                 Height = height;
                 SetWindowPos(_overlayHwnd, new IntPtr(-1), topLeft.X, topLeft.Y, width, height,
                     SwpNoActivate | SwpShowWindow);
+            }
+
+            if (_lastHudLayoutWidth != width || _lastHudLayoutHeight != height)
+            {
+                _lastHudLayoutWidth = width;
+                _lastHudLayoutHeight = height;
                 ApplyHudLayoutFromSettings();
             }
 

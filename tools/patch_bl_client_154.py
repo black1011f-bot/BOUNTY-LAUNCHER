@@ -1029,6 +1029,60 @@ for rel, tokens in checks.items():
         if token not in text:
             raise SystemExit("1.0.50 source verification failed in " + rel + ": missing " + token)
 
+def matching_call_paren(source: str, opening: int) -> int:
+    depth, state, i = 0, "code", opening
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "code":
+            if ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "/" and nxt == "/":
+                state = "line"
+                i += 1
+            elif ch == "/" and nxt == "*":
+                state = "block"
+                i += 1
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return i
+        elif state == "string":
+            if ch == "\\\\":
+                i += 1
+            elif ch == '"':
+                state = "code"
+        elif state == "char":
+            if ch == "\\\\":
+                i += 1
+            elif ch == "'":
+                state = "code"
+        elif state == "line":
+            if ch == "\\n":
+                state = "code"
+        elif state == "block":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 1
+        i += 1
+    raise SystemExit("Could not match BLNavigationMenu call parentheses.")
+
+# Remove any leftover inner-page menu call even if an earlier patch changed indentation.
+# Home navigation is in BLHomeScene.kt, so DashboardScreen must not own a second menu.
+while "BLNavigationMenu(" in dashboard:
+    call_start = dashboard.find("BLNavigationMenu(")
+    opening = dashboard.find("(", call_start)
+    closing = matching_call_paren(dashboard, opening)
+    call_end = closing + 1
+    line_end = dashboard.find("\\n", call_end)
+    if line_end >= 0 and dashboard[call_end:line_end].strip() == "":
+        call_end = line_end + 1
+    dashboard = dashboard[:call_start] + dashboard[call_end:]
+
 if "BLNavigationMenu(" in dashboard:
     raise SystemExit("A duplicate global section menu is still present in DashboardScreen.")
 if "versionCode = 1000050" not in gradle or "BL-CLIENT TEST 1.0.50" not in strings:

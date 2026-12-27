@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Threading;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -27,11 +28,13 @@ public partial class MainWindow : Window
     private MSession? _microsoftSession;
     private bool _busy;
     private CancellationTokenSource? _installCts;
+    private GameOverlayWindow? _gameOverlay;
+    private Process? _runningMinecraftProcess;
 
     private readonly string _gameDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
     private string ConfigFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BOUNTY-LAUNCHER");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BOUNTY CLIENT");
     private string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
     private string SkinFile => Path.Combine(ConfigFolder, "skin.png");
     private string? _savedVersion;
@@ -51,6 +54,7 @@ public partial class MainWindow : Window
         _loginHandler = JELoginHandlerBuilder.BuildDefault();
         LoadSettings();
         BuildSkinPreview(null);
+        RefreshWindowsPaths();
         Loaded += async (_, _) => await InitializeLauncherAsync();
     }
 
@@ -307,9 +311,31 @@ public partial class MainWindow : Window
             StatusText.Text = "Подготавливаем запуск Minecraft...";
             var process = await _launcher.BuildProcessAsync(version, options);
             process.Start();
+            _runningMinecraftProcess = process;
+            try { _gameOverlay?.Close(); } catch { }
+            var overlaySettingsPath = Path.Combine(ConfigFolder, "game-overlay.json");
+            _gameOverlay = new GameOverlayWindow(
+                process,
+                version,
+                _gameDir,
+                overlaySettingsPath,
+                () => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Show();
+                    Activate();
+                })));
+            _gameOverlay.Show();
+            _gameOverlay.Start();
+            process.EnableRaisingEvents = true;
+            process.Exited += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { _gameOverlay?.Close(); } catch { }
+                _gameOverlay = null;
+                _runningMinecraftProcess = null;
+            }));
 
             DownloadProgress.Value = 100;
-            StatusText.Text = $"Minecraft {version} запущен. Можно свернуть лаунчер.";
+            StatusText.Text = $"BOUNTY CLIENT запустил Minecraft {version}. BL-Menu: Esc / P.";
         }
         catch (OperationCanceledException)
         {
@@ -538,19 +564,115 @@ public partial class MainWindow : Window
 
     private void OpenGameFolderButton_Click(object sender, RoutedEventArgs e)
     {
+        OpenWindowsDirectory(_gameDir);
+    }
+
+    private void RefreshWindowsPaths()
+    {
         try
         {
             Directory.CreateDirectory(_gameDir);
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = "\"" + _gameDir + "\"",
-                UseShellExecute = true
-            });
+            Directory.CreateDirectory(ConfigFolder);
+            GameFolderPathText.Text = _gameDir;
+            ScreenshotsFolderPathText.Text = Path.Combine(_gameDir, "screenshots");
+            LogsFolderPathText.Text = Path.Combine(_gameDir, "logs");
+            ClientFolderPathText.Text = ConfigFolder;
+            ClientDataLocationText.Text = ConfigFolder;
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "BOUNTY LAUNCHER");
+            StatusText.Text = "Не удалось подготовить папки Windows: " + ex.Message;
         }
+    }
+
+    private static void OpenWindowsDirectory(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "explorer.exe",
+            Arguments = "\"" + folder + "\"",
+            UseShellExecute = true
+        });
+    }
+
+    private void OpenWindowsFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (sender as FrameworkElement)?.Tag?.ToString() ?? "game";
+        var folder = tag switch
+        {
+            "screenshots" => Path.Combine(_gameDir, "screenshots"),
+            "logs" => Path.Combine(_gameDir, "logs"),
+            "mods" => Path.Combine(_gameDir, "mods"),
+            "resourcepacks" => Path.Combine(_gameDir, "resourcepacks"),
+            "client" => ConfigFolder,
+            _ => _gameDir
+        };
+        try { OpenWindowsDirectory(folder); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BOUNTY CLIENT — файлы", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void NavigateButton_Click(object sender, RoutedEventArgs e)
+    {
+        var page = (sender as FrameworkElement)?.Tag?.ToString() ?? "home";
+        NavigateTo(page);
+    }
+
+    private void NavigateTo(string page)
+    {
+        PageHome.Visibility = page == "home" ? Visibility.Visible : Visibility.Collapsed;
+        PageVersions.Visibility = page == "versions" ? Visibility.Visible : Visibility.Collapsed;
+        PageAccount.Visibility = page == "account" ? Visibility.Visible : Visibility.Collapsed;
+        PageControls.Visibility = page == "controls" ? Visibility.Visible : Visibility.Collapsed;
+        PageGraphics.Visibility = page == "graphics" ? Visibility.Visible : Visibility.Collapsed;
+        PageFiles.Visibility = page == "files" ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
+
+        (PageTitleText.Text, PageSubtitleText.Text) = page switch
+        {
+            "versions" => ("Версии игры", "Установка и выбор версий Minecraft Java Edition."),
+            "account" => ("Аккаунт и скин", "Офлайн-профиль или авторизация Microsoft, предпросмотр скина."),
+            "controls" => ("Управление", "Настройка клавиатуры, мыши, CPU HUD и BL-Menu в игре."),
+            "graphics" => ("Графика и растягивание", "Режим окна, разрешение и масштабирование игрового окна."),
+            "files" => ("Файлы ПК", "Файловая система Minecraft в Windows."),
+            "settings" => ("Настройки", "Параметры запуска и локальные данные приложения."),
+            _ => ("Главная", "Игровой клиент BOUNTY CLIENT для Windows и Minecraft Java Edition.")
+        };
+        if (page == "files" || page == "settings") RefreshWindowsPaths();
+    }
+
+    private void OpenVersionsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("versions");
+    private void OpenControlsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("controls");
+
+    private void SaveStretchPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var preset = (StretchPresetBox.SelectedItem as ComboBoxItem)?.Content?.ToString()
+                         ?? "Растянуть на весь экран";
+            GameOverlayWindow.SaveDefaultPreset(Path.Combine(ConfigFolder, "game-overlay.json"), preset);
+            StatusText.Text = "Пресет окна сохранён. Он применится при следующем запуске Minecraft.";
+            SaveSettings();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BOUNTY CLIENT — графика", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        try { _gameOverlay?.Close(); } catch { }
+        try
+        {
+            if (_runningMinecraftProcess is not null && !_runningMinecraftProcess.HasExited)
+                _runningMinecraftProcess.Dispose();
+        }
+        catch { }
+        _gameOverlay = null;
+        _runningMinecraftProcess = null;
     }
 }

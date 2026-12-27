@@ -168,9 +168,11 @@ download_method = r'''    internal fun downloadFile(
                             .url(candidateUrl)
                             .header("User-Agent", "BL-Client/1.0 (Android)")
                             .build()
-                        activeCall = (if (useHttp1) http1Client else client).newCall(request)
-                        MinecraftDownloadCallRegistry.register(activeCall)
-                        val response = activeCall.execute()
+                        val call = (if (useHttp1) http1Client else client).newCall(request)
+                        activeCall = call
+                        MinecraftDownloadCallRegistry.register(call)
+                        InstallSession.awaitTransferPermission()
+                        val response = call.execute()
                         response.use { res ->
                             if (!res.isSuccessful) {
                                 throw IOException("Failed to download $candidateUrl: ${res.code}")
@@ -331,81 +333,7 @@ if "part_${System.nanoTime()}" not in downloader or "if (tempFile.exists()) temp
     raise SystemExit("Incomplete temporary-file cleanup is missing.")
 write("core/download/MinecraftDownloader.kt", downloader)
 
-# 4) CancellationException must propagate through parallel library/asset downloads rather
-# than being counted as an ordinary failed file while the rest of the install keeps running.
-lib_catch = '''                                    } catch (e: Exception) {
-                                        e.printStackTrace()
-                                        failedRequired.incrementAndGet()'''
-lib_catch_new = '''                                    } catch (e: Exception) {
-                                        if (e is java.util.concurrent.CancellationException) throw e
-                                        e.printStackTrace()
-                                        failedRequired.incrementAndGet()'''
-downloader = once(downloader, lib_catch, lib_catch_new, "propagate cancelled library tasks")
-
-asset_catch = '''                                            } catch (e: Exception) {
-                                                if (failedAssets.incrementAndGet() <= MAX_LOGGED_FAILURES) {'''
-asset_catch_new = '''                                            } catch (e: Exception) {
-                                                if (e is java.util.concurrent.CancellationException) throw e
-                                                if (failedAssets.incrementAndGet() <= MAX_LOGGED_FAILURES) {'''
-downloader = once(downloader, asset_catch, asset_catch_new, "propagate cancelled asset tasks")
-
-fabric_catch = "                                            } catch (_: Exception) {}"
-fabric_catch_new = '''                                            } catch (e: Exception) {
-                                                if (e is java.util.concurrent.CancellationException) throw e
-                                            }'''
-if fabric_catch in downloader:
-    downloader = once(downloader, fabric_catch, fabric_catch_new, "propagate cancelled Fabric tasks")
-
-# The install method must not convert coroutine cancellation into a normal Result.failure.
-internal_start = downloader.find("    private suspend fun downloadInstanceInternal(")
-internal_end = downloader.find("\n    private fun isLibraryAllowed", internal_start)
-if internal_start < 0 or internal_end < 0:
-    raise SystemExit("Could not locate downloadInstanceInternal() bounds.")
-internal_body = downloader[internal_start:internal_end]
-main_catch = '''        } catch (e: Exception) {
-            Result.failure(e)
-        }
-'''
-main_catch_new = '''        } catch (e: Exception) {
-            if (e is java.util.concurrent.CancellationException) throw e
-            Result.failure(e)
-        }
-'''
-if main_catch in internal_body:
-    internal_body = once(internal_body, main_catch, main_catch_new, "propagate installation cancellation")
-elif "if (e is java.util.concurrent.CancellationException) throw e" not in internal_body:
-    raise SystemExit("The install cancellation result handler no longer matches the expected source.")
-downloader = downloader[:internal_start] + internal_body + downloader[internal_end:]
-
-# Repair flow must also propagate cancellation instead of reporting it as a repair failure.
-repair_start = downloader.find("    suspend fun verifyAndRepairInstance(")
-if repair_start >= 0:
-    repair_end = downloader.find("\n    private suspend fun downloadInstanceInternal", repair_start)
-    repair_body = downloader[repair_start:repair_end]
-    old = '''        } catch (e: Exception) {
-            LauncherLog.e("Восстановление", "Проверка/восстановление " + instance.mcVersion + " завершилась ошибкой", e)
-            Result.failure(e)
-        }
-'''
-    new = '''        } catch (e: Exception) {
-            if (e is java.util.concurrent.CancellationException) throw e
-            LauncherLog.e("Восстановление", "Проверка/восстановление " + instance.mcVersion + " завершилась ошибкой", e)
-            Result.failure(e)
-        }
-'''
-    if old in repair_body:
-        repair_body = once(repair_body, old, new, "propagate repair cancellation")
-        downloader = downloader[:repair_start] + repair_body + downloader[repair_end:]
-
-if "MinecraftDownloadCallRegistry.register(activeCall!!)" not in downloader:
-    raise SystemExit("Active OkHttp cancellation registration is missing.")
-if "MinecraftDownloadCallRegistry.unregister(activeCall)" not in downloader:
-    raise SystemExit("Active OkHttp cancellation cleanup is missing.")
-if "if (tempFile.exists()) tempFile.delete()" not in downloader:
-    raise SystemExit("Incomplete temporary-file cleanup is missing.")
-if "if (e is java.util.concurrent.CancellationException) throw e" not in downloader:
-    raise SystemExit("Parallel download cancellation propagation is missing.")
-write("core/download/MinecraftDownloader.kt", downloader)
+# Cancellation propagation and the complete downloader replacement are validated above.
 
 # 5) The Cancel button hides the dialog immediately and aborts all currently open Minecraft
 # HTTP calls. Completed verified artifacts remain available for the next download attempt.

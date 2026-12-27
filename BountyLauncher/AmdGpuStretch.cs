@@ -3,7 +3,6 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Linq;
 using System.Windows;
 
 namespace BountyLauncher;
@@ -46,7 +45,25 @@ public partial class MainWindow
         Directory.CreateDirectory(directory);
         var destination = Path.Combine(directory, fileName);
 
-        if (!File.Exists(destination) || new FileInfo(destination).Length != bytes.Length)
+        var existingMatches = false;
+        if (File.Exists(destination) && new FileInfo(destination).Length == bytes.Length)
+        {
+            try
+            {
+                var existingDigest = SHA256.HashData(File.ReadAllBytes(destination));
+                existingMatches = CryptographicOperations.FixedTimeEquals(existingDigest, digest);
+            }
+            catch (IOException)
+            {
+                existingMatches = false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                existingMatches = false;
+            }
+        }
+
+        if (!existingMatches)
         {
             var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -168,10 +185,11 @@ public partial class MainWindow
         return nativeCode switch
         {
             3 => "AMD ADLX не смог запуститься. Проверь установленный драйвер Radeon.",
-            8 => "Служба AMD ADLX завершена. Перезапусти BL-Launcher.",
+            7 => "Служба AMD ADLX завершена. Перезапусти BL-Launcher.",
+            8 => "Не удалось инициализировать компонент AMD ADL, необходимый драйверу.",
             9 => "AMD ADLX не обнаружил подключённый дисплей.",
             12 => "GPU-масштабирование не поддерживается выбранным дисплеем или драйвером.",
-            13 => "AMD GPU сейчас неактивен.",
+            14 => "AMD GPU сейчас неактивен.",
             _ => "AMD ADLX вернул ошибку " + nativeCode + ". Обнови драйвер Radeon и повтори попытку."
         };
     }

@@ -76,18 +76,17 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 internal object BountyPalette {
-    val background = Color(0xFF080A0D)
-    val panel = Color(0xFF14181E)
-    val panelRaised = Color(0xFF1D232B)
-    val border = Color(0xFF303844)
-    val text = Color(0xFFF4F6F8)
-    val muted = Color(0xFFA8B2BE)
-    val dim = Color(0xFF778391)
+    val background = Color(0x26374B5D)
+    val panel = Color(0xA64A6578)
+    val panelRaised = Color(0xC25D788A)
+    val border = Color(0x75FFFFFF)
+    val text = Color(0xFFF7FAFC)
+    val muted = Color(0xFFD8E1E9)
+    val dim = Color(0xFFB5C4D0)
     val white = Color(0xFFFFFFFF)
-    val ink = Color(0xFF101419)
+    val ink = Color(0xFF243542)
     val danger = Color(0xFFE56B6B)
 }
-
 internal val LocalUiAnimations = compositionLocalOf { true }
 internal val LocalCardOutlines = compositionLocalOf { true }
 internal val LocalPanelOpacityPercent = compositionLocalOf { 100 }
@@ -607,12 +606,24 @@ fun BountyLauncherApp(
         )
     ) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().background(BountyPalette.background)
+            modifier = Modifier.fillMaxSize().background(BountyPalette.background.copy(alpha = 0.32f))
         ) {
             val layout = ResponsivePolicy.resolve(maxWidth.value.toInt(), maxHeight.value.toInt())
             val navigationCollapsed = layout.navigation == NavigationMode.COLLAPSED
 
-            Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                if (homeBackground != null) {
+                    Image(
+                        painter = BitmapPainter(homeBackground),
+                        contentDescription = "Анимированный фон Bounty Launcher — статичная подложка",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                }
+                LauncherVideoBackground(Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Color(0x183A6076)))
+
+                Column(Modifier.fillMaxSize()) {
                 TopBar(
                     page = currentPage,
                     compactNavigation = navigationCollapsed,
@@ -846,6 +857,7 @@ fun BountyLauncherApp(
                     showRenameProfile = false
                 }
             }
+            }
         }
     }
     }
@@ -861,7 +873,7 @@ private fun TopBar(
     Row(
         Modifier.fillMaxWidth()
             .height(70.dp)
-            .background(Color(0xFF0F1217))
+            .background(Color(0xA64A6578))
             .border(width = 1.dp, color = BountyPalette.border.copy(alpha = 0.7f))
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -917,7 +929,7 @@ private fun NavigationRail(
     Column(
         Modifier.width(if (expanded) 224.dp else 76.dp)
             .fillMaxHeight()
-            .background(Color(0xFF0D1014))
+            .background(Color(0x984A6578))
             .border(width = 1.dp, color = BountyPalette.border.copy(alpha = 0.45f))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = if (expanded) 13.dp else 8.dp, vertical = 16.dp),
@@ -1067,25 +1079,7 @@ private fun HomePage(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = stackedContent || maxWidth < 1040.dp
         val bodyPadding = if (shortWindow) 12.dp else if (compact) 18.dp else 28.dp
-        Box(Modifier.fillMaxSize().background(BountyPalette.background)) {
-            if (background != null) {
-                Image(
-                    painter = BitmapPainter(background),
-                    contentDescription = "Фон Bounty Launcher",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                )
-            }
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = (0.54f + LocalBackgroundDimPercent.current.coerceIn(0, 90) / 170f).coerceAtMost(0.94f)),
-                        0.52f to Color.Black.copy(alpha = (0.14f + LocalBackgroundDimPercent.current.coerceIn(0, 90) / 180f).coerceAtMost(0.82f)),
-                        1f to Color.Black.copy(alpha = (0.42f + LocalBackgroundDimPercent.current.coerceIn(0, 90) / 170f).coerceAtMost(0.94f))
-                    )
-                )
-            )
-
+        Box(Modifier.fillMaxSize().background(Color.Transparent)) {
             if (compact) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -1199,7 +1193,7 @@ private fun InstalledProfilesCard(
 ) {
     Surface(
         modifier,
-        color = Color(0xE6161A20),
+        color = Color(0xAE496477),
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
     ) {

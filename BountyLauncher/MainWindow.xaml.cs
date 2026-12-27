@@ -99,7 +99,7 @@ public partial class MainWindow : Window
             UiScaleSlider.Value = Math.Clamp(settings.UiScalePercent, 80, 130);
             PanelOpacitySlider.Value = Math.Clamp(settings.PanelOpacityPct, 45, 100);
             HomeDimSlider.Value = Math.Clamp(settings.BgDim, 0, 90);
-            AccountModeBox.SelectedIndex = settings.AccountMode == 1 ? 1 : 0;
+            AccountModeBox.SelectedIndex = 0;
             for (var i = 0; i < RamBox.Items.Count; i++)
             {
                 if (RamBox.Items[i] is ComboBoxItem item &&
@@ -931,8 +931,8 @@ public partial class MainWindow : Window
                 _originalBorderBrushes[border] = border.BorderBrush;
 
             var originalBackground = _originalPanelBackgrounds[border];
-            border.Background = originalBackground is null
-                ? null
+            border.Background = originalBackground is null || ReferenceEquals(border, HomeDimScrim)
+                ? originalBackground
                 : WithOpacity(originalBackground, panelOpacity);
 
             border.BorderBrush = outlines

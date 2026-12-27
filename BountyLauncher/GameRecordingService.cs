@@ -103,8 +103,8 @@ internal sealed class GameRecordingService
 
     public void Start(IntPtr gameWindow, string gameVersion, GameRecordingSettings settings)
     {
-        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134))
-            throw new NotSupportedException("Захват окна Minecraft требует Windows 10 версии 1803 (сборка 17134) или новее.");
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18362))
+            throw new NotSupportedException("Захват отдельного окна Minecraft требует Windows 10 версии 1903 (сборка 18362) или новее.");
         if (gameWindow == IntPtr.Zero || !IsWindow(gameWindow))
             throw new InvalidOperationException("Окно Minecraft не найдено или уже закрыто. Дождись полной загрузки игры и повтори запуск записи.");
 

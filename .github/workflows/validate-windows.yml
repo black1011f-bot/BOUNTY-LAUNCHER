@@ -1,0 +1,91 @@
+name: Validate BL-Launcher Windows feature branch
+
+on:
+  push:
+    branches:
+      - bl-launcher-windows-feature-suite
+    paths:
+      - 'BountyLauncher/**'
+      - 'BountyLauncher.Native/**'
+      - '.github/workflows/validate-windows.yml'
+  pull_request:
+    branches:
+      - bl-launcher-windows
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Visual Studio x64 compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Fetch AMD ADLX SDK
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/GPUOpen-LibrariesAndSDKs/ADLX.git "$env:RUNNER_TEMP\ADLX"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the AMD ADLX SDK.' }
+          if (-not (Test-Path "$env:RUNNER_TEMP\ADLX\LICENSE")) {
+            throw 'The AMD ADLX SDK license file is missing.'
+          }
+
+      - name: Build native AMD GPU-scaling bridge
+        shell: cmd
+        run: |
+          if not exist "BountyLauncher.Native\bin\Release" mkdir "BountyLauncher.Native\bin\Release"
+          cl /nologo /LD /O2 /MD /TC ^
+            /I "%RUNNER_TEMP%\ADLX\SDK" ^
+            /I "%RUNNER_TEMP%\ADLX\SDK\Include" ^
+            /I "%RUNNER_TEMP%\ADLX\SDK\Platform\Windows" ^
+            "BountyLauncher.Native\gpu_scaling.c" ^
+            "%RUNNER_TEMP%\ADLX\SDK\ADLXHelper\Windows\C\ADLXHelper.c" ^
+            "%RUNNER_TEMP%\ADLX\SDK\Platform\Windows\WinAPIs.c" ^
+            /link /OUT:"BountyLauncher.Native\bin\Release\bl-adlx-helper.dll"
+          if errorlevel 1 exit /b 1
+          if not exist "BountyLauncher.Native\bin\Release\bl-adlx-helper.dll" exit /b 1
+
+      - name: Restore
+        run: dotnet restore BountyLauncher/BountyLauncher.csproj -p:Platform=x64
+
+      - name: Build
+        run: dotnet build BountyLauncher/BountyLauncher.csproj -c Release --no-restore -p:Platform=x64
+
+      - name: Publish self-contained Windows x64 executable
+        run: dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish
+
+      - name: Verify executable and embedded ADLX module
+        shell: pwsh
+        run: |
+          $exe = Join-Path (Resolve-Path publish) 'BL-Launcher.exe'
+          if (-not (Test-Path $exe)) { throw 'Publish did not produce BL-Launcher.exe.' }
+          if ((Get-Item $exe).Length -lt 1000000) { throw 'The executable is unexpectedly small.' }
+          $hash = Get-FileHash $exe -Algorithm SHA256
+          Write-Host "BL-Launcher.exe SHA256: $($hash.Hash)"
+          $embedded = [System.Reflection.Assembly]::LoadFile($exe).GetManifestResourceNames()
+          if ($embedded -notcontains 'BountyLauncher.bl-adlx-helper.dll') {
+            throw 'AMD ADLX helper was not embedded into the single-file assembly.'
+          }
+          if ($embedded -notcontains 'BountyLauncher.ADLX-LICENSE.txt') {
+            throw 'The AMD ADLX license was not embedded.'
+          }
+
+      - name: Upload Windows test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BL-Launcher-Windows-feature-suite
+          path: publish/BL-Launcher.exe
+          if-no-files-found: error
+          compression-level: 0

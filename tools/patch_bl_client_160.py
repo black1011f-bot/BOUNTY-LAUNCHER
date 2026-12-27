@@ -316,6 +316,21 @@ loading_ui = JAVA / "ui/components/GameLoadingOverlay.kt"
 if not loading_ui.is_file():
     raise SystemExit("GameLoadingOverlay source is missing.")
 loading_text = loading_ui.read_text(encoding="utf-8")
+loading_text = loading_text.replace(
+    "import androidx.compose.ui.Modifier",
+    "import androidx.compose.ui.Modifier\\nimport androidx.compose.runtime.remember\\nimport androidx.compose.ui.platform.LocalContext\\nimport com.israadev.nuxlauncher.core.background.HomeVideo",
+    1
+)
+loading_text = loading_text.replace(
+    "    val accent = AmberUi.Accent\\n    val accentSoft = AmberUi.AccentSoft",
+    "    val accent = AmberUi.Accent\\n    val accentSoft = AmberUi.AccentSoft\\n    val appContext = LocalContext.current.applicationContext\\n    val sharedVideoFile = remember(appContext) { HomeVideo.file(appContext) }",
+    1
+)
+loading_text = loading_text.replace(
+    "    ) {\\n        val screenHeight = maxHeight.value",
+    "    ) {\\n        HomeVideoLayer(\\n            file = sharedVideoFile,\\n            volume = 0f,\\n            playing = true,\\n            ambient = null,\\n            onFrameReady = {},\\n            onFailed = {},\\n            modifier = Modifier.fillMaxSize()\\n        )\\n        val screenHeight = maxHeight.value",
+    1
+)
 loading_text = loading_text.replace("private val LOADING_BACKGROUND = Color(0xFF0F1115)", "private val LOADING_BACKGROUND = Color.Transparent")
 loading_text = loading_text.replace(".background(LOADING_BACKGROUND)", ".background(Color.Transparent)")
 static_loading_image = """        Image(

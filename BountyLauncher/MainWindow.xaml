@@ -569,6 +569,22 @@
                                         <Button Content="НАСТРОЙКИ ЗВУКА MINECRAFT" Height="42"
                                                 HorizontalAlignment="Left" Margin="0,14,0,0"
                                                 Click="OpenSoundSettingsButton_Click"/>
+                                        <Border Background="{StaticResource PanelAlt}" CornerRadius="12" Padding="16" Margin="0,14,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="ОБНОВЛЕНИЯ BOUNTY CLIENT" Style="{StaticResource FieldLabel}"/>
+                                                <TextBlock x:Name="WindowsUpdateVersionText" Text="Версия Windows-клиента: 1.0.53"
+                                                           Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold"/>
+                                                <TextBlock x:Name="WindowsUpdateStatusText" Text="Нажми «Проверить обновления», чтобы проверить официальный Windows-релиз."
+                                                           Foreground="#AAB5C2" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button x:Name="CheckWindowsUpdateButton" Content="ПРОВЕРИТЬ ОБНОВЛЕНИЯ"
+                                                            Height="38" Click="CheckWindowsUpdateButton_Click"/>
+                                                    <Button x:Name="GetWindowsUpdateButton" Content="ОТКРЫТЬ ОБНОВЛЕНИЕ"
+                                                            Height="38" Margin="8,0,0,0" Visibility="Collapsed"
+                                                            Click="GetWindowsUpdateButton_Click"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
                                         <TextBlock Text="ПАПКА ДАННЫХ КЛИЕНТА" Style="{StaticResource FieldLabel}" Margin="2,18,0,7"/>
                                         <TextBlock x:Name="ClientDataLocationText" TextWrapping="Wrap" Foreground="#DDE2E8" FontSize="11"/>
                                         <Button Content="ОТКРЫТЬ ПАПКУ" Tag="client"

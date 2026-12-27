@@ -498,14 +498,14 @@ public partial class MainWindow : Window
                 AddMinecraftControlRow(gameplay, "Выбросить предмет", "key_key.drop", "key.keyboard.q");
                 AddMinecraftControlRow(gameplay, "Чат", "key_key.chat", "key.keyboard.t");
                 AddMinecraftControlRow(gameplay, "Список игроков", "key_key.playerlist", "key.keyboard.tab");
-                AddMinecraftControlRow(gameplay, "Взять блок (пипетка)", "key_key.pickItem", "key.mouse.middle");
-                AddMinecraftControlRow(gameplay, "Атака / разрушение", "key_key.attack", "key.mouse.left");
-                AddMinecraftControlRow(gameplay, "Использовать / поставить", "key_key.use", "key.mouse.right");
+                AddMinecraftMouseControlRow(gameplay, "Взять блок (пипетка)", "key_key.pickItem", "key.mouse.middle");
+                AddMinecraftMouseControlRow(gameplay, "Атака / разрушение", "key_key.attack", "key.mouse.left");
+                AddMinecraftMouseControlRow(gameplay, "Использовать / поставить", "key_key.use", "key.mouse.right");
 
                 var controlTools = AddPageCard(root, "Управление профилем", "Восстановление стандартных назначений и ручное редактирование файла.");
                 AddButtonRow(controlTools, "Сбросить клавиши на стандартные", "СБРОСИТЬ", ResetGameControls);
                 AddDivider(controlTools);
-                AddButtonRow(controlTools, "Открыть options.txt", "ОТКРЫТЬ", OpenOptionsFileButton_Click);
+                AddButtonRow(controlTools, "Открыть options.txt", "ОТКРЫТЬ", () => OpenOptionsFileButton_Click(this, new RoutedEventArgs()));
                 AddPageNote(root, "Назначения хранятся в стандартном .minecraft\\options.txt. Некоторые версии Minecraft могут иметь дополнительные действия и другой список поддерживаемых клавиш.");
                 break;
 
@@ -839,6 +839,126 @@ public partial class MainWindow : Window
         grid.Children.Add(button);
         host.Children.Add(grid);
         AddDivider(host);
+    }
+
+    private void AddMinecraftMouseControlRow(Panel host, string title, string optionKey, string defaultValue)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 7, 0, 7) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(new TextBlock
+        {
+            Text = title,
+            Foreground = Brushes.White,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
+        var button = new Button
+        {
+            Content = FormatMinecraftKey(ReadGameOption(optionKey, defaultValue)),
+            MinWidth = 118,
+            Height = 36,
+            Padding = new Thickness(12, 0, 12, 0),
+            Background = new SolidColorBrush(Color.FromRgb(43, 50, 61)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontWeight = FontWeights.Bold,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        Grid.SetColumn(button, 1);
+        button.Click += (_, _) =>
+        {
+            var captured = CaptureMouseBinding(title);
+            if (string.IsNullOrWhiteSpace(captured)) return;
+            try
+            {
+                WriteGameOption(optionKey, captured);
+                button.Content = FormatMinecraftKey(captured);
+                StatusText.Text = $"Назначение мыши «{title}» сохранено.";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "BL-Launcher — управление",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        grid.Children.Add(button);
+        host.Children.Add(grid);
+        AddDivider(host);
+    }
+
+    private string? CaptureMouseBinding(string title)
+    {
+        string? captured = null;
+        var dialog = new Window
+        {
+            Title = "Назначение кнопки мыши",
+            Width = 390,
+            Height = 160,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStyle = WindowStyle.ToolWindow,
+            ResizeMode = ResizeMode.NoResize,
+            Background = new SolidColorBrush(Color.FromRgb(17, 21, 27)),
+            Foreground = Brushes.White,
+            ShowInTaskbar = false
+        };
+        var panel = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(17, 21, 27)),
+            Padding = new Thickness(20),
+            Child = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = title,
+                        FontSize = 15,
+                        FontWeight = FontWeights.Bold,
+                        Foreground = Brushes.White,
+                        HorizontalAlignment = HorizontalAlignment.Center
+                    },
+                    new TextBlock
+                    {
+                        Text = "Нажми нужную кнопку мыши. ESC — отмена.",
+                        FontSize = 12,
+                        Foreground = new SolidColorBrush(Color.FromRgb(170, 180, 194)),
+                        Margin = new Thickness(0, 12, 0, 0),
+                        HorizontalAlignment = HorizontalAlignment.Center
+                    }
+                }
+            }
+        };
+        dialog.Content = panel;
+        dialog.PreviewMouseDown += (_, e) =>
+        {
+            e.Handled = true;
+            captured = e.ChangedButton switch
+            {
+                MouseButton.Left => "key.mouse.left",
+                MouseButton.Right => "key.mouse.right",
+                MouseButton.Middle => "key.mouse.middle",
+                MouseButton.XButton1 => "key.mouse.4",
+                MouseButton.XButton2 => "key.mouse.5",
+                _ => null
+            };
+            if (captured is null) return;
+            dialog.DialogResult = true;
+            dialog.Close();
+        };
+        dialog.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            dialog.DialogResult = false;
+            dialog.Close();
+        };
+        dialog.ShowDialog();
+        return captured;
     }
 
     private void ResetGameControls()

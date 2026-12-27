@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -38,6 +39,10 @@ public partial class MainWindow : Window
     private string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
     private string SkinFile => Path.Combine(ConfigFolder, "skin.png");
     private string? _savedVersion;
+    private bool _isFilteringVersions;
+    private readonly List<LauncherVersionEntry> _versionCatalog = new();
+
+    private sealed record LauncherVersionEntry(string Name, string Category);
 
     private sealed class LauncherSettings
     {
@@ -51,8 +56,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Directory.CreateDirectory(ConfigFolder);
-        _loginHandler = JELoginHandlerBuilder.BuildDefault();
+        try { _loginHandler = JELoginHandlerBuilder.BuildDefault(); }
+        catch (Exception ex) { SaveDiagnostic("Microsoft auth initialization", ex); }
         LoadSettings();
+        LoadFeatureSettings();
         BuildSkinPreview(null);
         RefreshWindowsPaths();
         GpuStretchStatusText.Text = GetGpuStretchStatusText();
@@ -116,28 +123,20 @@ public partial class MainWindow : Window
             _launcher ??= new MinecraftLauncher(new MinecraftPath(_gameDir));
             var versions = await _launcher.GetAllVersionsAsync();
 
-            VersionBox.Items.Clear();
+            _versionCatalog.Clear();
             foreach (var version in versions.OrderByDescending(v => v.ReleaseTime))
-                VersionBox.Items.Add(version.Name);
-
-            if (!string.IsNullOrWhiteSpace(_savedVersion) &&
-                VersionBox.Items.Contains(_savedVersion))
             {
-                VersionBox.SelectedItem = _savedVersion;
-            }
-            else
-            {
-                var latest = versions
-                    .Where(v => string.Equals(v.Type?.ToString(), "release",
-                        StringComparison.OrdinalIgnoreCase))
-                    .OrderByDescending(v => v.ReleaseTime)
-                    .FirstOrDefault();
-
-                if (latest is not null) VersionBox.SelectedItem = latest.Name;
-                else if (VersionBox.Items.Count > 0) VersionBox.SelectedIndex = 0;
+                var rawType = version.Type?.ToString()?.ToLowerInvariant() ?? "release";
+                var category = rawType.Contains("snapshot") ? "Snapshot"
+                    : rawType.Contains("beta") ? "Beta"
+                    : rawType.Contains("alpha") ? "Alpha"
+                    : "Release";
+                _versionCatalog.Add(new LauncherVersionEntry(version.Name, category));
             }
 
-            StatusText.Text = $"Каталог загружен. Доступно версий: {VersionBox.Items.Count}.";
+            VersionCategoryBox.SelectedIndex = 0;
+            ApplyVersionFilters(_savedVersion);
+            StatusText.Text = $"Каталог загружен. Доступно версий: {_versionCatalog.Count}. Выбери тип и версию.";
             SaveSettings();
             if (File.Exists(SkinFile)) LoadSkinPreview(SkinFile);
         }
@@ -156,6 +155,46 @@ public partial class MainWindow : Window
     private async void RefreshVersionsButton_Click(object sender, RoutedEventArgs e)
     {
         if (!_busy) await InitializeLauncherAsync();
+    }
+
+    private void VersionFilters_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isFilteringVersions || _versionCatalog.Count == 0) return;
+        ApplyVersionFilters(VersionBox.SelectedItem?.ToString());
+    }
+
+    private void ApplyVersionFilters(string? preferredVersion)
+    {
+        var category = VersionCategoryBox.SelectedItem?.ToString() ?? "Все";
+        var query = VersionSearchBox.Text.Trim();
+        var filtered = _versionCatalog.Where(item =>
+            (category == "Все" || item.Category.Equals(category, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(query) || item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        _isFilteringVersions = true;
+        try
+        {
+            VersionBox.Items.Clear();
+            foreach (var item in filtered) VersionBox.Items.Add(item.Name);
+
+            if (!string.IsNullOrWhiteSpace(preferredVersion) && VersionBox.Items.Contains(preferredVersion))
+                VersionBox.SelectedItem = preferredVersion;
+            else if (!string.IsNullOrWhiteSpace(_savedVersion) && VersionBox.Items.Contains(_savedVersion))
+                VersionBox.SelectedItem = _savedVersion;
+            else
+            {
+                var latestRelease = filtered.FirstOrDefault(x => x.Category == "Release");
+                if (latestRelease is not null) VersionBox.SelectedItem = latestRelease.Name;
+                else if (VersionBox.Items.Count > 0) VersionBox.SelectedIndex = 0;
+            }
+        }
+        finally { _isFilteringVersions = false; }
+
+        if (VersionBox.Items.Count == 0)
+            StatusText.Text = "По выбранным фильтрам версии не найдены.";
+        else
+            StatusText.Text = $"Показано версий: {VersionBox.Items.Count} из {_versionCatalog.Count}.";
     }
 
     private void AccountModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -627,31 +666,104 @@ public partial class MainWindow : Window
         NavigateTo(page);
     }
 
+    private void ToggleNavigationMenu_Click(object sender, RoutedEventArgs e)
+    {
+        NavMenuPanel.Visibility = NavMenuPanel.Visibility == Visibility.Visible
+            ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void NavigateMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var page = (sender as FrameworkElement)?.Tag?.ToString() ?? "home";
+        NavMenuPanel.Visibility = Visibility.Collapsed;
+        NavigateTo(page);
+    }
+
     private void NavigateTo(string page)
     {
+        page = page switch
+        {
+            "account" => "accounts",
+            "controls" => "gui_editor",
+            "graphics" => "stretch",
+            _ => page
+        };
+
         PageHome.Visibility = page == "home" ? Visibility.Visible : Visibility.Collapsed;
         PageVersions.Visibility = page == "versions" ? Visibility.Visible : Visibility.Collapsed;
-        PageAccount.Visibility = page == "account" ? Visibility.Visible : Visibility.Collapsed;
-        PageControls.Visibility = page == "controls" ? Visibility.Visible : Visibility.Collapsed;
-        PageGraphics.Visibility = page == "graphics" ? Visibility.Visible : Visibility.Collapsed;
+        PageAccount.Visibility = page == "accounts" ? Visibility.Visible : Visibility.Collapsed;
+        PageControls.Visibility = page == "gui_editor" ? Visibility.Visible : Visibility.Collapsed;
+        PageGraphics.Visibility = page == "stretch" ? Visibility.Visible : Visibility.Collapsed;
         PageFiles.Visibility = page == "files" ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
+        PageFps.Visibility = page == "fps" ? Visibility.Visible : Visibility.Collapsed;
+        PageFeatures.Visibility = page == "features" ? Visibility.Visible : Visibility.Collapsed;
+        PageMods.Visibility = page == "mods" ? Visibility.Visible : Visibility.Collapsed;
+        PageCrosshair.Visibility = page == "crosshair" ? Visibility.Visible : Visibility.Collapsed;
+        PageAbout.Visibility = page == "about" ? Visibility.Visible : Visibility.Collapsed;
 
         (PageTitleText.Text, PageSubtitleText.Text) = page switch
         {
-            "versions" => ("Версии игры", "Установка и выбор версий Minecraft Java Edition."),
-            "account" => ("Аккаунт и скин", "Офлайн-профиль или авторизация Microsoft, предпросмотр скина."),
-            "controls" => ("Управление", "Настройка клавиатуры, мыши, CPU HUD и BL-Menu в игре."),
-            "graphics" => ("Графика и растягивание", "Режим окна, разрешение и масштабирование игрового окна."),
-            "files" => ("Файлы ПК", "Файловая система Minecraft в Windows."),
-            "settings" => ("Настройки", "Параметры запуска и локальные данные приложения."),
-            _ => ("Главная", "Игровой клиент BOUNTY CLIENT для Windows и Minecraft Java Edition.")
+            "versions" => ("Версии", "Каталог Minecraft Java Edition, фильтры Release / Snapshot / Beta / Alpha и отдельные сборки."),
+            "accounts" => ("Аккаунты", "Офлайн-профиль, вход Microsoft и предпросмотр скина Minecraft."),
+            "gui_editor" => ("Управление", "Физическая клавиатура и мышь, назначение клавиш Minecraft и BL-MENU."),
+            "stretch" => ("Растяг", "Режим окна Minecraft, пресеты соотношения сторон и GPU Scaling."),
+            "fps" => ("FPS", "Профили производительности и графические параметры Minecraft."),
+            "features" => ("BL-Features", "Встроенные индикаторы Keyboard / Mouse и CPU, Photo Mode и статистика."),
+            "mods" => ("Моды и текстурпаки", "В этой ПК-сборке клиент работает с чистым Minecraft без сторонних дополнений."),
+            "crosshair" => ("Прицел", "Раздел сохранён в навигации Android 1.0.53; дополнительные HUD в этой версии ПК отключены."),
+            "files" => ("Файлы ПК", "Папки игры и BOUNTY CLIENT в Windows."),
+            "settings" => ("Настройки", "Параметры запуска, выделение оперативной памяти и расположение данных."),
+            "about" => ("О клиенте", "BOUNTY CLIENT 1.0.53 для Windows x64."),
+            _ => ("Главная", "BOUNTY CLIENT — адаптация Android 1.0.53 под Windows, мышь и клавиатуру.")
         };
         if (page == "files" || page == "settings") RefreshWindowsPaths();
     }
 
     private void OpenVersionsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("versions");
-    private void OpenControlsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("controls");
+    private void OpenControlsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("gui_editor");
+    private void OpenFilesPage_Click(object sender, RoutedEventArgs e) => NavigateTo("files");
+
+    private void LoadFeatureSettings()
+    {
+        try
+        {
+            var path = Path.Combine(ConfigFolder, "game-overlay.json");
+            var settings = File.Exists(path)
+                ? JsonSerializer.Deserialize<GameOverlaySettings>(File.ReadAllText(path)) ?? new GameOverlaySettings()
+                : new GameOverlaySettings();
+            KeyboardMouseHudCheck.IsChecked = settings.ShowKeyboardMouse;
+            CpuHudCheck.IsChecked = settings.ShowCpu;
+            FeatureStatusText.Text = "Настройки HUD загружены.";
+        }
+        catch (Exception ex)
+        {
+            FeatureStatusText.Text = "Не удалось загрузить настройки HUD: " + ex.Message;
+        }
+    }
+
+    private void SaveFeatureSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = Path.Combine(ConfigFolder, "game-overlay.json");
+            var settings = File.Exists(path)
+                ? JsonSerializer.Deserialize<GameOverlaySettings>(File.ReadAllText(path)) ?? new GameOverlaySettings()
+                : new GameOverlaySettings();
+
+            settings.ShowKeyboardMouse = KeyboardMouseHudCheck.IsChecked == true;
+            settings.ShowCpu = CpuHudCheck.IsChecked == true;
+            Directory.CreateDirectory(ConfigFolder);
+            File.WriteAllText(path, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            FeatureStatusText.Text = "Готово. Новые настройки HUD применятся при следующем запуске Minecraft.";
+            StatusText.Text = "Настройки BL-Features сохранены.";
+        }
+        catch (Exception ex)
+        {
+            FeatureStatusText.Text = "Ошибка сохранения HUD: " + ex.Message;
+            SaveDiagnostic("BL-Features settings", ex);
+        }
+    }
 
     private void SaveStretchPresetButton_Click(object sender, RoutedEventArgs e)
     {

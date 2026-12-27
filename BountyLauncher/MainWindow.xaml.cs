@@ -193,6 +193,33 @@ public partial class MainWindow : Window
         BorderlessFullscreen = _profile.BorderlessFullscreen
     };
 
+    private void PersistOverlaySettings(GameOverlaySettings settings)
+    {
+        _profile.KeystrokesHudEnabled = settings.ShowKeystrokes;
+        _profile.CpuHudEnabled = settings.ShowCpu;
+        _profile.CrosshairEnabled = settings.CrosshairEnabled;
+        _profile.MenuHotkey = settings.MenuHotkey;
+        _profile.HudKeyForward = settings.KeyForward;
+        _profile.HudKeyLeft = settings.KeyLeft;
+        _profile.HudKeyBackward = settings.KeyBackward;
+        _profile.HudKeyRight = settings.KeyRight;
+        _profile.HudKeyJump = settings.KeyJump;
+        _profile.HudKeySneak = settings.KeySneak;
+        _profile.HudKeySprint = settings.KeySprint;
+        _profile.CrosshairStyle = settings.CrosshairStyle;
+        _profile.CrosshairSize = settings.CrosshairSize;
+        _profile.CrosshairThickness = settings.CrosshairThickness;
+        _profile.CrosshairGap = settings.CrosshairGap;
+        _profile.CrosshairOpacity = settings.CrosshairOpacity;
+        _profile.StretchMode = settings.StretchMode;
+        _profile.StretchAspect = settings.StretchAspect;
+        _profile.StretchWidth = settings.StretchWidth;
+        _profile.StretchHeight = settings.StretchHeight;
+        _profile.KeepAspectRatio = settings.KeepAspectRatio;
+        _profile.BorderlessFullscreen = settings.BorderlessFullscreen;
+        SaveSettings();
+    }
+
     private void ShowPage(string page)
     {
         PageHome.Visibility = page == "home" ? Visibility.Visible : Visibility.Collapsed;
@@ -633,7 +660,7 @@ public partial class MainWindow : Window
 
             case "recording":
                 AddPageHeader(root, "СОЗДАНИЕ КОНТЕНТА", "Запись и стриминг", "Параметры захвата игрового окна и режима стримера.");
-                var capture = AddPageCard(root, "Качество записи", "Настройки профиля записи Windows. Встроенный захват видео пока не запускается из этого раздела.");
+                var capture = AddPageCard(root, "Запись экрана", "Открывай системный захват Windows Game Bar прямо из BL-Launcher.");
                 AddChoiceRow(capture, "Разрешение записи", "Выбери баланс качества и размера файлов.", new[] { "540p", "720p", "1080p", "1440p" }, _profile.CaptureQuality, value => UpdateProfile(s => s.CaptureQuality = value));
                 AddSliderRow(capture, "Частота кадров", "Частота кадров записи.", 24, 120, _profile.CaptureFps, value => UpdateProfile(s => s.CaptureFps = value), " FPS");
                 AddToggleRow(capture, "Скрывать HUD в записи", "Не включать игровые индикаторы BL-Launcher в захват.", _profile.CaptureHideHud, value => UpdateProfile(s => s.CaptureHideHud = value));
@@ -777,7 +804,11 @@ public partial class MainWindow : Window
                 AddButtonRow(loaders, "Установить Fabric", "УСТАНОВИТЬ", () => InstallFabricButton_Click(this, new RoutedEventArgs()));
                 AddDivider(loaders);
                 AddButtonRow(loaders, "Установить Quilt", "УСТАНОВИТЬ", () => InstallQuiltButton_Click(this, new RoutedEventArgs()));
-                AddPageNote(root, "Импорт Modrinth поддерживает Vanilla, Fabric, Quilt, Forge и NeoForge. Forge и NeoForge устанавливаются официальными Java-инсталляторами в отдельный профиль. CurseForge ZIP пока сохраняется как архив и требует ручной установки файлов, если они не находятся в overrides.");
+                AddDivider(loaders);
+                AddButtonRow(loaders, "Установить Forge", "УСТАНОВИТЬ", () => InstallForgeButton_Click(this, new RoutedEventArgs()));
+                AddDivider(loaders);
+                AddButtonRow(loaders, "Установить NeoForge", "УСТАНОВИТЬ", () => InstallNeoForgeButton_Click(this, new RoutedEventArgs()));
+                AddPageNote(root, "Поддерживаются Vanilla, Fabric, Quilt, Forge и NeoForge. Для Forge и NeoForge BL-Launcher скачивает и запускает официальный Java-инсталлятор. Моды должны соответствовать версии Minecraft и выбранному загрузчику.");
 
                 var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");
                 AddButtonRow(local, "Настройки и данные клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
@@ -1415,6 +1446,16 @@ public partial class MainWindow : Window
         await InstallModLoaderAsync("Quilt");
     }
 
+    private async void InstallForgeButton_Click(object sender, RoutedEventArgs e)
+    {
+        await InstallModLoaderAsync("Forge");
+    }
+
+    private async void InstallNeoForgeButton_Click(object sender, RoutedEventArgs e)
+    {
+        await InstallModLoaderAsync("NeoForge");
+    }
+
     private async Task InstallModLoaderAsync(string loaderName)
     {
         if (_busy) return;
@@ -1453,6 +1494,18 @@ public partial class MainWindow : Window
                 var installer = new QuiltInstaller(http);
                 installedVersion = await installer.Install(gameVersion, _launcher.MinecraftPath);
             }
+            else if (loaderName == "Forge")
+            {
+                var forgeVersion = await ResolveForgeVersionAsync(http, gameVersion, _installCts.Token);
+                installedVersion = await InstallModLoaderFromInstallerJarAsync(
+                    _launcher, http, _gameDir, gameVersion, "forge", forgeVersion, _installCts.Token);
+            }
+            else if (loaderName == "NeoForge")
+            {
+                var neoForgeVersion = await ResolveNeoForgeVersionAsync(http, gameVersion, _installCts.Token);
+                installedVersion = await InstallModLoaderFromInstallerJarAsync(
+                    _launcher, http, _gameDir, gameVersion, "neoforge", neoForgeVersion, _installCts.Token);
+            }
             else
             {
                 throw new NotSupportedException("Этот загрузчик пока не поддерживается.");
@@ -1466,6 +1519,10 @@ public partial class MainWindow : Window
             _installCts.Token.ThrowIfCancellationRequested();
 
             _savedVersion = installedVersion;
+            _profile.InstanceVersions[_gameDir] = installedVersion;
+            _profile.Version = installedVersion;
+            _profile.SelectedGameDirectory = _gameDir;
+            SaveSettings();
             StatusText.Text = $"{loaderName} установлен. Обновляем список профилей...";
         }
         catch (OperationCanceledException)
@@ -1766,6 +1823,58 @@ public partial class MainWindow : Window
             AuthButton.IsEnabled = true;
             _busy = false;
         }
+    }
+
+    private static async Task<string> ResolveForgeVersionAsync(
+        HttpClient http,
+        string minecraftVersion,
+        CancellationToken token)
+    {
+        const string promotionsUrl = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
+        using var response = await http.GetAsync(promotionsUrl, token);
+        response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        var promotions = document.RootElement.GetProperty("promos");
+        string? selected = null;
+
+        if (promotions.TryGetProperty(minecraftVersion + "-recommended", out var recommended))
+            selected = recommended.GetString();
+        if (string.IsNullOrWhiteSpace(selected) &&
+            promotions.TryGetProperty(minecraftVersion + "-latest", out var latest))
+            selected = latest.GetString();
+
+        if (string.IsNullOrWhiteSpace(selected))
+            throw new NotSupportedException("На официальном сайте Forge не найден установщик для Minecraft " + minecraftVersion + ".");
+        return selected;
+    }
+
+    private static async Task<string> ResolveNeoForgeVersionAsync(
+        HttpClient http,
+        string minecraftVersion,
+        CancellationToken token)
+    {
+        var segments = minecraftVersion.Split('.');
+        if (segments.Length < 3 || !int.TryParse(segments[1], out var minor) ||
+            !int.TryParse(segments[2], out var patch))
+            throw new NotSupportedException("Не удалось определить ветку Minecraft для NeoForge: " + minecraftVersion);
+
+        var prefix = minor + "." + patch + ".";
+        const string metadataUrl = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml";
+        using var response = await http.GetAsync(metadataUrl, token);
+        response.EnsureSuccessStatusCode();
+        var xml = await response.Content.ReadAsStringAsync(token);
+        var document = System.Xml.Linq.XDocument.Parse(xml);
+        var versions = document.Descendants("version")
+            .Select(element => element.Value.Trim())
+            .Where(value => value.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(value => new { Name = value, Parsed = Version.TryParse(value, out var parsed) ? parsed : null })
+            .Where(item => item.Parsed is not null)
+            .OrderByDescending(item => item.Parsed)
+            .ToList();
+
+        if (versions.Count == 0)
+            throw new NotSupportedException("В Maven NeoForge не найдена версия для Minecraft " + minecraftVersion + ".");
+        return versions[0].Name;
     }
 
     private async Task<string> InstallModLoaderFromInstallerJarAsync(
@@ -2858,13 +2967,7 @@ public partial class MainWindow : Window
                 () => OpenFolder(_gameDir),
                 settings =>
                 {
-                    Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        _profile.KeystrokesHudEnabled = settings.ShowKeystrokes;
-                        _profile.CpuHudEnabled = settings.ShowCpu;
-                        _profile.CrosshairEnabled = settings.CrosshairEnabled;
-                        SaveSettings();
-                    }));
+                    Dispatcher.BeginInvoke(new Action(() => PersistOverlaySettings(settings)));
                 });
             _overlay.Start();
 

@@ -111,6 +111,9 @@ fun BountyLauncherApp(
     var graphicsSettings by remember { mutableStateOf(LauncherGraphicsSettings()) }
     var graphicsBusy by remember { mutableStateOf(false) }
     var graphicsMessage by remember { mutableStateOf("") }
+    var soundSettings by remember { mutableStateOf(LauncherSoundSettings()) }
+    var soundBusy by remember { mutableStateOf(false) }
+    var soundMessage by remember { mutableStateOf("") }
 
     fun reloadProfiles() {
         scope.launch {
@@ -173,6 +176,33 @@ fun BountyLauncherApp(
                 actionError = it.message ?: "Не удалось запустить Minecraft."
             }
             activeOperationProfileId = null
+        }
+    }
+
+    fun loadSoundSettings() {
+        scope.launch {
+            soundBusy = true
+            runCatching { services.loadSoundSettings() }
+                .onSuccess {
+                    soundSettings = it
+                    soundMessage = "Уровни звука загружены."
+                }
+                .onFailure { actionError = it.message ?: "Не удалось загрузить звук." }
+            soundBusy = false
+        }
+    }
+
+    fun saveSoundSettings(settings: LauncherSoundSettings) {
+        soundSettings = settings
+        scope.launch {
+            soundBusy = true
+            runCatching { services.saveSoundSettings(settings, selectedProfileId) }
+                .onSuccess {
+                    soundMessage = if (selectedProfileId == null) "Уровни сохранены для следующих профилей."
+                    else "Уровни звука записаны в профиль Minecraft."
+                }
+                .onFailure { actionError = it.message ?: "Не удалось сохранить уровни звука." }
+            soundBusy = false
         }
     }
 
@@ -335,6 +365,7 @@ fun BountyLauncherApp(
         reloadAccounts()
         refreshCatalog()
         loadGraphicsSettings()
+        loadSoundSettings()
         runCatching { services.loadOfflinePlayerName() }
             .onSuccess { playerName = it }
     }
@@ -405,6 +436,13 @@ fun BountyLauncherApp(
                                 onChange = { graphicsSettings = it },
                                 onCommit = ::saveGraphicsSettings,
                                 onPreset = ::applyGraphicsPreset
+                            )
+                            LauncherPage.SETTINGS -> SettingsPage(
+                                settings = soundSettings,
+                                busy = soundBusy,
+                                status = soundMessage,
+                                onChange = { soundSettings = it },
+                                onCommit = ::saveSoundSettings
                             )
                             LauncherPage.VERSIONS -> VersionsPage(
                                 profiles = profiles,
@@ -1303,6 +1341,70 @@ private fun ErrorBanner(message: String, onAction: () -> Unit) {
         ) {
             Text(message, color = Color(0xFFFFC5C5), fontSize = 11.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = onAction) { Text("ПОВТОРИТЬ", color = Color.White, fontSize = 9.sp) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPage(
+    settings: LauncherSoundSettings,
+    busy: Boolean,
+    status: String,
+    onChange: (LauncherSoundSettings) -> Unit,
+    onCommit: (LauncherSoundSettings) -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 920.dp
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (compact) 15.dp else 25.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Настройки", color = BountyPalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Общие параметры и микшер звука Minecraft", color = BountyPalette.muted, fontSize = 12.sp)
+                if (status.isNotBlank()) Text(status, color = BountyPalette.dim, fontSize = 10.sp)
+            }
+            SettingsCard("МИКШЕР ЗВУКА", @Composable {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SettingsSlider("Общая громкость", settings.master.toFloat(), "${settings.master}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(master = it.toInt())) },
+                        { onCommit(settings.copy(master = settings.master)) })
+                    SettingsSlider("Музыка", settings.music.toFloat(), "${settings.music}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(music = it.toInt())) },
+                        { onCommit(settings.copy(music = settings.music)) })
+                    SettingsSlider("Погода", settings.weather.toFloat(), "${settings.weather}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(weather = it.toInt())) },
+                        { onCommit(settings.copy(weather = settings.weather)) })
+                    SettingsSlider("Блоки", settings.blocks.toFloat(), "${settings.blocks}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(blocks = it.toInt())) },
+                        { onCommit(settings.copy(blocks = settings.blocks)) })
+                    SettingsSlider("Враждебные сущности", settings.hostile.toFloat(), "${settings.hostile}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(hostile = it.toInt())) },
+                        { onCommit(settings.copy(hostile = settings.hostile)) })
+                    SettingsSlider("Нейтральные сущности", settings.neutral.toFloat(), "${settings.neutral}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(neutral = it.toInt())) },
+                        { onCommit(settings.copy(neutral = settings.neutral)) })
+                    SettingsSlider("Игроки", settings.players.toFloat(), "${settings.players}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(players = it.toInt())) },
+                        { onCommit(settings.copy(players = settings.players)) })
+                    SettingsSlider("Окружение", settings.ambient.toFloat(), "${settings.ambient}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(ambient = it.toInt())) },
+                        { onCommit(settings.copy(ambient = settings.ambient)) })
+                    SettingsSlider("Голос", settings.voice.toFloat(), "${settings.voice}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(voice = it.toInt())) },
+                        { onCommit(settings.copy(voice = settings.voice)) })
+                    SettingsSlider("Музыкальные пластинки", settings.records.toFloat(), "${settings.records}%", 0f..100f, 19, !busy,
+                        { onChange(settings.copy(records = it.toInt())) },
+                        { onCommit(settings.copy(records = settings.records)) })
+                }
+            })
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = BountyPalette.white, strokeWidth = 2.dp)
+            Text(
+                "Уровни применяются к options.txt выбранного профиля. Остальные параметры Minecraft сохраняются без изменений.",
+                color = BountyPalette.dim,
+                fontSize = 10.sp,
+                lineHeight = 15.sp
+            )
         }
     }
 }

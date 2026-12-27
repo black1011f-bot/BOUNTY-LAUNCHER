@@ -234,6 +234,16 @@ gyro = once(
 )
 gyro = once(
     gyro,
+    '''            gx = rx * k
+            gy = ry * k
+''',
+    '''            gx = deadZone((rx * k) / dt, s.gyroDeadZone) * dt
+            gy = deadZone((ry * k) / dt, s.gyroDeadZone) * dt
+''',
+    "apply configurable dead zone to orientation sensors"
+)
+gyro = once(
+    gyro,
     '''        val s = SettingsManager.settings.value
         if (!s.gyroEnabled) return false
 
@@ -933,8 +943,10 @@ chat = once(
                         InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
                         InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
 ''',
-    '''                // Normal chat uses Android suggestions; slash commands switch to no-suggestion mode dynamically.
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    '''                // Normal chat permits autocorrect; slash commands switch it off dynamically.
+                inputType = InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                    InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
 ''',
     "enable autocorrect only for normal chat"
 )

@@ -876,6 +876,12 @@ public partial class MainWindow : Window
                 : new GameOverlaySettings();
             KeyboardMouseHudCheck.IsChecked = settings.ShowKeyboardMouse;
             CpuHudCheck.IsChecked = settings.ShowCpu;
+            KeyboardMouseHudXSlider.Value = settings.KeysXPercent;
+            KeyboardMouseHudYSlider.Value = settings.KeysYPercent;
+            CpuHudXSlider.Value = settings.CpuXPercent;
+            CpuHudYSlider.Value = settings.CpuYPercent;
+            HudScaleSlider.Value = settings.HudScalePercent;
+            HudOpacitySlider.Value = settings.HudOpacityPercent;
             FeatureStatusText.Text = "Настройки HUD загружены.";
         }
         catch (Exception ex)
@@ -895,6 +901,12 @@ public partial class MainWindow : Window
 
             settings.ShowKeyboardMouse = KeyboardMouseHudCheck.IsChecked == true;
             settings.ShowCpu = CpuHudCheck.IsChecked == true;
+            settings.KeysXPercent = (int)Math.Round(KeyboardMouseHudXSlider.Value);
+            settings.KeysYPercent = (int)Math.Round(KeyboardMouseHudYSlider.Value);
+            settings.CpuXPercent = (int)Math.Round(CpuHudXSlider.Value);
+            settings.CpuYPercent = (int)Math.Round(CpuHudYSlider.Value);
+            settings.HudScalePercent = (int)Math.Round(HudScaleSlider.Value);
+            settings.HudOpacityPercent = (int)Math.Round(HudOpacitySlider.Value);
             Directory.CreateDirectory(ConfigFolder);
             File.WriteAllText(path, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
             FeatureStatusText.Text = "Готово. Новые настройки HUD применятся при следующем запуске Minecraft.";

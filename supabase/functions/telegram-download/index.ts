@@ -380,6 +380,15 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
+    if (Number.isSafeInteger(update.update_id)) {
+      const previous = await databaseRequest(
+        `telegram_download_updates?select=update_id&update_id=eq.${update.update_id}&limit=1`,
+      );
+      if (Array.isArray(previous) && previous.length > 0) {
+        return json({ ok: true, duplicate: true });
+      }
+    }
+
     if (update.message) await handleMessage(update.message);
     if (update.callback_query) await handleCallback(update.callback_query);
 

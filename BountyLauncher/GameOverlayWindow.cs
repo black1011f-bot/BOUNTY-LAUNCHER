@@ -885,16 +885,22 @@ internal sealed class GameOverlayWindow : Window
                 return;
             }
 
-            if (GetWindowRect(_gameHwnd, out var gameRect))
+            if (GetClientRect(_gameHwnd, out var gameClient))
             {
-                SetWindowPos(
-                    _overlayHwnd,
-                    HwndTopmost,
-                    gameRect.Left,
-                    gameRect.Top,
-                    Math.Max(1, gameRect.Right - gameRect.Left),
-                    Math.Max(1, gameRect.Bottom - gameRect.Top),
-                    SwpNoActivate | SwpShowWindow);
+                var clientOrigin = new POINT { X = gameClient.Left, Y = gameClient.Top };
+                if (ClientToScreen(_gameHwnd, ref clientOrigin))
+                {
+                    var clientWidth = Math.Max(1, gameClient.Right - gameClient.Left);
+                    var clientHeight = Math.Max(1, gameClient.Bottom - gameClient.Top);
+                    SetWindowPos(
+                        _overlayHwnd,
+                        HwndTopmost,
+                        clientOrigin.X,
+                        clientOrigin.Y,
+                        clientWidth,
+                        clientHeight,
+                        SwpNoActivate | SwpShowWindow);
+                }
             }
 
             SetClickThrough(!_menuOpen);
@@ -1458,6 +1464,12 @@ internal sealed class GameOverlayWindow : Window
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetWindowRect(IntPtr handle, out RECT rect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetClientRect(IntPtr handle, out RECT rect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool ClientToScreen(IntPtr handle, ref POINT point);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr handle, IntPtr insertAfter,

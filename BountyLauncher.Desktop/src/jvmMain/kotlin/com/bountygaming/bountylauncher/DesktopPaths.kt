@@ -73,12 +73,20 @@ class DesktopPaths(initialRoot: File = defaultRoot()) {
         pointer.parentFile?.mkdirs()
         val temporary = File(pointer.parentFile, pointer.name + ".tmp")
         temporary.writeText(destination.absolutePath, Charsets.UTF_8)
-        java.nio.file.Files.move(
-            temporary.toPath(),
-            pointer.toPath(),
-            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-            java.nio.file.StandardCopyOption.ATOMIC_MOVE
-        )
+        try {
+            java.nio.file.Files.move(
+                temporary.toPath(),
+                pointer.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            java.nio.file.Files.move(
+                temporary.toPath(),
+                pointer.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            )
+        }
 
         activeRoot = destination
         createDirectories()

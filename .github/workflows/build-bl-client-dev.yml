@@ -83,6 +83,7 @@ on:
       - 'tools/patch_bl_client_153.py'
       - 'tools/patch_bl_client_154.py'
       - 'tools/patch_bl_client_155.py'
+      - 'tools/patch_bl_client_156.py'
       - 'BL-CLIENT-ANDROID/BLCpuMonitorOverlay.kt'
       - 'BL-CLIENT-ANDROID/BLMenuAppearance.kt'
       - 'BL-CLIENT-ANDROID/assets/user-bg-*.b64'
@@ -344,6 +345,9 @@ jobs:
 
       - name: Fix BOUNTY CLIENT 1.0.51 TEST navigation, controls, ping and HUD editor
         run: python3 tools/patch_bl_client_155.py
+
+      - name: Fix BOUNTY CLIENT 1.0.52 TEST single live Stretch control
+        run: python3 tools/patch_bl_client_156.py
 
       - name: Verify stable release version
         shell: bash

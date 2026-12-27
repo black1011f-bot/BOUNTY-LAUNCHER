@@ -494,13 +494,10 @@ write("core/download/MinecraftDownloader.kt", downloader)
 # pause/cancel and the existing download screen behave consistently.
 dashboard = read("ui/screens/DashboardScreen.kt")
 if "fun restoreInstance(inst: Instance)" not in dashboard:
-    start_match = re.search(
-        r"(?m)^[ \\t]*fun startInstance\\(inst:\\s*Instance(?:,\\s*requiredPackVerified:\\s*Boolean\\s*=\\s*false)?\\)\\s*\\{",
-        dashboard
-    )
-    start_instance_pos = start_match.start() if start_match is not None else -1
+    start_instance_pos = dashboard.find("fun startInstance(")
     if start_instance_pos < 0:
-        raise SystemExit("Could not locate the current startInstance() signature to add the Restore action.")
+        raise SystemExit("Could not locate the current startInstance() declaration to add the Restore action.")
+    start_instance_pos = dashboard.rfind("\\n", 0, start_instance_pos) + 1
     restore_function = r'''    fun restoreInstance(inst: Instance) {
         if (InstallSession.active) return
         val appContext = context.applicationContext

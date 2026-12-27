@@ -116,6 +116,7 @@ fun BountyLauncherApp(
     var soundBusy by remember { mutableStateOf(false) }
     var soundMessage by remember { mutableStateOf("") }
     var overlaySettings by remember { mutableStateOf(LauncherOverlaySettings()) }
+    var sessionStats by remember { mutableStateOf(LauncherSessionStats()) }
     var desktopSettings by remember { mutableStateOf(LauncherDesktopSettings()) }
     var storagePaths by remember { mutableStateOf<LauncherStoragePaths?>(null) }
     var keyBindings by remember { mutableStateOf<List<LauncherKeyBinding>>(emptyList()) }
@@ -123,6 +124,13 @@ fun BountyLauncherApp(
     var desktopSettingsStatus by remember { mutableStateOf("") }
     var storageBusy by remember { mutableStateOf(false) }
     val overlaySnapshot by services.overlaySnapshot().collectAsState()
+
+    fun refreshSessionStats() {
+        scope.launch {
+            runCatching { services.loadSessionStats() }
+                .onSuccess { sessionStats = it }
+        }
+    }
 
     fun loadDesktopSettings() {
         scope.launch {
@@ -510,6 +518,7 @@ fun BountyLauncherApp(
         loadGraphicsSettings()
         loadSoundSettings()
         loadOverlaySettings()
+        refreshSessionStats()
         loadDesktopSettings()
         refreshStoragePaths()
         runCatching { services.loadOfflinePlayerName() }
@@ -518,6 +527,10 @@ fun BountyLauncherApp(
     LaunchedEffect(selectedProfileId, currentPage) {
         if (currentPage == LauncherPage.FPS) loadGraphicsSettings()
         if (currentPage == LauncherPage.CONTROLS) refreshKeyBindings()
+    }
+
+    LaunchedEffect(overlaySnapshot.running) {
+        if (!overlaySnapshot.running) refreshSessionStats()
     }
 
     MaterialTheme(
@@ -603,6 +616,7 @@ fun BountyLauncherApp(
                             LauncherPage.FEATURES -> FeaturesPage(
                                 settings = overlaySettings,
                                 snapshot = overlaySnapshot,
+                                sessionStats = sessionStats,
                                 onChange = ::saveOverlaySettings,
                                 onPhotoMode = ::togglePhotoMode
                             )
@@ -1538,6 +1552,7 @@ private fun ErrorBanner(message: String, onAction: () -> Unit) {
 private fun FeaturesPage(
     settings: LauncherOverlaySettings,
     snapshot: LauncherOverlaySnapshot,
+    sessionStats: LauncherSessionStats,
     onChange: (LauncherOverlaySettings) -> Unit,
     onPhotoMode: () -> Unit
 ) {
@@ -1638,6 +1653,27 @@ private fun FeaturesPage(
             }
         })
 
+        SettingsCard("ИСТОРИЯ ИГРОВЫХ СЕССИЙ", @Composable {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    "Всего запусков: ${sessionStats.totalSessions}",
+                    color = BountyPalette.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Общее время в игре: ${formatSessionDuration(sessionStats.totalSeconds)}",
+                    color = BountyPalette.muted,
+                    fontSize = 11.sp
+                )
+                Text(
+                    "Последняя сессия: ${formatSessionDuration(sessionStats.lastSessionSeconds)}",
+                    color = BountyPalette.muted,
+                    fontSize = 11.sp
+                )
+            }
+        })
+
         SettingsCard("ТЕКУЩАЯ СЕССИЯ", @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -1670,6 +1706,18 @@ private fun FeaturesPage(
                 )
             }
         })
+    }
+}
+
+private fun formatSessionDuration(totalSeconds: Long): String {
+    val safe = totalSeconds.coerceAtLeast(0)
+    val days = safe / 86_400
+    val hours = (safe % 86_400) / 3_600
+    val minutes = (safe % 3_600) / 60
+    return when {
+        days > 0 -> "${days} дн. ${hours} ч. ${minutes} мин."
+        hours > 0 -> "${hours} ч. ${minutes} мин."
+        else -> "${minutes} мин."
     }
 }
 

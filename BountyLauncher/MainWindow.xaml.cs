@@ -220,7 +220,7 @@ public partial class MainWindow : Window
         if (_selectedHomeBuild is not null)
         {
             HomeSelectedVersionText.Text =
-                $"\${_selectedHomeBuild.Name}  ·  Minecraft \${_selectedHomeBuild.Version}";
+                $"${_selectedHomeBuild.Name}  ·  Minecraft ${_selectedHomeBuild.Version}";
             return;
         }
 
@@ -264,7 +264,7 @@ public partial class MainWindow : Window
                          .OrderByDescending(x => x.LastPlayed ?? x.CreatedAt))
             {
                 InstalledVersionsList.Items.Add(new HomeVersionEntry(
-                    $"\${profile.Name}  ·  Minecraft \${profile.Version}",
+                    $"${profile.Name}  ·  Minecraft ${profile.Version}",
                     profile.Version,
                     profile));
             }
@@ -309,8 +309,8 @@ public partial class MainWindow : Window
         if (_selectedHomeBuild is not null)
         {
             HomeSelectedVersionText.Text =
-                $"\${_selectedHomeBuild.Name}  ·  Minecraft \${_selectedHomeBuild.Version}";
-            StatusText.Text = $"\${_selectedHomeBuild.Name} выбрана. Нажми «Играть» для запуска.";
+                $"${_selectedHomeBuild.Name}  ·  Minecraft ${_selectedHomeBuild.Version}";
+            StatusText.Text = $"${_selectedHomeBuild.Name} выбрана. Нажми «Играть» для запуска.";
             return;
         }
 

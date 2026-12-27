@@ -243,7 +243,7 @@
                         </StackPanel>
                     </Button>
 
-                    <TextBlock Text="BL-CLIENT" Foreground="#667180" FontSize="9"
+                    <TextBlock Text="BL-LAUNCHER" Foreground="#667180" FontSize="9"
                                FontWeight="Bold" Margin="9,24,0,8"/>
                     <Button x:Name="NavContentButton" Style="{StaticResource NavButtonStyle}" Click="NavContentButton_Click">
                         <StackPanel Orientation="Horizontal">
@@ -849,7 +849,7 @@
                                     <TextBlock Text="Windows Edition" Foreground="#AAB4C2" FontSize="12" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </StackPanel>
-                            <TextBlock Text="Настольный лаунчер Minecraft Java Edition на основе официального релиза BL-Client 1.0.52."
+                            <TextBlock Text="Настольный лаунчер Minecraft Java Edition для Windows 10 и Windows 11."
                                        Foreground="#D3DAE3" FontSize="13" Margin="0,24,0,18"
                                        TextWrapping="Wrap"/>
                             <Border Background="#10151B" CornerRadius="12" Padding="16">

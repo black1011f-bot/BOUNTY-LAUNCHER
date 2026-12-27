@@ -1,8 +1,8 @@
 # BL-Launcher
 
-**BL-Launcher** is a native Windows desktop launcher for Minecraft: Java Edition, developed from the BL-Client 1.0.52 release baseline.
+**BL-Launcher** is a native Windows desktop launcher for Minecraft: Java Edition.
 
-The Windows edition is designed specifically for PC. It uses a desktop navigation layout, mouse and keyboard interaction, Windows window controls, and a separate Minecraft game window. It does not display Android navigation, touch controls, or mobile HUD buttons.
+The application is designed specifically for Windows PC. It uses a desktop navigation layout, mouse and keyboard interaction, Windows window controls, and a separate Minecraft game window.
 
 ## Windows edition
 

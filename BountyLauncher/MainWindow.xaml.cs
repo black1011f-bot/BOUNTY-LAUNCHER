@@ -571,7 +571,7 @@ public partial class MainWindow : Window
                 var capture = AddPageCard(root, "Качество записи", "Настройки профиля записи Windows. Встроенный захват видео пока не запускается из этого раздела.");
                 AddChoiceRow(capture, "Разрешение записи", "Выбери баланс качества и размера файлов.", new[] { "540p", "720p", "1080p", "1440p" }, _profile.CaptureQuality, value => UpdateProfile(s => s.CaptureQuality = value));
                 AddSliderRow(capture, "Частота кадров", "Частота кадров записи.", 24, 120, _profile.CaptureFps, value => UpdateProfile(s => s.CaptureFps = value), " FPS");
-                AddToggleRow(capture, "Скрывать HUD в записи", "Не включать игровые индикаторы BL-Client в захват.", _profile.CaptureHideHud, value => UpdateProfile(s => s.CaptureHideHud = value));
+                AddToggleRow(capture, "Скрывать HUD в записи", "Не включать игровые индикаторы BL-Launcher в захват.", _profile.CaptureHideHud, value => UpdateProfile(s => s.CaptureHideHud = value));
                 AddToggleRow(capture, "Системный звук", "Захватывать звук игры и системы.", _profile.CaptureSystemAudio, value => UpdateProfile(s => s.CaptureSystemAudio = value));
                 AddToggleRow(capture, "Микрофон", "Добавить микрофон в будущую запись.", _profile.CaptureMicrophone, value => UpdateProfile(s => s.CaptureMicrophone = value));
                 AddToggleRow(capture, "Пауза при сворачивании", "Приостанавливать захват при сворачивании игры.", _profile.CapturePauseOnMinimize, value => UpdateProfile(s => s.CapturePauseOnMinimize = value));
@@ -651,7 +651,7 @@ public partial class MainWindow : Window
                 break;
 
             case "textures":
-                AddPageHeader(root, "ВСТРОЕННЫЕ ВИЗУАЛЫ", "Визуальные ресурсы", "Внутренние элементы интерфейса BL-Client и BL-Launcher.");
+                AddPageHeader(root, "ВСТРОЕННЫЕ ВИЗУАЛЫ", "Визуальные ресурсы", "Внутренние элементы интерфейса BL-Launcher.");
                 var visual = AddPageCard(root, "Папки игровых ресурсов", "Windows-версия использует стандартные каталоги Minecraft Java.");
                 AddInfoRow(visual, "Resource Packs", Path.Combine(_gameDir, "resourcepacks"));
                 AddDivider(visual);
@@ -719,10 +719,10 @@ public partial class MainWindow : Window
 
             case "updates":
                 AddPageHeader(root, "ВЕРСИЯ И ОБНОВЛЕНИЯ", "Обновления", "Информация о текущей Windows-сборке.");
-                var update = AddPageCard(root, "Текущая версия", "Первый Windows-порт на базе официального BL-Client 1.0.52.");
+                var update = AddPageCard(root, "Текущая версия", "Windows-версия BL-Launcher для Minecraft Java Edition.");
                 AddInfoRow(update, "Продукт", "BL-Launcher");
                 AddDivider(update);
-                AddInfoRow(update, "Исходная версия", "BL-Client 1.0.52");
+                AddInfoRow(update, "Платформа", "Windows 10 / 11 x64");
                 AddDivider(update);
                 AddInfoRow(update, "Платформа", "Windows 10/11 x64");
                 AddDivider(update);

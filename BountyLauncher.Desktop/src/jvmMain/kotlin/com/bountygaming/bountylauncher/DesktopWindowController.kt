@@ -119,7 +119,7 @@ object DesktopWindowController {
             User32.INSTANCE.GetWindowThreadProcessId(hwnd, ownerPid)
             if (ownerPid.value.toLong() == processId && User32.INSTANCE.IsWindowVisible(hwnd)) {
                 val rect = RECT()
-                if (User32.INSTANCE.GetWindowRect(hwnd, rect).booleanValue()) {
+                if (User32.INSTANCE.GetWindowRect(hwnd, rect)) {
                     val width = (rect.right - rect.left).coerceAtLeast(0).toLong()
                     val height = (rect.bottom - rect.top).coerceAtLeast(0).toLong()
                     val area = width * height

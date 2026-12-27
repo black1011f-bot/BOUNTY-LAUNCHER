@@ -186,13 +186,13 @@ public partial class MainWindow : Window
         PageSkins.Visibility = page == "skins" ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
         PagePerformance.Visibility = page == "performance" ? Visibility.Visible : Visibility.Collapsed;
-        PageControls.Visibility = page == "controls" ? Visibility.Visible : Visibility.Collapsed;
+        PageControls.Visibility = Visibility.Collapsed;
         PageAbout.Visibility = page == "about" ? Visibility.Visible : Visibility.Collapsed;
 
         var extraPages = new HashSet<string>(StringComparer.Ordinal)
         {
             "content", "features", "crosshair", "themes", "textures", "updates", "help",
-            "stretch", "recording", "advanced"
+            "stretch", "recording", "advanced", "controls"
         };
         var showExtra = extraPages.Contains(page);
         PageExtra.Visibility = showExtra ? Visibility.Visible : Visibility.Collapsed;
@@ -482,6 +482,33 @@ public partial class MainWindow : Window
         var root = new StackPanel { Margin = new Thickness(0, 0, 10, 4) };
         switch (page)
         {
+            case "controls":
+                AddPageHeader(root, "КЛАВИАТУРА И МЫШЬ", "Управление", "Назначения клавиш напрямую записываются в options.txt Minecraft Java и используются игрой при следующем запуске.");
+                var movement = AddPageCard(root, "Передвижение", "Кликни по текущей клавише и нажми новую.");
+                AddMinecraftControlRow(movement, "Вперёд", "key_key.forward", "key.keyboard.w");
+                AddMinecraftControlRow(movement, "Назад", "key_key.back", "key.keyboard.s");
+                AddMinecraftControlRow(movement, "Влево", "key_key.left", "key.keyboard.a");
+                AddMinecraftControlRow(movement, "Вправо", "key_key.right", "key.keyboard.d");
+                AddMinecraftControlRow(movement, "Прыжок", "key_key.jump", "key.keyboard.space");
+                AddMinecraftControlRow(movement, "Присесть", "key_key.sneak", "key.keyboard.left.shift");
+                AddMinecraftControlRow(movement, "Бег", "key_key.sprint", "key.keyboard.left.control");
+
+                var gameplay = AddPageCard(root, "Действия", "Изменения применяются к самой игре, а не только к индикатору клавиш.");
+                AddMinecraftControlRow(gameplay, "Инвентарь", "key_key.inventory", "key.keyboard.e");
+                AddMinecraftControlRow(gameplay, "Выбросить предмет", "key_key.drop", "key.keyboard.q");
+                AddMinecraftControlRow(gameplay, "Чат", "key_key.chat", "key.keyboard.t");
+                AddMinecraftControlRow(gameplay, "Список игроков", "key_key.playerlist", "key.keyboard.tab");
+                AddMinecraftControlRow(gameplay, "Взять блок (пипетка)", "key_key.pickItem", "key.mouse.middle");
+                AddMinecraftControlRow(gameplay, "Атака / разрушение", "key_key.attack", "key.mouse.left");
+                AddMinecraftControlRow(gameplay, "Использовать / поставить", "key_key.use", "key.mouse.right");
+
+                var controlTools = AddPageCard(root, "Управление профилем", "Восстановление стандартных назначений и ручное редактирование файла.");
+                AddButtonRow(controlTools, "Сбросить клавиши на стандартные", "СБРОСИТЬ", ResetGameControls);
+                AddDivider(controlTools);
+                AddButtonRow(controlTools, "Открыть options.txt", "ОТКРЫТЬ", OpenOptionsFileButton_Click);
+                AddPageNote(root, "Назначения хранятся в стандартном .minecraft\\options.txt. Некоторые версии Minecraft могут иметь дополнительные действия и другой список поддерживаемых клавиш.");
+                break;
+
             case "stretch":
                 AddPageHeader(root, "ЭКРАН И МАСШТАБ", "Растяг", "Выбор режима изображения Minecraft для мониторов с разным разрешением и соотношением сторон.");
                 var stretch = AddPageCard(root, "Режим отображения", "Параметры применяются к реальному окну Minecraft при запуске игры.");
@@ -754,6 +781,176 @@ public partial class MainWindow : Window
         slider.ValueChanged += (_, _) => { var current = (int)Math.Round(slider.Value); valueText.Text = current + suffix; changed(current); };
         panel.Children.Add(slider);
         host.Children.Add(panel);
+    }
+
+    private void AddMinecraftControlRow(Panel host, string title, string optionKey, string defaultValue)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 7, 0, 7) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        grid.Children.Add(new TextBlock
+        {
+            Text = title,
+            Foreground = Brushes.White,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
+        var current = ReadGameOption(optionKey, defaultValue);
+        var button = new Button
+        {
+            Content = FormatMinecraftKey(current),
+            MinWidth = 118,
+            Height = 36,
+            Padding = new Thickness(12, 0, 12, 0),
+            Background = new SolidColorBrush(Color.FromRgb(43, 50, 61)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontWeight = FontWeights.Bold,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        Grid.SetColumn(button, 1);
+        button.Click += (_, _) =>
+        {
+            var captured = CaptureKeyBinding(title);
+            if (string.IsNullOrWhiteSpace(captured)) return;
+            var minecraftKey = ToMinecraftKeyName(captured);
+            if (minecraftKey is null)
+            {
+                MessageBox.Show("Эта клавиша не поддерживается Minecraft. Выбери обычную клавишу, F1–F12, стрелку или модификатор.",
+                    "BL-Launcher — управление", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                WriteGameOption(optionKey, minecraftKey);
+                button.Content = FormatMinecraftKey(minecraftKey);
+                StatusText.Text = $"Назначение «{title}» сохранено. Оно применяется при следующем запуске Minecraft.";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "BL-Launcher — управление",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        grid.Children.Add(button);
+        host.Children.Add(grid);
+        AddDivider(host);
+    }
+
+    private void ResetGameControls()
+    {
+        var defaults = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["key_key.forward"] = "key.keyboard.w",
+            ["key_key.back"] = "key.keyboard.s",
+            ["key_key.left"] = "key.keyboard.a",
+            ["key_key.right"] = "key.keyboard.d",
+            ["key_key.jump"] = "key.keyboard.space",
+            ["key_key.sneak"] = "key.keyboard.left.shift",
+            ["key_key.sprint"] = "key.keyboard.left.control",
+            ["key_key.inventory"] = "key.keyboard.e",
+            ["key_key.drop"] = "key.keyboard.q",
+            ["key_key.chat"] = "key.keyboard.t",
+            ["key_key.playerlist"] = "key.keyboard.tab",
+            ["key_key.pickItem"] = "key.mouse.middle",
+            ["key_key.attack"] = "key.mouse.left",
+            ["key_key.use"] = "key.mouse.right"
+        };
+
+        try
+        {
+            foreach (var item in defaults)
+                WriteGameOption(item.Key, item.Value);
+            ShowPage("controls");
+            StatusText.Text = "Стандартные назначения клавиш восстановлены.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "BL-Launcher — управление",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private string ReadGameOption(string optionKey, string defaultValue)
+    {
+        var path = Path.Combine(_gameDir, "options.txt");
+        if (!File.Exists(path)) return defaultValue;
+
+        foreach (var line in File.ReadLines(path))
+        {
+            var split = line.IndexOf(':');
+            if (split > 0 && string.Equals(line[..split], optionKey, StringComparison.Ordinal))
+                return line[(split + 1)..];
+        }
+        return defaultValue;
+    }
+
+    private void WriteGameOption(string optionKey, string value)
+    {
+        EnsureGameDirectories();
+        var path = Path.Combine(_gameDir, "options.txt");
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (File.Exists(path))
+        {
+            foreach (var line in File.ReadAllLines(path))
+            {
+                var split = line.IndexOf(':');
+                if (split > 0)
+                    values[line[..split]] = line[(split + 1)..];
+            }
+        }
+        values[optionKey] = value;
+        File.WriteAllLines(path, values.Select(pair => pair.Key + ":" + pair.Value), new UTF8Encoding(false));
+    }
+
+    private static string? ToMinecraftKeyName(string key)
+    {
+        var lower = key.ToLowerInvariant();
+        var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["return"] = "enter", ["escape"] = "escape", ["back"] = "backspace",
+            ["prior"] = "page.up", ["next"] = "page.down", ["capital"] = "caps.lock",
+            ["oem1"] = "semicolon", ["oemcomma"] = "comma", ["oemperiod"] = "period",
+            ["oem2"] = "slash", ["oem3"] = "grave.accent", ["oem4"] = "left.bracket",
+            ["oem5"] = "backslash", ["oem6"] = "right.bracket", ["oem7"] = "apostrophe",
+            ["oemminus"] = "minus", ["oemplus"] = "equal", ["leftshift"] = "left.shift",
+            ["rightshift"] = "right.shift", ["leftctrl"] = "left.control", ["rightctrl"] = "right.control",
+            ["leftalt"] = "left.alt", ["rightalt"] = "right.alt", ["space"] = "space",
+            ["tab"] = "tab", ["delete"] = "delete", ["insert"] = "insert",
+            ["home"] = "home", ["end"] = "end", ["left"] = "left", ["right"] = "right",
+            ["up"] = "up", ["down"] = "down", ["pause"] = "pause",
+            ["printscreen"] = "print.screen", ["numlock"] = "num.lock",
+            ["scroll"] = "scroll.lock"
+        };
+        if (aliases.TryGetValue(lower, out var mapped))
+            return "key.keyboard." + mapped;
+
+        if (lower.Length == 1 && char.IsLetterOrDigit(lower[0]))
+            return "key.keyboard." + lower;
+
+        if (lower.Length >= 2 && lower[0] == 'f' &&
+            int.TryParse(lower[1..], out var functionKey) &&
+            functionKey >= 1 && functionKey <= 25)
+            return "key.keyboard." + lower;
+
+        if (lower.StartsWith("numpad", StringComparison.Ordinal) &&
+            int.TryParse(lower[6..], out var numpad) && numpad >= 0 && numpad <= 9)
+            return "key.keyboard.keypad." + numpad;
+
+        return null;
+    }
+
+    private static string FormatMinecraftKey(string key)
+    {
+        if (key.StartsWith("key.mouse.", StringComparison.Ordinal))
+            return key["key.mouse.".Length..].Replace('.', ' ').ToUpperInvariant();
+        if (key.StartsWith("key.keyboard.", StringComparison.Ordinal))
+            return key["key.keyboard.".Length..].Replace('.', ' ').ToUpperInvariant();
+        return key.ToUpperInvariant();
     }
 
     private void AddKeyBindingRow(Panel host, string title, string description,

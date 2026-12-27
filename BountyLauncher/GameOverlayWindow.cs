@@ -174,6 +174,7 @@ internal sealed class GameOverlayWindow : Window
             Interval = TimeSpan.FromMilliseconds(80)
         };
         _timer.Tick += (_, _) => Tick();
+        ApplyHudLayoutFromSettings();
         Closed += (_, _) => Cleanup();
     }
 
@@ -654,9 +655,8 @@ internal sealed class GameOverlayWindow : Window
             () => { _waitingForHotkey = false; ShowMenuPage("controls"); });
     }
 
-    private void CycleHudLayout()
+    private void ApplyHudLayoutFromSettings()
     {
-        _settings.HudLayout = (_settings.HudLayout + 1) % 4;
         var left = _settings.HudLayout is 0 or 2;
         var top = _settings.HudLayout is 1 or 2;
         _keysPanel.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
@@ -665,6 +665,12 @@ internal sealed class GameOverlayWindow : Window
         _cpuPanel.VerticalAlignment = top ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         _keysPanel.Margin = new Thickness(18);
         _cpuPanel.Margin = new Thickness(18);
+    }
+
+    private void CycleHudLayout()
+    {
+        _settings.HudLayout = (_settings.HudLayout + 1) % 4;
+        ApplyHudLayoutFromSettings();
         SaveSettings();
         ShowMenuPage("controls");
     }
@@ -682,6 +688,7 @@ internal sealed class GameOverlayWindow : Window
     private void SendGameBarRecordHotkey()
     {
         CloseMenu(false);
+        if (_gameHwnd != IntPtr.Zero) SetForegroundWindow(_gameHwnd);
         var inputs = new[]
         {
             KeyInput(0x5B, false), KeyInput(0x12, false), KeyInput(0x52, false),
@@ -895,7 +902,9 @@ internal sealed class GameOverlayWindow : Window
                 var elapsed = (now - _lastCpuSample).TotalMilliseconds;
                 var used = (cpuNow - _lastCpuTime).TotalMilliseconds;
                 var percent = elapsed <= 0 ? 0 : used / elapsed / Math.Max(1, Environment.ProcessorCount) * 100.0;
-                _cpuText.Text = "CPU  " + Math.Clamp(percent, 0, 100).ToString("0") + "%";
+                var cpuLabel = Math.Clamp(percent, 0, 100).ToString("0");
+                var memoryMb = Math.Max(0, _gameProcess.WorkingSet64 / (1024 * 1024));
+                _cpuText.Text = "CPU  " + cpuLabel + "%  •  RAM  " + memoryMb.ToString("N0") + " MB";
             }
             _lastCpuSample = now;
             _lastCpuTime = cpuNow;

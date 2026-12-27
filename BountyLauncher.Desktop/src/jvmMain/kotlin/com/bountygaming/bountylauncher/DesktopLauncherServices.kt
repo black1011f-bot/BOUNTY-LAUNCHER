@@ -229,6 +229,17 @@ class DesktopLauncherServices(
     override fun overlaySnapshot(): kotlinx.coroutines.flow.StateFlow<LauncherOverlaySnapshot> =
         overlayController.snapshot
 
+    override suspend fun loadSessionStats(): LauncherSessionStats = withContext(Dispatchers.IO) {
+        overlayController.sessionStats().let {
+            LauncherSessionStats(
+                totalSessions = it.totalSessions,
+                totalSeconds = it.totalSeconds,
+                lastSessionSeconds = it.lastSessionSeconds,
+                lastPlayedAt = it.lastPlayedAt
+            )
+        }
+    }
+
     override suspend fun loadDesktopSettings(): LauncherDesktopSettings = withContext(Dispatchers.IO) {
         dataDirectory.mkdirs()
         if (!desktopSettingsFile.isFile) return@withContext LauncherDesktopSettings()

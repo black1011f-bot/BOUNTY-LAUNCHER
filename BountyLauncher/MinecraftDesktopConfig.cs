@@ -111,6 +111,11 @@ internal sealed class BLMinecraftGraphicsOptions
 
     public static BLMinecraftGraphicsOptions Load(string path, string gameDirectory)
     {
+        // Match Android's selected-instance behavior: the currently selected instance's
+        // real options.txt wins over the shared preference snapshot.
+        var installedOptions = ReadOptions(gameDirectory);
+        if (installedOptions is not null) return installedOptions.Sanitize();
+
         try
         {
             if (File.Exists(path))
@@ -120,7 +125,7 @@ internal sealed class BLMinecraftGraphicsOptions
             }
         }
         catch { }
-        return ReadOptions(gameDirectory) ?? CreateProfile("auto");
+        return CreateProfile("auto");
     }
 
     public BLMinecraftGraphicsOptions Sanitize()
@@ -191,7 +196,7 @@ internal sealed class BLMinecraftGraphicsOptions
         catch { return false; }
     }
 
-    private static BLMinecraftGraphicsOptions? ReadOptions(string gameDirectory)
+    public static BLMinecraftGraphicsOptions? ReadOptions(string gameDirectory)
     {
         try
         {

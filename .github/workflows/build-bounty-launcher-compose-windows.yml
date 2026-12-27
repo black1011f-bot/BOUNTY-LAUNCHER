@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bounty-launcher-compose-windows
+  group: bounty-launcher-compose-windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

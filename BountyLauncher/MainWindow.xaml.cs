@@ -1148,14 +1148,12 @@ public partial class MainWindow : Window
             };
             if (captured is null) return;
             dialog.DialogResult = true;
-            dialog.Close();
         };
         dialog.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
             dialog.DialogResult = false;
-            dialog.Close();
         };
         dialog.ShowDialog();
         return captured;
@@ -1389,15 +1387,13 @@ public partial class MainWindow : Window
             if (e.Key == Key.Escape)
             {
                 dialog.DialogResult = false;
-                dialog.Close();
-                return;
+                    return;
             }
 
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (key == Key.None) return;
             captured = key.ToString();
             dialog.DialogResult = true;
-            dialog.Close();
         };
         dialog.Loaded += (_, _) =>
         {
@@ -2083,7 +2079,7 @@ public partial class MainWindow : Window
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0)
         };
-        cancel.Click += (_, _) => { dialog.DialogResult = false; dialog.Close(); };
+        cancel.Click += (_, _) => dialog.DialogResult = false;
         var create = new Button
         {
             Content = "СОЗДАТЬ",
@@ -2098,7 +2094,6 @@ public partial class MainWindow : Window
         {
             value = nameBox.Text.Trim();
             dialog.DialogResult = true;
-            dialog.Close();
         };
         actions.Children.Add(cancel);
         actions.Children.Add(create);

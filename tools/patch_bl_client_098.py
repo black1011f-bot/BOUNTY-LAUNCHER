@@ -65,7 +65,9 @@ home_text = target_home.read_text(encoding="utf-8")
 for forbidden in ("ТВОЯ ИГРА.", "СОСТОЯНИЕ ИГРЫ", "СОЗДАТЬ НОВУЮ СБОРКУ", "УПРАВЛЕНИЕ</"):
     if forbidden in home_text:
         raise SystemExit("Old home-page element remains: " + forbidden)
-for required in ("bl_home_background", "УСТАНОВЛЕННЫЕ ВЕРСИИ", "Добавить версию",
+# The BOUNTY 1.1.0 home uses the shared looping video layer; a static background
+# drawable is intentionally no longer referenced by the home screen.
+for required in ("УСТАНОВЛЕННЫЕ ВЕРСИИ", "Добавить версию",
                  "Моды и текстурпаки", "HomeHamburgerButton", "HomeInstalledVersionRow"):
     if required not in home_text:
         raise SystemExit("Required new home-page element is missing: " + required)

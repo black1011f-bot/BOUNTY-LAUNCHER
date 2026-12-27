@@ -598,7 +598,7 @@ public partial class MainWindow : Window
                 var diagnostic = AddPageCard(root, "Диагностика", "Настройки журналов и запуска.");
                 AddToggleRow(diagnostic, "Показывать сведения о сбоях", "Сохранять и показывать сообщения об ошибках запуска.", _profile.ShowCrashLogs, value => UpdateProfile(s => s.ShowCrashLogs = value));
                 AddDivider(diagnostic);
-                AddToggleRow(diagnostic, "Автоматическая оптимизация", "Применять поддерживаемые безопасные параметры Minecraft перед запуском.", _profile.AutomaticOptimization, value => UpdateProfile(s => s.AutomaticOptimization = value));
+                AddToggleRow(diagnostic, "Автоприменение графики", "Автоматически записывать выбранные параметры графики в options.txt перед запуском Minecraft.", _profile.AutomaticOptimization, value => UpdateProfile(s => s.AutomaticOptimization = value));
                 AddDivider(diagnostic);
                 AddButtonRow(diagnostic, "Открыть папку журналов", "ОТКРЫТЬ", () => OpenFolder(Path.Combine(_gameDir, "logs")));
                 AddPageNote(root, "Пользовательские JVM-аргументы добавляются к стандартным параметрам запуска. При включённом журнале ошибок подробности сбоев сохраняются в logs\\bl-launcher-errors.log.");
@@ -782,10 +782,15 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(description))
             body.Children.Add(new TextBlock { Text = description, Foreground = new SolidColorBrush(Color.FromRgb(145, 157, 173)), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 11) });
         var panelOpacity = (byte)(Math.Clamp(_profile.PanelOpacityPercent, 60, 100) * 255 / 100);
+        var highContrast = string.Equals(_profile.Theme, "Высокий контраст", StringComparison.Ordinal);
         root.Children.Add(new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(panelOpacity, 21, 26, 33)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb((byte)Math.Min(255, panelOpacity + 30), 37, 45, 56)),
+            Background = highContrast
+                ? new SolidColorBrush(Color.FromArgb(panelOpacity, 0, 0, 0))
+                : new SolidColorBrush(Color.FromArgb(panelOpacity, 21, 26, 33)),
+            BorderBrush = highContrast
+                ? Brushes.White
+                : new SolidColorBrush(Color.FromArgb((byte)Math.Min(255, panelOpacity + 30), 37, 45, 56)),
             BorderThickness = _profile.PanelBorders ? new Thickness(1) : new Thickness(0),
             CornerRadius = new CornerRadius(14),
             Margin = new Thickness(0, 0, 0, 12),
@@ -2061,7 +2066,8 @@ public partial class MainWindow : Window
         {
             EnsureGameDirectories();
             SaveSettings();
-            ApplyGameOptions();
+            if (_profile.AutomaticOptimization)
+                ApplyGameOptions();
             StatusText.Text = $"Проверяем и устанавливаем Minecraft {version}...";
             _launcher.FileProgressChanged += Launcher_FileProgressChanged;
             _launcher.ByteProgressChanged += Launcher_ByteProgressChanged;

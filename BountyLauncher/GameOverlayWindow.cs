@@ -169,6 +169,7 @@ internal sealed class GameOverlayWindow : Window
                 return;
 
             _settings = settings;
+            _stretchApplied = false;
             _keysPanel.Visibility = settings.ShowKeystrokes ? Visibility.Visible : Visibility.Collapsed;
             _cpuPanel.Visibility = settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
 
@@ -714,11 +715,17 @@ internal sealed class GameOverlayWindow : Window
         int x;
         int y;
 
-        if (fullScreen)
         {
             var style = GetWindowLongPtr(_gameHwnd, GwlStyle).ToInt64();
-            style &= ~(WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox);
+            if (fullScreen)
+                style &= ~(WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox);
+            else
+                style |= WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox;
             SetWindowLongPtr(_gameHwnd, GwlStyle, new IntPtr(style));
+        }
+
+        if (fullScreen)
+        {
             width = monitorWidth;
             height = monitorHeight;
             x = left;

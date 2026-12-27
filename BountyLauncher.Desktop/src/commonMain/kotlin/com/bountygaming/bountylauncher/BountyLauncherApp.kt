@@ -560,6 +560,7 @@ fun BountyLauncherApp(
                                 selectedProfileId = selectedProfileId,
                                 background = homeBackground,
                                 shortWindow = layout.compactSpacing,
+                                stackedContent = layout.stackedContent,
                                 onSelectProfile = { selectedProfileId = it },
                                 onOpenVersions = { currentPage = LauncherPage.VERSIONS },
                                 onOpenAccounts = { currentPage = LauncherPage.ACCOUNTS }
@@ -946,12 +947,13 @@ private fun HomePage(
     selectedProfileId: String?,
     background: ImageBitmap?,
     shortWindow: Boolean,
+    stackedContent: Boolean,
     onSelectProfile: (String) -> Unit,
     onOpenVersions: () -> Unit,
     onOpenAccounts: () -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 980.dp
+        val compact = stackedContent || maxWidth < 1040.dp
         val bodyPadding = if (shortWindow) 12.dp else if (compact) 18.dp else 28.dp
         Box(Modifier.fillMaxSize().background(BountyPalette.background)) {
             if (background != null) {
@@ -1676,7 +1678,7 @@ private fun SettingsPage(
     onCommit: (LauncherSoundSettings) -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 920.dp
+        val compact = maxWidth < 1040.dp
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (compact) 15.dp else 25.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1751,7 +1753,7 @@ private fun FpsPage(
     onPreset: (String) -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 920.dp
+        val compact = maxWidth < 1040.dp
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(if (compact) 15.dp else 25.dp),

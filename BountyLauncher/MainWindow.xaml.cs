@@ -1176,10 +1176,15 @@ public partial class MainWindow : Window
             ["key_key.drop"] = "key.keyboard.q",
             ["key_key.chat"] = "key.keyboard.t",
             ["key_key.playerlist"] = "key.keyboard.tab",
+            ["key_key.screenshot"] = "key.keyboard.f2",
+            ["key_key.togglePerspective"] = "key.keyboard.f5",
+            ["key_key.swapOffhand"] = "key.keyboard.f",
             ["key_key.pickItem"] = "key.mouse.middle",
             ["key_key.attack"] = "key.mouse.left",
             ["key_key.use"] = "key.mouse.right"
         };
+        for (var slot = 1; slot <= 9; slot++)
+            defaults["key_key.hotbar." + slot] = "key.keyboard." + slot;
 
         try
         {

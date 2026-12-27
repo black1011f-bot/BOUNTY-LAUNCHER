@@ -84,6 +84,7 @@ public partial class MainWindow : Window
         public bool CaptureSystemAudio { get; set; }
         public bool CaptureMicrophone { get; set; }
         public bool CapturePauseOnMinimize { get; set; } = true;
+        public bool StreamerModeEnabled { get; set; }
         public bool ExtraJvmArgsEnabled { get; set; }
         public string ExtraJvmArgs { get; set; } = "";
         public bool ShowCrashLogs { get; set; } = true;

@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     private bool _checkingWindowsUpdate;
     private string? _windowsUpdateTargetUrl;
     private bool _firstRunGuideCompleted;
+    private bool _responsiveLayoutPending;
     private readonly List<LauncherVersionEntry> _versionCatalog = new();
     private readonly Dictionary<Border, Brush?> _originalPanelBackgrounds = new();
     private readonly Dictionary<Border, Brush?> _originalBorderBrushes = new();
@@ -90,6 +91,8 @@ public partial class MainWindow : Window
         try { _loginHandler = JELoginHandlerBuilder.BuildDefault(); }
         catch (Exception ex) { SaveDiagnostic("Microsoft auth initialization", ex); }
         LoadSettings();
+        WindowsWindowSizing.FitToWorkArea(this, 1360, 860, 560, 460);
+        SizeChanged += (_, _) => QueueResponsiveLayout();
         var installedVersion = typeof(MainWindow).Assembly.GetName().Version ?? new Version(1, 0, 53);
         WindowsUpdateVersionText.Text = $"Установлена версия {installedVersion.Major}.{installedVersion.Minor}.{Math.Max(0, installedVersion.Build)}";
         LoadFeatureSettings();
@@ -98,6 +101,7 @@ public partial class MainWindow : Window
         GpuStretchStatusText.Text = GetGpuStretchStatusText();
         Loaded += async (_, _) =>
         {
+            ApplyResponsiveLayout();
             ApplyUiSettings();
             ShowFirstRunGuideIfNeeded();
             await InitializeLauncherAsync();
@@ -573,7 +577,7 @@ public partial class MainWindow : Window
             }));
 
             DownloadProgress.Value = 100;
-            StatusText.Text = $"BOUNTY CLIENT запустил Minecraft {version}. BL-Menu: Esc / P.";
+            StatusText.Text = $"Bounty Launcher запустил Minecraft {version}. BL-Menu: Esc / P.";
         }
         catch (OperationCanceledException)
         {
@@ -929,7 +933,7 @@ public partial class MainWindow : Window
         try { OpenWindowsDirectory(folder); }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "BOUNTY CLIENT — файлы", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ex.Message, "Bounty Launcher — файлы", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -985,10 +989,10 @@ public partial class MainWindow : Window
             "features" => ("BL-Features", "Встроенные индикаторы Keyboard / Mouse и CPU, Photo Mode и статистика."),
             "mods" => ("Моды и текстурпаки", "В этой ПК-сборке клиент работает с чистым Minecraft без сторонних дополнений."),
             "crosshair" => ("Прицел", "Раздел сохранён в навигации Android 1.0.53; дополнительные HUD в этой версии ПК отключены."),
-            "files" => ("Файлы ПК", "Папки игры и BOUNTY CLIENT в Windows."),
+            "files" => ("Файлы ПК", "Папки игры и Bounty Launcher в Windows."),
             "settings" => ("Настройки", "Параметры запуска, выделение оперативной памяти и расположение данных."),
-            "about" => ("О клиенте", "BOUNTY CLIENT 1.0.53 для Windows x64."),
-            _ => ("Главная", "BOUNTY CLIENT — адаптация Android 1.0.53 под Windows, мышь и клавиатуру.")
+            "about" => ("О клиенте", "Bounty Launcher 1.0.53 для Windows x64."),
+            _ => ("Главная", "Bounty Launcher — адаптация Android 1.0.53 под Windows, мышь и клавиатуру.")
         };
         if (page == "files" || page == "settings") RefreshWindowsPaths();
         ApplyUiSettings();
@@ -1006,7 +1010,7 @@ public partial class MainWindow : Window
         _checkingWindowsUpdate = true;
         CheckWindowsUpdateButton.IsEnabled = false;
         GetWindowsUpdateButton.Visibility = Visibility.Collapsed;
-        WindowsUpdateStatusText.Text = "Проверяем официальный список Windows-релизов BOUNTY CLIENT...";
+        WindowsUpdateStatusText.Text = "Проверяем официальный список Windows-релизов Bounty Launcher...";
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
@@ -1042,7 +1046,7 @@ public partial class MainWindow : Window
                         var name = asset.TryGetProperty("name", out var nameElement)
                             ? nameElement.GetString() ?? ""
                             : "";
-                        if (!name.StartsWith("BOUNTY-CLIENT-Setup-", StringComparison.OrdinalIgnoreCase) ||
+                        if (!name.StartsWith("Bounty-Launcher-Setup-", StringComparison.OrdinalIgnoreCase) ||
                             !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
                         setupUrl = asset.TryGetProperty("browser_download_url", out var urlElement)
                             ? urlElement.GetString()
@@ -1161,11 +1165,132 @@ public partial class MainWindow : Window
         StatusText.Text = "Настройки оформления сохранены.";
     }
 
+    private void QueueResponsiveLayout()
+    {
+        if (!IsLoaded || _responsiveLayoutPending) return;
+        _responsiveLayoutPending = true;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _responsiveLayoutPending = false;
+            ApplyResponsiveLayout();
+            ApplyUiSettings();
+        }), DispatcherPriority.Loaded);
+    }
+
+    private void ApplyResponsiveLayout()
+    {
+        if (!IsLoaded || HomeContentGrid is null) return;
+        var width = ActualWidth;
+        var height = ActualHeight;
+        var compact = width < 1040;
+        var narrow = width < 760;
+
+        HeaderAccountButton.Visibility = width < 820 ? Visibility.Collapsed : Visibility.Visible;
+        HeaderPlatformBadge.Visibility = width < 940 ? Visibility.Collapsed : Visibility.Visible;
+        HeaderVersionText.Visibility = width < 1080 ? Visibility.Collapsed : Visibility.Visible;
+        PageSubtitleText.Visibility = width < 900 || height < 590 ? Visibility.Collapsed : Visibility.Visible;
+        MainPageHeader.Margin = compact ? new Thickness(18, 15, 18, 9) : new Thickness(32, 25, 32, 14);
+        ClientPagesRoot.Margin = compact ? new Thickness(14, 0, 14, 18) : new Thickness(32, 0, 32, 28);
+        NavMenuPanel.Width = Math.Clamp(width - 24, 240, 310);
+        NavMenuPanel.MaxHeight = Math.Clamp(height - 112, 220, 710);
+        NavMenuPanel.Margin = compact ? new Thickness(0, 6, 10, 0) : new Thickness(0, 8, 22, 0);
+
+        HomeContentGrid.Margin = compact ? new Thickness(12, 12, 12, 16) : new Thickness(22, 18, 22, 18);
+        if (compact)
+        {
+            HomeContentGrid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+            HomeContentGrid.ColumnDefinitions[1].Width = new GridLength(0);
+            HomeContentGrid.RowDefinitions[0].Height = GridLength.Auto;
+            HomeContentGrid.RowDefinitions[1].Height = GridLength.Auto;
+            Grid.SetColumn(HomeInstalledPanel, 0);
+            Grid.SetRow(HomeInstalledPanel, 0);
+            Grid.SetColumn(HomeActionsPanel, 0);
+            Grid.SetRow(HomeActionsPanel, 1);
+            HomeInstalledPanel.Width = double.NaN;
+            HomeInstalledPanel.MaxWidth = 680;
+            HomeInstalledPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+            HomeInstalledPanel.Margin = new Thickness(0, 0, 0, 16);
+            HomeActionsPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+            HomeActionsPanel.MaxWidth = 680;
+            HomeActionsPanel.Margin = new Thickness(0, 0, 0, 4);
+            HomeBrandText.TextAlignment = TextAlignment.Left;
+        }
+        else
+        {
+            HomeContentGrid.ColumnDefinitions[0].Width = new GridLength(0.95, GridUnitType.Star);
+            HomeContentGrid.ColumnDefinitions[1].Width = new GridLength(1.05, GridUnitType.Star);
+            HomeContentGrid.RowDefinitions[0].Height = new GridLength(1, GridUnitType.Star);
+            HomeContentGrid.RowDefinitions[1].Height = GridLength.Auto;
+            Grid.SetColumn(HomeInstalledPanel, 1);
+            Grid.SetRow(HomeInstalledPanel, 0);
+            Grid.SetColumn(HomeActionsPanel, 0);
+            Grid.SetRow(HomeActionsPanel, 1);
+            HomeInstalledPanel.Width = 560;
+            HomeInstalledPanel.MaxWidth = 560;
+            HomeInstalledPanel.HorizontalAlignment = HorizontalAlignment.Right;
+            HomeInstalledPanel.Margin = new Thickness(0, 14, 10, 0);
+            HomeActionsPanel.HorizontalAlignment = HorizontalAlignment.Left;
+            HomeActionsPanel.MaxWidth = 560;
+            HomeActionsPanel.Margin = new Thickness(0, 0, 10, 8);
+            HomeBrandText.TextAlignment = TextAlignment.Right;
+        }
+
+        InstalledVersionsList.Height = Math.Clamp((height - 420) * 0.52, 120, 250);
+        if (narrow)
+        {
+            HomeActionButtons.Orientation = Orientation.Vertical;
+            LaunchButton.Width = double.NaN;
+            HomeModsButton.Width = double.NaN;
+            LaunchButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+            HomeModsButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+            LaunchButton.Margin = new Thickness(0, 0, 0, 8);
+            HomeModsButton.Margin = new Thickness(0);
+        }
+        else
+        {
+            HomeActionButtons.Orientation = Orientation.Horizontal;
+            LaunchButton.Width = 180;
+            HomeModsButton.Width = 205;
+            LaunchButton.HorizontalAlignment = HorizontalAlignment.Left;
+            HomeModsButton.HorizontalAlignment = HorizontalAlignment.Left;
+            LaunchButton.Margin = new Thickness(0, 0, 9, 0);
+            HomeModsButton.Margin = new Thickness(0);
+        }
+
+        AccountLayoutGrid.RowDefinitions.Clear();
+        AccountLayoutGrid.ColumnDefinitions.Clear();
+        if (compact)
+        {
+            AccountLayoutGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            AccountLayoutGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            AccountLayoutGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetColumn(AccountProfilePanel, 0);
+            Grid.SetRow(AccountProfilePanel, 0);
+            Grid.SetColumn(AccountSkinPanel, 0);
+            Grid.SetRow(AccountSkinPanel, 1);
+            AccountProfilePanel.Margin = new Thickness(0, 0, 0, 12);
+            AccountSkinPanel.Margin = new Thickness(0);
+        }
+        else
+        {
+            AccountLayoutGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            AccountLayoutGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(AccountProfilePanel, 0);
+            Grid.SetRow(AccountProfilePanel, 0);
+            Grid.SetColumn(AccountSkinPanel, 1);
+            Grid.SetRow(AccountSkinPanel, 0);
+            AccountProfilePanel.Margin = new Thickness(0, 0, 9, 0);
+            AccountSkinPanel.Margin = new Thickness(9, 0, 0, 0);
+        }
+    }
+
     private void ApplyUiSettings()
     {
         if (ClientPagesRoot is null) return;
-
-        var scale = Math.Clamp(UiScaleSlider.Value, 80, 130) / 100.0;
+        var userScale = Math.Clamp(UiScaleSlider.Value, 80, 130) / 100.0;
+        var viewportWidth = MainContentScrollViewer.ActualWidth > 0 ? MainContentScrollViewer.ActualWidth : Math.Max(360, ActualWidth - 80);
+        var fitScale = Math.Clamp((viewportWidth - 34) / 940.0, 0.66, 1.30);
+        var scale = Math.Min(userScale, fitScale);
         ClientPagesRoot.LayoutTransform = new ScaleTransform(scale, scale);
 
         // The home scrim is intentionally fully opaque so its slider represents a
@@ -1314,7 +1439,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "BOUNTY CLIENT — графика", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ex.Message, "Bounty Launcher — графика", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

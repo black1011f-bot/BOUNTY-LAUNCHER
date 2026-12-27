@@ -48,6 +48,10 @@ public partial class MainWindow : Window
     private GameOverlayWindow? _overlay;
     private string? _savedVersion;
     private LauncherSettings _profile = new();
+    private readonly List<VersionEntry> _versionCatalog = new();
+    private bool _isRebuildingVersionList;
+
+    private sealed record VersionEntry(string Name, string Type, DateTimeOffset ReleaseTime);
 
     private sealed class LauncherSettings
     {
@@ -304,7 +308,62 @@ public partial class MainWindow : Window
     private void VersionBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         RefreshHomeSummary();
-        if (IsLoaded) SaveSettings();
+        if (IsLoaded && !_isRebuildingVersionList) SaveSettings();
+    }
+
+    private void VersionFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) ApplyVersionFilter();
+    }
+
+    private void VersionSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) ApplyVersionFilter();
+    }
+
+    private void ApplyVersionFilter()
+    {
+        var selectedBeforeFilter = VersionBox.SelectedItem?.ToString() ?? _savedVersion;
+        var filter = (VersionFilterBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Все версии";
+        var search = VersionSearchBox.Text?.Trim() ?? string.Empty;
+        IEnumerable<VersionEntry> filtered = _versionCatalog.OrderByDescending(v => v.ReleaseTime);
+
+        filtered = filter switch
+        {
+            "Релизы" => filtered.Where(v => v.Type.Equals("release", StringComparison.OrdinalIgnoreCase)),
+            "Снапшоты" => filtered.Where(v => v.Type.Equals("snapshot", StringComparison.OrdinalIgnoreCase)),
+            "Беты" => filtered.Where(v => v.Type.Equals("old_beta", StringComparison.OrdinalIgnoreCase)),
+            "Альфы" => filtered.Where(v => v.Type.Equals("old_alpha", StringComparison.OrdinalIgnoreCase)),
+            "Локальные" => filtered.Where(v =>
+                v.Type.Equals("local", StringComparison.OrdinalIgnoreCase) ||
+                v.Name.Contains("forge", StringComparison.OrdinalIgnoreCase) ||
+                v.Name.Contains("fabric", StringComparison.OrdinalIgnoreCase) ||
+                v.Name.Contains("quilt", StringComparison.OrdinalIgnoreCase) ||
+                v.Name.Contains("neoforge", StringComparison.OrdinalIgnoreCase)),
+            _ => filtered
+        };
+
+        if (!string.IsNullOrWhiteSpace(search))
+            filtered = filtered.Where(v => v.Name.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+        var entries = filtered.ToList();
+        _isRebuildingVersionList = true;
+        try
+        {
+            VersionBox.Items.Clear();
+            foreach (var entry in entries) VersionBox.Items.Add(entry.Name);
+            if (!string.IsNullOrWhiteSpace(selectedBeforeFilter) && VersionBox.Items.Contains(selectedBeforeFilter))
+                VersionBox.SelectedItem = selectedBeforeFilter;
+            else if (VersionBox.Items.Count > 0)
+                VersionBox.SelectedIndex = 0;
+        }
+        finally
+        {
+            _isRebuildingVersionList = false;
+        }
+
+        RefreshHomeSummary();
+        StatusText.Text = $"Показано версий: {entries.Count} / {_versionCatalog.Count}.";
     }
 
     private void NavHomeButton_Click(object sender, RoutedEventArgs e) => ShowPage("home");
@@ -375,6 +434,7 @@ public partial class MainWindow : Window
         values["ao"] = SmoothLightingCheck.IsChecked == true ? "true" : "false";
         values["entityShadows"] = EntityShadowsCheck.IsChecked == true ? "true" : "false";
         values["enableVsync"] = VSyncCheck.IsChecked == true ? "true" : "false";
+        values["fullscreen"] = "false"; // BL-Launcher manages windowed/borderless mode itself.
 
         var output = values.Select(pair => pair.Key + ":" + pair.Value);
         File.WriteAllLines(optionsPath, output, new UTF8Encoding(false));
@@ -854,6 +914,55 @@ public partial class MainWindow : Window
         host.Children.Add(panel);
     }
 
+    private void SyncHudKeyFromMinecraftOption(string optionKey, string minecraftKey)
+    {
+        var hudKey = MinecraftKeyToWpfKey(minecraftKey);
+        if (string.IsNullOrWhiteSpace(hudKey)) return;
+
+        Action<LauncherSettings>? apply = optionKey switch
+        {
+            "key_key.forward" => s => s.HudKeyForward = hudKey,
+            "key_key.back" => s => s.HudKeyBackward = hudKey,
+            "key_key.left" => s => s.HudKeyLeft = hudKey,
+            "key_key.right" => s => s.HudKeyRight = hudKey,
+            "key_key.jump" => s => s.HudKeyJump = hudKey,
+            "key_key.sneak" => s => s.HudKeySneak = hudKey,
+            "key_key.sprint" => s => s.HudKeySprint = hudKey,
+            _ => null
+        };
+        if (apply is not null) UpdateProfile(apply);
+    }
+
+    private static string? MinecraftKeyToWpfKey(string key)
+    {
+        if (!key.StartsWith("key.keyboard.", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var value = key["key.keyboard.".Length..].ToLowerInvariant();
+        var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["left.shift"] = "LeftShift", ["right.shift"] = "RightShift",
+            ["left.control"] = "LeftCtrl", ["right.control"] = "RightCtrl",
+            ["left.alt"] = "LeftAlt", ["right.alt"] = "RightAlt",
+            ["space"] = "Space", ["enter"] = "Return", ["escape"] = "Escape",
+            ["backspace"] = "Back", ["tab"] = "Tab", ["page.up"] = "Prior",
+            ["page.down"] = "Next", ["caps.lock"] = "Capital",
+            ["left"] = "Left", ["right"] = "Right", ["up"] = "Up", ["down"] = "Down",
+            ["grave.accent"] = "Oem3", ["left.bracket"] = "Oem4",
+            ["right.bracket"] = "Oem6", ["backslash"] = "Oem5",
+            ["semicolon"] = "Oem1", ["apostrophe"] = "Oem7",
+            ["comma"] = "OemComma", ["period"] = "OemPeriod",
+            ["slash"] = "Oem2", ["minus"] = "OemMinus", ["equal"] = "OemPlus"
+        };
+        if (aliases.TryGetValue(value, out var mapped)) return mapped;
+        if (value.Length == 1) return value.ToUpperInvariant();
+        if (value.Length >= 2 && value[0] == 'f' &&
+            int.TryParse(value[1..], out var functionKey) &&
+            functionKey >= 1 && functionKey <= 24)
+            return value.ToUpperInvariant();
+        return null;
+    }
+
     private void AddMinecraftControlRow(Panel host, string title, string optionKey, string defaultValue)
     {
         var grid = new Grid { Margin = new Thickness(0, 7, 0, 7) };
@@ -898,8 +1007,9 @@ public partial class MainWindow : Window
             try
             {
                 WriteGameOption(optionKey, minecraftKey);
+                SyncHudKeyFromMinecraftOption(optionKey, minecraftKey);
                 button.Content = FormatMinecraftKey(minecraftKey);
-                StatusText.Text = $"Назначение «{title}» сохранено. Оно применяется при следующем запуске Minecraft.";
+                StatusText.Text = $"Назначение «{title}» сохранено. Minecraft и Keystrokes HUD используют одну клавишу.";
             }
             catch (Exception ex)
             {
@@ -1056,6 +1166,16 @@ public partial class MainWindow : Window
         {
             foreach (var item in defaults)
                 WriteGameOption(item.Key, item.Value);
+            UpdateProfile(s =>
+            {
+                s.HudKeyForward = "W";
+                s.HudKeyBackward = "S";
+                s.HudKeyLeft = "A";
+                s.HudKeyRight = "D";
+                s.HudKeyJump = "Space";
+                s.HudKeySneak = "LeftShift";
+                s.HudKeySprint = "LeftCtrl";
+            });
             ShowPage("controls");
             StatusText.Text = "Стандартные назначения клавиш восстановлены.";
         }
@@ -1900,29 +2020,21 @@ public partial class MainWindow : Window
             StatusText.Text = "Получаем официальный каталог версий Minecraft...";
             _launcher ??= new MinecraftLauncher(new MinecraftPath(_gameDir));
             var versions = await _launcher.GetAllVersionsAsync();
+            _versionCatalog.Clear();
+            _versionCatalog.AddRange(versions.Select(v =>
+                new VersionEntry(v.Name, v.Type ?? "local", v.ReleaseTime)));
 
-            VersionBox.Items.Clear();
-            foreach (var version in versions.OrderByDescending(v => v.ReleaseTime))
-                VersionBox.Items.Add(version.Name);
-
-            if (!string.IsNullOrWhiteSpace(_savedVersion) &&
-                VersionBox.Items.Contains(_savedVersion))
+            if (string.IsNullOrWhiteSpace(_savedVersion))
             {
-                VersionBox.SelectedItem = _savedVersion;
-            }
-            else
-            {
-                var latest = versions
-                    .Where(v => string.Equals(v.Type?.ToString(), "release",
-                        StringComparison.OrdinalIgnoreCase))
+                _savedVersion = _versionCatalog
+                    .Where(v => v.Type.Equals("release", StringComparison.OrdinalIgnoreCase))
                     .OrderByDescending(v => v.ReleaseTime)
+                    .Select(v => v.Name)
                     .FirstOrDefault();
-
-                if (latest is not null) VersionBox.SelectedItem = latest.Name;
-                else if (VersionBox.Items.Count > 0) VersionBox.SelectedIndex = 0;
             }
 
-            StatusText.Text = $"Каталог загружен. Доступно версий: {VersionBox.Items.Count}.";
+            ApplyVersionFilter();
+            StatusText.Text = $"Каталог загружен. Всего версий: {_versionCatalog.Count}.";
             RefreshHomeSummary();
             SaveSettings();
             if (File.Exists(SkinFile)) LoadSkinPreview(SkinFile);
@@ -2040,6 +2152,40 @@ public partial class MainWindow : Window
         }
     }
 
+    private (int Width, int Height) GetGameStartupResolution()
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var screenWidth = Math.Max(800, (int)Math.Round(SystemParameters.PrimaryScreenWidth * dpi.DpiScaleX));
+        var screenHeight = Math.Max(600, (int)Math.Round(SystemParameters.PrimaryScreenHeight * dpi.DpiScaleY));
+        var borderless = _profile.BorderlessFullscreen ||
+                         string.Equals(_profile.StretchMode, "Растянуть на весь экран", StringComparison.Ordinal);
+        if (borderless) return (screenWidth, screenHeight);
+
+        var workWidth = Math.Max(800, (int)Math.Round(SystemParameters.WorkArea.Width * dpi.DpiScaleX));
+        var workHeight = Math.Max(600, (int)Math.Round(SystemParameters.WorkArea.Height * dpi.DpiScaleY));
+        var width = Math.Clamp(_profile.StretchWidth, 800, workWidth);
+        var height = Math.Clamp(_profile.StretchHeight, 600, workHeight);
+        var preserveRatio = _profile.KeepAspectRatio ||
+                            string.Equals(_profile.StretchMode, "По центру без растягивания", StringComparison.Ordinal);
+        if (preserveRatio)
+        {
+            var ratio = width / (double)height;
+            var parts = (_profile.StretchAspect ?? "16:9").Split(':');
+            if (parts.Length == 2 &&
+                double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var aspectWidth) &&
+                double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var aspectHeight) &&
+                aspectWidth > 0 && aspectHeight > 0)
+                ratio = aspectWidth / aspectHeight;
+
+            if (width / (double)height > ratio)
+                width = Math.Max(800, (int)Math.Round(height * ratio));
+            else
+                height = Math.Max(600, (int)Math.Round(width / ratio));
+        }
+
+        return (width, height);
+    }
+
     private async void LaunchButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
@@ -2102,10 +2248,14 @@ public partial class MainWindow : Window
                 jvmArguments = jvmArguments.Append(MArgument.FromCommandLine(_profile.ExtraJvmArgs));
             }
 
+            var gameResolution = GetGameStartupResolution();
             var options = new MLaunchOption
             {
                 Session = session,
                 MaximumRamMb = ram,
+                ScreenWidth = gameResolution.Width,
+                ScreenHeight = gameResolution.Height,
+                FullScreen = false,
                 ExtraJvmArguments = jvmArguments
             };
 
@@ -2115,6 +2265,7 @@ public partial class MainWindow : Window
             process.Start();
             _overlay = new GameOverlayWindow(
                 process.Id,
+                version,
                 CreateOverlaySettings(),
                 () =>
                 {

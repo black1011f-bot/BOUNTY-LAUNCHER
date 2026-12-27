@@ -247,8 +247,7 @@ for kotlin_file in JAVA.rglob("*.kt"):
     if count:
         kotlin_file.write_text(updated, encoding="utf-8")
         white_button_replacements += count
-if white_button_replacements == 0:
-    raise SystemExit("No explicit white Material button fills were found to normalize.")
+print("Normalized explicit white Material button fills: " + str(white_button_replacements))
 
 # 5) Use a continuous, smoothed byte-rate sample; the previous effect restarted on every byte tick.
 dialog = read("ui/dialogs/NuxDownloadProgressDialog.kt")
@@ -462,6 +461,7 @@ for imp in (
     "androidx.compose.foundation.gestures.detectDragGestures",
     "androidx.compose.ui.input.pointer.pointerInput",
     "androidx.compose.ui.platform.LocalDensity",
+    "androidx.compose.runtime.rememberUpdatedState",
     "kotlin.math.roundToInt"
 ):
     features = add_import(features, imp)
@@ -498,6 +498,11 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
     var cpuWidth by remember(cpuButton?.widthDp) { mutableIntStateOf(cpuButton?.widthDp?.coerceIn(180, 360) ?: 226) }
     var cpuHeight by remember(cpuButton?.heightDp) { mutableIntStateOf(cpuButton?.heightDp?.coerceIn(58, 180) ?: 58) }
 
+    val latestCpsPosition = rememberUpdatedState(cpsX to cpsY)
+    val latestKeysPosition = rememberUpdatedState(keysX to keysY)
+    val latestNetworkPosition = rememberUpdatedState(networkX to networkY)
+    val latestCpuPosition = rememberUpdatedState(cpuX to cpuY)
+
     GlassCard {
         Text("Предпросмотр", color = BLFeatureColors.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text(
@@ -527,11 +532,22 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
                     x = (maxWidth * (cpsX / 100f)).coerceAtMost((maxWidth - 80.dp).coerceAtLeast(0.dp)),
                     y = (maxHeight * (cpsY / 100f)).coerceAtMost((maxHeight - 22.dp).coerceAtLeast(0.dp))
                 )
-                    .pointerInput(cpsX, cpsY, previewWidthPx, previewHeightPx) {
+                    .pointerInput(previewWidthPx, previewHeightPx) {
+                        var carryX = 0f
+                        var carryY = 0f
                         detectDragGestures { change, amount ->
                             change.consume()
-                            cpsX = (cpsX + (amount.x / previewWidthPx * 100f).roundToInt()).coerceIn(0, 90)
-                            cpsY = (cpsY + (amount.y / previewHeightPx * 100f).roundToInt()).coerceIn(0, 90)
+                            carryX += amount.x / previewWidthPx * 100f
+                            carryY += amount.y / previewHeightPx * 100f
+                            val deltaX = carryX.toInt()
+                            val deltaY = carryY.toInt()
+                            carryX -= deltaX
+                            carryY -= deltaY
+                            if (deltaX != 0 || deltaY != 0) {
+                                val position = latestCpsPosition.value
+                                cpsX = (position.first + deltaX).coerceIn(0, 90)
+                                cpsY = (position.second + deltaY).coerceIn(0, 90)
+                            }
                         }
                     }
                     .graphicsLayer { scaleX = cpsPreviewScale; scaleY = cpsPreviewScale; alpha = previewAlpha }
@@ -544,11 +560,22 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
                     x = (maxWidth * (keysX / 100f)).coerceAtMost((maxWidth - 128.dp).coerceAtLeast(0.dp)),
                     y = (maxHeight * (keysY / 100f)).coerceAtMost((maxHeight - 35.dp).coerceAtLeast(0.dp))
                 )
-                    .pointerInput(keysX, keysY, previewWidthPx, previewHeightPx) {
+                    .pointerInput(previewWidthPx, previewHeightPx) {
+                        var carryX = 0f
+                        var carryY = 0f
                         detectDragGestures { change, amount ->
                             change.consume()
-                            keysX = (keysX + (amount.x / previewWidthPx * 100f).roundToInt()).coerceIn(0, 90)
-                            keysY = (keysY + (amount.y / previewHeightPx * 100f).roundToInt()).coerceIn(0, 90)
+                            carryX += amount.x / previewWidthPx * 100f
+                            carryY += amount.y / previewHeightPx * 100f
+                            val deltaX = carryX.toInt()
+                            val deltaY = carryY.toInt()
+                            carryX -= deltaX
+                            carryY -= deltaY
+                            if (deltaX != 0 || deltaY != 0) {
+                                val position = latestKeysPosition.value
+                                keysX = (position.first + deltaX).coerceIn(0, 90)
+                                keysY = (position.second + deltaY).coerceIn(0, 90)
+                            }
                         }
                     }
                     .graphicsLayer { scaleX = keysPreviewScale; scaleY = keysPreviewScale; alpha = previewAlpha }
@@ -561,11 +588,22 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
                     x = (maxWidth * (networkX / 100f)).coerceAtMost((maxWidth - 112.dp).coerceAtLeast(0.dp)),
                     y = (maxHeight * (networkY / 100f)).coerceAtMost((maxHeight - 22.dp).coerceAtLeast(0.dp))
                 )
-                    .pointerInput(networkX, networkY, previewWidthPx, previewHeightPx) {
+                    .pointerInput(previewWidthPx, previewHeightPx) {
+                        var carryX = 0f
+                        var carryY = 0f
                         detectDragGestures { change, amount ->
                             change.consume()
-                            networkX = (networkX + (amount.x / previewWidthPx * 100f).roundToInt()).coerceIn(0, 90)
-                            networkY = (networkY + (amount.y / previewHeightPx * 100f).roundToInt()).coerceIn(0, 90)
+                            carryX += amount.x / previewWidthPx * 100f
+                            carryY += amount.y / previewHeightPx * 100f
+                            val deltaX = carryX.toInt()
+                            val deltaY = carryY.toInt()
+                            carryX -= deltaX
+                            carryY -= deltaY
+                            if (deltaX != 0 || deltaY != 0) {
+                                val position = latestNetworkPosition.value
+                                networkX = (position.first + deltaX).coerceIn(0, 90)
+                                networkY = (position.second + deltaY).coerceIn(0, 90)
+                            }
                         }
                     }
                     .graphicsLayer { scaleX = networkPreviewScale; scaleY = networkPreviewScale; alpha = previewAlpha }
@@ -576,11 +614,22 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
             Box(
                 Modifier.offset(x = cpuLeft, y = cpuTop)
                     .size(width = cpuWidthDp, height = cpuHeightDp)
-                    .pointerInput(cpuX, cpuY, previewWidthPx, previewHeightPx) {
+                    .pointerInput(previewWidthPx, previewHeightPx) {
+                        var carryX = 0f
+                        var carryY = 0f
                         detectDragGestures { change, amount ->
                             change.consume()
-                            cpuX = (cpuX + (amount.x / previewWidthPx * 100f).roundToInt()).coerceIn(0, 100)
-                            cpuY = (cpuY + (amount.y / previewHeightPx * 100f).roundToInt()).coerceIn(0, 100)
+                            carryX += amount.x / previewWidthPx * 100f
+                            carryY += amount.y / previewHeightPx * 100f
+                            val deltaX = carryX.toInt()
+                            val deltaY = carryY.toInt()
+                            carryX -= deltaX
+                            carryY -= deltaY
+                            if (deltaX != 0 || deltaY != 0) {
+                                val position = latestCpuPosition.value
+                                cpuX = (position.first + deltaX).coerceIn(0, 100)
+                                cpuY = (position.second + deltaY).coerceIn(0, 100)
+                            }
                         }
                     }
                     .clip(RoundedCornerShape(7.dp))
@@ -628,19 +677,22 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
                         networkScalePercent = networkScale, hudOpacityPercent = opacity
                     )
                 }
-                val currentCpu = ControlLayoutManager.buttons.value.firstOrNull {
+                val storedCpu = ControlLayoutManager.buttons.value.firstOrNull {
                     it.isSystem && it.systemAction == "FPS"
-                } ?: cpuButton
-                currentCpu?.let {
-                    ControlLayoutManager.updateButton(
-                        context,
-                        it.copy(
-                            xPercent = cpuX.toFloat(),
-                            yPercent = cpuY.toFloat(),
-                            widthDp = cpuWidth,
-                            heightDp = cpuHeight
-                        )
+                }
+                val cpuTemplate = storedCpu ?: cpuButton
+                cpuTemplate?.let {
+                    val updatedCpu = it.copy(
+                        xPercent = cpuX.toFloat(),
+                        yPercent = cpuY.toFloat(),
+                        widthDp = cpuWidth,
+                        heightDp = cpuHeight
                     )
+                    if (storedCpu != null) {
+                        ControlLayoutManager.updateButton(context, updatedCpu)
+                    } else {
+                        ControlLayoutManager.addButton(context, updatedCpu)
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth(),

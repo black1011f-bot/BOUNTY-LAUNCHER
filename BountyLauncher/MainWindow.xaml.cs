@@ -519,6 +519,10 @@ public partial class MainWindow : Window
             if (!graphics.WriteToOptions(_gameDir))
                 throw new IOException("Не удалось применить графический профиль к Minecraft options.txt.");
 
+            var sound = BLMinecraftSoundOptions.Load(Path.Combine(ConfigFolder, "minecraft-sound.json"));
+            if (!sound.WriteToOptions(_gameDir))
+                throw new IOException("Не удалось применить уровни звука Minecraft к options.txt.");
+
             var ramText = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB";
             var ram = int.Parse(ramText.Split(' ')[0]);
             var options = new MLaunchOption

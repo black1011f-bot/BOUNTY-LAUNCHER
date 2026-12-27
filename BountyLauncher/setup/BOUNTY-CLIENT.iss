@@ -1,5 +1,5 @@
 #define MyAppName "Bounty Launcher"
-#define MyAppVersion "1.0.55"
+#define MyAppVersion "1.0.56"
 #define MyAppPublisher "Bounty Gaming"
 #define MyAppExeName "BountyLauncher.exe"
 
@@ -9,13 +9,13 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={localappdata}\Programs\Bounty Launcher
+DefaultDirName={localappdata}\Programs\BOUNTY CLIENT
 DefaultGroupName=Bounty Launcher
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
-OutputBaseFilename=Bounty-Launcher-Setup-1.0.55
+OutputBaseFilename=Bounty-Launcher-Setup-1.0.56
 SetupIconFile=..\Resources\BOUNTY-CLIENT.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64
@@ -37,6 +37,11 @@ Name: "desktopicon"; Description: "Создать ярлык на рабочем
 
 [Files]
 Source: "..\..\publish\BountyLauncher.exe"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
+
+[InstallDelete]
+Type: files; Name: "{app}\BOUNTY-CLIENT.exe"
+Type: files; Name: "{autoprograms}\BOUNTY CLIENT.lnk"
+Type: files; Name: "{autodesktop}\BOUNTY CLIENT.lnk"
 
 [Icons]
 Name: "{autoprograms}\Bounty Launcher"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"

@@ -152,6 +152,26 @@ class DesktopMinecraftInstaller(
                     }
                 }.awaitAll()
             }
+
+            val virtualRoot = when {
+                index.get("virtual")?.asBoolean == true -> File(paths.assets, "virtual/$assetIndexId")
+                index.get("map_to_resources")?.asBoolean == true -> File(paths.assets, "virtual/legacy")
+                else -> null
+            }
+            if (virtualRoot != null) {
+                report(onProgress, 0.985f, "Подготавливаем структуру старых игровых ресурсов…")
+                objects.entrySet().forEach { entry ->
+                    val obj = entry.value.asJsonObject
+                    val hash = obj.string("hash").orEmpty()
+                    val prefix = hash.take(2)
+                    val source = File(File(paths.assets, "objects/$prefix"), hash)
+                    val destination = safeResolve(virtualRoot, entry.key)
+                    if (source.isFile && (!destination.isFile || destination.length() != source.length())) {
+                        destination.parentFile?.mkdirs()
+                        source.copyTo(destination, overwrite = true)
+                    }
+                }
+            }
         }
 
         val profileDirectory = paths.profileDirectory(profileId)
@@ -170,6 +190,46 @@ class DesktopMinecraftInstaller(
         )
         report(onProgress, 1f, "Minecraft $versionId установлен.")
         installed
+    }
+
+    fun loadInstalledVersion(profileId: String, versionId: String): InstalledMinecraftVersion? {
+        if (!isInstalled(profileId, versionId)) return null
+        return runCatching {
+            val versionDirectory = paths.versionDirectory(versionId)
+            val versionFile = File(versionDirectory, "$versionId.json")
+            val clientJar = File(versionDirectory, "$versionId.jar")
+            val detail = JsonParser.parseString(versionFile.readText(Charsets.UTF_8)).asJsonObject
+            val mainClass = detail.string("mainClass") ?: return null
+            val nativesDirectory = File(versionDirectory, "$versionId-natives")
+            if (!nativesDirectory.isDirectory) return null
+            val libraries = detail.getAsJsonArray("libraries") ?: JsonArray()
+            val libraryFiles = libraries.mapNotNull { element ->
+                val library = element.asJsonObject
+                if (!isAllowedOnWindows(library)) return@mapNotNull null
+                val downloads = library.getAsJsonObject("downloads")
+                val artifact = downloads?.getAsJsonObject("artifact")
+                val path = artifact?.string("path") ?: mavenPath(library.string("name").orEmpty())
+                    ?: return@mapNotNull null
+                val file = safeResolve(paths.libraries, path)
+                if (file.isFile && file.length() > 0L) file else null
+            }
+            val artifactCount = libraries.count { element ->
+                val library = element.asJsonObject
+                isAllowedOnWindows(library) && library.getAsJsonObject("downloads")?.getAsJsonObject("artifact") != null
+            }
+            if (libraryFiles.size != artifactCount) return null
+            val assetIndexId = detail.getAsJsonObject("assetIndex")?.string("id") ?: detail.string("assets")
+            InstalledMinecraftVersion(
+                id = versionId,
+                mainClass = mainClass,
+                jsonFile = versionFile,
+                clientJar = clientJar,
+                libraryFiles = libraryFiles,
+                nativesDirectory = nativesDirectory,
+                assetsDirectory = paths.assets,
+                assetIndexId = assetIndexId
+            )
+        }.getOrNull()
     }
 
     fun isInstalled(profileId: String, versionId: String): Boolean {

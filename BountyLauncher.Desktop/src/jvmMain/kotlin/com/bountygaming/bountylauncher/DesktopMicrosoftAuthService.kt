@@ -25,12 +25,11 @@ data class MicrosoftDeviceCode(
 
 object MicrosoftAuthService {
     // ID aplikasi Azure dari konfigurasi build (lihat docs/microsoft-login.md); bawaannya sama dengan yang dulu ditanam di sini.
-    private val CLIENT_ID: String = DesktopMicrosoftConfig.clientId
+    private val CLIENT_ID: String get() = DesktopMicrosoftConfig.clientId
     private const val SCOPE = "XboxLive.signin offline_access openid profile email"
     private const val TENANT = "/consumers"
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-    private val gson = Gson()
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)

@@ -111,6 +111,10 @@ public partial class MainWindow : Window
         public bool CaptureMicrophone { get; set; }
         public bool CapturePauseOnMinimize { get; set; } = true;
         public bool StreamerModeEnabled { get; set; }
+        public string CurseForgeApiKeyProtected { get; set; } = string.Empty;
+        public string StreamFfmpegPath { get; set; } = string.Empty;
+        public string StreamEndpoint { get; set; } = string.Empty;
+        public string StreamKeyProtected { get; set; } = string.Empty;
         public bool ExtraJvmArgsEnabled { get; set; }
         public string ExtraJvmArgs { get; set; } = "";
         public bool ShowCrashLogs { get; set; } = true;
@@ -663,6 +667,11 @@ public partial class MainWindow : Window
                 AddToggleRow(stretch, "Сохранять соотношение сторон", "Не допускать геометрического искажения изображения.", _profile.KeepAspectRatio, value => UpdateProfile(s => s.KeepAspectRatio = value));
                 AddDivider(stretch);
                 AddToggleRow(stretch, "Оконный режим без рамки", "Подготовить запуск в borderless fullscreen.", _profile.BorderlessFullscreen, value => UpdateProfile(s => s.BorderlessFullscreen = value));
+                var gpuStretch = AddPageCard(root, "Аппаратное GPU-растягивание", "BL-Launcher сначала проверяет NVIDIA и Intel по основному монитору Windows, затем AMD Radeon. Растягивание выполняет видеодрайвер, а не CPU.");
+                AddInfoRow(gpuStretch, "Состояние GPU Scaling", GetGpuStretchStatusText());
+                AddButtonRow(gpuStretch, "Включить GPU-растягивание", "ВКЛЮЧИТЬ", () => SetGpuStretchEnabled(true));
+                AddButtonRow(gpuStretch, "Выключить GPU-растягивание", "ВЫКЛЮЧИТЬ", () => SetGpuStretchEnabled(false));
+                AddPageNote(root, "Поддержка зависит от видеодрайвера, модели GPU и подключения монитора. NVIDIA и Intel определяются по основному дисплею Windows; AMD выбирает первый поддерживаемый вывод из ADLX. Используются официальные API NVAPI, IGCL и ADLX. Если драйвер не предоставляет функцию, BL-Launcher покажет причину и не заменит GPU Scaling изменением размера окна.");
                 AddPageNote(root, "Размер игрового окна и начальное разрешение передаются Minecraft при запуске. Для изменения размера во время игры используется реальная клиентская область окна; режим Borderless разворачивает её на монитор.");
                 break;
 
@@ -676,6 +685,7 @@ public partial class MainWindow : Window
                 AddToggleRow(capture, "Микрофон", "Добавлять голос с устройства записи Windows.", _profile.CaptureMicrophone, value => UpdateProfile(s => s.CaptureMicrophone = value));
                 AddToggleRow(capture, "Пауза при сворачивании", "Приостанавливать видео, пока окно Minecraft свёрнуто.", _profile.CapturePauseOnMinimize, value => UpdateProfile(s => s.CapturePauseOnMinimize = value));
                 var files = AddPageCard(root, "ФАЙЛЫ ЗАПИСИ И ДОСТУП", "Готовые MP4 сохраняются в папку Видео\\BL-Launcher.");
+                AddButtonRow(files, "Настроить прямой эфир RTMP / RTMPS", "НАСТРОИТЬ", () => ConfigureStreamingButton_Click(this, new RoutedEventArgs()));
                 AddButtonRow(files, "Открыть папку записей", "ОТКРЫТЬ", () => OpenFolder(VideoFolder));
                 AddButtonRow(files, "Разрешение микрофона Windows", "НАСТРОИТЬ", OpenMicrophonePrivacySettings);
                 AddPageNote(root, "Во время игры нажми назначенную клавишу BL-Menu → «Запись экрана» → «Начать запись». BL-Launcher захватывает окно Minecraft напрямую; отдельную кнопку Game Bar нажимать не нужно. HUD-оверлей лаунчера в ролик не попадает.");
@@ -796,9 +806,12 @@ public partial class MainWindow : Window
                 AddButtonRow(paths, "Добавить текстурпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("resourcepacks", "Пак ресурсов (*.zip)|*.zip", "Выбери текстурпак"));
                 AddButtonRow(paths, "Добавить шейдерпак (.zip)", "ДОБАВИТЬ", () => AddMinecraftFile("shaderpacks", "Шейдерпак (*.zip)|*.zip", "Выбери шейдерпак"));
                 AddButtonRow(paths, "Сохранить архив модпака", "ДОБАВИТЬ", () => AddMinecraftFile("modpacks", "Модпаки (*.zip;*.mrpack)|*.zip;*.mrpack", "Выбери архив модпака"));
+                AddButtonRow(paths, "Каталог CurseForge — поиск и установка", "ОТКРЫТЬ", () => BrowseCurseForgeModpacksButton_Click(this, new RoutedEventArgs()));
                 AddButtonRow(paths, "Импортировать Modrinth (.mrpack)", "ИМПОРТ", () => ImportModrinthPackButton_Click(this, new RoutedEventArgs()));
+                AddButtonRow(paths, "Импортировать CurseForge (.zip)", "ИМПОРТ", () => ImportCurseForgePackButton_Click(this, new RoutedEventArgs()));
+                AddButtonRow(paths, "Настроить API-ключ CurseForge", "НАСТРОИТЬ", () => ConfigureCurseForgeApiKeyButton_Click(this, new RoutedEventArgs()));
 
-                var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth-паки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
+                var instances = AddPageCard(root, "Профили Minecraft", "Импортированные Modrinth- и CurseForge-модпаки хранятся отдельно в папках instances. Переключение меняет активную папку игры.");
                 AddButtonRow(instances, "Обычная папка Minecraft", "ВЫБРАТЬ", UseDefaultGameDirectory);
                 AddButtonRow(instances, "Создать чистый профиль Vanilla", "СОЗДАТЬ", () => CreateVanillaProfileButton_Click(this, new RoutedEventArgs()));
                 IEnumerable<string> instanceDirectories = Directory.Exists(Path.Combine(_minecraftRoot, "instances"))
@@ -2979,9 +2992,11 @@ public partial class MainWindow : Window
                     Dispatcher.BeginInvoke(new Action(() => PersistOverlaySettings(settings)));
                 },
                 _recordingService,
+                new GameStreamingService(Path.Combine(ConfigFolder, "stream-temp")),
                 CreateGameRecordingSettings,
+                CreateGameStreamingSettings,
                 message => Dispatcher.BeginInvoke(new Action(() =>
-                    MessageBox.Show(message, "BL-Launcher — запись экрана", MessageBoxButton.OK, MessageBoxImage.Warning))));
+                    MessageBox.Show(message, "BL-Launcher — запись / трансляция", MessageBoxButton.OK, MessageBoxImage.Warning))));
             _overlay.Start();
 
             DownloadProgress.Value = 100;

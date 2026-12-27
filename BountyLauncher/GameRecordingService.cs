@@ -278,7 +278,8 @@ internal sealed class GameRecordingService
         });
     }
 
-    private static RecorderOptions BuildOptions(IntPtr gameWindow, GameRecordingSettings settings)
+    internal static RecorderOptions BuildOptions(
+        IntPtr gameWindow, GameRecordingSettings settings, bool fragmentedMp4 = false)
     {
         if (!GetClientRect(gameWindow, out var rect))
             throw new InvalidOperationException("Windows не смогла получить размер игрового окна Minecraft.");
@@ -345,6 +346,8 @@ internal sealed class GameRecordingService
             },
             IsFixedFramerate = true,
             IsHardwareEncodingEnabled = true,
+            IsMp4FastStartEnabled = true,
+            IsFragmentedMp4Enabled = fragmentedMp4,
             Encoder = new H264VideoEncoder
             {
                 EncoderProfile = H264Profile.Main,

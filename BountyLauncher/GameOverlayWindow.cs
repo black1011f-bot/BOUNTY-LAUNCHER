@@ -51,6 +51,9 @@ internal sealed class GameOverlayWindow : Window
     private const int WmSysKeyUp = 0x0105;
     private const int WmMouseWheel = 0x020A;
     private const int VkEscape = 0x1B;
+    private const uint LlkhfInjected = 0x00000010;
+    private const uint InputKeyboard = 1;
+    private const uint KeyeventfKeyup = 0x0002;
     private const int VkXButton1 = 0x05;
     private const int VkXButton2 = 0x06;
     private const int WheelUpToken = 0x10001;
@@ -81,6 +84,7 @@ internal sealed class GameOverlayWindow : Window
     private readonly Border _keysPanel;
     private readonly Border _cpuPanel;
     private readonly Border _menuPanel;
+    private readonly Border _menuBackdrop;
     private Canvas _crosshairCanvas;
     private readonly TextBlock _cpuText;
     private Button? _keysToggleButton;
@@ -116,7 +120,9 @@ internal sealed class GameOverlayWindow : Window
     private bool _resumeRecordingAfterMinimize;
     private string _currentMenuPage = "home";
     private readonly GameRecordingService _recordingService;
+    private readonly GameStreamingService _streamingService;
     private readonly Func<GameRecordingSettings> _getRecordingSettings;
+    private readonly Func<GameStreamingSettings> _getStreamingSettings;
     private readonly Action<string> _reportRecordingError;
     private bool _stretchApplied;
     private DateTime _lastCpuSample = DateTime.MinValue;
@@ -134,7 +140,9 @@ internal sealed class GameOverlayWindow : Window
         Action openGameFolder,
         Action<GameOverlaySettings> persistSettings,
         GameRecordingService recordingService,
+        GameStreamingService streamingService,
         Func<GameRecordingSettings> getRecordingSettings,
+        Func<GameStreamingSettings> getStreamingSettings,
         Action<string> reportRecordingError)
     {
         _processId = processId;
@@ -144,9 +152,12 @@ internal sealed class GameOverlayWindow : Window
         _openGameFolder = openGameFolder;
         _persistSettings = persistSettings;
         _recordingService = recordingService;
+        _streamingService = streamingService;
         _getRecordingSettings = getRecordingSettings;
+        _getStreamingSettings = getStreamingSettings;
         _reportRecordingError = reportRecordingError;
         _recordingService.StateChanged += RecordingService_StateChanged;
+        _streamingService.StateChanged += StreamingService_StateChanged;
 
         Title = "BL-Launcher Game Overlay";
         Width = 1280;
@@ -190,6 +201,13 @@ internal sealed class GameOverlayWindow : Window
         };
         _cpuPanel.Visibility = _settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
         _root.Children.Add(_cpuPanel);
+
+        _menuBackdrop = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(244, 7, 9, 13)),
+            Visibility = Visibility.Collapsed
+        };
+        _root.Children.Add(_menuBackdrop);
 
         _menuPanel = BuildMenuPanel();
         _menuPanel.Visibility = Visibility.Collapsed;
@@ -436,6 +454,7 @@ internal sealed class GameOverlayWindow : Window
         nav.Children.Add(CreateMenuNavButton("Управление", () => ShowMenuPage("hud")));
         nav.Children.Add(CreateMenuNavButton("Окно игры", () => ShowMenuPage("display")));
         nav.Children.Add(CreateMenuNavButton("Запись экрана", () => ShowMenuPage("recording")));
+        nav.Children.Add(CreateMenuNavButton("Прямой эфир", () => ShowMenuPage("streaming")));
         nav.Children.Add(new Border
         {
             Height = 1,
@@ -655,6 +674,16 @@ internal sealed class GameOverlayWindow : Window
                     TextWrapping = TextWrapping.Wrap
                 });
             }
+            else if (_streamingService.IsStreaming)
+            {
+                capture.Children.Add(new TextBlock
+                {
+                    Text = "Сначала останови прямой эфир. Одновременная запись и трансляция пока не поддерживаются.",
+                    Foreground = new SolidColorBrush(Color.FromRgb(230, 190, 130)),
+                    FontSize = 10,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
             else if (_recordingService.IsRecording || _recordingService.IsPaused || _recordingService.IsStarting)
             {
                 AddMenuAction(capture, "ОСТАНОВИТЬ И СОХРАНИТЬ", "Завершить текущий ролик и сохранить MP4.", () =>
@@ -692,6 +721,46 @@ internal sealed class GameOverlayWindow : Window
             });
             if (!string.IsNullOrWhiteSpace(_recordingService.LastSavedPath))
                 AddMenuInfo(capture, "Последний файл", System.IO.Path.GetFileName(_recordingService.LastSavedPath));
+        }
+        else if (page == "streaming")
+        {
+            AddMenuHeading("Прямой эфир", "Встроенный захват окна Minecraft и передача видеопотока на RTMP/RTMPS-сервер.");
+            var live = AddMenuCard("СОСТОЯНИЕ ТРАНСЛЯЦИИ");
+            live.Children.Add(new TextBlock
+            {
+                Text = _streamingService.StatusText,
+                Foreground = _streamingService.IsStreaming
+                    ? new SolidColorBrush(Color.FromRgb(145, 220, 167))
+                    : new SolidColorBrush(Color.FromRgb(174, 184, 197)),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+
+            if (_streamingService.IsStreaming)
+            {
+                AddMenuAction(live, "ОСТАНОВИТЬ ЭФИР", "Завершить трансляцию и закрыть RTMP-подключение.",
+                    () => _ = StopStreamingFromMenuAsync());
+            }
+            else
+            {
+                AddMenuAction(live, "НАЧАТЬ ПРЯМОЙ ЭФИР", "Открыть трансляцию с текущего игрового окна.",
+                    StartStreamingFromMenu);
+            }
+            AddMenuAction(live, "НАСТРОИТЬ ТРАНСЛЯЦИЮ", "Адрес сервера, FFmpeg и ключ трансляции в BL-Launcher.", () =>
+            {
+                CloseMenu(false);
+                _openLauncher();
+            });
+            live.Children.Add(new TextBlock
+            {
+                Text = "Нужен FFmpeg для Windows. Выбери ffmpeg.exe в настройках или добавь его в PATH. Ключ трансляции хранится в профиле Windows в зашифрованном виде.",
+                Foreground = new SolidColorBrush(Color.FromRgb(153, 165, 181)),
+                FontSize = 10,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0)
+            });
         }
         else
         {
@@ -750,6 +819,57 @@ internal sealed class GameOverlayWindow : Window
         {
             // Windows privacy settings may be unavailable on restricted devices.
         }
+    }
+
+    private void StartStreamingFromMenu()
+    {
+        if (_recordingService.IsRecording || _recordingService.IsPaused ||
+            _recordingService.IsStarting || _resumeRecordingAfterMenuClose)
+        {
+            _reportRecordingError("Сначала останови текущую запись. Одновременная запись и трансляция пока не поддерживаются.");
+            return;
+        }
+
+        var settings = _getStreamingSettings();
+        CloseMenu();
+        try
+        {
+            _streamingService.Start(_gameHwnd, _gameVersion, settings);
+        }
+        catch (Exception ex)
+        {
+            _reportRecordingError(ex.Message);
+        }
+    }
+
+    private async Task StopStreamingFromMenuAsync()
+    {
+        try
+        {
+            await _streamingService.StopAsync();
+        }
+        catch (Exception ex)
+        {
+            _reportRecordingError(ex.Message);
+        }
+
+        if (_menuOpen && _currentMenuPage == "streaming")
+            ShowMenuPage("streaming");
+    }
+
+    private void StreamingService_StateChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+            return;
+
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => StreamingService_StateChanged(sender, e)));
+            return;
+        }
+
+        if (_menuOpen && _currentMenuPage == "streaming")
+            ShowMenuPage("streaming");
     }
 
     private void RecordingService_StateChanged(object? sender, EventArgs e)
@@ -1132,13 +1252,20 @@ internal sealed class GameOverlayWindow : Window
     {
         if (_menuOpen) return;
 
-        // Match BL-Client v1.0.52: BL-Menu is an overlay, not Minecraft's Escape/pause screen.
+        // Pause Minecraft's own screen, then completely cover it with the BL-Menu surface.
         _resumeRecordingAfterMenuClose = _recordingService.IsRecording;
         if (_resumeRecordingAfterMenuClose)
             _recordingService.Pause();
 
+        if (_gameHwnd != IntPtr.Zero)
+        {
+            SetForegroundWindow(_gameHwnd);
+            SendEscapeToGame();
+        }
+
         _menuOpen = true;
         ShowMenuPage("home");
+        _menuBackdrop.Visibility = Visibility.Visible;
         _menuPanel.Visibility = Visibility.Visible;
         SetClickThrough(false);
         if (_overlayHwnd != IntPtr.Zero)
@@ -1150,7 +1277,14 @@ internal sealed class GameOverlayWindow : Window
         if (!_menuOpen) return;
         _menuOpen = false;
         _menuPanel.Visibility = Visibility.Collapsed;
+        _menuBackdrop.Visibility = Visibility.Collapsed;
         SetClickThrough(true);
+
+        if (resumeGame && _gameHwnd != IntPtr.Zero)
+        {
+            SetForegroundWindow(_gameHwnd);
+            SendEscapeToGame();
+        }
 
         if (_resumeRecordingAfterMenuClose)
         {
@@ -1160,9 +1294,25 @@ internal sealed class GameOverlayWindow : Window
             else
                 _recordingService.Resume();
         }
+    }
 
-        if (resumeGame && _gameHwnd != IntPtr.Zero)
-            SetForegroundWindow(_gameHwnd);
+    private void SendEscapeToGame()
+    {
+        if (_gameHwnd == IntPtr.Zero) return;
+        var inputs = new[]
+        {
+            new INPUT
+            {
+                Type = InputKeyboard,
+                Data = new INPUTUNION { Keyboard = new KEYBDINPUT { VirtualKey = (ushort)VkEscape } }
+            },
+            new INPUT
+            {
+                Type = InputKeyboard,
+                Data = new INPUTUNION { Keyboard = new KEYBDINPUT { VirtualKey = (ushort)VkEscape, Flags = KeyeventfKeyup } }
+            }
+        };
+        _ = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
     private IntPtr KeyboardHookCallback(int code, IntPtr wParam, IntPtr lParam)
@@ -1176,7 +1326,10 @@ internal sealed class GameOverlayWindow : Window
                 var isUp = message == WmKeyUp || message == WmSysKeyUp;
                 if (isDown || isUp)
                 {
-                    var key = (int)Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam).VirtualKey;
+                    var hookData = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                    if ((hookData.Flags & LlkhfInjected) != 0)
+                        return CallNextHookEx(_keyboardHook, code, wParam, lParam);
+                    var key = (int)hookData.VirtualKey;
                     if (_suppressedKeys.Contains(key))
                     {
                         if (isUp)
@@ -1207,7 +1360,8 @@ internal sealed class GameOverlayWindow : Window
                         return new IntPtr(1);
                     }
 
-                    if (isDown && !_menuOpen && gameHasFocus && key == GetMenuVirtualKey())
+                    if (isDown && !_menuOpen && gameHasFocus &&
+                        (key == VkEscape || key == GetMenuVirtualKey()))
                     {
                         _suppressedKeys.Add(key);
                         Dispatcher.BeginInvoke(new Action(OpenMenu));
@@ -1523,7 +1677,9 @@ internal sealed class GameOverlayWindow : Window
     {
         _timer.Stop();
         _recordingService.StateChanged -= RecordingService_StateChanged;
+        _streamingService.StateChanged -= StreamingService_StateChanged;
         try { _recordingService.Stop(); } catch { }
+        _ = _streamingService.StopAsync();
         if (_keyboardHook != IntPtr.Zero)
         {
             try { UnhookWindowsHookEx(_keyboardHook); } catch { }

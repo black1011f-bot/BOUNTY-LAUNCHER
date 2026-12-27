@@ -1,0 +1,147 @@
+name: Validate BL-Launcher Windows feature branch
+
+on:
+  push:
+    branches:
+      - bl-launcher-windows-feature-suite
+    paths:
+      - 'BountyLauncher/**'
+      - 'BountyLauncher.Native/**'
+      - '.github/workflows/validate-windows.yml'
+  pull_request:
+    branches:
+      - bl-launcher-windows
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Visual Studio x64 compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Fetch official GPU vendor SDKs
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/GPUOpen-LibrariesAndSDKs/ADLX.git "$env:RUNNER_TEMP\ADLX"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download AMD ADLX.' }
+          git clone --depth 1 https://github.com/NVIDIA/nvapi.git "$env:RUNNER_TEMP\nvapi"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download NVIDIA NVAPI.' }
+          git clone --depth 1 https://github.com/intel/drivers.gpu.control-library.git "$env:RUNNER_TEMP\IGCL"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download Intel IGCL.' }
+
+          $required = @(
+            "$env:RUNNER_TEMP\ADLX\SDK\ADLXHelper\Windows\C\ADLXHelper.c",
+            "$env:RUNNER_TEMP\ADLX\SDK\Platform\Windows\WinAPIs.c",
+            "$env:RUNNER_TEMP\nvapi\nvapi.h",
+            "$env:RUNNER_TEMP\nvapi\nvapi_lite_common.h",
+            "$env:RUNNER_TEMP\IGCL\include\igcl_api.h",
+            "$env:RUNNER_TEMP\IGCL\Source\cApiWrapper.cpp"
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path $file)) { throw "Required vendor SDK file is missing: $file" }
+          }
+
+          Copy-Item "$env:RUNNER_TEMP\ADLX\LICENSE" "BountyLauncher.Native\ADLX-LICENSE.txt" -Force
+          Copy-Item "$env:RUNNER_TEMP\nvapi\License.txt" "BountyLauncher.Native\NVAPI-LICENSE.txt" -Force
+          Copy-Item "$env:RUNNER_TEMP\IGCL\License.txt" "BountyLauncher.Native\IGCL-LICENSE.txt" -Force
+
+      - name: Build AMD ADLX C objects
+        shell: pwsh
+        run: |
+          $out = "BountyLauncher.Native\bin\Release"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $adlx = "$env:RUNNER_TEMP\ADLX\SDK"
+          cl /nologo /O2 /MD /TC /c /I "$adlx" /I "$adlx\Include" /I "$adlx\Platform\Windows" "BountyLauncher.Native\gpu_scaling.c" /Fo"$out\gpu_scaling_amd.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'AMD GPU scaling bridge compilation failed.' }
+          cl /nologo /O2 /MD /TC /c /I "$adlx" /I "$adlx\Include" /I "$adlx\Platform\Windows" "$adlx\ADLXHelper\Windows\C\ADLXHelper.c" /Fo"$out\adlx_helper.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'AMD ADLX helper compilation failed.' }
+          cl /nologo /O2 /MD /TC /c /I "$adlx" /I "$adlx\Include" /I "$adlx\Platform\Windows" "$adlx\Platform\Windows\WinAPIs.c" /Fo"$out\adlx_winapis.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'AMD ADLX Windows API wrapper compilation failed.' }
+
+      - name: Build NVIDIA NVAPI C++ bridge
+        shell: pwsh
+        run: |
+          $out = "BountyLauncher.Native\bin\Release"
+          cl /nologo /O2 /MD /EHsc /std:c++17 /c /I "$env:RUNNER_TEMP\nvapi" "BountyLauncher.Native\nvidia_gpu_scaling.cpp" /Fo"$out\gpu_scaling_nvidia.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'NVIDIA NVAPI bridge compilation failed.' }
+
+      - name: Build Intel IGCL C++ bridge and runtime wrapper
+        shell: pwsh
+        run: |
+          $out = "BountyLauncher.Native\bin\Release"
+          $igclInclude = "$env:RUNNER_TEMP\IGCL\include"
+          cl /nologo /O2 /MD /EHsc /std:c++17 /c /I "$igclInclude" "BountyLauncher.Native\intel_gpu_scaling.cpp" /Fo"$out\gpu_scaling_intel.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'Intel IGCL bridge compilation failed.' }
+          cl /nologo /O2 /MD /EHsc /std:c++17 /c /I "$igclInclude" "$env:RUNNER_TEMP\IGCL\Source\cApiWrapper.cpp" /Fo"$out\igcl_c_api_wrapper.obj"
+          if ($LASTEXITCODE -ne 0) { throw 'Intel IGCL dynamic driver wrapper compilation failed.' }
+
+      - name: Link combined AMD, NVIDIA and Intel native bridge
+        shell: pwsh
+        run: |
+          $out = "BountyLauncher.Native\bin\Release"
+          $objects = @(
+            "$out\gpu_scaling_amd.obj",
+            "$out\adlx_helper.obj",
+            "$out\adlx_winapis.obj",
+            "$out\gpu_scaling_nvidia.obj",
+            "$out\gpu_scaling_intel.obj",
+            "$out\igcl_c_api_wrapper.obj"
+          )
+          foreach ($object in $objects) {
+            if (-not (Test-Path $object)) { throw "Native object file missing: $object" }
+          }
+          link /NOLOGO /DLL /OUT:"$out\bl-gpu-scaling-helper.dll" $objects User32.lib Advapi32.lib
+          if ($LASTEXITCODE -ne 0) { throw 'Could not link the combined GPU scaling helper.' }
+          if (-not (Test-Path "$out\bl-gpu-scaling-helper.dll")) { throw 'Combined GPU scaling helper DLL was not produced.' }
+
+      - name: Restore
+        run: dotnet restore BountyLauncher/BountyLauncher.csproj -p:Platform=x64
+
+      - name: Build
+        run: dotnet build BountyLauncher/BountyLauncher.csproj -c Release --no-restore -p:Platform=x64
+
+      - name: Publish self-contained Windows x64 executable
+        run: dotnet publish BountyLauncher/BountyLauncher.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish
+
+      - name: Verify executable and all GPU vendor resources
+        shell: pwsh
+        run: |
+          $exe = Join-Path (Resolve-Path publish) 'BL-Launcher.exe'
+          if (-not (Test-Path $exe)) { throw 'Publish did not produce BL-Launcher.exe.' }
+          if ((Get-Item $exe).Length -lt 1000000) { throw 'The executable is unexpectedly small.' }
+          $hash = Get-FileHash $exe -Algorithm SHA256
+          Write-Host "BL-Launcher.exe SHA256: $($hash.Hash)"
+          $managedAssembly = Join-Path (Resolve-Path 'BountyLauncher/bin/x64/Release/net8.0-windows/win-x64') 'BL-Launcher.dll'
+          if (-not (Test-Path $managedAssembly)) { throw 'The managed launcher assembly was not built.' }
+          $embedded = [System.Reflection.Assembly]::LoadFile($managedAssembly).GetManifestResourceNames()
+          $requiredResources = @(
+            'BountyLauncher.bl-gpu-scaling-helper.dll',
+            'BountyLauncher.ADLX-LICENSE.txt',
+            'BountyLauncher.NVAPI-LICENSE.txt',
+            'BountyLauncher.IGCL-LICENSE.txt'
+          )
+          foreach ($resource in $requiredResources) {
+            if ($embedded -notcontains $resource) { throw "Required embedded GPU resource is missing: $resource" }
+          }
+
+      - name: Upload Windows test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BL-Launcher-Windows-feature-suite
+          path: publish/BL-Launcher.exe
+          if-no-files-found: error
+          compression-level: 0

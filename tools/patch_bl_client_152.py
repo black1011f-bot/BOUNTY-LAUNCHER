@@ -140,6 +140,10 @@ gradle = gradle.replace('?: "1.0.48"', '?: "1.0.49"')
 if '?: "1.0.49"' not in gradle:
     raise SystemExit("Could not set stable versionName to 1.0.49.")
 gradle_path.write_text(gradle, encoding="utf-8")
+strings_path = APP / "src/main/res/values/strings.xml"
+strings = strings_path.read_text(encoding="utf-8")
+if '<string name="app_name">BL-Client</string>' not in strings:
+    raise SystemExit("Stable app label must remain BL-Client.")
 version_file.write_text("1.0.49\n", encoding="utf-8")
 
 # 3) InstallSession: real transfer bytes/rate, pause gate and version label for the new download screen.
@@ -1273,4 +1277,4 @@ if "versionCode = 1000049" not in gradle or '<string name="app_name">BL-Client</
 if 'android:stopWithTask="false"' not in manifest:
     raise SystemExit("Background download service must survive Recents swipe.")
 
-print("BL-Client 1.0.49 stable: Minecraft-room loading scene, animated full-screen download UI, live transfer bytes/speed/ETA, pause/resume, notification telemetry, draggable CPS/Keystrokes/Network HUD, Photo Mode CPU-hide, TCP RTT probe, high-contrast legacy controls, startup zoom, single hamburger on Back-less screens, and isolated TEST identity applied.")
+print("BL-Client 1.0.49 stable: Minecraft-room loading scene, animated full-screen download UI, live transfer bytes/speed/ETA, pause/resume, notification telemetry, draggable CPS/Keystrokes/Network HUD, Photo Mode CPU-hide, TCP RTT probe, high-contrast legacy controls, startup zoom, single hamburger on Back-less screens, and stable BL-Client identity retained.")

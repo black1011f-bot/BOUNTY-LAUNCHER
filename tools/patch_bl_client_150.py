@@ -519,4 +519,4 @@ if 'applicationId = "com.bountygaming.blclient.test"' in gradle:
 if '<string name="app_name">BL-Client</string>' not in strings:
     raise SystemExit("The release app label must be BL-Client.")
 
-print("BL-Client 1.0.48 stable: independent HUD positions, external-keyboard capture, BL menu pill, CPU menu removal, shared graphics/FPS flow, shared hamburger, photo-to-cape import, explicit download cancellation, Recents persistence, TEST identity and red user icon verified.")
+print("BL-Client 1.0.48 stable: independent HUD positions, external-keyboard capture, BL menu pill, CPU menu removal, shared graphics/FPS flow, shared hamburger, photo-to-cape import, explicit download cancellation, Recents persistence, production package and gray BOUNTY CLIENT icon source verified.")

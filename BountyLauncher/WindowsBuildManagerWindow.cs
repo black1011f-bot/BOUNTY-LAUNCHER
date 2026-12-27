@@ -11,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using CmlLib.Core;
+using CmlLib.Core.Installers;
 
 namespace BountyLauncher;
 
@@ -97,6 +98,7 @@ internal sealed class WindowsBuildManagerWindow : Window
     private readonly string _manifestDirectory;
     private readonly List<WindowsBuildProfile> _profiles;
     private readonly Dictionary<string, string> _versionTypes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _versionDates = new(StringComparer.OrdinalIgnoreCase);
     private readonly ComboBox _category = new();
     private readonly TextBox _search = new();
     private readonly ListBox _versions = new();
@@ -107,6 +109,10 @@ internal sealed class WindowsBuildManagerWindow : Window
     private readonly Button _install = new();
     private readonly Button _run = new();
     private readonly Button _delete = new();
+    private readonly Button _rename = new();
+    private readonly Button _cancel = new();
+    private readonly ProgressBar _progress = new() { Height = 7, Minimum = 0, Maximum = 100, Value = 0 };
+    private CancellationTokenSource? _operationCts;
     private bool _busy;
 
     public WindowsBuildManagerWindow(string clientDirectory, string manifestDirectory,
@@ -128,7 +134,11 @@ internal sealed class WindowsBuildManagerWindow : Window
         FontFamily = new FontFamily("Segoe UI");
         Content = BuildUi();
         Loaded += async (_, _) => await LoadCatalogAsync();
-        _builds.SelectionChanged += (_, _) => UpdateButtons();
+        _builds.SelectionChanged += (_, _) =>
+        {
+            if (SelectedBuild() is { } profile) _name.Text = profile.Name;
+            UpdateButtons();
+        };
         _versions.SelectionChanged += (_, _) => UpdateButtons();
         _category.SelectionChanged += (_, _) => FilterVersions();
         _search.TextChanged += (_, _) => FilterVersions();
@@ -207,18 +217,22 @@ internal sealed class WindowsBuildManagerWindow : Window
         _create.Click += (_, _) => CreateBuild();
         buildStack.Children.Add(_create);
 
-        var buttons = new UniformGrid { Columns = 3, Margin = new Thickness(0, 14, 0, 0) };
+        var buttons = new UniformGrid { Columns = 4, Margin = new Thickness(0, 14, 0, 0) };
         _install.Content = "УСТАНОВИТЬ";
         _run.Content = "ЗАПУСТИТЬ";
+        _rename.Content = "ПЕРЕИМЕНОВАТЬ";
         _delete.Content = "УДАЛИТЬ";
-        _install.Margin = new Thickness(0, 0, 5, 0);
+        _install.Margin = new Thickness(0, 0, 4, 0);
         _run.Margin = new Thickness(3, 0, 3, 0);
-        _delete.Margin = new Thickness(5, 0, 0, 0);
+        _rename.Margin = new Thickness(3, 0, 3, 0);
+        _delete.Margin = new Thickness(4, 0, 0, 0);
         _install.Click += async (_, _) => await InstallSelectedAsync();
         _run.Click += async (_, _) => await RunSelectedAsync();
+        _rename.Click += (_, _) => RenameSelected();
         _delete.Click += (_, _) => DeleteSelected();
         buttons.Children.Add(_install);
         buttons.Children.Add(_run);
+        buttons.Children.Add(_rename);
         buttons.Children.Add(_delete);
         buildStack.Children.Add(buttons);
         buildCard.Child = buildStack;
@@ -228,9 +242,23 @@ internal sealed class WindowsBuildManagerWindow : Window
         _status.Text = "Загружаем каталог Minecraft...";
         _status.Foreground = Brush("#AAB5C2");
         _status.FontSize = 10;
-        _status.Margin = new Thickness(0, 13, 0, 0);
-        Grid.SetRow(_status, 2);
-        root.Children.Add(_status);
+        _status.Margin = new Thickness(0, 8, 0, 0);
+        _progress.Margin = new Thickness(0, 10, 0, 0);
+        var footer = new StackPanel();
+        footer.Children.Add(_progress);
+        var statusRow = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
+        _cancel.Content = "ОТМЕНИТЬ";
+        _cancel.Width = 105;
+        _cancel.Height = 30;
+        _cancel.Margin = new Thickness(12, 0, 0, 0);
+        _cancel.IsEnabled = false;
+        _cancel.Click += (_, _) => _operationCts?.Cancel();
+        DockPanel.SetDock(_cancel, Dock.Right);
+        statusRow.Children.Add(_cancel);
+        statusRow.Children.Add(_status);
+        footer.Children.Add(statusRow);
+        Grid.SetRow(footer, 2);
+        root.Children.Add(footer);
 
         RefreshBuilds();
         UpdateButtons();
@@ -245,10 +273,12 @@ internal sealed class WindowsBuildManagerWindow : Window
             var launcher = new MinecraftLauncher(new MinecraftPath(_manifestDirectory));
             var versions = await launcher.GetAllVersionsAsync();
             _versionTypes.Clear();
+            _versionDates.Clear();
             _versions.Items.Clear();
             foreach (var version in versions.OrderByDescending(x => x.ReleaseTime))
             {
                 _versionTypes[version.Name] = version.Type?.ToString() ?? "release";
+                _versionDates[version.Name] = version.ReleaseTime;
             }
             FilterVersions();
             _status.Text = $"Каталог загружен: {_versionTypes.Count} версий. Выбери тип и создай отдельную сборку.";
@@ -267,7 +297,8 @@ internal sealed class WindowsBuildManagerWindow : Window
         var query = _search.Text.Trim();
         var previous = _versions.SelectedItem?.ToString();
         _versions.Items.Clear();
-        foreach (var item in _versionTypes.OrderByDescending(x => x.Key, StringComparer.OrdinalIgnoreCase))
+        foreach (var item in _versionTypes.OrderByDescending(x =>
+            _versionDates.TryGetValue(x.Key, out var releaseDate) ? releaseDate : DateTime.MinValue))
         {
             var type = item.Value;
             var matchType = category == "Все" ||
@@ -311,17 +342,51 @@ internal sealed class WindowsBuildManagerWindow : Window
         SetBusy(true);
         try
         {
-            _status.Text = $"Устанавливаем Minecraft {profile.Version} в отдельную папку сборки...";
-            var launcher = new MinecraftLauncher(new MinecraftPath(profile.Directory));
-            await launcher.InstallAsync(profile.Version, CancellationToken.None);
+            await InstallProfileAsync(profile);
             _status.Text = $"Minecraft {profile.Version} установлен в сборку «{profile.Name}».";
             RefreshBuilds(profile.Id);
+        }
+        catch (OperationCanceledException)
+        {
+            _status.Text = "Установка отменена. Сборка сохранена, можно продолжить позже.";
         }
         catch (Exception ex)
         {
             _status.Text = "Ошибка установки: " + ex.Message;
         }
         finally { SetBusy(false); }
+    }
+
+    private async Task InstallProfileAsync(WindowsBuildProfile profile)
+    {
+        var launcher = new MinecraftLauncher(new MinecraftPath(profile.Directory));
+        _operationCts?.Dispose();
+        _operationCts = new CancellationTokenSource();
+        _cancel.IsEnabled = true;
+        _progress.Value = 0;
+        EventHandler<InstallerProgressChangedEventArgs> progressHandler = (_, progress) =>
+        {
+            Dispatcher.Invoke(() =>
+            {
+                _status.Text = $"{progress.Name} ({progress.ProgressedTasks}/{progress.TotalTasks})";
+                _progress.Value = progress.TotalTasks > 0
+                    ? Math.Clamp(progress.ProgressedTasks * 100.0 / progress.TotalTasks, 0, 100)
+                    : 0;
+            });
+        };
+        launcher.FileProgressChanged += progressHandler;
+        try
+        {
+            await launcher.InstallAsync(profile.Version, _operationCts.Token);
+            _progress.Value = 100;
+        }
+        finally
+        {
+            launcher.FileProgressChanged -= progressHandler;
+            _cancel.IsEnabled = false;
+            _operationCts.Dispose();
+            _operationCts = null;
+        }
     }
 
     private async Task RunSelectedAsync()
@@ -334,19 +399,38 @@ internal sealed class WindowsBuildManagerWindow : Window
             if (!_store.IsInstalled(profile))
             {
                 _status.Text = $"Сначала устанавливаем Minecraft {profile.Version}...";
-                var launcher = new MinecraftLauncher(new MinecraftPath(profile.Directory));
-                await launcher.InstallAsync(profile.Version, CancellationToken.None);
+                await InstallProfileAsync(profile);
             }
             profile.LastPlayed = DateTime.UtcNow;
             _store.Save(_profiles);
             await _launch(profile);
             Close();
         }
+        catch (OperationCanceledException)
+        {
+            _status.Text = "Установка отменена. Игра не запускалась.";
+        }
         catch (Exception ex)
         {
             _status.Text = "Не удалось запустить сборку: " + ex.Message;
         }
-        finally { SetBusy(false); RefreshBuilds(profile.Id); }
+        finally { SetBusy(false); if (IsLoaded) RefreshBuilds(profile.Id); }
+    }
+
+    private void RenameSelected()
+    {
+        var profile = SelectedBuild();
+        if (profile is null) return;
+        var name = _name.Text.Trim();
+        if (name.Length is < 2 or > 32)
+        {
+            _status.Text = "Название сборки должно содержать от 2 до 32 символов.";
+            return;
+        }
+        profile.Name = name;
+        _store.Save(_profiles);
+        RefreshBuilds(profile.Id);
+        _status.Text = "Название сборки изменено.";
     }
 
     private void DeleteSelected()
@@ -404,7 +488,9 @@ internal sealed class WindowsBuildManagerWindow : Window
         _install.IsEnabled = !_busy && profile is not null && !_store.IsInstalled(profile);
         _run.IsEnabled = !_busy && profile is not null;
         _delete.IsEnabled = !_busy && profile is not null;
+        _rename.IsEnabled = !_busy && profile is not null;
         _create.IsEnabled = !_busy && _versions.SelectedItem is not null;
+        _cancel.IsEnabled = _operationCts is not null;
     }
 
     private void SetBusy(bool value)
@@ -415,6 +501,8 @@ internal sealed class WindowsBuildManagerWindow : Window
         _category.IsEnabled = !value;
         _search.IsEnabled = !value;
         _versions.IsEnabled = !value;
+        _name.IsEnabled = !value;
+        _progress.IsIndeterminate = value && _operationCts is null;
     }
 
     private static Border Card() => new()

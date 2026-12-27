@@ -71,9 +71,6 @@ public partial class MainWindow
         {
             StatusText.Text = $"Подготавливаем отдельную сборку «{profile.Name}»...";
             var launcher = new MinecraftLauncher(new MinecraftPath(profile.Directory));
-            StatusText.Text = $"Проверяем файлы Minecraft {profile.Version}...";
-            await launcher.InstallAsync(profile.Version, CancellationToken.None);
-
             var graphics = BLMinecraftGraphicsOptions.Load(
                 Path.Combine(ConfigFolder, "minecraft-graphics.json"), profile.Directory);
             if (!graphics.WriteToOptions(profile.Directory))

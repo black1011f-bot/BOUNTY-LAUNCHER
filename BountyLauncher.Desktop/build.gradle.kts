@@ -30,12 +30,10 @@ kotlin {
 
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
-            implementation("org.openjfx:javafx-media:21.0.6")
-            implementation("org.openjfx:javafx-swing:21.0.6")
-            runtimeOnly("org.openjfx:javafx-base:21.0.6:win")
-            runtimeOnly("org.openjfx:javafx-graphics:21.0.6:win")
-            runtimeOnly("org.openjfx:javafx-media:21.0.6:win")
-            runtimeOnly("org.openjfx:javafx-swing:21.0.6:win")
+            implementation("org.openjfx:javafx-base:21.0.6:win")
+            implementation("org.openjfx:javafx-graphics:21.0.6:win")
+            implementation("org.openjfx:javafx-media:21.0.6:win")
+            implementation("org.openjfx:javafx-swing:21.0.6:win")
             implementation("com.google.code.gson:gson:2.14.0")
             implementation("com.squareup.okhttp3:okhttp:4.12.0")
             implementation("net.java.dev.jna:jna:5.18.0")

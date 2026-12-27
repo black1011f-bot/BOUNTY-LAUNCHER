@@ -74,7 +74,7 @@ jobs:
           if ((Get-Item $exe).Length -lt 1000000) { throw 'The executable is unexpectedly small.' }
           $hash = Get-FileHash $exe -Algorithm SHA256
           Write-Host "BL-Launcher.exe SHA256: $($hash.Hash)"
-          $managedAssembly = Join-Path (Resolve-Path 'BountyLauncher/bin/Release/net8.0-windows') 'BL-Launcher.dll'
+          $managedAssembly = Join-Path (Resolve-Path 'BountyLauncher/bin/x64/Release/net8.0-windows/win-x64') 'BL-Launcher.dll'
           if (-not (Test-Path $managedAssembly)) { throw 'The managed launcher assembly was not built.' }
           $embedded = [System.Reflection.Assembly]::LoadFile($managedAssembly).GetManifestResourceNames()
           if ($embedded -notcontains 'BountyLauncher.bl-adlx-helper.dll') {

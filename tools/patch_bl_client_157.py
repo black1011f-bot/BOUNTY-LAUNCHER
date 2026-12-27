@@ -245,7 +245,7 @@ download_method = r'''    internal fun downloadFile(
                         throw IOException("Unduhan kosong: $candidateUrl")
                     } catch (e: Exception) {
                         if (e is java.util.concurrent.CancellationException ||
-                            activeCall?.isCanceled == true ||
+                            activeCall?.isCanceled() == true ||
                             !InstallSession.isSessionActive(sessionId) ||
                             Thread.currentThread().isInterrupted
                         ) {

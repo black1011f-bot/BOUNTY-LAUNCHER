@@ -191,7 +191,6 @@ gyro = once(
             "CUSTOM" -> customActivated
             else -> true
         }
-        if (!modeActive) return false
 
         // Putaran HP''',
     "activate gyro only in selected profile"
@@ -231,7 +230,9 @@ gyro = once(
         if (!s.gyroEnabled) return false
 
         // Ke sumbu layar''',
-    '''        // Ke sumbu layar''',
+    '''        if (!modeActive) return false
+
+        // Ke sumbu layar''',
     "remove duplicate settings read"
 )
 gyro = once(
@@ -896,6 +897,8 @@ preview = add_import(preview, "androidx.compose.foundation.horizontalScroll")
 preview = add_import(preview, "androidx.compose.foundation.layout.Arrangement")
 preview = add_import(preview, "androidx.compose.foundation.layout.Column")
 preview = add_import(preview, "androidx.compose.foundation.layout.Row")
+preview = add_import(preview, "androidx.compose.foundation.layout.Spacer")
+preview = add_import(preview, "androidx.compose.foundation.layout.height")
 preview = add_import(preview, "androidx.compose.foundation.rememberScrollState")
 preview = add_import(preview, "androidx.compose.ui.platform.LocalClipboardManager")
 preview = once(

@@ -6,10 +6,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -262,12 +267,22 @@ private fun HomeInstalledVersionRow(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(11.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val rowScale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else if (hovered) 1.012f else 1f,
+        animationSpec = tween(120),
+        label = "bl-home-version-press"
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.18f))
-            .clickable(onClick = onClick)
+            .background(if (selected) Color.White.copy(alpha = 0.22f) else Color(0x66475F78))
+            .scale(rowScale)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -306,9 +321,18 @@ private fun HomeGlassButton(
 ) {
     val shape = RoundedCornerShape(if (compact) 13.dp else 16.dp)
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val buttonScale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else if (hovered) 1.025f else 1f,
+        animationSpec = tween(130),
+        label = "bl-home-button-press"
+    )
     Surface(
         modifier = modifier
+            .scale(buttonScale)
             .clip(shape)
+            .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         shape = shape,
         color = if (primary) Color(0x885B7897) else Color(0x66485E77).copy(alpha = if (enabled) 1f else 0.55f),
@@ -345,14 +369,22 @@ private fun HomeGlassButton(
 @Composable
 private fun HomeHamburgerButton(onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val buttonScale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else if (hovered) 1.035f else 1f,
+        animationSpec = tween(130),
+        label = "bl-home-menu-press"
+    )
     Surface(
-        modifier = Modifier.size(43.dp).clip(shape).clickable(
-            interactionSource = remember { MutableInteractionSource() },
+        modifier = Modifier.size(43.dp).scale(buttonScale).clip(shape).hoverable(interaction).clickable(
+            interactionSource = interaction,
             indication = null,
             onClick = onClick
         ),
         shape = shape,
-        color = Color.Black.copy(alpha = 0.28f),
+        color = Color(0x754F647D),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.54f)),
         shadowElevation = 7.dp
     ) {
@@ -374,8 +406,17 @@ private fun HomeHamburgerButton(onClick: () -> Unit) {
 @Composable
 private fun HomeMenuRow(label: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val rowScale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else if (hovered) 1.012f else 1f,
+        animationSpec = tween(120),
+        label = "bl-home-menu-row"
+    )
     Row(
-        modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick)
+        modifier = Modifier.fillMaxWidth().scale(rowScale).clip(shape).hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

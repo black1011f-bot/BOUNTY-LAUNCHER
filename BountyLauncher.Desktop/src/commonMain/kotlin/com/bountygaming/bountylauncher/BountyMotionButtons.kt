@@ -101,7 +101,7 @@ internal fun TextButton(
     val source = remember { MutableInteractionSource() }
     MaterialTextButton(
         onClick = onClick,
-        modifier = modifier.bountyButtonMotion(source.clip(RoundedCornerShape(8.dp))),
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).bountyButtonMotion(source),
         enabled = enabled,
         interactionSource = source,
         content = content

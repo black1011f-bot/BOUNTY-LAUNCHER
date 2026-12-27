@@ -51,6 +51,9 @@ internal sealed class GameOverlayWindow : Window
     private const int WmSysKeyUp = 0x0105;
     private const int WmMouseWheel = 0x020A;
     private const int VkEscape = 0x1B;
+    private const uint LlkhfInjected = 0x00000010;
+    private const uint InputKeyboard = 1;
+    private const uint KeyeventfKeyup = 0x0002;
     private const int VkXButton1 = 0x05;
     private const int VkXButton2 = 0x06;
     private const int WheelUpToken = 0x10001;
@@ -81,6 +84,7 @@ internal sealed class GameOverlayWindow : Window
     private readonly Border _keysPanel;
     private readonly Border _cpuPanel;
     private readonly Border _menuPanel;
+    private readonly Border _menuBackdrop;
     private Canvas _crosshairCanvas;
     private readonly TextBlock _cpuText;
     private Button? _keysToggleButton;
@@ -190,6 +194,13 @@ internal sealed class GameOverlayWindow : Window
         };
         _cpuPanel.Visibility = _settings.ShowCpu ? Visibility.Visible : Visibility.Collapsed;
         _root.Children.Add(_cpuPanel);
+
+        _menuBackdrop = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(244, 7, 9, 13)),
+            Visibility = Visibility.Collapsed
+        };
+        _root.Children.Add(_menuBackdrop);
 
         _menuPanel = BuildMenuPanel();
         _menuPanel.Visibility = Visibility.Collapsed;
@@ -1132,13 +1143,20 @@ internal sealed class GameOverlayWindow : Window
     {
         if (_menuOpen) return;
 
-        // Match BL-Client v1.0.52: BL-Menu is an overlay, not Minecraft's Escape/pause screen.
+        // Pause Minecraft's own screen, then completely cover it with the BL-Menu surface.
         _resumeRecordingAfterMenuClose = _recordingService.IsRecording;
         if (_resumeRecordingAfterMenuClose)
             _recordingService.Pause();
 
+        if (_gameHwnd != IntPtr.Zero)
+        {
+            SetForegroundWindow(_gameHwnd);
+            SendEscapeToGame();
+        }
+
         _menuOpen = true;
         ShowMenuPage("home");
+        _menuBackdrop.Visibility = Visibility.Visible;
         _menuPanel.Visibility = Visibility.Visible;
         SetClickThrough(false);
         if (_overlayHwnd != IntPtr.Zero)
@@ -1150,7 +1168,14 @@ internal sealed class GameOverlayWindow : Window
         if (!_menuOpen) return;
         _menuOpen = false;
         _menuPanel.Visibility = Visibility.Collapsed;
+        _menuBackdrop.Visibility = Visibility.Collapsed;
         SetClickThrough(true);
+
+        if (resumeGame && _gameHwnd != IntPtr.Zero)
+        {
+            SetForegroundWindow(_gameHwnd);
+            SendEscapeToGame();
+        }
 
         if (_resumeRecordingAfterMenuClose)
         {
@@ -1160,9 +1185,25 @@ internal sealed class GameOverlayWindow : Window
             else
                 _recordingService.Resume();
         }
+    }
 
-        if (resumeGame && _gameHwnd != IntPtr.Zero)
-            SetForegroundWindow(_gameHwnd);
+    private void SendEscapeToGame()
+    {
+        if (_gameHwnd == IntPtr.Zero) return;
+        var inputs = new[]
+        {
+            new INPUT
+            {
+                Type = InputKeyboard,
+                Data = new INPUTUNION { Keyboard = new KEYBDINPUT { VirtualKey = (ushort)VkEscape } }
+            },
+            new INPUT
+            {
+                Type = InputKeyboard,
+                Data = new INPUTUNION { Keyboard = new KEYBDINPUT { VirtualKey = (ushort)VkEscape, Flags = KeyeventfKeyup } }
+            }
+        };
+        _ = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
     private IntPtr KeyboardHookCallback(int code, IntPtr wParam, IntPtr lParam)
@@ -1176,7 +1217,10 @@ internal sealed class GameOverlayWindow : Window
                 var isUp = message == WmKeyUp || message == WmSysKeyUp;
                 if (isDown || isUp)
                 {
-                    var key = (int)Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam).VirtualKey;
+                    var hookData = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                    if ((hookData.Flags & LlkhfInjected) != 0)
+                        return CallNextHookEx(_keyboardHook, code, wParam, lParam);
+                    var key = (int)hookData.VirtualKey;
                     if (_suppressedKeys.Contains(key))
                     {
                         if (isUp)
@@ -1207,7 +1251,8 @@ internal sealed class GameOverlayWindow : Window
                         return new IntPtr(1);
                     }
 
-                    if (isDown && !_menuOpen && gameHasFocus && key == GetMenuVirtualKey())
+                    if (isDown && !_menuOpen && gameHasFocus &&
+                        (key == VkEscape || key == GetMenuVirtualKey()))
                     {
                         _suppressedKeys.Add(key);
                         Dispatcher.BeginInvoke(new Action(OpenMenu));

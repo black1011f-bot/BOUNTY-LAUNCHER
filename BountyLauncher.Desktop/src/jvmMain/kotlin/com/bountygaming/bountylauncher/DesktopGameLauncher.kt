@@ -113,7 +113,7 @@ class DesktopGameLauncher(
 
         val jvmArguments = mutableListOf<String>()
         jvmArguments += "-Xms512M"
-        jvmArguments += "-Xmx4G"
+        jvmArguments += "-Xmx" + recommendedMaxHeapMb() + "M"
         jvmArguments += "-Djava.library.path=" + installed.nativesDirectory.absolutePath
         jvmArguments += "-Dorg.lwjgl.librarypath=" + installed.nativesDirectory.absolutePath
 
@@ -170,6 +170,17 @@ class DesktopGameLauncher(
         )
     }
 
+    private fun recommendedMaxHeapMb(): Int {
+        val bean = java.lang.management.ManagementFactory.getOperatingSystemMXBean()
+        val totalBytes = listOf("getTotalMemorySize", "getTotalPhysicalMemorySize")
+            .firstNotNullOfOrNull { methodName ->
+                runCatching { bean.javaClass.getMethod(methodName).invoke(bean) as? Long }.getOrNull()
+            }
+        val totalMb = ((totalBytes ?: 8L * 1024L * 1024L * 1024L) / (1024L * 1024L)).toInt()
+        val target = (totalMb * 0.50).toInt().coerceIn(1024, 8192)
+        return (target / 256) * 256
+    }
+
     private fun resolveArguments(
         values: JsonArray,
         replacements: Map<String, String>
@@ -215,10 +226,7 @@ class DesktopGameLauncher(
             val features = rule.getAsJsonObject("features")
             val featuresMatch = features == null || features.entrySet().all { entry ->
                 val expected = runCatching { entry.value.asBoolean }.getOrDefault(false)
-                val actual = when (entry.key) {
-                    "has_quick_plays_support" -> true
-                    else -> false
-                }
+                val actual = false
                 expected == actual
             }
             if (osMatches && featuresMatch) allowed = rule.string("action") == "allow"

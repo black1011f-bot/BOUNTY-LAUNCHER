@@ -44,6 +44,8 @@ public partial class MainWindow : Window
     private string? _savedVersion;
     private WindowsBuildProfile? _selectedHomeBuild;
     private bool _isFilteringVersions;
+    private bool _checkingWindowsUpdate;
+    private string? _windowsUpdateTargetUrl;
     private readonly List<LauncherVersionEntry> _versionCatalog = new();
     private readonly Dictionary<Border, Brush?> _originalPanelBackgrounds = new();
     private readonly Dictionary<Border, Brush?> _originalBorderBrushes = new();
@@ -54,6 +56,7 @@ public partial class MainWindow : Window
     private Point _skinDragPoint;
 
     private sealed record LauncherVersionEntry(string Name, string Category);
+    private sealed record WindowsReleaseCandidate(Version Version, string Tag, string PageUrl, string? SetupUrl);
 
     private sealed record HomeVersionEntry(string Label, string Version, WindowsBuildProfile? ManagedBuild)
     {
@@ -81,6 +84,8 @@ public partial class MainWindow : Window
         try { _loginHandler = JELoginHandlerBuilder.BuildDefault(); }
         catch (Exception ex) { SaveDiagnostic("Microsoft auth initialization", ex); }
         LoadSettings();
+        var installedVersion = typeof(MainWindow).Assembly.GetName().Version ?? new Version(1, 0, 53);
+        WindowsUpdateVersionText.Text = $"Установлена версия {installedVersion.Major}.{installedVersion.Minor}.{Math.Max(0, installedVersion.Build)}";
         LoadFeatureSettings();
         BuildSkinPreview(null);
         RefreshWindowsPaths();
@@ -983,6 +988,122 @@ public partial class MainWindow : Window
     private void OpenVersionsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("versions");
     private void OpenControlsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("gui_editor");
     private void OpenFilesPage_Click(object sender, RoutedEventArgs e) => NavigateTo("files");
+
+    private async void CheckWindowsUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_checkingWindowsUpdate) return;
+
+        _checkingWindowsUpdate = true;
+        CheckWindowsUpdateButton.IsEnabled = false;
+        GetWindowsUpdateButton.Visibility = Visibility.Collapsed;
+        WindowsUpdateStatusText.Text = "Проверяем официальный список Windows-релизов BOUNTY CLIENT...";
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("BOUNTY-CLIENT-Windows/1.0.53");
+            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            var payload = await http.GetStringAsync(
+                "https://api.github.com/repos/black1011f-bot/BOUNTY-LAUNCHER/releases?per_page=30");
+            using var document = JsonDocument.Parse(payload);
+            var candidates = new List<WindowsReleaseCandidate>();
+
+            foreach (var release in document.RootElement.EnumerateArray())
+            {
+                if (release.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+                if (release.TryGetProperty("prerelease", out var prerelease) && prerelease.GetBoolean()) continue;
+                var tag = release.TryGetProperty("tag_name", out var tagElement)
+                    ? tagElement.GetString() ?? ""
+                    : "";
+                if (!tag.Contains("windows", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var match = Regex.Match(tag, @"^v?(\d+\.\d+\.\d+)", RegexOptions.IgnoreCase);
+                if (!match.Success || !Version.TryParse(match.Groups[1].Value, out var version)) continue;
+
+                var pageUrl = release.TryGetProperty("html_url", out var pageElement)
+                    ? pageElement.GetString() ?? ""
+                    : "";
+                if (string.IsNullOrWhiteSpace(pageUrl)) continue;
+
+                string? setupUrl = null;
+                if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        var name = asset.TryGetProperty("name", out var nameElement)
+                            ? nameElement.GetString() ?? ""
+                            : "";
+                        if (!name.StartsWith("BOUNTY-CLIENT-Setup-", StringComparison.OrdinalIgnoreCase) ||
+                            !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+                        setupUrl = asset.TryGetProperty("browser_download_url", out var urlElement)
+                            ? urlElement.GetString()
+                            : null;
+                        break;
+                    }
+                }
+
+                candidates.Add(new WindowsReleaseCandidate(version, tag, pageUrl, setupUrl));
+            }
+
+            var latest = candidates.OrderByDescending(x => x.Version).FirstOrDefault();
+            if (latest is null)
+            {
+                WindowsUpdateStatusText.Text = "Не удалось найти опубликованный стабильный Windows-релиз.";
+                return;
+            }
+
+            var assemblyVersion = typeof(MainWindow).Assembly.GetName().Version ?? new Version(1, 0, 53);
+            var currentVersion = new Version(assemblyVersion.Major, assemblyVersion.Minor,
+                Math.Max(0, assemblyVersion.Build));
+            if (latest.Version > currentVersion)
+            {
+                _windowsUpdateTargetUrl = latest.SetupUrl ?? latest.PageUrl;
+                GetWindowsUpdateButton.Content = latest.SetupUrl is null
+                    ? "ОТКРЫТЬ СТРАНИЦУ РЕЛИЗА"
+                    : "СКАЧАТЬ SETUP";
+                GetWindowsUpdateButton.Visibility = Visibility.Visible;
+                WindowsUpdateStatusText.Text =
+                    $"Доступна Windows-версия {latest.Version}. Установи обновление вручную; текущий клиент останется без изменений до установки.";
+            }
+            else
+            {
+                _windowsUpdateTargetUrl = null;
+                WindowsUpdateStatusText.Text =
+                    $"Обновлений нет. Последний опубликованный Windows-релиз: {latest.Version}.";
+            }
+        }
+        catch (Exception ex)
+        {
+            WindowsUpdateStatusText.Text = "Проверка обновлений не удалась: " + ex.Message;
+            SaveDiagnostic("Windows update check", ex);
+        }
+        finally
+        {
+            _checkingWindowsUpdate = false;
+            CheckWindowsUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private void GetWindowsUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        var url = _windowsUpdateTargetUrl;
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            WindowsUpdateStatusText.Text = "Ссылка на Windows-релиз недоступна. Проверь обновления ещё раз.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            WindowsUpdateStatusText.Text = "Не удалось открыть ссылку на обновление: " + ex.Message;
+            SaveDiagnostic("Open Windows update", ex);
+        }
+    }
 
     private void AppearanceSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {

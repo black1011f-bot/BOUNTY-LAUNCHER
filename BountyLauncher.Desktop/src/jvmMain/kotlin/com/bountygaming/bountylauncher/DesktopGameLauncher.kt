@@ -63,7 +63,8 @@ class DesktopGameLauncher(
         profile: LauncherProfile,
         player: DesktopPlayer,
         installed: InstalledMinecraftVersion,
-        onProgress: (InstallationProgress) -> Unit = {}
+        onProgress: (InstallationProgress) -> Unit = {},
+        maximumRamMb: Int? = null
     ): DesktopLaunchResult = withContext(Dispatchers.IO) {
         val versionJson = JsonParser.parseString(
             installed.jsonFile.readText(Charsets.UTF_8)
@@ -113,7 +114,8 @@ class DesktopGameLauncher(
 
         val jvmArguments = mutableListOf<String>()
         jvmArguments += "-Xms512M"
-        jvmArguments += "-Xmx" + recommendedMaxHeapMb() + "M"
+        val heapMb = maximumRamMb?.coerceIn(1024, 32768) ?: recommendedMaxHeapMb()
+        jvmArguments += "-Xmx" + heapMb + "M"
         jvmArguments += "-Djava.library.path=" + installed.nativesDirectory.absolutePath
         jvmArguments += "-Dorg.lwjgl.librarypath=" + installed.nativesDirectory.absolutePath
 

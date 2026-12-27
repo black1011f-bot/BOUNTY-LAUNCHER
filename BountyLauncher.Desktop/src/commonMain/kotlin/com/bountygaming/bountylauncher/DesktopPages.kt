@@ -194,12 +194,13 @@ fun DesktopProfileFoldersPage(
     val folders = if (profileRoot != null) {
         listOf(
             Triple("Папка игры профиля", profileRoot, "Файлы выбранной версии Minecraft."),
-            Triple("Моды", "$profileRoot/mods", "Для модифицированных версий требуется совместимый загрузчик."),
-            Triple("Resource Packs", "$profileRoot/resourcepacks", "Папка наборов ресурсов Minecraft."),
-            Triple("Shaders", "$profileRoot/shaderpacks", "Папка шейдеров; требуется совместимый рендерер."),
-            Triple("Миры", "$profileRoot/saves", "Сохранённые одиночные миры."),
+            Triple("Моды", "$profileRoot/mods", "Minecraft загружает моды только при наличии совместимого Fabric, Forge, NeoForge или Quilt."),
+            Triple("Resource Packs", "$profileRoot/resourcepacks", "Наборы ресурсов для обычного Minecraft Java Edition."),
+            Triple("Shaders", "$profileRoot/shaderpacks", "Шейдеры требуют совместимого Iris/OptiFine и графического загрузчика."),
+            Triple("Миры и Datapacks", "$profileRoot/saves", "Миры находятся здесь; datapacks размещаются в saves/<мир>/datapacks."),
             Triple("Скриншоты", "$profileRoot/screenshots", "Снимки экрана Minecraft."),
-            Triple("Логи", "$profileRoot/logs", "Журналы выбранного профиля.")
+            Triple("Логи", "$profileRoot/logs", "Журналы выбранного профиля."),
+            Triple("Модпаки / профили", storage!!.instances, "Каждая сборка Bounty Launcher хранится в отдельной папке профиля.")
         )
     } else emptyList()
 
@@ -209,7 +210,7 @@ fun DesktopProfileFoldersPage(
     ) {
         Text("Файлы Minecraft", color = DesktopPagePalette.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Папки принадлежат выбранному профилю. Datapacks находятся внутри папки конкретного мира: saves/<мир>/datapacks. Modpacks — отдельные профили, а не общий каталог игры.",
+            "Папки принадлежат выбранному профилю и создаются при открытии, если их ещё нет. Миры, resource packs и datapacks поддерживаются самим Minecraft. Моды и шейдеры требуют отдельного совместимого загрузчика; этот экран не устанавливает сторонние файлы.",
             color = DesktopPagePalette.muted,
             fontSize = 12.sp,
             lineHeight = 18.sp

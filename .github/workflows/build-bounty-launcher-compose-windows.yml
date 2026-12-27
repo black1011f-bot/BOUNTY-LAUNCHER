@@ -5,8 +5,10 @@ on:
   push:
     branches:
       - bl-client-windows-compose-1.0.53
+      - feature/bounty-launcher-full-redesign
     paths:
       - "BountyLauncher.Desktop/**"
+      - "tools/patch_bmenu_glass.py"
       - "BL-CLIENT-ANDROID/assets/bl_home_background.webp"
       - "BL-CLIENT-ANDROID/assets/bl_client_icon.webp"
       - "BL-CLIENT-ANDROID/assets/bl_bmenu_logo.webp"

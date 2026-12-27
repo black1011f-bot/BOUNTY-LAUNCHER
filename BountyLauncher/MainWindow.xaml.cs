@@ -772,7 +772,7 @@ public partial class MainWindow : Window
                 AddButtonRow(loaders, "Установить Fabric", "УСТАНОВИТЬ", () => InstallFabricButton_Click(this, new RoutedEventArgs()));
                 AddDivider(loaders);
                 AddButtonRow(loaders, "Установить Quilt", "УСТАНОВИТЬ", () => InstallQuiltButton_Click(this, new RoutedEventArgs()));
-                AddPageNote(root, "Fabric и Quilt доступны напрямую. Импорт Modrinth поддерживает vanilla, Fabric и Quilt профили; Forge/NeoForge-паки пока не импортируются. Для CurseForge .zip доступно хранение архива и ручная установка файлов.");
+                AddPageNote(root, "Импорт Modrinth поддерживает Vanilla, Fabric, Quilt, Forge и NeoForge. Forge и NeoForge устанавливаются официальными Java-инсталляторами в отдельный профиль. CurseForge ZIP пока сохраняется как архив и требует ручной установки файлов, если они не находятся в overrides.");
 
                 var local = AddPageCard(root, "Данные BL-Launcher", "Настройки приложения и скин находятся отдельно от игровых данных.");
                 AddButtonRow(local, "Настройки и данные клиента", "ОТКРЫТЬ", () => OpenFolder(ConfigFolder));
@@ -1486,6 +1486,11 @@ public partial class MainWindow : Window
     {
         if (_busy) return;
 
+        var previousGameDirectory = _gameDir;
+        var previousVersion = _savedVersion;
+        string? createdProfilePath = null;
+        var importCompleted = false;
+
         _busy = true;
         _installCts = new CancellationTokenSource();
         LaunchButton.IsEnabled = false;
@@ -1518,14 +1523,16 @@ public partial class MainWindow : Window
             var quiltVersion = dependencies.TryGetProperty("quilt-loader", out var quiltElement)
                 ? quiltElement.GetString()
                 : null;
-            var hasForge = dependencies.TryGetProperty("forge", out var forgeElement) &&
-                           !string.IsNullOrWhiteSpace(forgeElement.GetString());
-            var hasNeoForge = dependencies.TryGetProperty("neoforge", out var neoElement) &&
-                              !string.IsNullOrWhiteSpace(neoElement.GetString());
-            if (hasForge || hasNeoForge)
-                throw new NotSupportedException("Этот Modrinth-модпак требует Forge или NeoForge. BL-Launcher пока импортирует vanilla, Fabric и Quilt.");
-            if (!string.IsNullOrWhiteSpace(fabricVersion) && !string.IsNullOrWhiteSpace(quiltVersion))
-                throw new InvalidDataException("Модпак не может одновременно требовать Fabric и Quilt.");
+            var forgeVersion = dependencies.TryGetProperty("forge", out var forgeElement)
+                ? forgeElement.GetString()
+                : null;
+            var neoForgeVersion = dependencies.TryGetProperty("neoforge", out var neoElement)
+                ? neoElement.GetString()
+                : null;
+            var loaderCount = new[] { fabricVersion, quiltVersion, forgeVersion, neoForgeVersion }
+                .Count(v => !string.IsNullOrWhiteSpace(v));
+            if (loaderCount > 1)
+                throw new InvalidDataException("Модпак содержит несколько загрузчиков. BL-Launcher не будет смешивать их в одном профиле.");
 
             var cleanName = Regex.Replace(packName, @"[^\p{L}\p{N} _.-]", "_").Trim(' ', '.');
             if (string.IsNullOrWhiteSpace(cleanName)) cleanName = "Modrinth pack";
@@ -1539,6 +1546,7 @@ public partial class MainWindow : Window
                 suffix++;
             }
             Directory.CreateDirectory(targetDir);
+            createdProfilePath = targetDir;
 
             var archiveTarget = Path.Combine(_minecraftRoot, "modpacks", Path.GetFileName(archivePath));
             if (File.Exists(archiveTarget))
@@ -1551,6 +1559,17 @@ public partial class MainWindow : Window
 
             var files = root.GetProperty("files");
             var packFiles = files.EnumerateArray().ToList();
+            if (packFiles.Count > 50000)
+                throw new InvalidDataException("В модпаке слишком много файлов (лимит 50 000).");
+            long declaredBytes = 0;
+            foreach (var packFile in packFiles)
+            {
+                if (packFile.TryGetProperty("fileSize", out var declaredSize) &&
+                    declaredSize.TryGetInt64(out var size) && size > 0)
+                    declaredBytes = checked(declaredBytes + size);
+            }
+            if (declaredBytes > 20L * 1024 * 1024 * 1024)
+                throw new InvalidDataException("Общий размер файлов модпака превышает лимит 20 ГБ.");
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("BL-Launcher/1.0");
             var completed = 0;
@@ -1614,6 +1633,12 @@ public partial class MainWindow : Window
                     launchVersion = await new FabricInstaller(http).Install(gameVersion, fabricVersion, packLauncher.MinecraftPath);
                 else if (!string.IsNullOrWhiteSpace(quiltVersion))
                     launchVersion = await new QuiltInstaller(http).Install(gameVersion, quiltVersion, packLauncher.MinecraftPath);
+                else if (!string.IsNullOrWhiteSpace(forgeVersion))
+                    launchVersion = await InstallModLoaderFromInstallerJarAsync(
+                        packLauncher, http, targetDir, gameVersion, "forge", forgeVersion, _installCts.Token);
+                else if (!string.IsNullOrWhiteSpace(neoForgeVersion))
+                    launchVersion = await InstallModLoaderFromInstallerJarAsync(
+                        packLauncher, http, targetDir, gameVersion, "neoforge", neoForgeVersion, _installCts.Token);
                 else
                     launchVersion = gameVersion;
 
@@ -1634,6 +1659,21 @@ public partial class MainWindow : Window
             _savedVersion = launchVersion;
             VersionBox.SelectedIndex = -1;
             SaveSettings();
+            File.WriteAllText(
+                Path.Combine(targetDir, "bl-launcher-instance.json"),
+                JsonSerializer.Serialize(new
+                {
+                    name = packName,
+                    minecraft = gameVersion,
+                    loader = !string.IsNullOrWhiteSpace(fabricVersion) ? "fabric" :
+                             !string.IsNullOrWhiteSpace(quiltVersion) ? "quilt" :
+                             !string.IsNullOrWhiteSpace(forgeVersion) ? "forge" :
+                             !string.IsNullOrWhiteSpace(neoForgeVersion) ? "neoforge" : "vanilla",
+                    loaderVersion = fabricVersion ?? quiltVersion ?? forgeVersion ?? neoForgeVersion,
+                    importedAtUtc = DateTimeOffset.UtcNow
+                }, new JsonSerializerOptions { WriteIndented = true }),
+                new UTF8Encoding(false));
+            importCompleted = true;
             StatusText.Text = $"Модпак «{packName}» установлен. Профиль: {Path.GetFileName(targetDir)}.";
             DownloadProgress.Value = 100;
             await InitializeLauncherAsync();
@@ -1653,6 +1693,24 @@ public partial class MainWindow : Window
         }
         finally
         {
+            if (!importCompleted && !string.IsNullOrWhiteSpace(createdProfilePath))
+            {
+                try
+                {
+                    if (Directory.Exists(createdProfilePath))
+                        Directory.Delete(createdProfilePath, true);
+                    _gameDir = previousGameDirectory;
+                    _savedVersion = previousVersion;
+                    _profile.SelectedGameDirectory = previousGameDirectory;
+                    _profile.Version = previousVersion;
+                    SaveSettings();
+                }
+                catch (Exception cleanupError)
+                {
+                    SaveDiagnostic("Modpack profile cleanup", cleanupError);
+                }
+            }
+
             _installCts?.Dispose();
             _installCts = null;
             LaunchButton.IsEnabled = true;
@@ -1660,6 +1718,155 @@ public partial class MainWindow : Window
             RefreshButton.IsEnabled = true;
             AuthButton.IsEnabled = true;
             _busy = false;
+        }
+    }
+
+    private async Task<string> InstallModLoaderFromInstallerJarAsync(
+        MinecraftLauncher packLauncher,
+        HttpClient http,
+        string targetDirectory,
+        string minecraftVersion,
+        string loaderId,
+        string loaderVersion,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+
+        await packLauncher.InstallAsync(minecraftVersion, token);
+        var vanillaMetadata = await packLauncher.GetVersionAsync(minecraftVersion, token);
+        var javaPath = packLauncher.GetJavaPath(vanillaMetadata) ?? packLauncher.GetDefaultJavaPath();
+        if (string.IsNullOrWhiteSpace(javaPath) || !File.Exists(javaPath))
+            throw new FileNotFoundException("Не удалось найти Java для установки " + loaderId + ".");
+
+        string installerFileName;
+        string installerUrl;
+        if (loaderId.Equals("forge", StringComparison.OrdinalIgnoreCase))
+        {
+            var forgeVersionPart = loaderVersion.Contains('-')
+                ? loaderVersion[(loaderVersion.LastIndexOf('-') + 1)..]
+                : loaderVersion;
+            var forgeArtifactVersion = minecraftVersion + "-" + forgeVersionPart;
+            installerFileName = "forge-" + forgeArtifactVersion + "-installer.jar";
+            installerUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/" +
+                           forgeArtifactVersion + "/" + installerFileName;
+        }
+        else if (loaderId.Equals("neoforge", StringComparison.OrdinalIgnoreCase))
+        {
+            installerFileName = "neoforge-" + loaderVersion + "-installer.jar";
+            installerUrl = "https://maven.neoforged.net/releases/net/neoforged/neoforge/" +
+                           loaderVersion + "/" + installerFileName;
+        }
+        else
+        {
+            throw new NotSupportedException("Неизвестный загрузчик: " + loaderId);
+        }
+
+        var installerCache = Path.Combine(targetDirectory, "bl-launcher-cache");
+        Directory.CreateDirectory(installerCache);
+        var installerPath = Path.Combine(installerCache, installerFileName);
+        try
+        {
+            StatusText.Text = $"Скачиваем установщик {loaderId} {loaderVersion}...";
+            await DownloadModrinthFileAsync(
+                http,
+                new[] { installerUrl },
+                installerPath,
+                null,
+                null,
+                token,
+                (downloaded, total) =>
+                {
+                    var currentMb = downloaded / (1024d * 1024d);
+                    var totalMb = total > 0 ? total / (1024d * 1024d) : 0;
+                    StatusText.Text = totalMb > 0
+                        ? $"Установщик {loaderId}: {currentMb:0.0} / {totalMb:0.0} МБ"
+                        : $"Установщик {loaderId}: {currentMb:0.0} МБ";
+                });
+
+            var startInfo = new System.Diagnostics.ProcessStartInfo(javaPath)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = targetDirectory
+            };
+            startInfo.ArgumentList.Add("-jar");
+            startInfo.ArgumentList.Add(installerPath);
+            startInfo.ArgumentList.Add("--installClient");
+            startInfo.ArgumentList.Add(targetDirectory);
+
+            using var installerProcess = new System.Diagnostics.Process
+            {
+                StartInfo = startInfo,
+                EnableRaisingEvents = true
+            };
+            var lastOutput = new Queue<string>();
+            void TrackOutput(string? line)
+            {
+                if (string.IsNullOrWhiteSpace(line)) return;
+                lock (lastOutput)
+                {
+                    lastOutput.Enqueue(line);
+                    while (lastOutput.Count > 12) lastOutput.Dequeue();
+                }
+                Dispatcher.BeginInvoke(new Action(() =>
+                    StatusText.Text = $"{loaderId}: {line.Length > 120 ? line[..120] : line}"));
+            }
+
+            installerProcess.OutputDataReceived += (_, args) => TrackOutput(args.Data);
+            installerProcess.ErrorDataReceived += (_, args) => TrackOutput(args.Data);
+            if (!installerProcess.Start())
+                throw new InvalidOperationException("Не удалось запустить Java-установщик " + loaderId + ".");
+
+            installerProcess.BeginOutputReadLine();
+            installerProcess.BeginErrorReadLine();
+            using var cancellation = token.Register(() =>
+            {
+                try
+                {
+                    if (!installerProcess.HasExited)
+                        installerProcess.Kill(true);
+                }
+                catch { }
+            });
+
+            await installerProcess.WaitForExitAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (installerProcess.ExitCode != 0)
+            {
+                string output;
+                lock (lastOutput) output = string.Join(Environment.NewLine, lastOutput);
+                throw new InvalidOperationException(
+                    $"{loaderId} installer завершился с кодом {installerProcess.ExitCode}.{Environment.NewLine}{output}");
+            }
+
+            var installedVersions = await packLauncher.GetAllVersionsAsync(token);
+            var expectedLoaderName = loaderId.Equals("forge", StringComparison.OrdinalIgnoreCase)
+                ? "forge"
+                : "neoforge";
+            var candidate = installedVersions
+                .Where(v => v.Name.Contains(minecraftVersion, StringComparison.OrdinalIgnoreCase) &&
+                            v.Name.Contains(expectedLoaderName, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(v => v.Name.Contains(loaderVersion, StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(v => v.ReleaseTime)
+                .FirstOrDefault();
+
+            if (candidate is null)
+                throw new InvalidDataException(
+                    $"Установщик завершился, но профиль {loaderId} для Minecraft {minecraftVersion} не появился в versions.");
+
+            return candidate.Name;
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(installerPath)) File.Delete(installerPath);
+                if (Directory.Exists(installerCache) && !Directory.EnumerateFileSystemEntries(installerCache).Any())
+                    Directory.Delete(installerCache);
+            }
+            catch { }
         }
     }
 

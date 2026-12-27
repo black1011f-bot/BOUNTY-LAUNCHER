@@ -290,7 +290,7 @@ fun DesktopAboutPage(
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("BOUNTY LAUNCHER", color = BountyPalette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text("Windows desktop · 1.0.53 · Minecraft Java Edition", color = BountyPalette.muted, fontSize = 11.sp)
-                Text("Основа переноса: Android BL-Client 1.0.53. Интерфейс адаптируется для мыши, клавиатуры, оконного режима и разных размеров экрана.", color = BountyPalette.muted, fontSize = 11.sp, lineHeight = 17.sp)
+                Text("Основа: Android-версия 1.0.53. Интерфейс адаптируется для мыши, клавиатуры, оконного режима и разных размеров экрана.", color = BountyPalette.muted, fontSize = 11.sp, lineHeight = 17.sp)
                 OutlinedButton(onClick = onReplayGuide) {
                     Text("ПОВТОРИТЬ ОБУЧЕНИЕ", color = BountyPalette.text, fontSize = 9.sp)
                 }

@@ -123,6 +123,13 @@ data class MicrosoftLoginChallenge(
     val interval: Long
 )
 
+data class LauncherSessionStats(
+    val totalSessions: Int = 0,
+    val totalSeconds: Long = 0,
+    val lastSessionSeconds: Long = 0,
+    val lastPlayedAt: Long = 0
+)
+
 data class LauncherDesktopSettings(
     val maximumRamMb: Int = 4096,
     val windowMode: String = "native"
@@ -177,6 +184,7 @@ interface LauncherServices {
     suspend fun saveGraphicsSettings(settings: LauncherGraphicsSettings, profileId: String?)
     suspend fun applyGraphicsPreset(preset: String, profileId: String?)
     suspend fun readGraphicsFromProfile(profileId: String): LauncherGraphicsSettings?
+    suspend fun loadSessionStats(): LauncherSessionStats
     suspend fun loadDesktopSettings(): LauncherDesktopSettings
     suspend fun saveDesktopSettings(settings: LauncherDesktopSettings)
     suspend fun loadKeyBindings(profileId: String?): List<LauncherKeyBinding>

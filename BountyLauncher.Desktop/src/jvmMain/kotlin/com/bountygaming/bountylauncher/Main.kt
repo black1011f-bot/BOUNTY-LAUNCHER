@@ -1,5 +1,6 @@
 package com.bountygaming.bountylauncher
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Window

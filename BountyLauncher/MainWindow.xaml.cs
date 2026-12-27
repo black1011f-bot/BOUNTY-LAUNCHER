@@ -12,6 +12,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using Microsoft.Win32;
@@ -42,6 +43,8 @@ public partial class MainWindow : Window
     private WindowsBuildProfile? _selectedHomeBuild;
     private bool _isFilteringVersions;
     private readonly List<LauncherVersionEntry> _versionCatalog = new();
+    private readonly Dictionary<Border, Brush?> _originalPanelBackgrounds = new();
+    private readonly Dictionary<Border, Brush?> _originalBorderBrushes = new();
 
     private sealed record LauncherVersionEntry(string Name, string Category);
 
@@ -56,6 +59,11 @@ public partial class MainWindow : Window
         public string? Version { get; set; }
         public string Ram { get; set; } = "4096 MB";
         public int AccountMode { get; set; }
+        public bool UiAnimations { get; set; } = true;
+        public bool OutlineOn { get; set; } = true;
+        public int UiScalePercent { get; set; } = 100;
+        public int PanelOpacityPct { get; set; } = 100;
+        public int BgDim { get; set; } = 38;
     }
 
     public MainWindow()
@@ -69,7 +77,11 @@ public partial class MainWindow : Window
         BuildSkinPreview(null);
         RefreshWindowsPaths();
         GpuStretchStatusText.Text = GetGpuStretchStatusText();
-        Loaded += async (_, _) => await InitializeLauncherAsync();
+        Loaded += async (_, _) =>
+        {
+            ApplyUiSettings();
+            await InitializeLauncherAsync();
+        };
     }
 
     private void LoadSettings()
@@ -82,7 +94,12 @@ public partial class MainWindow : Window
 
             NickBox.Text = settings.Nickname;
             _savedVersion = settings.Version;
-            AccountModeBox.SelectedIndex = 0;
+            UiAnimationsCheckBox.IsChecked = settings.UiAnimations;
+            OutlineCardsCheckBox.IsChecked = settings.OutlineOn;
+            UiScaleSlider.Value = Math.Clamp(settings.UiScalePercent, 80, 130);
+            PanelOpacitySlider.Value = Math.Clamp(settings.PanelOpacityPct, 45, 100);
+            HomeDimSlider.Value = Math.Clamp(settings.BgDim, 0, 90);
+            AccountModeBox.SelectedIndex = settings.AccountMode == 1 ? 1 : 0;
             for (var i = 0; i < RamBox.Items.Count; i++)
             {
                 if (RamBox.Items[i] is ComboBoxItem item &&
@@ -109,7 +126,12 @@ public partial class MainWindow : Window
                 Nickname = NickBox.Text.Trim(),
                 Version = VersionBox.SelectedItem?.ToString(),
                 Ram = (RamBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "4096 MB",
-                AccountMode = AccountModeBox.SelectedIndex
+                AccountMode = AccountModeBox.SelectedIndex,
+                UiAnimations = UiAnimationsCheckBox.IsChecked == true,
+                OutlineOn = OutlineCardsCheckBox.IsChecked == true,
+                UiScalePercent = (int)Math.Round(UiScaleSlider.Value),
+                PanelOpacityPct = (int)Math.Round(PanelOpacitySlider.Value),
+                BgDim = (int)Math.Round(HomeDimSlider.Value)
             };
             File.WriteAllText(SettingsFile,
                 JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
@@ -860,11 +882,118 @@ public partial class MainWindow : Window
             _ => ("Главная", "BOUNTY CLIENT — адаптация Android 1.0.53 под Windows, мышь и клавиатуру.")
         };
         if (page == "files" || page == "settings") RefreshWindowsPaths();
+        ApplyUiSettings();
+        AnimateActivePage(page);
     }
 
     private void OpenVersionsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("versions");
     private void OpenControlsPage_Click(object sender, RoutedEventArgs e) => NavigateTo("gui_editor");
     private void OpenFilesPage_Click(object sender, RoutedEventArgs e) => NavigateTo("files");
+
+    private void AppearanceSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded) return;
+        UiScaleValueText.Text = $"Масштаб интерфейса: {(int)Math.Round(UiScaleSlider.Value)}%";
+        PanelOpacityValueText.Text = $"Непрозрачность панелей: {(int)Math.Round(PanelOpacitySlider.Value)}%";
+        HomeDimValueText.Text = $"Затемнение главного экрана: {(int)Math.Round(HomeDimSlider.Value)}%";
+        ApplyUiSettings();
+    }
+
+    private void AppearanceToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded) ApplyUiSettings();
+    }
+
+    private void SaveAppearanceSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        SaveSettings();
+        StatusText.Text = "Настройки оформления сохранены.";
+    }
+
+    private void ApplyUiSettings()
+    {
+        if (ClientPagesRoot is null) return;
+
+        var scale = Math.Clamp(UiScaleSlider.Value, 80, 130) / 100.0;
+        ClientPagesRoot.LayoutTransform = new ScaleTransform(scale, scale);
+
+        // The home scrim is intentionally fully opaque so its slider represents a
+        // predictable percentage rather than multiplying a pre-alpha background.
+        HomeDimScrim.Opacity = Math.Clamp(HomeDimSlider.Value, 0, 90) / 100.0;
+
+        var panelOpacity = Math.Clamp(PanelOpacitySlider.Value, 45, 100) / 100.0;
+        var outlines = OutlineCardsCheckBox.IsChecked == true;
+        foreach (var border in GetVisualDescendants(ClientPagesRoot).OfType<Border>())
+        {
+            if (!_originalPanelBackgrounds.ContainsKey(border))
+                _originalPanelBackgrounds[border] = border.Background;
+            if (!_originalBorderBrushes.ContainsKey(border))
+                _originalBorderBrushes[border] = border.BorderBrush;
+
+            var originalBackground = _originalPanelBackgrounds[border];
+            border.Background = originalBackground is null
+                ? null
+                : WithOpacity(originalBackground, panelOpacity);
+
+            border.BorderBrush = outlines
+                ? _originalBorderBrushes[border]
+                : Brushes.Transparent;
+        }
+    }
+
+    private static Brush WithOpacity(Brush brush, double opacity)
+    {
+        var clone = brush.Clone();
+        clone.Opacity = Math.Clamp(opacity, 0.0, 1.0);
+        return clone;
+    }
+
+    private static IEnumerable<DependencyObject> GetVisualDescendants(DependencyObject root)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var nested in GetVisualDescendants(child))
+                yield return nested;
+        }
+    }
+
+    private void AnimateActivePage(string page)
+    {
+        FrameworkElement? activePage = page switch
+        {
+            "home" => PageHome,
+            "versions" => PageVersions,
+            "accounts" => PageAccount,
+            "gui_editor" => PageControls,
+            "stretch" => PageGraphics,
+            "files" => PageFiles,
+            "settings" => PageSettings,
+            "fps" => PageFps,
+            "features" => PageFeatures,
+            "mods" => PageMods,
+            "crosshair" => PageCrosshair,
+            "about" => PageAbout,
+            _ => PageHome
+        };
+
+        if (activePage is null) return;
+        activePage.BeginAnimation(UIElement.OpacityProperty, null);
+        if (UiAnimationsCheckBox.IsChecked != true)
+        {
+            activePage.Opacity = 1;
+            return;
+        }
+
+        activePage.Opacity = 0;
+        activePage.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+    }
 
     private void LoadFeatureSettings()
     {

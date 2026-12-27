@@ -113,8 +113,14 @@ class DesktopLauncherServices(
         onProgress: (Float, String) -> Unit
     ) {
         installer.install(versionId, profileId) { progress ->
-            onProgress(progress.fraction, progress.message)
+            onProgress(progress.fraction * 0.94f, progress.message)
         }
+        val gameDirectory = File(paths.profileDirectory(profileId), "minecraft")
+        val graphics = BLGraphicsPrefs.load()
+        if (!BLGraphicsPrefs.writeOptions(gameDirectory, graphics)) {
+            throw IllegalStateException("Minecraft установлен, но не удалось записать графические настройки в options.txt.")
+        }
+        onProgress(1f, "Профиль Minecraft готов.")
     }
 
     override suspend fun launchProfile(

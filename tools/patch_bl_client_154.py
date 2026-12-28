@@ -177,7 +177,10 @@ if not (drawable_nodpi / "bounty_client_app_icon.png").is_file() or not foregrou
 print("1.0.50 icon: adaptive, monochrome and density-specific launch icons now use the supplied gray BOUNTY CLIENT icon.")
 
 # 3) Home layout: Account at top-left; one section menu at top-right; add Restore above Play/Mods.
-home = read("ui/screens/BLHomeScene.kt")
+# 1.1.0 owns the final BOUNTY home source. Apply the 1.0.50 restore/layout changes
+# to that source (not the older upstream screen), then mirror it into the Android app.
+home_custom_path = ROOT / "BL-CLIENT-ANDROID/BLHomeScene.kt"
+home = home_custom_path.read_text(encoding="utf-8") if home_custom_path.is_file() else read("ui/screens/BLHomeScene.kt")
 home = once(
     home,
     "    onPlay: () -> Unit,\n",
@@ -285,6 +288,8 @@ bottom_controls = r'''        // Restore is a full-width action directly above P
 '''
 home = home[:bottom_start] + bottom_controls + home[bottom_end:]
 write("ui/screens/BLHomeScene.kt", home)
+if home_custom_path.is_file():
+    home_custom_path.write_text(home, encoding="utf-8")
 
 # 4) The existing Back buttons are the navigation for inner pages. Remove the extra global
 # hamburger and the duplicate hamburger layered over the GUI editor.

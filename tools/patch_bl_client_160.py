@@ -34,13 +34,22 @@ def replace_optional(path: Path, old: str, new: str) -> None:
 if not VERSION_FILE.is_file() or VERSION_FILE.read_text(encoding="utf-8").strip() != EXPECTED_BASE:
     raise SystemExit(f"Expected BL_CLIENT_VERSION {EXPECTED_BASE} before applying 1.1.0 patch.")
 
-# The 54 MB user video is a required bundled resource. Do not silently build with another video.
+# Use the exact user video when supplied. Until then, keep a working poster fallback.
+# Never substitute an unrelated gameplay recording or claim the video is installed.
 bundled_video = CUSTOM / "assets/bounty_background_loop.mp4"
-if not bundled_video.is_file() or not (20_000_000 <= bundled_video.stat().st_size <= 100_000_000):
-    raise SystemExit("Required 1080p/60 FPS no-audio video is missing: BL-CLIENT-ANDROID/assets/bounty_background_loop.mp4")
 assets_dir = APP / "src/main/assets"
 assets_dir.mkdir(parents=True, exist_ok=True)
-shutil.copy2(bundled_video, assets_dir / "bounty_background_loop.mp4")
+video_available = bundled_video.is_file()
+if video_available:
+    video_size = bundled_video.stat().st_size
+    if not (20_000_000 <= video_size <= 100_000_000):
+        raise SystemExit(f"Anime background video has an unexpected size: {video_size} bytes")
+    shutil.copy2(bundled_video, assets_dir / "bounty_background_loop.mp4")
+else:
+    stale_copy = assets_dir / "bounty_background_loop.mp4"
+    if stale_copy.exists():
+        stale_copy.unlink()
+    print("NOTICE: exact anime MP4 missing; use the BOUNTY poster fallback until it is supplied.")
 
 # Version metadata, without changing the existing isolated TEST package id or signer.
 gradle = APP / "build.gradle.kts"

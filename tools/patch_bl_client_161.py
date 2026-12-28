@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 """Wire all essential old in-game settings into the modern BOUNTY BL-Menu."""
 from pathlib import Path
 
@@ -49,15 +50,27 @@ if not B_MENU.is_file() or not GAME.is_file():
 b = B_MENU.read_text(encoding="utf-8")
 
 # A dedicated in-menu page replaces the old second GameMenuSheet window.
-b = replace_once(
-    B_MENU,
-    '    SESSION("Ещё", Icons.Outlined.MoreHoriz)\n}',
-    '    SESSION("Ещё", Icons.Outlined.MoreHoriz),\n    GAME("Игра", Icons.Outlined.Settings)\n}',
-    "add modern game-settings tab"
-)
+# Add the in-game settings page while preserving exact generated enum formatting.
+if 'GAME("Игра", Icons.Outlined.Settings)' not in b:
+    session_at = b.find("SESSION(")
+    if session_at < 0:
+        candidates = [line for line in b.splitlines() if "BMenuPage" in line or "MoreHoriz" in line]
+        raise SystemExit("Could not locate the final BL-Menu tab: " + repr(candidates))
+    line_start = b.rfind("\n", 0, session_at) + 1
+    line_end = b.find("\n", session_at)
+    if line_end < 0:
+        raise SystemExit("BL-Menu page enum ends unexpectedly.")
+    old_line = b[line_start:line_end]
+    if "MoreHoriz" not in old_line:
+        raise SystemExit("Unexpected final BL-Menu tab declaration: " + repr(old_line))
+    indent = old_line[:len(old_line) - len(old_line.lstrip())]
+    new_line = old_line.rstrip().rstrip(",") + ","
+    added_line = indent + 'GAME("Игра", Icons.Outlined.Settings)'
+    b = b[:line_start] + new_line + "\n" + added_line + b[line_end:]
 
-b = replace_once(
-    B_MENU,
+
+b = replace_text_once(
+    b,
     '''    onStretchMinecraftChange: (Boolean) -> Unit,
     onExitRequest: () -> Unit
 ) {''',

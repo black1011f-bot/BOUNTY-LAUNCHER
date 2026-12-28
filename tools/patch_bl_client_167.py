@@ -723,22 +723,22 @@ if secondary_image_call not in versions_source:
     if page_start < 0:
         raise SystemExit("Cannot locate BLVersionsPage for the final wallpaper wiring.")
     root_box_pattern = re.compile(
-        r"(?m)^(\\s*)Box\\(modifier\\s*=\\s*modifier\\.fillMaxSize\\(\\)\\)\\s*\\{"
+        r"(?m)^(\s*)Box\(modifier\s*=\s*modifier\.fillMaxSize\(\)\)\s*\{"
     )
     root_match = root_box_pattern.search(versions_source, page_start)
     if root_match is None:
         raise SystemExit("Cannot locate the Versions root Box for the final wallpaper wiring.")
     indent = root_match.group(1) + "    "
     root_image = (
-        indent + "Image(\\n"
-        + indent + "    painter = painterResource(id = R.drawable.bounty_background_secondary),\\n"
-        + indent + "    contentDescription = null,\\n"
-        + indent + "    contentScale = ContentScale.Crop,\\n"
-        + indent + "    modifier = Modifier.fillMaxSize()\\n"
-        + indent + ")\\n"
+        indent + "Image(\n"
+        + indent + "    painter = painterResource(id = R.drawable.bounty_background_secondary),\n"
+        + indent + "    contentDescription = null,\n"
+        + indent + "    contentScale = ContentScale.Crop,\n"
+        + indent + "    modifier = Modifier.fillMaxSize()\n"
+        + indent + ")\n"
     )
     insert_at = root_match.end()
-    versions_source = versions_source[:insert_at] + "\\n" + root_image + versions_source[insert_at:]
+    versions_source = versions_source[:insert_at] + "\n" + root_image + versions_source[insert_at:]
     versions.write_text(versions_source, encoding="utf-8")
     versions_source = require(versions)
 if secondary_image_call not in versions_source:

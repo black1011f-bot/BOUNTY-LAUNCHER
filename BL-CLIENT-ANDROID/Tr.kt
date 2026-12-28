@@ -47,6 +47,10 @@ object Tr {
     @Volatile
     private var englishUiTranslator: Translator? = null
 
+    /** Exact English-to-Russian phrase map for labels not present in the upstream Indonesian bridge. */
+    @Volatile
+    private var englishToRussianUiTranslator: Translator? = null
+
     /** Pilihan pengguna saat ini: [SYSTEM], [ID], [EN], [ES], [VI], [PT], [TH], [ZH], atau [FIL]. */
     @Volatile
     var choice: String = DEFAULT_CHOICE
@@ -95,7 +99,9 @@ object Tr {
         if (effective == RU) {
             val english = englishSourceTranslator?.translate(text) ?: text
             val russian = translator?.translate(english) ?: english
-            return if (russian != english) russian else translateEnglishFallback(english)
+            if (russian != english) return russian
+            val uiRussian = englishToRussianUiTranslator?.translate(english) ?: english
+            return if (uiRussian != english) uiRussian else translateEnglishFallback(english)
         }
         val translated = translator?.translate(text) ?: text
         if (effective == EN && translated == text) return englishUiTranslator?.translate(text) ?: text
@@ -127,10 +133,12 @@ object Tr {
             englishSourceTranslator = load(context, EN)
             translator = load(context, RU)
             englishUiTranslator = null
+            englishToRussianUiTranslator = loadFlat(context, "bl_ru_ui.tsv")
         } else {
             englishSourceTranslator = null
             translator = if (lang == ID) null else load(context, lang)
             englishUiTranslator = if (lang == EN) loadFlat(context, "bl_en_ui.tsv") else null
+            englishToRussianUiTranslator = null
         }
     }
 

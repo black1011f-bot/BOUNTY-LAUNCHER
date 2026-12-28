@@ -354,27 +354,21 @@ b = normalize_menu_color(b, "BMenuSelected", "0x7A3A5873")
 b = b.replace("Color(0xE8F0F4F8)", "Color(0xB20A111B)")
 b = b.replace("Color(0xBFFFFFFF)", "Color(0x6617212D)")
 
-# Android 12+ applies blur to the dialog behind the game menu; keep the window translucent.
-dim_anchor = """                if (attrs.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0) {
-                    attrs.flags = attrs.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
-                    changed = true
-                }"""
-dim_new = """                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    attrs.flags = attrs.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                    attrs.blurBehindRadius = 30
-                    attrs.flags = attrs.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
-                    attrs.dimAmount = 0.12f
-                    win.setBackgroundBlurRadius(24)
-                    win.setBackgroundDrawableResource(android.R.color.transparent)
-                    changed = true
-                } else if (attrs.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0) {
-                    attrs.flags = attrs.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
-                    changed = true
-                }"""
-if dim_anchor in b:
-    b = b.replace(dim_anchor, dim_new, 1)
-elif "attrs.blurBehindRadius = 30" not in b:
-    raise SystemExit("Cannot enable real background blur for the in-game BL-Menu.")
+# The modern BL-Menu is a Compose overlay inside GameActivity, not the upstream Dialog.
+# Do not call WindowManager/DialogWindowProvider on a view that is not hosted by a Dialog.
+# Use the actual translucent Compose material and polished glass rim.
+b = b.replace("private val BMenuSurface = Color(0xB20A111B)", "private val BMenuSurface = Color(0x72101824)")
+b = b.replace("private val BMenuCard = Color(0x6617212D)", "private val BMenuCard = Color(0x4617212D)")
+b = b.replace("private val BMenuSelected = Color(0x7A3A5873)", "private val BMenuSelected = Color(0x6A54718D)")
+b = b.replace("private val BMenuLine = Color(0x55E5F2FC)", "private val BMenuLine = Color(0x38E5F2FC)")
+
+# Print the real panel construction to CI logs for the next exact visual pass.
+menu_lines = b.splitlines()
+for marker in ("fun BLClientBMenu(", "if (showRight)", "background(c.surface)", "private val BMenuSurface"):
+    idx = next((i for i, line in enumerate(menu_lines) if marker in line), -1)
+    if idx >= 0:
+        print("BOUNTY BL-MENU INSPECT [" + marker + "]:\\n" +
+              "\\n".join(menu_lines[max(0, idx-5):min(len(menu_lines), idx+24)]))
 
 # Add a smooth entrance/exit to the right-hand menu panel; keep all old callbacks and page state intact.
 if "visible = showRight," not in b:
@@ -521,8 +515,10 @@ if "R.drawable.bounty_background_primary" not in require(dashboard):
     raise SystemExit("The user's primary wallpaper is not wired into the shared app background.")
 if "R.drawable.bounty_background_secondary" not in require(versions):
     raise SystemExit("The user's secondary wallpaper is not wired into the Versions background.")
-if "attrs.blurBehindRadius = 30" not in require(menu):
-    raise SystemExit("The in-game BL-Menu still lacks Android window backdrop blur.")
+if "private val BMenuSurface = Color(0x72101824)" not in require(menu):
+    raise SystemExit("The in-game BL-Menu dark glass material is not active.")
+if "private val BMenuCard = Color(0x4617212D)" not in require(menu):
+    raise SystemExit("The in-game BL-Menu cards are still too opaque.")
 if "settings: LauncherSettings" not in require(menu) or "recordQuality" not in require(menu) or "gyroSmoothing" not in require(menu):
     raise SystemExit("One or more legacy BL-Menu settings were lost.")
 if ".verticalScroll(pageScrollState)" not in require(versions) or "compactHeaderVisible" not in require(versions):

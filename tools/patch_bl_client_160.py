@@ -228,6 +228,20 @@ replace_once(
     "transparent root surface"
 )
 
+# Route the branded splash and first-run spotlight guide through the Activity.
+replace_once(
+    main_activity,
+    """                                com.israadev.nuxlauncher.ui.components.AmberMotionProvider {
+                                    DashboardScreen()
+                                }""",
+    """                                com.israadev.nuxlauncher.ui.components.AmberMotionProvider {
+                                    com.israadev.nuxlauncher.ui.screens.BLLaunchExperience {
+                                        DashboardScreen()
+                                    }
+                                }""",
+    "connect BOUNTY startup splash and first-run tutorial"
+)
+
 # DashboardScreen already owns one background layer behind all tabs. Feed our bundled loop
 # through its existing HomeVideoLayer/MediaPlayer/TextureView path so it survives navigation.
 dashboard = UI / "DashboardScreen.kt"

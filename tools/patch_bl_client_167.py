@@ -102,6 +102,10 @@ def install_user_assets() -> None:
     print("Installed both user-provided BOUNTY wallpapers and the exact user app icon (ARM64).")
 
 
+# Required: actually install the validated user-provided assets before any later guard/build step.
+install_user_assets()
+
+
 # 1. Restore the original dark text/surface mapping accidentally inverted by patch 1.1.0.
 # The shared AmberGlass material then applies real backdrop blur, rather than opaque white cards.
 LIGHT_TO_ORIGINAL = {
@@ -364,11 +368,12 @@ b = b.replace("private val BMenuLine = Color(0x55E5F2FC)", "private val BMenuLin
 
 # Print the real panel construction to CI logs for the next exact visual pass.
 menu_lines = b.splitlines()
-for marker in ("fun BLClientBMenu(", "if (showRight)", "background(c.surface)", "private val BMenuSurface"):
-    idx = next((i for i, line in enumerate(menu_lines) if marker in line), -1)
-    if idx >= 0:
+for marker in ("fun BLClientBMenu(", "Dialog(", "Box(", "Column(", "Surface(", ".background(", "fillMaxSize()", "private val BMenuSurface"):
+    idxs = [i for i, line in enumerate(menu_lines) if marker in line]
+    if idxs:
+        idx = idxs[0]
         print("BOUNTY BL-MENU INSPECT [" + marker + "]:\\n" +
-              "\\n".join(menu_lines[max(0, idx-5):min(len(menu_lines), idx+24)]))
+              "\\n".join(menu_lines[max(0, idx-4):min(len(menu_lines), idx+22)]))
 
 # Add a smooth entrance/exit to the right-hand menu panel; keep all old callbacks and page state intact.
 if "visible = showRight," not in b:

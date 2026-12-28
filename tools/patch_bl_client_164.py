@@ -21,18 +21,13 @@ def add_import(path: Path, package: str) -> None:
 
 # 1. Full-screen background footage receives a subtle frosted treatment underneath the glass UI.
 dashboard = JAVA / "ui/screens/DashboardScreen.kt"
-add_import(dashboard, "androidx.compose.ui.draw.blur")
 s = dashboard.read_text(encoding="utf-8")
 video_layer = """                onFailed = { videoFailed = true },
                 modifier = Modifier.fillMaxSize()
             )"""
-video_layer_glass = """                onFailed = { videoFailed = true },
-                modifier = Modifier.fillMaxSize().blur(2.dp)
-            )"""
-if video_layer in s:
-    s = s.replace(video_layer, video_layer_glass, 1)
-elif video_layer_glass not in s:
-    raise SystemExit("Cannot apply the frosted wallpaper layer to the home video.")
+if video_layer not in s:
+    raise SystemExit("The home video must remain unblurred to preserve the original 1080p image.")
+# Keep the original video sharp; blur is applied to glass surfaces instead.
 dashboard.write_text(s, encoding="utf-8")
 
 # 2. Apply the same frosted wallpaper behind the new in-game menu and lighten the glass.
@@ -64,35 +59,19 @@ if old_bg in b:
 elif "modifier = Modifier.fillMaxSize().blur(2.dp)" not in b:
     raise SystemExit("Cannot apply the frosted wallpaper treatment behind the in-game menu.")
 
-# Animate every common modern BL-Menu action on press. The action and callback remain unchanged.
+# The previous 1.1.0 patch already adds hover + press scaling to the shared BMenuAction.
+# Verify it is present instead of stacking a second press transform on top of it.
 action_start = b.find("private fun BMenuAction(")
-action_end = b.find("@Composable\nprivate fun BMenuTabBar", action_start)
+action_end = b.find("@Composable\\nprivate fun BMenuTabBar", action_start)
 if action_start < 0 or action_end < 0:
     raise SystemExit("Cannot locate the shared BL-Menu action component.")
 action = b[action_start:action_end]
-action = action.replace(
-    "    val shape = RoundedCornerShape(13.dp)\n",
-    """    val shape = RoundedCornerShape(13.dp)
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val actionScale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = androidx.compose.animation.core.tween(125),
-        label = "bounty-bmenu-action-press"
-    )
-""", 1)
-action = action.replace(
-    ".clickable(onClick = onClick)\n            .padding(horizontal = 10.dp, vertical = 9.dp)",
-    """.clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .graphicsLayer { scaleX = actionScale; scaleY = actionScale }
-            .padding(horizontal = 10.dp, vertical = 9.dp)""", 1)
-if "bounty-bmenu-action-press" not in action or "actionScale" not in action:
-    raise SystemExit("The BL-Menu press animation was not attached to its shared action component.")
-b = b[:action_start] + action + b[action_end:]
+if not all(token in action for token in (
+    "collectIsPressedAsState()",
+    "collectIsHoveredAsState()",
+    "graphicsLayer { scaleX = scale; scaleY = scale }",
+)):
+    raise SystemExit("The shared BL-Menu action is missing the 1.1.0 press/hover animation.")
 menu.write_text(b, encoding="utf-8")
 
 # 3. Complete the versions page scroll and entrance animation imports after the 1.2.0 migration.
@@ -130,7 +109,7 @@ if ".verticalScroll(rememberScrollState())" not in versions.read_text(encoding="
     raise SystemExit("The versions page header is still fixed outside the scroll container.")
 if "BMenuSettingSlider" not in menu.read_text(encoding="utf-8"):
     raise SystemExit("The full old BL-Menu settings were not included.")
-print("BOUNTY CLIENT 1.2.0: frosted home/in-game wallpaper, animated modern menu actions, and scrolling version header applied.")
+print("BOUNTY CLIENT 1.2.0: wallpaper kept sharp, in-game backdrop frosted, shared hover/press animation verified, and versions header scrollable.")
 
 
 # Continue with the first-run overlay and remaining legacy menu settings.

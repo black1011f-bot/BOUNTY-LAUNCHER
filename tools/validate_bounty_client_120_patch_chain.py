@@ -82,8 +82,13 @@ def main() -> None:
         raise SystemExit("User artwork missing after final patch: " + ", ".join(absent_resources))
     menu = app / "src/main/java/com/israadev/nuxlauncher/BLClientBMenu.kt"
     menu_source = menu.read_text(encoding="utf-8")
-    if "attrs.blurBehindRadius = 30" not in menu_source or "recordQuality" not in menu_source or "gyroSmoothing" not in menu_source:
-        raise SystemExit("Liquid Glass blur or legacy BL-Menu settings are missing.")
+    if (
+        "WindowManager.LayoutParams.FLAG_BLUR_BEHIND" not in menu_source
+        or "menuWindow.setBackgroundBlurRadius(24)" not in menu_source
+        or "recordQuality" not in menu_source
+        or "gyroSmoothing" not in menu_source
+    ):
+        raise SystemExit("Real BL-Menu backdrop blur or legacy BL-Menu settings are missing.")
     dashboard = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
     dashboard_source = dashboard.read_text(encoding="utf-8")
     if "R.drawable.bounty_background_primary" not in dashboard_source:

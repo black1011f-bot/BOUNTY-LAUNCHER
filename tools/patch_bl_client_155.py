@@ -178,34 +178,42 @@ if not (direct_account_fill + white_modifier_fill + white_chain_fill + legacy_ba
     raise SystemExit("No active bright NuxButton fill expression was found.")
 write("ui/components/NuxComponents.kt", components)
 
-home = once(
-    home,
-    "color = if (primary) Color.White else Color.Black.copy(alpha = if (enabled) 0.31f else 0.18f),",
-    "color = if (primary) Color(0xFF353D47) else Color.Black.copy(alpha = if (enabled) 0.31f else 0.18f),",
-    "dark Home action surface"
-)
-home_button_start = home.find("private fun HomeGlassButton(")
-if home_button_start < 0:
-    raise SystemExit("HomeGlassButton function is missing.")
-home_button_end = home.find("\n@Composable", home_button_start + 1)
-if home_button_end < 0:
-    home_button_end = len(home)
-home_button = home[home_button_start:home_button_end]
-home_button, home_fill_count = re.subn(
-    r"if\s*\(primary\)\s*Color\.White",
-    "if (primary) Color(0xFF353D47)",
-    home_button
-)
-if home_fill_count == 0 and "if (primary) Color(0xFF353D47)" not in home_button:
-    raise SystemExit("HomeGlassButton primary fill is not recognized.")
-home = home[:home_button_start] + home_button + home[home_button_end:]
-home = once(
-    home,
-    "                color = if (primary) Color(0xFF101114) else Color.White.copy(alpha = if (enabled) 1f else 0.55f),",
-    "                color = Color.White.copy(alpha = if (enabled) 1f else 0.55f),",
-    "white text on dark Home button"
-)
-write("ui/screens/BLHomeScene.kt", home)
+# The BOUNTY 1.1.0 HomeGlassButton already uses translucent blue-gray glass
+# surfaces, white labels and its own pressed/hovered animation. Do not overwrite it with
+# the opaque legacy black/white palette from the 1.0.51 patch.
+if "private fun HomeGlassButton(" in home and "Color(0x885B7897)" in home and ".hoverable(interaction)" in home:
+    if "color = Color.White.copy(alpha = if (enabled) 1f else 0.55f)" not in home:
+        raise SystemExit("BOUNTY HomeGlassButton lost its readable white label.")
+    print("Preserved the BOUNTY 1.1.0 translucent animated HomeGlassButton palette.")
+else:
+    home = once(
+        home,
+        "color = if (primary) Color.White else Color.Black.copy(alpha = if (enabled) 0.31f else 0.18f),",
+        "color = if (primary) Color(0xFF353D47) else Color.Black.copy(alpha = if (enabled) 0.31f else 0.18f),",
+        "dark Home action surface"
+    )
+    home_button_start = home.find("private fun HomeGlassButton(")
+    if home_button_start < 0:
+        raise SystemExit("HomeGlassButton function is missing.")
+    home_button_end = home.find("\\n@Composable", home_button_start + 1)
+    if home_button_end < 0:
+        home_button_end = len(home)
+    home_button = home[home_button_start:home_button_end]
+    home_button, home_fill_count = re.subn(
+        r"if\\s*\\(primary\\)\\s*Color\\.White",
+        "if (primary) Color(0xFF353D47)",
+        home_button
+    )
+    if home_fill_count == 0 and "if (primary) Color(0xFF353D47)" not in home_button:
+        raise SystemExit("HomeGlassButton primary fill is not recognized.")
+    home = home[:home_button_start] + home_button + home[home_button_end:]
+    home = once(
+        home,
+        "                color = if (primary) Color(0xFF101114) else Color.White.copy(alpha = if (enabled) 1f else 0.55f),",
+        "                color = Color.White.copy(alpha = if (enabled) 1f else 0.55f),",
+        "white text on dark Home button"
+    )
+    write("ui/screens/BLHomeScene.kt", home)
 
 features = read("ui/screens/BLFeaturesScreen.kt")
 features = once(

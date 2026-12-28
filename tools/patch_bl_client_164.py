@@ -131,3 +131,8 @@ if ".verticalScroll(rememberScrollState())" not in versions.read_text(encoding="
 if "BMenuSettingSlider" not in menu.read_text(encoding="utf-8"):
     raise SystemExit("The full old BL-Menu settings were not included.")
 print("BOUNTY CLIENT 1.2.0: frosted home/in-game wallpaper, animated modern menu actions, and scrolling version header applied.")
+
+
+# Continue with the first-run overlay and remaining legacy menu settings.
+import runpy
+runpy.run_path(str(ROOT / "tools/patch_bl_client_165.py"), run_name="__main__")

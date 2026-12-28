@@ -128,10 +128,13 @@ extra_signature = """    settings: LauncherSettings,
     gyroSmoothing: Int,
     onGyroSmoothingChange: (Int) -> Unit"""
 if "settings: LauncherSettings" not in signature:
-    b = b[:sig_end].rstrip()
-    if not b.endswith(","):
-        b += ","
-    b += "\n" + extra_signature + "\n" + b[sig_end:]
+    # Preserve the original ") {" plus the complete composable body before
+    # inserting the legacy settings parameters.
+    signature_head = b[:sig_end].rstrip()
+    signature_tail = b[sig_end:]
+    if not signature_head.endswith(","):
+        signature_head += ","
+    b = signature_head + "\n" + extra_signature + "\n" + signature_tail
 
 # Pause capture while the menu is open, as in the old 1.0.53 GameMenuSheet.
 if "ScreenRecorder.hold(ScreenRecorder.Hold.MENU)" not in b:

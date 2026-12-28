@@ -315,6 +315,9 @@ if call_end < 0:
     raise SystemExit("Cannot parse the shared HomeBackground argument list.")
 call_source = s[call_start:call_end]
 if "defaultImageRes =" not in call_source:
+    call_source = call_source.rstrip()
+    if not call_source.endswith(","):
+        call_source += ","
     call_source = call_source + """
                     defaultImageRes = when (currentTab) {
                         "home", "versions", "mods", "accounts", "fps", "features", "crosshair" ->

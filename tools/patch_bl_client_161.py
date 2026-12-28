@@ -333,25 +333,20 @@ g, callback_count = callback_pattern.subn("onOpenGameSettings = {},", g, count=1
 if callback_count == 0:
     print("No legacy settings callback remains in GameActivity; modern BL-Menu handles settings internally.")
 
-# Every in-game gear/FPS entry point now opens the modern BL-Menu.
-# Visibility state is resolved from the generated BLClientBMenu call below.
+# Route all existing in-game settings entry points to the modern BL-Menu.
+# This must happen BEFORE locating call offsets: changing the state-name length after
+# parsing a Kotlin call invalidates those offsets and can splice code into the wrong place.
+g = g.replace("showInGameSettingsDialog = true", menu_state + " = true")
 
-# Inject live Minecraft settings into the actual modern BL-Menu invocation.
-# Earlier patches may change indentation or named-argument ordering, so parse Kotlin parentheses.
+# Resolve the call after every preceding text transformation so the offsets match g.
 bounds = find_kotlin_call_bounds(g, "BLClientBMenu(")
 if bounds is None:
     raise SystemExit("BLClientBMenu invocation is missing from GameActivity; refusing to build without the modern menu.")
 call_open, call_close = bounds
 call_body = g[call_open + 1:call_close]
-visible_match = re.search(r"\bvisible\s*=\s*(\w+)", call_body)
-if not visible_match:
-    raise SystemExit("Could not identify the real BL-Menu visibility state.")
-menu_state = visible_match.group(1)
-g = g.replace("showInGameSettingsDialog = true", menu_state + " = true")
-g = re.sub(r"showBLClientBMenu\s*=\s*true", menu_state + " = true", g)
 
 # Any legacy callback is disabled; the modern page handles Settings internally.
-callback_pattern = re.compile(r"onOpenGameSettings\s*=\s*\{.*?\},", re.S)
+callback_pattern = re.compile(r"onOpenGameSettings\\s*=\\s*\\{.*?\\},", re.S)
 call_body, _ = callback_pattern.subn("onOpenGameSettings = {},", call_body, count=1)
 
 if "showFpsHud =" not in call_body:
@@ -365,7 +360,7 @@ if "showFpsHud =" not in call_body:
             ignoreNotch = launcherSettings.ignoreNotch,
             onIgnoreNotchChange = { on ->
                 SettingsManager.updateSettings(context, launcherSettings.copy(ignoreNotch = on))
-                onIgnoreNotchChanged()
+                onIgnoreNotchChange()
             },
             gyroEnabled = launcherSettings.gyroEnabled,
             onGyroEnabledChange = { on ->
@@ -379,10 +374,8 @@ if "showFpsHud =" not in call_body:
             onResolutionRatioChange = { ratio -> SettingsManager.updateSettings(context, launcherSettings.copy(resolutionRatio = ratio)) }
 """
     trimmed = call_body.rstrip()
-    if trimmed.endswith(","):
-        call_body = trimmed + settings_args
-    else:
-        call_body = trimmed + "," + settings_args
+    call_body = trimmed + (settings_args if trimmed.endswith(",") else "," + settings_args)
+    # Use the freshly computed offsets and replace only the arguments of this call.
     g = g[:call_open + 1] + call_body + g[call_close:]
 else:
     g = g[:call_open + 1] + call_body + g[call_close:]

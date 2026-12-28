@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BOUNTY CLIENT 1.2.0: scroll-entry motion for every scrollable section except Controls."""
 from pathlib import Path
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -111,6 +112,45 @@ fun Modifier.blScrollReveal(enabled: Boolean = true): Modifier {
 """, encoding="utf-8")
 
 component_import = "com.israadev.nuxlauncher.ui.components.blScrollReveal"
+
+# Install the BOUNTY Russian-first translator and dictionaries into the actual Android app.
+# The upstream Tr.kt defaults to the system language and has no Russian locale.
+localization_source = ROOT / "BL-CLIENT-ANDROID/Tr.kt"
+localization_target = JAVA / "ui/i18n/Tr.kt"
+if not localization_source.is_file():
+    raise SystemExit("The BOUNTY Russian translator source is missing.")
+localization_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(localization_source, localization_target)
+
+assets = APP / "src/main/assets"
+assets.mkdir(parents=True, exist_ok=True)
+for source_rel, target_rel in (
+    ("BL-CLIENT-ANDROID/assets/bl_ru_ui.tsv", "bl_ru_ui.tsv"),
+    ("BL-CLIENT-ANDROID/assets/bl_en_ui.tsv", "bl_en_ui.tsv"),
+):
+    source = ROOT / source_rel
+    if not source.is_file():
+        raise SystemExit(f"Required BOUNTY language phrase dictionary is missing: {source_rel}")
+    shutil.copy2(source, assets / target_rel)
+
+for source_rel, target_rel in (
+    ("BL-CLIENT-ANDROID/assets/lang/ru/01_bl_client_settings.tsv", "lang/ru/01_bl_client_settings.tsv"),
+    ("BL-CLIENT-ANDROID/assets/lang/en/02_bl_client_settings.tsv", "lang/en/02_bl_client_settings.tsv"),
+):
+    source = ROOT / source_rel
+    if not source.is_file():
+        raise SystemExit(f"Required BOUNTY settings dictionary is missing: {source_rel}")
+    target = assets / target_rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+
+# Guard the actual default: all fresh installations begin in Russian.
+translator = localization_target.read_text(encoding="utf-8")
+if 'const val DEFAULT_CHOICE = RU' not in translator:
+    raise SystemExit("Bounty translator does not select Russian by default.")
+if 'loadFlat(context, "bl_ru_ui.tsv")' not in translator:
+    raise SystemExit("English-to-Russian phrase dictionary is not connected.")
+print("BOUNTY CLIENT 1.2.0: Russian-first localization and all required dictionaries installed.")
 
 # The version screen now has one scroll container for heading, filters and cards.
 # Remove the earlier eager AnimatedVisibility wrapper; reveal each card on viewport entry.

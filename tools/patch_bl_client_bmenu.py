@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.israadev.nuxlauncher.core.background.HomeVideo
+import com.israadev.nuxlauncher.ui.components.HomeVideoLayer
 import com.israadev.nuxlauncher.ui.i18n.Text
 import com.israadev.nuxlauncher.ui.i18n.Tr
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -176,6 +178,7 @@ fun BLClientBMenu(
     onExitRequest: () -> Unit
 ) {
     val context = LocalContext.current
+    val sharedVideoFile = remember { HomeVideo.file(context) }
     val keyCode by BLClientBMenuHotkey.keyCode.collectAsState()
     var waitingForKey by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(BMenuPage.HOME) }
@@ -192,7 +195,21 @@ fun BLClientBMenu(
     ) {
         val panelShape = RoundedCornerShape(22.dp)
         Box(Modifier.fillMaxSize()) {
-            // The game remains visible; only taps outside the panel dismiss this menu.
+            // Reuse the bundled silent BOUNTY anime loop behind the in-game BL-Menu.
+            // DashboardScreen installs this file from the APK asset on the first launch.
+            if (sharedVideoFile.isFile) {
+                HomeVideoLayer(
+                    file = sharedVideoFile,
+                    volume = 0f,
+                    playing = true,
+                    ambient = null,
+                    onFrameReady = {},
+                    onFailed = {},
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // Only taps outside the panel dismiss this menu; the anime loop remains visible.
             Box(
                 Modifier.fillMaxSize().clickable(
                     indication = null,

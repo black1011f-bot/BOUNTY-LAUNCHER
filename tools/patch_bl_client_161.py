@@ -346,7 +346,7 @@ call_open, call_close = bounds
 call_body = g[call_open + 1:call_close]
 
 # Any legacy callback is disabled; the modern page handles Settings internally.
-callback_pattern = re.compile(r"onOpenGameSettings\\s*=\\s*\\{.*?\\},", re.S)
+callback_pattern = re.compile(r"onOpenGameSettings\s*=\s*\{.*?\},", re.S)
 call_body, _ = callback_pattern.subn("onOpenGameSettings = {},", call_body, count=1)
 
 if "showFpsHud =" not in call_body:

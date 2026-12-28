@@ -74,7 +74,7 @@ def find_kotlin_call_bounds(source: str, marker: str):
                 if depth == 0:
                     return opening, i
         elif state == "string":
-            if ch == "\\\\":
+            if ch == "\\":
                 i += 2
                 continue
             if ch == '"':
@@ -91,7 +91,7 @@ def find_kotlin_call_bounds(source: str, marker: str):
             if ch == "'":
                 state = "code"
         elif state == "line":
-            if ch == "\\n":
+            if ch == "\n":
                 state = "code"
         elif state == "block":
             if ch == "*" and nxt == "/":
@@ -324,7 +324,7 @@ B_MENU.write_text(b, encoding="utf-8")
 g = GAME.read_text(encoding="utf-8")
 
 # Disconnect the old settings callback regardless of formatting changes introduced by prior patches.
-callback_pattern = re.compile(r"onOpenGameSettings\\s*=\\s*\\{.*?\\},", re.S)
+callback_pattern = re.compile(r"onOpenGameSettings\s*=\s*\{.*?\},", re.S)
 g, callback_count = callback_pattern.subn("onOpenGameSettings = {},", g, count=1)
 if callback_count == 0:
     print("No legacy settings callback remains in GameActivity; modern BL-Menu handles settings internally.")
@@ -383,11 +383,11 @@ if legacy_bounds is not None:
     legacy_open, legacy_close = legacy_bounds
     legacy_start = g.rfind("        // Menu dalam game", 0, legacy_open)
     if legacy_start < 0 or legacy_open - legacy_start > 600:
-        legacy_start = g.rfind("\\n", 0, legacy_open) + 1
+        legacy_start = g.rfind("\n", 0, legacy_open) + 1
     legacy_end = legacy_close + 1
-    while legacy_end < len(g) and g[legacy_end] in " \\t":
+    while legacy_end < len(g) and g[legacy_end] in " \t":
         legacy_end += 1
-    if legacy_end < len(g) and g[legacy_end] == "\\n":
+    if legacy_end < len(g) and g[legacy_end] == "\n":
         legacy_end += 1
     g = g[:legacy_start] + g[legacy_end:]
 

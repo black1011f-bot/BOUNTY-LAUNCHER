@@ -220,6 +220,17 @@ b = replace_once(
     "migrate render scale into modern display tab"
 )
 
+# Re-apply imports after the anchored file edits above (they reload the file from disk).
+for imp in (
+    "androidx.compose.animation.AnimatedContent",
+    "androidx.compose.animation.fadeIn",
+    "androidx.compose.animation.fadeOut",
+    "androidx.compose.animation.slideInHorizontally",
+    "androidx.compose.animation.slideOutHorizontally",
+    "androidx.compose.animation.togetherWith",
+):
+    b = add_import(b, imp)
+
 # Make the glass lighter so the shared video is still visible through both panel and cards.
 b = b.replace("private val BMenuSurface = Color(0xB04D637D)", "private val BMenuSurface = Color(0x8E4D637D)")
 b = b.replace("private val BMenuCard = Color(0x884D6783)", "private val BMenuCard = Color(0x664D6783)")

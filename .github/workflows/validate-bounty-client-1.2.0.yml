@@ -37,7 +37,7 @@ jobs:
             tools/patch_bl_client_162.py \
             tools/patch_bl_client_163.py \
             tools/patch_bl_client_164.py \
-            tools/patch_bl_client_165.py \\
+            tools/patch_bl_client_165.py \
             tools/patch_bl_client_166.py \
             tools/prepare_bounty_icon.py
 

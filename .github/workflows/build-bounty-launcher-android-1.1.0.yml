@@ -369,7 +369,9 @@ jobs:
           [[ "$VERSION" = "1.1.0" ]]
           APK="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          python3 tools/verify_bounty_icon_apk.py arm64 "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          python3 tools/verify_bounty_icon_apk.py arm64 "$APK" "$AAPT"
           APK_SIZE="$(stat -c%s "$APK")"
           echo "Feature-test APK size: $APK_SIZE bytes"
           VIDEO_BYTES="$(unzip -l "$APK" | awk '/assets\/bounty_background_loop.mp4$/ {print $1}')"
@@ -384,7 +386,6 @@ jobs:
             echo "::warning::Test APK uses the BOUNTY poster fallback; anime video validation is still pending."
           fi
           unzip -tq "$APK"
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'

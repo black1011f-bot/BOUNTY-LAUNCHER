@@ -143,38 +143,63 @@ replace_once(
     "    var hasVideoBg by remember { mutableStateOf(bgFile.exists() && bgVideoFile.exists()) }",
     """    var hasVideoBg by remember { mutableStateOf(false) }
 
-    // Install the bundled BOUNTY loop once per app version. Write to a temporary file first,
-    // verify its exact uncompressed asset length, then atomically replace the old background.
+    // Always install a real BOUNTY poster first. Attach the exact anime loop only when
+    // present; missing media must never leave the launcher or Minecraft loading screen black.
     LaunchedEffect(context, bgVideoFile, bgFile) {
-        val ready = withContext(Dispatchers.IO) {
-            runCatching {
+        val installed = withContext(Dispatchers.IO) {
+            val posterReady = runCatching {
+                if (!bgFile.isFile || bgFile.length() == 0L) {
+                    val poster = BitmapFactory.decodeResource(context.resources, R.drawable.bl_home_background)
+                        ?: error("Could not decode the BOUNTY startup poster")
+                    val saved = bgFile.outputStream().use {
+                        poster.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it)
+                    }
+                    poster.recycle()
+                    require(saved && bgFile.isFile && bgFile.length() > 0L) {
+                        "Could not write the BOUNTY startup poster"
+                    }
+                }
+                bgFile.isFile && bgFile.length() > 0L
+            }.onFailure {
+                android.util.Log.e("BOUNTY-LAUNCHER", "Could not install the startup poster", it)
+            }.getOrDefault(false)
+
+            val videoReady = if (!video_available) {
+                false
+            } else runCatching {
                 val expectedLength = context.assets.openFd("bounty_background_loop.mp4").use { it.length }
-                require(expectedLength in 20_000_000L..100_000_000L) { "Unexpected bundled video length: $expectedLength" }
+                require(expectedLength in 20_000_000L..100_000_000L) {
+                    "Unexpected bundled video length: $expectedLength"
+                }
                 val prefs = context.getSharedPreferences("bounty_launcher_video", Context.MODE_PRIVATE)
-                if (!prefs.getBoolean("installed_1_1_0", false) || !bgVideoFile.isFile || bgVideoFile.length() != expectedLength) {
+                if (!prefs.getBoolean("installed_1_1_0", false) ||
+                    !bgVideoFile.isFile || bgVideoFile.length() != expectedLength
+                ) {
                     val temp = File(bgVideoFile.parentFile, bgVideoFile.name + ".bounty.tmp")
                     context.assets.open("bounty_background_loop.mp4").use { input ->
                         temp.outputStream().use { output -> input.copyTo(output) }
                     }
                     require(temp.length() == expectedLength) { "Bundled background copy length mismatch" }
-                    if (bgVideoFile.exists() && !bgVideoFile.delete()) error("Could not replace the previous background video")
+                    if (bgVideoFile.exists() && !bgVideoFile.delete()) {
+                        error("Could not replace the previous background video")
+                    }
                     require(temp.renameTo(bgVideoFile)) { "Could not install the bundled background video" }
                     prefs.edit().putBoolean("installed_1_1_0", true).apply()
                 }
-                if (!bgFile.isFile || bgFile.length() == 0L) {
-                    val poster = BitmapFactory.decodeResource(context.resources, R.drawable.bl_home_background)
-                        ?: error("Could not create the video startup poster")
-                    bgFile.outputStream().use { poster.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
-                    poster.recycle()
-                }
-                bgVideoFile.isFile && bgVideoFile.length() == expectedLength && bgFile.isFile
+                bgVideoFile.isFile && bgVideoFile.length() == expectedLength
             }.onFailure {
                 android.util.Log.e("BOUNTY-LAUNCHER", "Could not install the bundled video background", it)
             }.getOrDefault(false)
+
+            posterReady to videoReady
         }
-        if (ready) {
-            hasCustomBg = true
-            hasVideoBg = true
+        hasCustomBg = installed.first
+        hasVideoBg = installed.first && installed.second
+        if (!installed.second) {
+            android.util.Log.i(
+                "BOUNTY-LAUNCHER",
+                "Using the BOUNTY poster fallback; the exact anime loop is not bundled in this build."
+            )
         }
     }""",
     "universal bundled video background installer"

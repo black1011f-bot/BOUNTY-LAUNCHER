@@ -36,6 +36,72 @@ def replace_text_once(text: str, old: str, new: str, label: str) -> str:
     return text.replace(old, new, 1)
 
 
+def find_kotlin_call_bounds(source: str, marker: str):
+    """Return (open_paren, close_paren) for a Kotlin call, ignoring comments and literals."""
+    start = source.find(marker)
+    if start < 0:
+        return None
+    opening = source.find("(", start + len(marker) - 1)
+    if opening < 0:
+        return None
+    depth = 0
+    i = opening
+    state = "code"
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "code":
+            if source.startswith('"""', i):
+                state = "raw"
+                i += 3
+                continue
+            if ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "/" and nxt == "/":
+                state = "line"
+                i += 2
+                continue
+            elif ch == "/" and nxt == "*":
+                state = "block"
+                i += 2
+                continue
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return opening, i
+        elif state == "string":
+            if ch == "\\\\":
+                i += 2
+                continue
+            if ch == '"':
+                state = "code"
+        elif state == "raw":
+            if source.startswith('"""', i):
+                state = "code"
+                i += 3
+                continue
+        elif state == "char":
+            if ch == "\\\\":
+                i += 2
+                continue
+            if ch == "'":
+                state = "code"
+        elif state == "line":
+            if ch == "\\n":
+                state = "code"
+        elif state == "block":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 2
+                continue
+        i += 1
+    return None
+
+
 def add_import(text: str, package: str) -> str:
     line = "import " + package
     if line in text:
@@ -266,14 +332,20 @@ if callback_count == 0:
 # Every in-game gear/FPS entry point now opens the modern BL-Menu.
 g = g.replace("showInGameSettingsDialog = true", "showBLClientBMenu = true")
 
-# The modern BL-Menu receives the old menu's saved settings and their live update callbacks.
-g = replace_text_once(
-    g,
-    '''            onStretchMinecraftChange = onStretchMinecraftChange,
-            onExitRequest = { showExitConfirmDialog = true }
-        )''',
-    '''            onStretchMinecraftChange = onStretchMinecraftChange,
-            onExitRequest = { showExitConfirmDialog = true },
+# Inject live Minecraft settings into the actual modern BL-Menu invocation.
+# Earlier patches may change indentation or named-argument ordering, so parse Kotlin parentheses.
+bounds = find_kotlin_call_bounds(g, "BLClientBMenu(")
+if bounds is None:
+    raise SystemExit("BLClientBMenu invocation is missing from GameActivity; refusing to build without the modern menu.")
+call_open, call_close = bounds
+call_body = g[call_open + 1:call_close]
+
+# Any legacy callback is disabled; the modern page handles Settings internally.
+callback_pattern = re.compile(r"onOpenGameSettings\\s*=\\s*\\{.*?\\},", re.S)
+call_body, _ = callback_pattern.subn("onOpenGameSettings = {},", call_body, count=1)
+
+if "showFpsHud =" not in call_body:
+    settings_args = """
             showFpsHud = launcherSettings.showFpsHud,
             onShowFpsHudChange = { on ->
                 SettingsManager.updateSettings(context, launcherSettings.copy(showFpsHud = on))
@@ -295,24 +367,29 @@ g = replace_text_once(
             },
             resolutionRatio = launcherSettings.resolutionRatio,
             onResolutionRatioChange = { ratio -> applyDynamicResolution(ratio) }
-        )''',
-    "wire settings into modern BL-Menu"
-)
+"""
+    trimmed = call_body.rstrip()
+    if trimmed.endswith(","):
+        call_body = trimmed + settings_args
+    else:
+        call_body = trimmed + "," + settings_args
+    g = g[:call_open + 1] + call_body + g[call_close:]
+else:
+    g = g[:call_open + 1] + call_body + g[call_close:]
 
-# Remove the previous GameMenuSheet call completely; its core options have moved to BL-Menu tabs.
-start_call = g.find("        GameMenuSheet(")
-if start_call >= 0:
-    start_comment = g.rfind("        // Menu dalam game", 0, start_call)
-    if start_comment < 0:
-        start_comment = start_call
-    end_anchor = '''            leftPanel = if (launcherSettings.streamerMode) streamerSidePanel else null
-        )'''
-    end_at = g.find(end_anchor, start_call)
-    if end_at < 0:
-        raise SystemExit("Could not find the end of the legacy GameMenuSheet call.")
-    g = g[:start_comment] + g[end_at + len(end_anchor):]
-elif "GameMenuSheet(" in g:
-    raise SystemExit("Legacy GameMenuSheet call could not be located safely.")
+# Remove the legacy GameMenuSheet invocation using balanced Kotlin parentheses.
+legacy_bounds = find_kotlin_call_bounds(g, "GameMenuSheet(")
+if legacy_bounds is not None:
+    legacy_open, legacy_close = legacy_bounds
+    legacy_start = g.rfind("        // Menu dalam game", 0, legacy_open)
+    if legacy_start < 0 or legacy_open - legacy_start > 600:
+        legacy_start = g.rfind("\\n", 0, legacy_open) + 1
+    legacy_end = legacy_close + 1
+    while legacy_end < len(g) and g[legacy_end] in " \\t":
+        legacy_end += 1
+    if legacy_end < len(g) and g[legacy_end] == "\\n":
+        legacy_end += 1
+    g = g[:legacy_start] + g[legacy_end:]
 
 if "GameMenuSheet(" in g:
     raise SystemExit("Legacy GameMenuSheet remains active in GameActivity.")

@@ -103,8 +103,8 @@ for imp in (
 ):
     b = add_import(b, imp)
 
-b = replace_once(
-    B_MENU,
+b = replace_text_once(
+    b,
     '''                    when (page) {''',
     '''                    AnimatedContent(
                         targetState = page,
@@ -118,8 +118,8 @@ b = replace_once(
     "animate BL-Menu page changes"
 )
 
-b = replace_once(
-    B_MENU,
+b = replace_text_once(
+    b,
     '''                    }
                 }
 
@@ -135,8 +135,8 @@ b = replace_once(
 )
 
 # Home opens the modern page directly instead of dismissing the menu and showing legacy UI.
-b = replace_once(
-    B_MENU,
+b = replace_text_once(
+    b,
     '''                                onClick = {
                                     onDismiss()
                                     onOpenGameSettings()
@@ -152,8 +152,8 @@ b = replace_once(
 )
 
 # Modern equivalent of the most-used old GameMenuSheet controls, with understandable labels.
-b = replace_once(
-    B_MENU,
+b = replace_text_once(
+    b,
     '''                        BMenuPage.CONTROLS -> {''',
     '''                        BMenuPage.GAME -> {
                             BMenuSectionTitle("Основные настройки Minecraft")
@@ -209,8 +209,8 @@ b = replace_once(
 )
 
 # The display page keeps the old render-scale control in the same modern navigation.
-b = replace_once(
-    B_MENU,
+b = replace_text_once(
+    b,
     '''                        BMenuPage.DISPLAY -> {
                             BMenuSectionTitle("Экран и растяжение")''',
     '''                        BMenuPage.DISPLAY -> {

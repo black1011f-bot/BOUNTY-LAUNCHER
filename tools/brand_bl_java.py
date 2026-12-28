@@ -226,7 +226,7 @@ missing_icons = [str(path) for path in required_icons if not path.is_file() or p
 if missing_icons:
     raise SystemExit("Bounty icon resources missing or empty: " + ", ".join(missing_icons))
 
-print(f"Bounty app icon loaded from {source_icon.name}; 512px master, 5 PNG mipmaps and 5 manifest icon references verified.")
+print(f"Bounty ARM64 anime icon loaded from {icon_source.name}; 512px master, 5 PNG mipmaps and 5 manifest icon references verified.")
 
 # Keep the original open-source license and third-party notices intact.
 

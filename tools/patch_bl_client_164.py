@@ -92,3 +92,4 @@ print("BOUNTY CLIENT 1.2.0: wallpaper kept sharp, in-game backdrop frosted, shar
 import runpy
 runpy.run_path(str(ROOT / "tools/patch_bl_client_165.py"), run_name="__main__")
 runpy.run_path(str(ROOT / "tools/patch_bl_client_166.py"), run_name="__main__")
+runpy.run_path(str(ROOT / "tools/patch_bl_client_167.py"), run_name="__main__")

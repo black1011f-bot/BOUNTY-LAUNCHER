@@ -169,6 +169,7 @@ for imp in (
     "androidx.compose.animation.slideInHorizontally",
     "androidx.compose.animation.slideOutHorizontally",
     "androidx.compose.animation.togetherWith",
+    "androidx.compose.animation.core.tween",
 ):
     b = add_import(b, imp)
 
@@ -310,6 +311,7 @@ for imp in (
     "androidx.compose.animation.slideInHorizontally",
     "androidx.compose.animation.slideOutHorizontally",
     "androidx.compose.animation.togetherWith",
+    "androidx.compose.animation.core.tween",
 ):
     b = add_import(b, imp)
 

@@ -456,11 +456,13 @@ for package in (
     "androidx.compose.ui.geometry.Offset",
     "androidx.compose.ui.graphics.Brush",
     "androidx.compose.animation.core.LinearEasing",
-    "androidx.compose.animation.core.RepeatMode",
-    "androidx.compose.animation.core.animateFloat",
-    "androidx.compose.animation.core.infiniteRepeatable",
-    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.animateFloatAsState",
+    "androidx.compose.animation.core.tween",
     "androidx.compose.runtime.getValue",
+    "androidx.compose.runtime.setValue",
+    "androidx.compose.runtime.mutableStateOf",
+    "androidx.compose.runtime.LaunchedEffect",
+    "kotlinx.coroutines.delay",
     "androidx.compose.foundation.Image",
     "androidx.compose.ui.res.painterResource",
     "androidx.compose.ui.layout.ContentScale",
@@ -516,16 +518,20 @@ dialog_new = """    Dialog(
                 menuWindow.setBackgroundBlurRadius(24)
             }
         }
-        val menuGlassTransition = rememberInfiniteTransition(label = "bounty-bmenu-glass")
-        val menuGlassReflection by menuGlassTransition.animateFloat(
-            initialValue = -0.3f,
-            targetValue = 1.3f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(5800, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
+        var menuGlassTarget by remember { mutableStateOf(-0.3f) }
+        val menuGlassReflection by animateFloatAsState(
+            targetValue = menuGlassTarget,
+            animationSpec = tween(5600, easing = LinearEasing),
             label = "bounty-bmenu-glass-reflection"
         )
+        LaunchedEffect(Unit) {
+            while (true) {
+                menuGlassTarget = 1.3f
+                delay(5600)
+                menuGlassTarget = -0.3f
+                delay(5600)
+            }
+        }
         val panelShape = RoundedCornerShape(22.dp)"""
 if dialog_anchor not in b:
     raise SystemExit("Actual BL-Menu full-screen Dialog host anchor has changed.")

@@ -509,8 +509,10 @@ if missing:
     raise SystemExit("Missing required BOUNTY resources: " + ", ".join(missing))
 if 'setStyle("liquid")' not in require(amber_ui):
     raise SystemExit("Liquid Glass was not made the active app style.")
-if "R.drawable.bounty_background_primary" not in require(dashboard) or "R.drawable.bounty_background_secondary" not in require(dashboard):
-    raise SystemExit("The user's two backgrounds are not wired into all app sections.")
+if "R.drawable.bounty_background_primary" not in require(dashboard):
+    raise SystemExit("The user's primary wallpaper is not wired into the shared app background.")
+if "R.drawable.bounty_background_secondary" not in require(versions):
+    raise SystemExit("The user's secondary wallpaper is not wired into the Versions background.")
 if "attrs.blurBehindRadius = 30" not in require(menu):
     raise SystemExit("The in-game BL-Menu still lacks Android window backdrop blur.")
 if "settings: LauncherSettings" not in require(menu) or "recordQuality" not in require(menu) or "gyroSmoothing" not in require(menu):

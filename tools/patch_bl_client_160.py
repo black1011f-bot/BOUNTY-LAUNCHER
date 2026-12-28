@@ -170,7 +170,7 @@ replace_once(
 # Add the glass color scheme when there is a clear MaterialTheme call; otherwise preserve
 # the existing responsive theme and never abort the entire build on a cosmetic anchor drift.
 if "colorScheme = darkColorScheme(" not in main_activity:
-    theme_match = re.search(r"MaterialTheme\\s*(?:\\([^{}]*\\))?\\s*\\{", main_activity)
+    theme_match = re.search(r"MaterialTheme\s*(?:\([^{}]*\))?\s*\{", main_activity)
     if theme_match:
         themed_open = """MaterialTheme(
                     colorScheme = darkColorScheme(

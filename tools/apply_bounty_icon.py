@@ -38,26 +38,17 @@ drawable = APP / "drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 image.save(drawable / "bl_client_icon.png", format="PNG", optimize=True)
 
-# Android originally points at ic_launcher/ic_launcher_round. Creating a differently named
-# resource alone does not change the icon shown by the launcher. Redirect all manifest
-# icon references to the resource generated from the exact user-provided image.
+# The branding step runs first and has already switched the application and all import
+# aliases to this dedicated resource. Verify that result; do not try to replace upstream
+# ic_launcher references a second time.
 manifest = APP.parent / "AndroidManifest.xml"
 if not manifest.is_file():
     raise SystemExit(f"Android manifest is missing: {manifest}")
 manifest_text = manifest.read_text(encoding="utf-8")
-manifest_text, manifest_icon_count = re.subn(
-    r"@mipmap/ic_launcher(?:_round)?\b",
-    "@mipmap/bl_client_launcher_icon",
-    manifest_text,
-)
-if manifest_icon_count < 2:
-    raise SystemExit(
-        "Could not redirect both application icon declarations to the BOUNTY icon; "
-        f"updated only {manifest_icon_count} manifest references."
-    )
 if "@mipmap/ic_launcher" in manifest_text or "@mipmap/ic_launcher_round" in manifest_text:
-    raise SystemExit("A launcher component still references the upstream icon.")
-manifest.write_text(manifest_text, encoding="utf-8")
+    raise SystemExit("The Android manifest still references an upstream launcher icon.")
+if manifest_text.count("@mipmap/bl_client_launcher_icon") < 6:
+    raise SystemExit("The application and import aliases are not all wired to the BOUNTY icon.")
 
 for density, pixels in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)):
     target_dir = APP / f"mipmap-{density}"

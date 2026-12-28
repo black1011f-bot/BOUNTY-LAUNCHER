@@ -9,6 +9,8 @@ JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
 B_MENU = JAVA / "BLClientBMenu.kt"
 GAME = JAVA / "GameActivity.kt"
 SPLASH = ROOT / "BL-CLIENT-ANDROID/BLLaunchExperience.kt"
+DOWNLOAD = JAVA / "ui/dialogs/NuxDownloadProgressDialog.kt"
+HOME_SCENE = JAVA / "ui/screens/BLHomeScene.kt"
 
 
 def replace_once(path: Path, old: str, new: str, label: str) -> str:
@@ -335,5 +337,59 @@ if SPLASH.is_file():
         "var splashVisible by remember { mutableStateOf(true) }",
         "make startup animation process-local"
     )
+
+# Keep the Minecraft download dialog translucent so the shared video remains visible.
+if not DOWNLOAD.is_file():
+    raise SystemExit("The BOUNTY Minecraft download dialog is missing.")
+d = DOWNLOAD.read_text(encoding="utf-8")
+for old, new in (
+    ("private val BLDownloadCard = Color(0xD90A0A0A)", "private val BLDownloadCard = Color(0xA64A6078)"),
+    ("Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.80f)),", "Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.40f)),"),
+    ('Text("BL-CLIENT", color = BLDownloadMuted', 'Text("BOUNTY LAUNCHER", color = BLDownloadMuted'),
+    ("Color(0xFF303741)", "Color(0x665D6B7A)"),
+    ("color = Color(0xD90A0A0A), shape = RoundedCornerShape(15.dp)", "color = Color(0xA64A6078), shape = RoundedCornerShape(15.dp)"),
+):
+    d = d.replace(old, new)
+
+old_cancel = """Button(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {"""
+new_cancel = """OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White
+                            )) {"""
+d = replace_text_once(d, old_cancel, new_cancel, "make cancel action translucent")
+DOWNLOAD.write_text(d, encoding="utf-8")
+
+# Reveal installed-version rows with a short fade/slide as they enter the scrolling viewport.
+if not HOME_SCENE.is_file():
+    raise SystemExit("The BOUNTY home screen source is missing.")
+h = HOME_SCENE.read_text(encoding="utf-8")
+old_rows = """                        items(installedVersions, key = { it.id }) { installed ->
+                            HomeInstalledVersionRow(
+                                instance = installed,
+                                selected = installed.id == selectedInstanceId,
+                                onClick = { onSelectInstance(installed) }
+                            )
+                        }"""
+new_rows = """                        items(installedVersions, key = { it.id }) { installed ->
+                            var rowVisible by remember(installed.id) { mutableStateOf(false) }
+                            LaunchedEffect(installed.id) { rowVisible = true }
+                            AnimatedVisibility(
+                                visible = rowVisible,
+                                enter = fadeIn(tween(260)) + slideInVertically(tween(280)) { it / 8 },
+                                exit = fadeOut(tween(120))
+                            ) {
+                                HomeInstalledVersionRow(
+                                    instance = installed,
+                                    selected = installed.id == selectedInstanceId,
+                                    onClick = { onSelectInstance(installed) }
+                                )
+                            }
+                        }"""
+h = replace_text_once(h, old_rows, new_rows, "animate version list rows")
+HOME_SCENE.write_text(h, encoding="utf-8")
 
 print("BOUNTY Launcher 1.1.0: modern in-game settings, animated BL-Menu tabs, and legacy settings sheet removal applied.")

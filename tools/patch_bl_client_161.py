@@ -24,6 +24,15 @@ def replace_once(path: Path, old: str, new: str, label: str) -> str:
     return text
 
 
+def replace_text_once(text: str, old: str, new: str, label: str) -> str:
+    count = text.count(old)
+    if count == 0 and new in text:
+        return text
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
+    return text.replace(old, new, 1)
+
+
 def add_import(text: str, package: str) -> str:
     line = "import " + package
     if line in text:
@@ -218,32 +227,23 @@ B_MENU.write_text(b, encoding="utf-8")
 
 g = GAME.read_text(encoding="utf-8")
 
-# Every in-game gear/FPS entry point now opens the modern BL-Menu.
-g = g.replace("showInGameSettingsDialog = true", "showBLClientBMenu = true")
-
-# The modern BL-Menu receives the old menu's saved settings and their live update callbacks.
-g = replace_once(
-    GAME,
-    '''            onOpenGameSettings = {
-                showBLClientBMenu = false
-                showBLClientBMenu = true
-            },''',
-    '''            onOpenGameSettings = {},
-'''.rstrip(),
-    "disconnect old settings sheet"
-) if "            onOpenGameSettings = {\n                showBLClientBMenu = false\n                showBLClientBMenu = true\n            }," in g else g
-
-# Existing generated BL-Menu callback still points to the old dialog on the first application.
-g = g.replace(
+# Disconnect the old settings callback before redirecting all remaining entry points.
+g = replace_text_once(
+    g,
     '''            onOpenGameSettings = {
                 showBLClientBMenu = false
                 showInGameSettingsDialog = true
             },''',
-    '''            onOpenGameSettings = {},'''
+    '''            onOpenGameSettings = {},''',
+    "disconnect old settings sheet"
 )
 
-g = replace_once(
-    GAME,
+# Every in-game gear/FPS entry point now opens the modern BL-Menu.
+g = g.replace("showInGameSettingsDialog = true", "showBLClientBMenu = true")
+
+# The modern BL-Menu receives the old menu's saved settings and their live update callbacks.
+g = replace_text_once(
+    g,
     '''            onStretchMinecraftChange = onStretchMinecraftChange,
             onExitRequest = { showExitConfirmDialog = true }
         )''',

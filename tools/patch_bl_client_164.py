@@ -59,19 +59,15 @@ if old_bg in b:
 elif "modifier = Modifier.fillMaxSize().blur(2.dp)" not in b:
     raise SystemExit("Cannot apply the frosted wallpaper treatment behind the in-game menu.")
 
-# The previous 1.1.0 patch already adds hover + press scaling to the shared BMenuAction.
-# Verify it is present instead of stacking a second press transform on top of it.
-action_start = b.find("private fun BMenuAction(")
-action_end = b.find("@Composable\\nprivate fun BMenuTabBar", action_start)
-if action_start < 0 or action_end < 0:
-    raise SystemExit("Cannot locate the shared BL-Menu action component.")
-action = b[action_start:action_end]
-if not all(token in action for token in (
+# The previous 1.1.0 patch verifies and applies hover + press scaling while building BMenuAction.
+# Check the actual generated Kotlin tokens instead of depending on a helper declaration name.
+if not all(token in b for token in (
     "collectIsPressedAsState()",
     "collectIsHoveredAsState()",
     "graphicsLayer { scaleX = scale; scaleY = scale }",
+    'label = "bmenu-action-press"',
 )):
-    raise SystemExit("The shared BL-Menu action is missing the 1.1.0 press/hover animation.")
+    raise SystemExit("The generated BL-Menu is missing its hover/press animation.")
 menu.write_text(b, encoding="utf-8")
 
 # 3. Complete the versions page scroll and entrance animation imports after the 1.2.0 migration.

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/build-bounty-client-android-1.2.0.yml"
 VERSION_FILE = ROOT / "BL_CLIENT_VERSION"
 
-PREFIXES = ("Validate ", "Apply ", "Decode ", "Rebuild ", "Finalize ", "Fix ", "Remove ")
+PREFIXES = ("Validate ", "Apply ", "Replace ", "Decode ", "Rebuild ", "Finalize ", "Fix ", "Remove ")
 SKIP_EXACT = {
     "Download the exact user video with original audio",
     "Build isolated BOUNTY Launcher 1.2.0 feature-test APK",

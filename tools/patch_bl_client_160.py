@@ -225,14 +225,14 @@ replace_once(
 # structurally and keep the existing parent layout intact.
 main_activity_source = main_activity.read_text(encoding="utf-8")
 if "com.israadev.nuxlauncher.ui.screens.BLLaunchExperience" not in main_activity_source:
-    dashboard_call = re.search(r"(?m)^(\\s*)DashboardScreen\\(\\)\\s*$", main_activity_source)
+    dashboard_call = re.search(r"(?m)^(\s*)DashboardScreen\(\)\s*$", main_activity_source)
     if not dashboard_call:
         raise SystemExit("Could not locate the DashboardScreen call to connect the BOUNTY splash.")
     indent = dashboard_call.group(1)
     wrapped_call = (
         indent
-        + "com.israadev.nuxlauncher.ui.screens.BLLaunchExperience {\\n"
-        + indent + "    DashboardScreen()\\n"
+        + "com.israadev.nuxlauncher.ui.screens.BLLaunchExperience {\n"
+        + indent + "    DashboardScreen()\n"
         + indent + "}"
     )
     main_activity_source = (

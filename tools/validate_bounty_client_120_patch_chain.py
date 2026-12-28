@@ -86,10 +86,12 @@ def main() -> None:
         raise SystemExit("Liquid Glass blur or legacy BL-Menu settings are missing.")
     dashboard = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
     dashboard_source = dashboard.read_text(encoding="utf-8")
-    if "R.drawable.bounty_background_primary" not in dashboard_source or "R.drawable.bounty_background_secondary" not in dashboard_source:
-        raise SystemExit("The two user backgrounds are not wired into the launcher.")
+    if "R.drawable.bounty_background_primary" not in dashboard_source:
+        raise SystemExit("The primary user background is not wired into the shared launcher background.")
     versions = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLVersionsScreen.kt"
     versions_source = versions.read_text(encoding="utf-8")
+    if "R.drawable.bounty_background_secondary" not in versions_source:
+        raise SystemExit("The secondary user background is not wired into the Versions screen.")
     if ".verticalScroll(pageScrollState)" not in versions_source or "compactHeaderVisible" not in versions_source:
         raise SystemExit("The Versions header/filters are not scroll-aware.")
 

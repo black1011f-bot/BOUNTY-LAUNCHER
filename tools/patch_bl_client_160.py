@@ -499,10 +499,32 @@ if 'if (currentTab == "gui_editor")' not in dashboard_source or "HomeBackground(
 
 # Dialog surfaces and legacy screen backgrounds now reveal the shared video beneath them.
 tokens = JAVA / "ui/theme/NuxDesignTokens.kt"
-replace_once(tokens, "val Background = Color(0xFF0E0E0D)", "val Background = Color.Transparent", "transparent theme background")
-replace_once(tokens, "val Panel = Color(0xF2131211)", "val Panel = Color(0xB04D637D)", "translucent default dialog panel")
-replace_optional(tokens, "val Yellow: Color get() = AmberUi.AccentSoft", "val Yellow: Color get() = Color(0xB8C8D9EA)")
-replace_optional(tokens, "val YellowSoft: Color get() = lerp(AmberUi.AccentSoft, Color.White, 0.35f)", "val YellowSoft: Color get() = Color(0xB5AFC5DC)")
+tokens_source = tokens.read_text(encoding="utf-8")
+tokens_source, background_count = re.subn(
+    r"(?m)^(\\s*val Background\\s*=\\s*)Color\\([^)]*\\)",
+    r"\\1Color.Transparent",
+    tokens_source,
+    count=1
+)
+if background_count == 0 and not re.search(r"(?m)^\\s*val Background\\s*=\\s*Color\\.Transparent", tokens_source):
+    raise SystemExit("NuxDesignTokens Background declaration was not found.")
+tokens_source, panel_count = re.subn(
+    r"(?m)^(\\s*val Panel\\s*=\\s*)Color\\([^)]*\\)",
+    r"\\1Color(0xB04D637D)",
+    tokens_source,
+    count=1
+)
+if panel_count == 0 and not re.search(r"(?m)^\\s*val Panel\\s*=\\s*Color\\(0xB04D637D\\)", tokens_source):
+    raise SystemExit("NuxDesignTokens Panel declaration was not found.")
+tokens_source = tokens_source.replace(
+    "val Yellow: Color get() = AmberUi.AccentSoft",
+    "val Yellow: Color get() = Color(0xB8C8D9EA)"
+)
+tokens_source = tokens_source.replace(
+    "val YellowSoft: Color get() = lerp(AmberUi.AccentSoft, Color.White, 0.35f)",
+    "val YellowSoft: Color get() = Color(0xB5AFC5DC)"
+)
+tokens.write_text(tokens_source, encoding="utf-8")
 
 amber_theme = JAVA / "ui/theme/AmberTheme.kt"
 replace_optional(amber_theme, "val Panel = Color(0xF2121110)", "val Panel = Color(0xB04D637D)")

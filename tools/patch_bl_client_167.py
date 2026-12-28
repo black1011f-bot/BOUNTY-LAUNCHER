@@ -672,6 +672,7 @@ menu.write_text(b, encoding="utf-8")
 
 # 7. Make the startup animation use the user's primary artwork behind the intro glass panel.
 splash = ROOT / "BL-CLIENT-ANDROID/BLLaunchExperience.kt"
+add_import(splash, "androidx.compose.foundation.Image")
 if not splash.is_file():
     raise SystemExit("BOUNTY startup splash source is missing.")
 sp = require(splash)

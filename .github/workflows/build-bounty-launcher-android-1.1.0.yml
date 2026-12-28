@@ -411,50 +411,10 @@ jobs:
           cp third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk "dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-arm64.apk"
           test -s "dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-arm64.apk"
 
-      - name: Apply BOUNTY Launcher ARMv7 app icon
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 tools/apply_bounty_icon.py armv7
-
-      - name: Build isolated ARMv7 feature-test APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
-          [[ "$VERSION" = "1.1.0" ]]
-          cd third_party/AmberLauncher
-          git fetch --unshallow origin || git fetch origin --tags
-          VERSION_NAME="$VERSION" bash scripts/build-arm32.sh
-          SRC="dist/AmberLauncher-$VERSION-32bit.apk"
-          test -s "$SRC"
-          mkdir -p ../../dist
-          cp "$SRC" "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
-          unzip -tq "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          test -x "$AAPT"
-          python3 tools/verify_bounty_icon_apk.py armv7 "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk" "$AAPT"
-          VIDEO_BYTES="$(unzip -l "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk" | awk '/assets\/bounty_background_loop.mp4$/ {print $1}')"
-          if [[ -n "$VIDEO_BYTES" ]]; then
-            [[ "$VIDEO_BYTES" -ge 45000000 && "$VIDEO_BYTES" -le 60000000 ]]
-            echo "Verified silent loop video in ARMv7 APK: $VIDEO_BYTES bytes"
-          else
-            echo "::warning::ARMv7 test APK uses the BOUNTY poster fallback; anime video validation is still pending."
-          fi
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          BADGING="$("$AAPT" dump badging "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient.featuretest'"
-          printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
-          printf '%s\n' "$BADGING" | grep -F "native-code: 'armeabi-v7a'"
-          "$APKSIGNER" verify --verbose --print-certs "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
-          sha256sum "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
-
-      - name: Upload BOUNTY Launcher 1.1.0 isolated test APKs
+      - name: Upload BOUNTY Launcher 1.1.0 ARM64 test APK
         uses: actions/upload-artifact@v7
         with:
           name: BOUNTY-LAUNCHER-Android-1.1.0-TEST
-          path: |
-            dist/BOUNTY-LAUNCHER-Android-1.1.0-TEST-arm64.apk
-            dist/BOUNTY-LAUNCHER-Android-1.1.0-TEST-armv7.apk
+          path: dist/BOUNTY-LAUNCHER-Android-1.1.0-TEST-arm64.apk
           if-no-files-found: error
           retention-days: 30

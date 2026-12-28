@@ -26,12 +26,11 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
 
-      - name: Verify both APK files exist
+      - name: Verify the ARM64 APK exists
         shell: bash
         run: |
           set -euo pipefail
           test -s dist/BOUNTY-LAUNCHER-Android-1.1.0-TEST-arm64.apk
-          test -s dist/BOUNTY-LAUNCHER-Android-1.1.0-TEST-armv7.apk
           ls -lh dist/*.apk
 
       - name: Publish downloadable GitHub TEST release
@@ -44,7 +43,6 @@ jobs:
           TAG="v1.1.0-test-build-${RUN_NUMBER}"
           gh release create "$TAG" \
             dist/BOUNTY-LAUNCHER-Android-1.1.0-TEST-arm64.apk \
-            dist/BOUNTY-LAUNCHER-Android-1.1.0-TEST-armv7.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$TARGET_SHA" \
             --title "BOUNTY LAUNCHER 1.1.0 — TEST build ${RUN_NUMBER}" \

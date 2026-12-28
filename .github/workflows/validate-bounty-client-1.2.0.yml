@@ -7,6 +7,7 @@ on:
     paths:
       - "tools/patch_bl_client_*.py"
       - "tools/prepare_bounty_icon.py"
+      - "tools/validate_bounty_client_120_patch_chain.py"
       - ".github/workflows/build-bounty-client-android-1.2.0.yml"
       - ".github/workflows/publish-bounty-client-1.2.0-test-release.yml"
       - ".github/workflows/validate-bounty-client-1.2.0.yml"
@@ -39,7 +40,8 @@ jobs:
             tools/patch_bl_client_164.py \
             tools/patch_bl_client_165.py \
             tools/patch_bl_client_166.py \
-            tools/prepare_bounty_icon.py
+            tools/prepare_bounty_icon.py \
+            tools/validate_bounty_client_120_patch_chain.py
 
       - name: Validate workflow YAML
         run: |
@@ -51,6 +53,7 @@ jobs:
               Path(".github/workflows/build-bounty-client-android-1.2.0.yml"),
               Path(".github/workflows/publish-bounty-client-1.2.0-test-release.yml"),
               Path(".github/workflows/validate-bounty-client-1.2.0.yml"),
+              Path(".github/workflows/validate-bounty-client-1.2.0-integration.yml"),
           ]
           for path in paths:
               data = yaml.safe_load(path.read_text(encoding="utf-8"))

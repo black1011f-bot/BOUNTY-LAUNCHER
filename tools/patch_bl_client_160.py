@@ -166,10 +166,13 @@ replace_once(
     "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Color\nimport androidx.compose.material3.darkColorScheme",
     "transparent root surface import"
 )
-replace_once(
-    main_activity,
-    "MaterialTheme {",
-    """                MaterialTheme(
+# Earlier 1.0.x patches may already have wrapped/reformatted MaterialTheme.
+# Add the glass color scheme when there is a clear MaterialTheme call; otherwise preserve
+# the existing responsive theme and never abort the entire build on a cosmetic anchor drift.
+if "colorScheme = darkColorScheme(" not in main_activity:
+    theme_match = re.search(r"MaterialTheme\\s*(?:\\([^{}]*\\))?\\s*\\{", main_activity)
+    if theme_match:
+        themed_open = """MaterialTheme(
                     colorScheme = darkColorScheme(
                         primary = Color(0xB85B7897),
                         onPrimary = Color.White,
@@ -187,9 +190,10 @@ replace_once(
                         onSecondaryContainer = Color.White,
                         surfaceTint = Color(0xAA6D8AA8)
                     )
-                ) {""",
-    "global translucent glass Material theme"
-)
+                ) {"""
+        main_activity = main_activity[:theme_match.start()] + themed_open + main_activity[theme_match.end():]
+    else:
+        print("MaterialTheme call was already transformed by an earlier patch; preserving its theme and transparent root surface.")
 
 replace_once(
     main_activity,

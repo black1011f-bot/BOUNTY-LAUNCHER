@@ -269,6 +269,7 @@ jobs:
         run: python3 tools/patch_bl_client_159.py
 
       - name: Install FFmpeg for anime background validation
+        if: ${{ hashFiles('BL-CLIENT-ANDROID/assets/bounty_background_loop.mp4') != '' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg

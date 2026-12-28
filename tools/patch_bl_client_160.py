@@ -51,6 +51,19 @@ else:
         stale_copy.unlink()
     print("NOTICE: exact anime MP4 missing; use the BOUNTY poster fallback until it is supplied.")
 
+# Install the BOUNTY poster exactly once. Older launcher revisions already carry a PNG
+# with the same Android resource name; Android treats PNG/WebP variants as duplicate resources.
+poster_source = CUSTOM / "assets/bl_home_background.webp"
+if not poster_source.is_file():
+    raise SystemExit("Required BOUNTY launcher poster is missing: BL-CLIENT-ANDROID/assets/bl_home_background.webp")
+poster_dir = APP / "src/main/res/drawable-nodpi"
+poster_dir.mkdir(parents=True, exist_ok=True)
+poster_webp = poster_dir / "bl_home_background.webp"
+poster_png = poster_dir / "bl_home_background.png"
+shutil.copy2(poster_source, poster_webp)
+if poster_png.exists():
+    poster_png.unlink()
+
 # Version metadata, without changing the existing isolated TEST package id or signer.
 gradle = APP / "build.gradle.kts"
 text = gradle.read_text(encoding="utf-8")

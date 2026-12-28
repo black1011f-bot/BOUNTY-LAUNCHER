@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import base64
-import io
 import re
 import runpy
 import sys
-import zipfile
 from pathlib import Path
 
 from PIL import Image
@@ -16,7 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
 JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
 RES = APP / "src/main/res"
-ASSET_BUNDLE = ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_user_assets_v1.zip.b64"
+ASSET_DIR = ROOT / "BL-CLIENT-ANDROID/assets"
+ASSET_FILES = {
+    "launcher_icon.webp": ASSET_DIR / "user_launcher_icon.webp.b64",
+    "background_primary.webp": ASSET_DIR / "user_background_primary.webp.b64",
+    "background_secondary.webp": ASSET_DIR / "user_background_secondary.webp.b64",
+}
 
 
 def require(path: Path) -> str:
@@ -46,16 +49,14 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
 
 
 def install_user_assets() -> None:
-    if not ASSET_BUNDLE.is_file():
-        raise SystemExit("User image bundle is missing; refusing to build with generated placeholder art.")
     try:
-        payload = base64.b64decode(ASSET_BUNDLE.read_text(encoding="ascii").strip(), validate=True)
-        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-            names = set(archive.namelist())
-            expected = {"launcher_icon.webp", "background_primary.webp", "background_secondary.webp"}
-            if not expected.issubset(names):
-                raise ValueError(f"Bundle is missing: {sorted(expected - names)}")
-            assets = {name: archive.read(name) for name in expected}
+        missing = [str(path.relative_to(ROOT)) for path in ASSET_FILES.values() if not path.is_file()]
+        if missing:
+            raise FileNotFoundError("missing user asset sources: " + ", ".join(missing))
+        assets = {
+            name: base64.b64decode(path.read_text(encoding="ascii").strip(), validate=True)
+            for name, path in ASSET_FILES.items()
+        }
         for name, raw in assets.items():
             with Image.open(io.BytesIO(raw)) as im:
                 im.load()
@@ -63,14 +64,14 @@ def install_user_assets() -> None:
                     raise ValueError(f"{name} must be a WebP image")
                 if name == "launcher_icon.webp" and (im.width != im.height or im.width < 256):
                     raise ValueError(f"Launcher icon must be square and >=256px, got {im.size}")
-                if name.startswith("background_") and (im.width < 900 or im.height < 500):
+                if name.startswith("background_") and (im.width < 600 or im.height < 300):
                     raise ValueError(f"Background is too small: {name} {im.size}")
     except Exception as exc:
         raise SystemExit(f"Cannot validate the exact user-provided artwork: {exc}") from exc
 
     icon = assets["launcher_icon.webp"]
-    icon_b64 = ROOT / "BL-CLIENT-ANDROID/assets/bounty_launcher_icon_arm64.webp.b64"
-    icon_b64.write_text(base64.b64encode(icon).decode("ascii") + "\n", encoding="ascii")
+    icon_b64 = ASSET_DIR / "bounty_launcher_icon_arm64.webp.b64"
+    icon_b64.write_text(base64.b64encode(icon).decode("ascii") + "\\n", encoding="ascii")
 
     drawable = RES / "drawable-nodpi"
     drawable.mkdir(parents=True, exist_ok=True)

@@ -632,7 +632,7 @@ loading_video_block = """        if (sharedVideoFile.isFile) {
 # Find the resource-backed Image structurally instead of relying on its description.
 poster_pattern = re.compile(
     r"(?ms)^        Image\(\s*"
-    r"painter\s*=\s*painterResource\(R\.drawable\.bl_loading_background\),"
+    r"painter\s*=\s*painterResource\(R\.drawable\.(?:bl_loading_background|bl_room_reference)\),"
     r".*?^        \)\s*"
 )
 poster_match = poster_pattern.search(loading_text)

@@ -160,17 +160,29 @@ replace_once(
 
 # The native activity Surface must not cover the shared video background.
 main_activity = JAVA / "MainActivity.kt"
-replace_once(
-    main_activity,
-    "import androidx.compose.ui.Modifier",
-    "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.graphics.Color\nimport androidx.compose.material3.darkColorScheme",
-    "transparent root surface import"
-)
+main_activity_source = main_activity.read_text(encoding="utf-8")
+
+# Add only missing imports; duplicate Kotlin imports can become conflicting references.
+package_end = main_activity_source.find("\\n")
+if package_end < 0:
+    raise SystemExit("MainActivity package declaration is missing.")
+for import_line in (
+    "import androidx.compose.ui.graphics.Color",
+    "import androidx.compose.material3.darkColorScheme",
+):
+    if import_line not in main_activity_source:
+        main_activity_source = (
+            main_activity_source[:package_end + 1]
+            + "\\n"
+            + import_line
+            + main_activity_source[package_end + 1:]
+        )
+        package_end = main_activity_source.find("\\n")
+
 # Earlier 1.0.x patches may already have wrapped/reformatted MaterialTheme.
-# Add the glass color scheme when there is a clear MaterialTheme call; otherwise preserve
-# the existing responsive theme and never abort the entire build on a cosmetic anchor drift.
-if "colorScheme = darkColorScheme(" not in main_activity:
-    theme_match = re.search(r"MaterialTheme\s*(?:\([^{}]*\))?\s*\{", main_activity)
+# Add the glass color scheme when there is a clear call; otherwise preserve the existing theme.
+if "colorScheme = darkColorScheme(" not in main_activity_source:
+    theme_match = re.search(r"MaterialTheme\\s*(?:\\([^{}]*\\))?\\s*\\{", main_activity_source)
     if theme_match:
         themed_open = """MaterialTheme(
                     colorScheme = darkColorScheme(
@@ -191,9 +203,15 @@ if "colorScheme = darkColorScheme(" not in main_activity:
                         surfaceTint = Color(0xAA6D8AA8)
                     )
                 ) {"""
-        main_activity = main_activity[:theme_match.start()] + themed_open + main_activity[theme_match.end():]
+        main_activity_source = (
+            main_activity_source[:theme_match.start()]
+            + themed_open
+            + main_activity_source[theme_match.end():]
+        )
     else:
-        print("MaterialTheme call was already transformed by an earlier patch; preserving its theme and transparent root surface.")
+        print("MaterialTheme call already transformed by an earlier patch; preserving its current theme.")
+
+main_activity.write_text(main_activity_source, encoding="utf-8")
 
 replace_once(
     main_activity,

@@ -125,6 +125,69 @@ replace_once(
     "stop install when Java Runtime extraction fails"
 )
 
+# Fail early with repair instructions when Minecraft metadata or its runtime is missing.
+game_launcher = JAVA / "core/launch/GameLauncher.kt"
+replace_once(
+    game_launcher,
+    """        if (versionJson.exists()) {
+            try {
+                val detail = gson.fromJson(versionJson.readText(), VersionDetail::class.java)
+                versionDetail = detail
+                detail.mainClass?.let { mainClass = it }
+                detail.assetIndex?.id?.let { assetIndexId = it }
+                mojangJavaMajor = detail.javaVersion?.majorVersion
+            } catch (e: Exception) {
+                LauncherLog.w("Peluncuran", "Berkas versi ${versionJson.name} tidak terbaca: ${e.message}", e)
+            }
+        } else {
+            LauncherLog.w("Peluncuran", "Berkas versi tidak ada: ${versionJson.absolutePath} (instance belum diunduh?)")
+        }""",
+    """        if (!versionJson.isFile || versionJson.length() <= 0L) {
+            InstanceManager.updateInstance(context, instance.copy(isDownloaded = false))
+            throw LaunchBlocked("Metadata Minecraft hilang atau kosong. Tekan «Восстановить игру» pada главной странице.")
+        }
+        val parsedVersion = try {
+            gson.fromJson(versionJson.readText(), VersionDetail::class.java)
+                ?: throw IllegalStateException("Metadata Minecraft kosong")
+        } catch (e: Exception) {
+            LauncherLog.e("Peluncение", "Metadata versi ${versionJson.name} rusak", e)
+            InstanceManager.updateInstance(context, instance.copy(isDownloaded = false))
+            throw LaunchBlocked("Metadata Minecraft повреждена. Нажмите «Восстановить игру» на главной странице.")
+        }
+        versionDetail = parsedVersion
+        parsedVersion.mainClass?.let { mainClass = it }
+        parsedVersion.assetIndex?.id?.let { assetIndexId = it }
+        mojangJavaMajor = parsedVersion.javaVersion?.majorVersion""",
+    "validate Minecraft version metadata before launch"
+)
+
+replace_once(
+    game_launcher,
+    """        val runtimeHome = com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.getRuntimeHome(context, runtimeName)""",
+    """        if (!com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.isRuntimeInstalled(context, runtimeName)) {
+            throw LaunchBlocked("Java Runtime $runtimeName не установлен. Нажмите «Восстановить игру» или «УНДУХ» для повторной подготовки.")
+        }
+        val runtimeHome = com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.getRuntimeHome(context, runtimeName)""",
+    "verify selected Java Runtime before launch"
+)
+
+replace_once(
+    game_launcher,
+    """        val clientJar = File(versionDir, "${instance.mcVersion}.jar")
+        if (clientJar.exists()) {
+            classpathEntries.add(clientJar.absolutePath)
+        } else {
+            LauncherLog.w("Peluncuran", "Client Minecraft tidak ada: ${clientJar.absolutePath}")
+        }""",
+    """        val clientJar = File(versionDir, "${instance.mcVersion}.jar")
+        if (!clientJar.isFile || clientJar.length() <= 0L) {
+            InstanceManager.updateInstance(context, instance.copy(isDownloaded = false))
+            throw LaunchBlocked("Файл Minecraft Client отсутствует или пуст. Нажмите «Восстановить игру» на главной странице.")
+        }
+        classpathEntries.add(clientJar.absolutePath)""",
+    "block launch when Minecraft client jar is missing"
+)
+
 # The native activity Surface must not cover the shared video background.
 main_activity = JAVA / "MainActivity.kt"
 replace_once(

@@ -1,0 +1,50 @@
+name: Publish BOUNTY CLIENT 1.2.0 TEST release
+
+on:
+  workflow_run:
+    workflows:
+      - BOUNTY Launcher - Android 1.2.0 full redesign validation
+    types:
+      - completed
+    branches:
+      - feature/bounty-launcher-android-1.2.0
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish-test-release:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK artifacts from the successful test build
+        uses: actions/download-artifact@v4
+        with:
+          name: BOUNTY-LAUNCHER-Android-1.2.0-TEST
+          path: dist
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Verify the ARM64 APK exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/BOUNTY-LAUNCHER-Android-1.2.0-TEST-arm64.apk
+          ls -lh dist/*.apk
+
+      - name: Publish downloadable GitHub TEST release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          TAG="v1.2.0-test-build-${RUN_NUMBER}"
+          gh release create "$TAG" \
+            dist/BOUNTY-LAUNCHER-Android-1.2.0-TEST-arm64.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET_SHA" \
+            --title "BOUNTY LAUNCHER 1.2.0 — TEST build ${RUN_NUMBER}" \
+            --notes "Тестовая сборка BOUNTY LAUNCHER 1.2.0. Это предварительный TEST-релиз, не стабильный релиз. APK подписаны тестовым ключом и устанавливаются отдельно от стабильного приложения." \
+            --prerelease

@@ -1,0 +1,2 @@
+BOUNTY CLIENT 1.2.0 integration sequence
+The recording-pause lifecycle hook is inserted directly after the BLClientBMenu composable signature.

@@ -85,7 +85,7 @@ def find_kotlin_call_bounds(source: str, marker: str):
                 i += 3
                 continue
         elif state == "char":
-            if ch == "\\\\":
+            if ch == "\\":
                 i += 2
                 continue
             if ch == "'":

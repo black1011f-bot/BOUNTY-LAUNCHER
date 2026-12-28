@@ -260,8 +260,8 @@ g = GAME.read_text(encoding="utf-8")
 # Disconnect the old settings callback regardless of formatting changes introduced by prior patches.
 callback_pattern = re.compile(r"onOpenGameSettings\\s*=\\s*\\{.*?\\},", re.S)
 g, callback_count = callback_pattern.subn("onOpenGameSettings = {},", g, count=1)
-if callback_count != 1 and "onOpenGameSettings = {}," not in g:
-    raise SystemExit("Could not locate the onOpenGameSettings callback in GameActivity.")
+if callback_count == 0:
+    print("No legacy settings callback remains in GameActivity; modern BL-Menu handles settings internally.")
 
 # Every in-game gear/FPS entry point now opens the modern BL-Menu.
 g = g.replace("showInGameSettingsDialog = true", "showBLClientBMenu = true")

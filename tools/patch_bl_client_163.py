@@ -135,7 +135,7 @@ if "settings: LauncherSettings" not in signature:
 
 # Pause capture while the menu is open, as in the old 1.0.53 GameMenuSheet.
 if "ScreenRecorder.hold(ScreenRecorder.Hold.MENU)" not in b:
-    anchor = "    var page by remember { mutableStateOf(BMenuPage.HOME) }"
+    anchor = "    val sharedVideoFile = remember { HomeVideo.file(context) }"
     replacement = anchor + """
     DisposableEffect(visible) {
         if (visible) ScreenRecorder.hold(ScreenRecorder.Hold.MENU)
@@ -144,7 +144,7 @@ if "ScreenRecorder.hold(ScreenRecorder.Hold.MENU)" not in b:
         }
     }"""
     if anchor not in b:
-        raise SystemExit("Cannot preserve the old BL-Menu recording pause behavior.")
+        raise SystemExit("Cannot locate the stable BL-Menu visibility/video initialization point.")
     b = b.replace(anchor, replacement, 1)
 
 # HOME: restore all old quick keyboard shortcuts as direct game key events.

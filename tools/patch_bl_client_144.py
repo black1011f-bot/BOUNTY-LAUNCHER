@@ -8,6 +8,17 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
 JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
 
+# The old 1.0.41 root-theme/layout patch forces opaque black surfaces and restores a
+# static wallpaper. The current BOUNTY-owned HomeScene is already a transparent glass
+# layout; 1.1.0's final patch now owns the global translucent Material theme, shared
+# video background, and BL-Menu surfaces. Do not let this legacy patch overwrite them.
+legacy_home = ROOT / "BL-CLIENT-ANDROID/BLHomeScene.kt"
+if legacy_home.is_file():
+    legacy_source = legacy_home.read_text(encoding="utf-8")
+    if "BoxWithConstraints(modifier.fillMaxSize())" in legacy_source and "BLNavigationMenu(" in legacy_source:
+        print("BL-CLIENT 1.0.41 legacy black-theme/static-wallpaper patch skipped; 1.1.0 owns the glass UI and video background.")
+        raise SystemExit(0)
+
 def app_read(rel):
     p = JAVA / rel
     if not p.is_file():

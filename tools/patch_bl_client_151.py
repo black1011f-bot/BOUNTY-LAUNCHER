@@ -19,6 +19,10 @@ def edit(rel: str, transform):
     path.write_text(updated, encoding="utf-8")
 
 def fix_splash(source: str) -> str:
+    # BOUNTY 1.1.0 already uses a transparent splash above DashboardScreen's shared
+    # anime video. The legacy static-painter fix must not overwrite that implementation.
+    if "Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки." in source:
+        return source
     start_token = "        val splashBackgroundPainter = try {"
     end_token = "        Box(\n            Modifier.fillMaxSize().background("
     start = source.find(start_token)

@@ -230,6 +230,26 @@ if manifest.is_file():
 bmenu = JAVA / "BLClientBMenu.kt"
 if bmenu.is_file():
     x = bmenu.read_text(encoding="utf-8")
+    # The preceding legacy-menu patch may leave either of two translucent blue
+    # palette revisions. Normalize the menu tokens directly rather than relying
+    # on one exact prior color literal.
+    x, surface_count = re.subn(
+        r"(?m)^(\\s*private val BMenuSurface = Color\\()0x[0-9A-Fa-f]{8}(\\)\\s*)$",
+        r"\\g<1>0xE8F0F4F8\\g<2>",
+        x,
+        count=1
+    )
+    x, card_count = re.subn(
+        r"(?m)^(\\s*private val BMenuCard = Color\\()0x[0-9A-Fa-f]{8}(\\)\\s*)$",
+        r"\\g<1>0xBFFFFFFF\\g<2>",
+        x,
+        count=1
+    )
+    if surface_count != 1 or card_count != 1:
+        raise SystemExit(f"Could not normalize B-Menu glass palette (surface={surface_count}, card={card_count}).")
+    x = x.replace("private val BMenuLine = Color(0x66D5E4F4)", "private val BMenuLine = Color(0x66818E9B)")
+    x = x.replace("private val BMenuSelected = Color(0xA66D8AA8)", "private val BMenuSelected = Color(0xDDE3EAF1)")
+    bmenu.write_text(x, encoding="utf-8")
     if "private val BMenuSurface = Color(0xE8F0F4F8)" not in x:
         raise SystemExit("BL-Menu did not receive its white Liquid Glass surface.")
     if "private val BMenuCard = Color(0xBFFFFFFF)" not in x:

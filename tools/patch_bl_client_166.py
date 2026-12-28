@@ -44,8 +44,11 @@ def replace_in_function(path: Path, marker: str, next_marker: str, old: str, new
     count = scope.count(old)
     if count == 0 and new in scope:
         return
-    if count != 1:
-        raise SystemExit(f"{label}: expected one function-local anchor, found {count}")
+    if count == 0:
+        raise SystemExit(f"{label}: no function-local anchor found")
+    # Prefer the first (outermost) matching container. Some row composables have
+    # a second nested action container with the same shape; animating the wrapper
+    # only avoids nested/doubled reveal effects.
     scope = scope.replace(old, new, 1)
     path.write_text(text[:start] + scope + text[end:], encoding="utf-8")
 

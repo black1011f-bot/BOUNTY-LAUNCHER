@@ -79,9 +79,20 @@ if version not in {"1.0.32", "1.0.33", "1.0.34"}:
 home_rel = "ui/screens/BLHomeScene.kt"
 home = read(home_rel)
 reference = "R.drawable.bl_home_background"
+if home.count(reference) == 0:
+    # Current BOUNTY home is intentionally transparent because DashboardScreen owns
+    # the shared video layer behind all launcher tabs. The historical pixel-eye scene
+    # must not be injected here: it would cover the user's anime video background.
+    if "Общий анимированный фон рисуется DashboardScreen под всеми разделами." not in home:
+        raise SystemExit(
+            "Home wallpaper is absent, but no shared video-background owner was found. "
+            "Refusing to insert a legacy background."
+        )
+    print("BL-Client 1.0.32 legacy eye-background patch skipped: shared video background already owns the home screen.")
+    raise SystemExit(0)
 if home.count(reference) != 1:
     raise SystemExit(
-        "Expected exactly one existing full-screen home wallpaper reference "
+        "Expected at most one legacy home wallpaper reference "
         f"({reference}); found {home.count(reference)}. No UI was changed."
     )
 

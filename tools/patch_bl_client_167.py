@@ -326,7 +326,96 @@ if "R.drawable.bounty_background_secondary" not in v:
 
 if "R.drawable.bounty_background_secondary" not in v:
     raise SystemExit("The second user-provided wallpaper is not connected to the Versions screen.")
+
+for package in (
+    "androidx.compose.animation.AnimatedVisibility",
+    "androidx.compose.animation.fadeIn",
+    "androidx.compose.animation.fadeOut",
+    "androidx.compose.animation.slideInVertically",
+    "androidx.compose.animation.slideOutVertically",
+    "androidx.compose.runtime.snapshotFlow",
+    "androidx.compose.ui.zIndex",
+    "kotlinx.coroutines.flow.collect",
+):
+    add_import(versions, package)
+v = require(versions)
+
+state_anchor = """    var installFilter by remember { mutableStateOf(BLVInstallFilter.ALL) }
+
+    val selected = instances.firstOrNull { it.id == selectedId }"""
+state_new = """    var installFilter by remember { mutableStateOf(BLVInstallFilter.ALL) }
+    val pageScrollState = rememberScrollState()
+    var compactHeaderVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(pageScrollState) {
+        var previous = 0
+        snapshotFlow { pageScrollState.value }.collect { current ->
+            compactHeaderVisible = current > 110 && current < previous
+            previous = current
+        }
+    }
+
+    val selected = instances.firstOrNull { it.id == selectedId }"""
+if state_anchor in v:
+    v = v.replace(state_anchor, state_new, 1)
+elif "compactHeaderVisible" not in v:
+    raise SystemExit("Cannot locate Versions filter state to add scroll-direction tracking.")
+
+if ".verticalScroll(pageScrollState)" not in v:
+    if ".verticalScroll(rememberScrollState())" in v:
+        v = v.replace(".verticalScroll(rememberScrollState())", ".verticalScroll(pageScrollState)", 1)
+    else:
+        outer = """            modifier = Modifier.fillMaxSize()
+                .padding(start = 15.dp, end = 15.dp, top = 13.dp, bottom = 8.dp),"""
+        outer_new = """            modifier = Modifier.fillMaxSize()
+                .verticalScroll(pageScrollState)
+                .padding(start = 15.dp, end = 15.dp, top = 13.dp, bottom = 8.dp),"""
+        v = replace_once(v, outer, outer_new, "make Versions header and filters scroll with content")
+if ".verticalScroll(pageScrollState)" not in v:
+    raise SystemExit("Versions page did not adopt the shared scroll state.")
+
+page_start = v.find("fun BLVersionsPage(")
+page_end = v.find("@Composable\nprivate fun BLVSelectedVersionCard", page_start)
+if page_start < 0 or page_end < 0:
+    raise SystemExit("Cannot isolate BLVersionsPage for compact header.")
+close = v.rfind("\n    }\n}", page_start, page_end)
+if close < 0:
+    raise SystemExit("Cannot locate Versions root Box close for compact header.")
+if "compactHeaderVisible" not in v[close:page_end]:
+    compact_header = """        AnimatedVisibility(
+            visible = compactHeaderVisible,
+            modifier = Modifier.align(Alignment.TopCenter).zIndex(6f),
+            enter = fadeIn(tween(160)) + slideInVertically(tween(190)) { -it / 2 },
+            exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { -it / 2 }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(start = 15.dp, end = 15.dp, top = 7.dp)
+                    .blLiquidGlass(RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Версии Minecraft", color = BLVText, fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Surface(
+                    color = BLVAccent, shape = RoundedCornerShape(9.dp),
+                    modifier = Modifier.height(32.dp).clickable(onClick = onCreate)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, tint = BLVText, modifier = Modifier.size(15.dp))
+                        Text("НОВАЯ", color = BLVText, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+"""
+    v = v[:close] + "\n" + compact_header + v[close:]
 versions.write_text(v, encoding="utf-8")
+
+# 6. Rework the in-game BL-Menu without removing its legacy actions/settings wiring.
 
 # 6. Rework the in-game BL-Menu without removing its legacy actions/settings wiring.
 menu = JAVA / "BLClientBMenu.kt"
@@ -340,6 +429,26 @@ for package in (
     "androidx.compose.animation.slideInHorizontally",
     "androidx.compose.animation.slideOutHorizontally",
     "androidx.compose.ui.draw.scale",
+    "android.graphics.drawable.ColorDrawable",
+    "android.os.Build",
+    "android.view.WindowManager",
+    "androidx.compose.runtime.SideEffect",
+    "androidx.compose.ui.platform.LocalView",
+    "androidx.compose.ui.window.DialogWindowProvider",
+    "androidx.compose.ui.draw.blur",
+    "androidx.compose.ui.draw.shadow",
+    "androidx.compose.ui.draw.drawWithContent",
+    "androidx.compose.ui.geometry.Offset",
+    "androidx.compose.ui.graphics.Brush",
+    "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.RepeatMode",
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.runtime.getValue",
+    "androidx.compose.foundation.Image",
+    "androidx.compose.ui.res.painterResource",
+    "androidx.compose.ui.layout.ContentScale",
 ):
     add_import(menu, package)
 b = require(menu)
@@ -366,14 +475,88 @@ b = b.replace("private val BMenuCard = Color(0x6617212D)", "private val BMenuCar
 b = b.replace("private val BMenuSelected = Color(0x7A3A5873)", "private val BMenuSelected = Color(0x6A54718D)")
 b = b.replace("private val BMenuLine = Color(0x55E5F2FC)", "private val BMenuLine = Color(0x38E5F2FC)")
 
-# Print the real panel construction to CI logs for the next exact visual pass.
-menu_lines = b.splitlines()
-for marker in ("fun BLClientBMenu(", "Dialog(", "Box(", "Column(", "Surface(", ".background(", "fillMaxSize()", "private val BMenuSurface"):
-    idxs = [i for i, line in enumerate(menu_lines) if marker in line]
-    if idxs:
-        idx = idxs[0]
-        print("BOUNTY BL-MENU INSPECT [" + marker + "]:\\n" +
-              "\\n".join(menu_lines[max(0, idx-4):min(len(menu_lines), idx+22)]))
+dialog_anchor = """    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        val panelShape = RoundedCornerShape(22.dp)"""
+dialog_new = """    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        val menuWindowView = LocalView.current
+        SideEffect {
+            val menuWindow = (menuWindowView.parent as? DialogWindowProvider)?.window
+            if (menuWindow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                menuWindow.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+                val attrs = menuWindow.attributes
+                val desiredFlags = attrs.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND or
+                    WindowManager.LayoutParams.FLAG_DIM_BEHIND
+                val changed = attrs.flags != desiredFlags ||
+                    attrs.blurBehindRadius != 32 || attrs.dimAmount != 0.12f
+                attrs.flags = desiredFlags
+                attrs.blurBehindRadius = 32
+                attrs.dimAmount = 0.12f
+                if (changed) menuWindow.attributes = attrs
+                menuWindow.setBackgroundBlurRadius(24)
+            }
+        }
+        val menuGlassTransition = rememberInfiniteTransition(label = "bounty-bmenu-glass")
+        val menuGlassReflection by menuGlassTransition.animateFloat(
+            initialValue = -0.3f,
+            targetValue = 1.3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(5800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "bounty-bmenu-glass-reflection"
+        )
+        val panelShape = RoundedCornerShape(22.dp)"""
+if dialog_anchor not in b:
+    raise SystemExit("Actual BL-Menu full-screen Dialog host anchor has changed.")
+b = b.replace(dialog_anchor, dialog_new, 1)
+
+# The user image is the BL-Menu backdrop; blur the picture behind the transparent menu,
+# not the game itself. Keep a dark tint solely for legibility.
+video_pattern = r"(?m)^            if \(sharedVideoFile\.isFile\) \{\n[\s\S]*?^            \}"
+background_image = """            Image(
+                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bounty_background_secondary),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(14.dp)
+            )
+            Box(Modifier.fillMaxSize().background(Color(0x28040810)))"""
+b, video_count = re.subn(video_pattern, background_image, b, count=1)
+if video_count != 1 and "R.drawable.bounty_background_secondary" not in b:
+    raise SystemExit("Could not replace the BL-Menu video layer with the user's blurred photo.")
+
+panel_anchor = """.clip(panelShape)
+                    .background(BMenuSurface)
+                    .border(1.dp, BMenuLine, panelShape)"""
+panel_new = """.shadow(22.dp, panelShape, clip = false)
+                    .clip(panelShape)
+                    .background(BMenuSurface)
+                    .drawWithContent {
+                        drawContent()
+                        val x = size.width * menuGlassReflection
+                        drawRect(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.025f),
+                                    Color(0xFF9BDFFF).copy(alpha = 0.09f),
+                                    Color.White.copy(alpha = 0.035f),
+                                    Color.Transparent
+                                ),
+                                start = Offset(x - size.width * 0.3f, 0f),
+                                end = Offset(x + size.width * 0.3f, size.height)
+                            )
+                        )
+                    }
+                    .border(1.dp, BMenuLine, panelShape)"""
+if panel_anchor not in b:
+    raise SystemExit("Could not locate main BL-Menu glass panel surface.")
+b = b.replace(panel_anchor, panel_new, 1)
 
 # Add a smooth entrance/exit to the right-hand menu panel; keep all old callbacks and page state intact.
 if "visible = showRight," not in b:
@@ -520,10 +703,13 @@ if "R.drawable.bounty_background_primary" not in require(dashboard):
     raise SystemExit("The user's primary wallpaper is not wired into the shared app background.")
 if "R.drawable.bounty_background_secondary" not in require(versions):
     raise SystemExit("The user's secondary wallpaper is not wired into the Versions background.")
-if "private val BMenuSurface = Color(0x72101824)" not in require(menu):
-    raise SystemExit("The in-game BL-Menu dark glass material is not active.")
-if "private val BMenuCard = Color(0x4617212D)" not in require(menu):
-    raise SystemExit("The in-game BL-Menu cards are still too opaque.")
+menu_source = require(menu)
+if "WindowManager.LayoutParams.FLAG_BLUR_BEHIND" not in menu_source or "menuWindow.setBackgroundBlurRadius(24)" not in menu_source:
+    raise SystemExit("The in-game BL-Menu has no real Android Dialog backdrop blur.")
+if "R.drawable.bounty_background_secondary" not in menu_source or "menuGlassReflection" not in menu_source:
+    raise SystemExit("The in-game BL-Menu user-photo glass background/reflection is missing.")
+if "private val BMenuSurface = Color(0x72101824)" not in menu_source or "private val BMenuCard = Color(0x4617212D)" not in menu_source:
+    raise SystemExit("The in-game BL-Menu dark transparent glass material is missing.")
 if "settings: LauncherSettings" not in require(menu) or "recordQuality" not in require(menu) or "gyroSmoothing" not in require(menu):
     raise SystemExit("One or more legacy BL-Menu settings were lost.")
 if ".verticalScroll(pageScrollState)" not in require(versions) or "compactHeaderVisible" not in require(versions):

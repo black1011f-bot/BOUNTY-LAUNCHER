@@ -135,17 +135,21 @@ if "settings: LauncherSettings" not in signature:
 
 # Pause capture while the menu is open, as in the old 1.0.53 GameMenuSheet.
 if "ScreenRecorder.hold(ScreenRecorder.Hold.MENU)" not in b:
-    anchor = "    val context = LocalContext.current"
-    replacement = anchor + """
+    menu_start = b.find("fun BLClientBMenu(")
+    menu_body = b.find(") {", menu_start)
+    if menu_start < 0 or menu_body < 0:
+        raise SystemExit("Cannot locate BL-Menu composable body for recording pause.")
+    insertion = """
     DisposableEffect(visible) {
         if (visible) ScreenRecorder.hold(ScreenRecorder.Hold.MENU)
         onDispose {
             if (visible) ScreenRecorder.release(ScreenRecorder.Hold.MENU, delayMs = 350L)
         }
-    }"""
-    if b.count(anchor) != 1:
-        raise SystemExit("Cannot locate the BL-Menu context/visibility initialization point.")
-    b = b.replace(anchor, replacement, 1)
+    }
+
+"""
+    insert_at = menu_body + 3
+    b = b[:insert_at] + insertion + b[insert_at:]
 
 # HOME: restore all old quick keyboard shortcuts as direct game key events.
 home_anchor = '                            BMenuHint("Назначенная клавиша сохраняется между запусками.")'

@@ -318,17 +318,17 @@ if not loading_ui.is_file():
 loading_text = loading_ui.read_text(encoding="utf-8")
 loading_text = loading_text.replace(
     "import androidx.compose.ui.Modifier",
-    "import androidx.compose.ui.Modifier\\nimport androidx.compose.runtime.remember\\nimport androidx.compose.ui.platform.LocalContext\\nimport com.israadev.nuxlauncher.core.background.HomeVideo",
+    "import androidx.compose.ui.Modifier\nimport androidx.compose.runtime.remember\nimport androidx.compose.ui.platform.LocalContext\nimport com.israadev.nuxlauncher.core.background.HomeVideo",
     1
 )
 loading_text = loading_text.replace(
-    "    val accent = AmberUi.Accent\\n    val accentSoft = AmberUi.AccentSoft",
-    "    val accent = AmberUi.Accent\\n    val accentSoft = AmberUi.AccentSoft\\n    val appContext = LocalContext.current.applicationContext\\n    val sharedVideoFile = remember(appContext) { HomeVideo.file(appContext) }",
+    "    val accent = AmberUi.Accent\n    val accentSoft = AmberUi.AccentSoft",
+    "    val accent = AmberUi.Accent\n    val accentSoft = AmberUi.AccentSoft\n    val appContext = LocalContext.current.applicationContext\n    val sharedVideoFile = remember(appContext) { HomeVideo.file(appContext) }",
     1
 )
 loading_text = loading_text.replace(
-    "    ) {\\n        val screenHeight = maxHeight.value",
-    "    ) {\\n        HomeVideoLayer(\\n            file = sharedVideoFile,\\n            volume = 0f,\\n            playing = true,\\n            ambient = null,\\n            onFrameReady = {},\\n            onFailed = {},\\n            modifier = Modifier.fillMaxSize()\\n        )\\n        val screenHeight = maxHeight.value",
+    "    ) {\n        val screenHeight = maxHeight.value",
+    "    ) {\n        HomeVideoLayer(\n            file = sharedVideoFile,\n            volume = 0f,\n            playing = true,\n            ambient = null,\n            onFrameReady = {},\n            onFailed = {},\n            modifier = Modifier.fillMaxSize()\n        )\n        val screenHeight = maxHeight.value",
     1
 )
 loading_text = loading_text.replace("private val LOADING_BACKGROUND = Color(0xFF0F1115)", "private val LOADING_BACKGROUND = Color.Transparent")
@@ -348,6 +348,11 @@ if draw_start >= 0:
     if draw_end < 0:
         raise SystemExit("Could not locate game-loading decorative drawBehind block.")
     loading_text = loading_text[:draw_start] + loading_text[draw_end:]
+
+if "HomeVideoLayer(" not in loading_text or "volume = 0f" not in loading_text:
+    raise SystemExit("Game loading overlay must render the shared silent BOUNTY video background.")
+if "import com.israadev.nuxlauncher.core.background.HomeVideo" not in loading_text:
+    raise SystemExit("Game loading overlay is missing the shared HomeVideo file provider import.")
 loading_ui.write_text(loading_text, encoding="utf-8")
 
 # Rebuild the in-game BL-Menu with the same translucent glass palette and touch feedback.

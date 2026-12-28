@@ -297,7 +297,7 @@ for index in range(open_paren, len(s)):
     if quote:
         if escape:
             escape = False
-        elif ch == "\\\\":
+        elif ch == "\\":
             escape = True
         elif ch == '"':
             quote = False

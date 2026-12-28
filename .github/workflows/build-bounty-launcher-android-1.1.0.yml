@@ -279,8 +279,14 @@ jobs:
           set -euo pipefail
           VIDEO="BL-CLIENT-ANDROID/assets/bounty_background_loop.mp4"
           test -s "$VIDEO"
+          # Strip any audio stream without re-encoding the video, preserving the original
+          # 1080p60 picture quality. The source MP4 may itself contain audio.
+          MUTED_VIDEO="${VIDEO}.muted.mp4"
+          ffmpeg -y -i "$VIDEO" -map 0:v:0 -c:v copy -an -map_metadata -1 -movflags +faststart "$MUTED_VIDEO"
+          mv "$MUTED_VIDEO" "$VIDEO"
           VIDEO_BYTES="$(stat -c%s "$VIDEO")"
-          [[ "$VIDEO_BYTES" -ge 50000000 && "$VIDEO_BYTES" -le 60000000 ]]
+          # The original user file is about 54 MB; stripping audio may reduce this slightly.
+          [[ "$VIDEO_BYTES" -ge 45000000 && "$VIDEO_BYTES" -le 60000000 ]]
           ffprobe -v error -show_entries stream=codec_type,width,height,avg_frame_rate -of json "$VIDEO" > /tmp/bounty-video.json
           python3 - <<'PY'
           import json

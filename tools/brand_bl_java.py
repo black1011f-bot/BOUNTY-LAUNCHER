@@ -117,6 +117,7 @@ icon_candidates = [
     ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp",
 ]
 preferred_bl_icon = ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp"
+# Legacy compatibility only: bl_overlay_user.webp is menu artwork, never used as app icon.
 
 import io
 icon_source = ROOT / "BL-CLIENT-ANDROID/assets/bounty_launcher_icon_arm64.webp.b64"

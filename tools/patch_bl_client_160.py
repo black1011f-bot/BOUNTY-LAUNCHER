@@ -501,20 +501,20 @@ if 'if (currentTab == "gui_editor")' not in dashboard_source or "HomeBackground(
 tokens = JAVA / "ui/theme/NuxDesignTokens.kt"
 tokens_source = tokens.read_text(encoding="utf-8")
 tokens_source, background_count = re.subn(
-    r"(?m)^(\\s*val Background\\s*=\\s*)Color\\([^)]*\\)",
-    r"\\1Color.Transparent",
+    r"(?m)^(\s*val Background\s*=\s*)Color\([^)]*\)",
+    r"\1Color.Transparent",
     tokens_source,
     count=1
 )
-if background_count == 0 and not re.search(r"(?m)^\\s*val Background\\s*=\\s*Color\\.Transparent", tokens_source):
+if background_count == 0 and not re.search(r"(?m)^\s*val Background\s*=\s*Color\.Transparent", tokens_source):
     raise SystemExit("NuxDesignTokens Background declaration was not found.")
 tokens_source, panel_count = re.subn(
-    r"(?m)^(\\s*val Panel\\s*=\\s*)Color\\([^)]*\\)",
-    r"\\1Color(0xB04D637D)",
+    r"(?m)^(\s*val Panel\s*=\s*)Color\([^)]*\)",
+    r"\1Color(0xB04D637D)",
     tokens_source,
     count=1
 )
-if panel_count == 0 and not re.search(r"(?m)^\\s*val Panel\\s*=\\s*Color\\(0xB04D637D\\)", tokens_source):
+if panel_count == 0 and not re.search(r"(?m)^\s*val Panel\s*=\s*Color\(0xB04D637D\)", tokens_source):
     raise SystemExit("NuxDesignTokens Panel declaration was not found.")
 tokens_source = tokens_source.replace(
     "val Yellow: Color get() = AmberUi.AccentSoft",

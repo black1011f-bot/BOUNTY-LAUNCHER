@@ -100,7 +100,7 @@ if design.is_file():
         "androidx.compose.animation.core.infiniteRepeatable",
         "androidx.compose.animation.core.tween",
         "androidx.compose.runtime.getValue",
-        "androidx.compose.runtime.rememberInfiniteTransition",
+        "androidx.compose.animation.core.rememberInfiniteTransition",
         "androidx.compose.ui.draw.drawWithContent",
         "androidx.compose.ui.draw.shadow",
         "androidx.compose.ui.geometry.Offset",

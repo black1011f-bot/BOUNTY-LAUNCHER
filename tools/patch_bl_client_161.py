@@ -69,14 +69,18 @@ if 'GAME("Игра", Icons.Outlined.Settings)' not in b:
     b = b[:line_start] + new_line + "\n" + added_line + b[line_end:]
 
 
-b = replace_text_once(
-    b,
-    '''    onStretchMinecraftChange: (Boolean) -> Unit,
-    onExitRequest: () -> Unit
-) {''',
-    '''    onStretchMinecraftChange: (Boolean) -> Unit,
-    onExitRequest: () -> Unit,
-    showFpsHud: Boolean,
+# Extend the actual generated signature by locating its final callback parameter.
+sig_start = b.find("fun BLClientBMenu(")
+sig_end = b.find(") {", sig_start)
+if sig_start < 0 or sig_end < 0:
+    raise SystemExit("Could not locate BLClientBMenu function signature.")
+signature = b[sig_start:sig_end]
+if "showFpsHud: Boolean" not in signature:
+    match = re.search(r"(?m)^(\s*onExitRequest:\s*\(\)\s*->\s*Unit),?\s*$", signature)
+    if not match:
+        visible = "\\n".join(signature.splitlines()[-8:])
+        raise SystemExit("Could not locate onExitRequest in BLClientBMenu signature: " + repr(visible))
+    extra = """    showFpsHud: Boolean,
     onShowFpsHudChange: (Boolean) -> Unit,
     fpsPinned: Boolean,
     onFpsPinnedChange: (Boolean) -> Unit,
@@ -87,10 +91,10 @@ b = replace_text_once(
     gyroSensitivity: Int,
     onGyroSensitivityChange: (Int) -> Unit,
     resolutionRatio: Int,
-    onResolutionRatioChange: (Int) -> Unit
-) {''',
-    "connect old game settings to modern BL-Menu"
-)
+    onResolutionRatioChange: (Int) -> Unit"""
+    signature = signature[:match.start()] + match.group(1) + ",\\n" + extra + signature[match.end():]
+    b = b[:sig_start] + signature + b[sig_end:]
+
 
 # Animate page transitions and keep the new settings inside the same glass menu.
 for imp in (

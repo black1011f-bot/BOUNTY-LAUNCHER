@@ -325,7 +325,22 @@ if "R.drawable.bounty_background_secondary" not in v:
     v = v.replace(found[0], background_replacement, 1)
 
 if "R.drawable.bounty_background_secondary" not in v:
+    # patch_bl_client_160 variants may have changed the placeholder text. As a final
+    # stable fallback, add the user's image as the first child of the Versions root Box.
+    root_box = "    Box(modifier = modifier.fillMaxSize()) {"
+    root_image = """        Image(
+            painter = painterResource(id = R.drawable.bounty_background_secondary),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+"""
+    if root_box not in v:
+        raise SystemExit("Cannot find the Versions root Box to attach the secondary user wallpaper.")
+    v = v.replace(root_box, root_box + "\\n" + root_image, 1)
+if "R.drawable.bounty_background_secondary" not in v:
     raise SystemExit("The second user-provided wallpaper is not connected to the Versions screen.")
+add_import(versions, "com.israadev.nuxlauncher.R")
 
 for package in (
     "androidx.compose.animation.AnimatedVisibility",

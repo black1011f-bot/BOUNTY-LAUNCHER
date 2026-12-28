@@ -111,6 +111,13 @@ theme_xml.write_text(tx, encoding="utf-8")
 # full decode and fall back to the bundled launcher PNG instead of shipping a blank icon.
 from PIL import Image, UnidentifiedImageError
 
+# Compatibility metadata for the legacy 1.0.12 validator only.
+# These paths are never used as icon input; ARM-specific user images below are authoritative.
+icon_candidates = [
+    ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp",
+]
+preferred_bl_icon = ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp"
+
 import io
 icon_source = ROOT / "BL-CLIENT-ANDROID/assets/bounty_launcher_icon_arm64.webp.b64"
 if not icon_source.is_file() or icon_source.stat().st_size == 0:

@@ -326,11 +326,7 @@ loading_text = loading_text.replace(
     "    val accent = AmberUi.Accent\n    val accentSoft = AmberUi.AccentSoft\n    val appContext = LocalContext.current.applicationContext\n    val sharedVideoFile = remember(appContext) { HomeVideo.file(appContext) }",
     1
 )
-loading_text = loading_text.replace(
-    "    ) {\n        val screenHeight = maxHeight.value",
-    "    ) {\n        HomeVideoLayer(\n            file = sharedVideoFile,\n            volume = 0f,\n            playing = true,\n            ambient = null,\n            onFrameReady = {},\n            onFailed = {},\n            modifier = Modifier.fillMaxSize()\n        )\n        val screenHeight = maxHeight.value",
-    1
-)
+# The BOUNTY loading overlay places the shared loop immediately after its root Box opens.
 loading_text = loading_text.replace("private val LOADING_BACKGROUND = Color(0xFF0F1115)", "private val LOADING_BACKGROUND = Color.Transparent")
 loading_text = loading_text.replace(".background(LOADING_BACKGROUND)", ".background(Color.Transparent)")
 static_loading_image = """        Image(
@@ -341,6 +337,26 @@ static_loading_image = """        Image(
         )
 """
 loading_text = loading_text.replace(static_loading_image, "")
+
+video_anchor = """    ) {
+        // Keep the static BOUNTY background visible while maintaining high text contrast.
+        Box("""
+video_layer = """    ) {
+        HomeVideoLayer(
+            file = sharedVideoFile,
+            volume = 0f,
+            playing = true,
+            ambient = null,
+            onFrameReady = {},
+            onFailed = {},
+            modifier = Modifier.fillMaxSize()
+        )
+        // Keep the existing lightweight translucent text scrim over the shared loop.
+        Box("""
+if loading_text.count(video_anchor) != 1:
+    raise SystemExit("Could not locate the game-loading overlay root for the shared video layer.")
+loading_text = loading_text.replace(video_anchor, video_layer, 1)
+
 # Do not draw an opaque black plate over the persistent anime video during game startup.
 draw_start = loading_text.find("            .drawBehind {")
 if draw_start >= 0:

@@ -19,6 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+# Re-run this compile-only gate after every 1.2.0 patch chain change.
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 150

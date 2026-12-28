@@ -7,7 +7,8 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "third_party/AmberLauncher/app/src/main/res"
+APP = ROOT / "third_party/AmberLauncher/app"
+RES = APP / "src/main/res"
 variant = sys.argv[1].lower() if len(sys.argv) > 1 else "arm64"
 if variant not in {"arm64", "armv7"}:
     raise SystemExit("Usage: apply_bounty_icon.py arm64|armv7")
@@ -29,7 +30,7 @@ image = image.resize((512, 512), Image.Resampling.LANCZOS)
 if image.getbbox() is None or max(hi - lo for lo, hi in image.convert("RGB").getextrema()) < 2:
     raise SystemExit("The selected user icon is blank or fully transparent.")
 
-drawable = APP / "src/main/res/drawable-nodpi"
+drawable = RES / "drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 image.save(drawable / "bl_client_icon.png", format="PNG", optimize=True)
 manifest = APP / "src/main/AndroidManifest.xml"
@@ -42,7 +43,7 @@ if manifest_text.count("@mipmap/bl_client_launcher_icon") < 6:
     raise SystemExit("The main application and import aliases do not all use the BOUNTY icon.")
 
 for density, pixels in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)):
-    target_dir = APP / f"mipmap-{density}"
+    target_dir = RES / f"mipmap-{density}"
     target_dir.mkdir(parents=True, exist_ok=True)
     stale_xml = target_dir / "bl_client_launcher_icon.xml"
     if stale_xml.exists():
@@ -52,7 +53,7 @@ for density, pixels in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xx
     )
 
 checks = [drawable / "bl_client_icon.png"] + [
-    APP / f"mipmap-{density}" / "bl_client_launcher_icon.png"
+    RES / f"mipmap-{density}" / "bl_client_launcher_icon.png"
     for density in ("mdpi","hdpi","xhdpi","xxhdpi","xxxhdpi")
 ]
 if any(not p.is_file() or p.stat().st_size == 0 for p in checks):

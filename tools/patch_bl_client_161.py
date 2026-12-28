@@ -339,7 +339,7 @@ if bounds is None:
     raise SystemExit("BLClientBMenu invocation is missing from GameActivity; refusing to build without the modern menu.")
 call_open, call_close = bounds
 call_body = g[call_open + 1:call_close]
-visible_match = re.search(r"\\bvisible\\s*=\\s*(\\w+)", call_body)
+visible_match = re.search(r"\bvisible\s*=\s*(\w+)", call_body)
 if not visible_match:
     raise SystemExit("Could not identify the real BL-Menu visibility state.")
 menu_state = visible_match.group(1)

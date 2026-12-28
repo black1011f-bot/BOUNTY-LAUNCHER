@@ -44,30 +44,10 @@ b = b.replace("private val BMenuCard = Color(0xBFFFFFFF)",
               "private val BMenuCard = Color(0x8FFFFFFF)")
 b = b.replace("private val BMenuLine = Color(0x66818E9B)",
               "private val BMenuLine = Color(0x66818E9B)")
-old_bg = """                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            // Only taps outside the panel dismiss this menu"""
-new_bg = """                    modifier = Modifier.fillMaxSize().blur(2.dp)
-                )
-            }
-
-            // Only taps outside the panel dismiss this menu"""
-if old_bg in b:
-    b = b.replace(old_bg, new_bg, 1)
-elif "modifier = Modifier.fillMaxSize().blur(2.dp)" not in b:
-    raise SystemExit("Cannot apply the frosted wallpaper treatment behind the in-game menu.")
-
-# The previous 1.1.0 patch verifies and applies hover + press scaling while building BMenuAction.
-# Check the actual generated Kotlin tokens instead of depending on a helper declaration name.
-if not all(token in b for token in (
-    "collectIsPressedAsState()",
-    "collectIsHoveredAsState()",
-    "graphicsLayer { scaleX = scale; scaleY = scale }",
-    'label = "bmenu-action-press"',
-)):
-    raise SystemExit("The generated BL-Menu is missing its hover/press animation.")
+# Keep the original video sharp behind the menu; Liquid Glass opacity and reflections
+# are applied to the menu surface/cards, not by blurring the entire wallpaper.
+if "HomeVideoLayer(" not in b:
+    raise SystemExit("The BL-Menu no longer has the shared background video layer.")
 menu.write_text(b, encoding="utf-8")
 
 # 3. Complete the versions page scroll and entrance animation imports after the 1.2.0 migration.

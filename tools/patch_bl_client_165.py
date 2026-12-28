@@ -33,18 +33,8 @@ menu = APP / "BLClientBMenu.kt"
 if not menu.is_file():
     raise SystemExit(f"Modern BL-Menu source not found: {menu}")
 b = menu.read_text(encoding="utf-8")
-gyro_anchor = '                            BMenuSectionTitle("Гироскоп")'
-gyro_controls = """                            BMenuSettingToggle("Включить гироскоп", "Поворот камеры движением устройства",
-                                gyroEnabled) { onGyroEnabledChange(it) }
-                            BMenuSettingSlider("Чувствительность гироскопа", "Скорость поворота камеры",
-                                gyroSensitivity, 25..400) { newValue ->
-                                onGyroSensitivityChange(newValue)
-                            }
-"""
-if "Включить гироскоп" not in b:
-    if b.count(gyro_anchor) != 1:
-        raise SystemExit("Cannot find the new BL-Menu gyro section to restore its old controls.")
-    b = b.replace(gyro_anchor, gyro_anchor + "\n" + gyro_controls.rstrip(), 1)
+# Gyroscope enable and sensitivity are already restored by the FEATURES page from 1.0.53.
+# This patch adds only the remaining fine-tuning controls elsewhere.
 record_anchor = '                            BMenuSectionTitle("Параметры записи")'
 record_controls = """                            BMenuSettingToggle("Записывать микрофон", "Добавлять звук микрофона в запись",
                                 settings.recordMic) { enabled ->
@@ -63,12 +53,10 @@ menu.write_text(b, encoding="utf-8")
 
 # Fail closed: the important legacy settings must appear as persisted controls, not labels.
 for required in (
-    "gyroEnabled", "gyroSensitivity", "settings.recordMic",
-    "settings.recordThermalGuard", "onGyroEnabledChange",
-    "onGyroSensitivityChange",
+    "settings.recordMic", "settings.recordThermalGuard",
 ):
     if required not in b:
         raise SystemExit(f"Missing restored legacy BL-Menu setting: {required}")
 if "Color(0xF207090C)" not in launch.read_text(encoding="utf-8"):
     raise SystemExit("Welcome screen may still reveal the main page through its transparent overlay.")
-print("BOUNTY CLIENT 1.2.0: welcome overlay opacity fixed; gyro enable/sensitivity and recording microphone/thermal settings restored.")
+print("BOUNTY CLIENT 1.2.0: welcome overlay opacity fixed; recording microphone/thermal settings restored without duplicating gyro controls.")

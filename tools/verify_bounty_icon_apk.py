@@ -38,8 +38,8 @@ except Exception as exc:
     raise SystemExit(f"Could not decode expected {variant} user icon: {exc}") from exc
 
 density_sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
-density_pattern = re.compile(r"\bconfig\s+(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(?:-[^\s:]+)?\s*:")
-resource_pattern = re.compile(r":mipmap/bl_client_launcher_icon:")
+density_pattern = re.compile(r"\bconfig\s*\(?\s*(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(?:-v[0-9]+)?\s*\)?\s*:")
+resource_pattern = re.compile(r"\bmipmap/bl_client_launcher_icon:")
 file_pattern = re.compile(r"\(file\)\s+(\S+)")
 
 try:

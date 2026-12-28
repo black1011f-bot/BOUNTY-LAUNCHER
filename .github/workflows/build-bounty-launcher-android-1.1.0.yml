@@ -433,7 +433,7 @@ jobs:
           unzip -tq "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
-          python3 ../../tools/verify_bounty_icon_apk.py armv7 "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk" "$AAPT"
+          python3 tools/verify_bounty_icon_apk.py armv7 "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk" "$AAPT"
           VIDEO_BYTES="$(unzip -l "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk" | awk '/assets\/bounty_background_loop.mp4$/ {print $1}')"
           if [[ -n "$VIDEO_BYTES" ]]; then
             [[ "$VIDEO_BYTES" -ge 45000000 && "$VIDEO_BYTES" -le 60000000 ]]

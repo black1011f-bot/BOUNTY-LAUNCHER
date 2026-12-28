@@ -78,7 +78,7 @@ signature = b[sig_start:sig_end]
 if "showFpsHud: Boolean" not in signature:
     match = re.search(r"(?m)^(\s*onExitRequest:\s*\(\)\s*->\s*Unit),?\s*$", signature)
     if not match:
-        visible = "\\n".join(signature.splitlines()[-8:])
+        visible = chr(10).join(signature.splitlines()[-8:])
         raise SystemExit("Could not locate onExitRequest in BLClientBMenu signature: " + repr(visible))
     extra = """    showFpsHud: Boolean,
     onShowFpsHudChange: (Boolean) -> Unit,
@@ -92,7 +92,7 @@ if "showFpsHud: Boolean" not in signature:
     onGyroSensitivityChange: (Int) -> Unit,
     resolutionRatio: Int,
     onResolutionRatioChange: (Int) -> Unit"""
-    signature = signature[:match.start()] + match.group(1) + ",\\n" + extra + signature[match.end():]
+    signature = signature[:match.start()] + match.group(1) + "," + chr(10) + extra + signature[match.end():]
     b = b[:sig_start] + signature + b[sig_end:]
 
 

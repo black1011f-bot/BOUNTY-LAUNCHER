@@ -431,7 +431,9 @@ jobs:
           mkdir -p ../../dist
           cp "$SRC" "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
           unzip -tq "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
-          python3 tools/verify_bounty_icon_apk.py armv7 "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          python3 tools/verify_bounty_icon_apk.py armv7 "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk" "$AAPT"
           VIDEO_BYTES="$(unzip -l "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk" | awk '/assets\/bounty_background_loop.mp4$/ {print $1}')"
           if [[ -n "$VIDEO_BYTES" ]]; then
             [[ "$VIDEO_BYTES" -ge 45000000 && "$VIDEO_BYTES" -le 60000000 ]]
@@ -439,7 +441,6 @@ jobs:
           else
             echo "::warning::ARMv7 test APK uses the BOUNTY poster fallback; anime video validation is still pending."
           fi
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           BADGING="$("$AAPT" dump badging "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient.featuretest'"

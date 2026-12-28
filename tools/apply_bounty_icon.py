@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install the exact user-provided BOUNTY CLIENT icon for both Android ABIs."""
 import sys
+import re
 from pathlib import Path
 from PIL import Image
 
@@ -36,6 +37,27 @@ if max(hi - lo for lo, hi in ranges) < 2:
 drawable = APP / "drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)
 image.save(drawable / "bl_client_icon.png", format="PNG", optimize=True)
+
+# Android originally points at ic_launcher/ic_launcher_round. Creating a differently named
+# resource alone does not change the icon shown by the launcher. Redirect all manifest
+# icon references to the resource generated from the exact user-provided image.
+manifest = APP.parent / "AndroidManifest.xml"
+if not manifest.is_file():
+    raise SystemExit(f"Android manifest is missing: {manifest}")
+manifest_text = manifest.read_text(encoding="utf-8")
+manifest_text, manifest_icon_count = re.subn(
+    r"@mipmap/ic_launcher(?:_round)?\b",
+    "@mipmap/bl_client_launcher_icon",
+    manifest_text,
+)
+if manifest_icon_count < 2:
+    raise SystemExit(
+        "Could not redirect both application icon declarations to the BOUNTY icon; "
+        f"updated only {manifest_icon_count} manifest references."
+    )
+if "@mipmap/ic_launcher" in manifest_text or "@mipmap/ic_launcher_round" in manifest_text:
+    raise SystemExit("A launcher component still references the upstream icon.")
+manifest.write_text(manifest_text, encoding="utf-8")
 
 for density, pixels in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)):
     target_dir = APP / f"mipmap-{density}"

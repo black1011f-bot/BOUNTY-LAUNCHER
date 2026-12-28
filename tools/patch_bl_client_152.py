@@ -946,8 +946,12 @@ write("ui/components/GameLoadingOverlay.kt", loading)
 # 8) Add a gentle zoom-in to the existing BL startup animation.
 def patch_launch_experience(source: str) -> str:
     source = add_import(source, "androidx.compose.ui.graphics.graphicsLayer")
-    anchor = '    LaunchedEffect(Unit) { delay(110); titleVisible = true }\n'
-    replacement = anchor + '''    val backgroundScale by animateFloatAsState(
+
+    # BOUNTY 1.1.0 splash is already transparent and sits above DashboardScreen's shared
+    # anime video. Animate its translucent scrim and glass panel, not a legacy static image.
+    if "Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки." in source:
+        anchor = '    LaunchedEffect(Unit) { delay(110); titleVisible = true }\\n'
+        replacement = anchor + """    val backgroundScale by animateFloatAsState(
         targetValue = if (titleVisible) 1f else 1.045f,
         animationSpec = tween(1650, delayMillis = 30, easing = FastOutSlowInEasing),
         label = "bl-splash-background-zoom"
@@ -957,18 +961,56 @@ def patch_launch_experience(source: str) -> str:
         animationSpec = tween(620, delayMillis = 90, easing = FastOutSlowInEasing),
         label = "bl-splash-panel-scale"
     )
-'''
+"""
+        source = once(source, anchor, replacement, "startup animation state")
+
+        scrim_anchor = """            Modifier.fillMaxSize().background(
+                Brush.verticalGradient("""
+        scrim_new = """            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    scaleX = backgroundScale
+                    scaleY = backgroundScale
+                }
+                .background(
+                Brush.verticalGradient("""
+        source = once(source, scrim_anchor, scrim_new, "startup translucent video scrim zoom")
+
+        panel_anchor = """                .blLiquidGlass(RoundedCornerShape(30.dp), selected = true)
+                .padding(horizontal = 24.dp, vertical = 34.dp),"""
+        panel_new = """                .blLiquidGlass(RoundedCornerShape(30.dp), selected = true)
+                .graphicsLayer {
+                    scaleX = panelScale
+                    scaleY = panelScale
+                    alpha = panelScale
+                }
+                .padding(horizontal = 24.dp, vertical = 34.dp),"""
+        source = once(source, panel_anchor, panel_new, "startup glass panel scale")
+        return source
+
+    # Compatibility path for the older non-video BL-Client splash.
+    anchor = '    LaunchedEffect(Unit) { delay(110); titleVisible = true }\\n'
+    replacement = anchor + """    val backgroundScale by animateFloatAsState(
+        targetValue = if (titleVisible) 1f else 1.045f,
+        animationSpec = tween(1650, delayMillis = 30, easing = FastOutSlowInEasing),
+        label = "bl-splash-background-zoom"
+    )
+    val panelScale by animateFloatAsState(
+        targetValue = if (titleVisible) 1f else 0.965f,
+        animationSpec = tween(620, delayMillis = 90, easing = FastOutSlowInEasing),
+        label = "bl-splash-panel-scale"
+    )
+"""
     source = once(source, anchor, replacement, "startup animation state")
     source = once(
         source,
-        '            modifier = Modifier.fillMaxSize()\n        )\n        Box(\n            Modifier.fillMaxSize().background(',
-        '            modifier = Modifier.fillMaxSize().graphicsLayer {\n                scaleX = backgroundScale\n                scaleY = backgroundScale\n            }\n        )\n        Box(\n            Modifier.fillMaxSize().background(',
+        '            modifier = Modifier.fillMaxSize()\\n        )\\n        Box(\\n            Modifier.fillMaxSize().background(',
+        '            modifier = Modifier.fillMaxSize().graphicsLayer {\\n                scaleX = backgroundScale\\n                scaleY = backgroundScale\\n            }\\n        )\\n        Box(\\n            Modifier.fillMaxSize().background(',
         "startup background zoom"
     )
     source = once(
         source,
-        '.background(Color.Black.copy(alpha = 0.34f))\n                .padding(horizontal = 24.dp, vertical = 34.dp),',
-        '.background(Color.Black.copy(alpha = 0.34f))\n                .graphicsLayer { scaleX = panelScale; scaleY = panelScale; alpha = panelScale }\n                .padding(horizontal = 24.dp, vertical = 34.dp),',
+        '.background(Color.Black.copy(alpha = 0.34f))\\n                .padding(horizontal = 24.dp, vertical = 34.dp),',
+        '.background(Color.Black.copy(alpha = 0.34f))\\n                .graphicsLayer { scaleX = panelScale; scaleY = panelScale; alpha = panelScale }\\n                .padding(horizontal = 24.dp, vertical = 34.dp),',
         "startup panel scale"
     )
     return source

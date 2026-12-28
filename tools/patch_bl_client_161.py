@@ -117,25 +117,22 @@ if not B_MENU.is_file() or not GAME.is_file():
 
 b = B_MENU.read_text(encoding="utf-8")
 
-# A dedicated in-menu page replaces the old second GameMenuSheet window.
-# Add the in-game settings page while preserving exact generated enum formatting.
-if 'GAME("Игра", Icons.Outlined.Settings)' not in b:
-    session_at = b.find("SESSION(")
-    if session_at < 0:
-        candidates = [line for line in b.splitlines() if "BMenuPage" in line or "MoreHoriz" in line]
-        raise SystemExit("Could not locate the final BL-Menu tab: " + repr(candidates))
-    line_start = b.rfind("\n", 0, session_at) + 1
-    line_end = b.find("\n", session_at)
-    if line_end < 0:
-        raise SystemExit("BL-Menu page enum ends unexpectedly.")
-    old_line = b[line_start:line_end]
-    if "MoreHoriz" not in old_line:
-        raise SystemExit("Unexpected final BL-Menu tab declaration: " + repr(old_line))
-    indent = old_line[:len(old_line) - len(old_line.lstrip())]
-    new_line = old_line.rstrip().rstrip(",") + ","
-    added_line = indent + 'GAME("Игра", Icons.Outlined.Settings)'
-    b = b[:line_start] + new_line + "\n" + added_line + b[line_end:]
-
+# Rebuild the enum atomically: the modern menu has one Функции page containing game settings.
+enum_pattern = re.compile(
+    r"private enum class BMenuPage\\(val label: String, val icon: ImageVector\\) \\{.*?^\\}",
+    re.S | re.M
+)
+enum_replacement = """private enum class BMenuPage(val label: String, val icon: ImageVector) {
+    HOME("Главная", Icons.Outlined.Home),
+    CONTROLS("Управление", Icons.Outlined.Keyboard),
+    DISPLAY("Экран", Icons.Outlined.Tune),
+    RECORD("Запись", Icons.Outlined.Videocam),
+    SESSION("Ещё", Icons.Outlined.MoreHoriz),
+    FEATURES("Функции", Icons.Outlined.Settings)
+}"""
+b, enum_count = enum_pattern.subn(enum_replacement, b, count=1)
+if enum_count != 1:
+    raise SystemExit("Could not replace the complete BMenuPage enum; refusing to generate malformed Kotlin.")
 
 # Extend the actual generated signature by locating its final callback parameter.
 sig_start = b.find("fun BLClientBMenu(")
@@ -216,7 +213,7 @@ b = replace_text_once(
                             )
                             BMenuAction(
                                 title = "Консоль и логи",''',
-    '''                                onClick = { page = BMenuPage.GAME }
+    '''                                onClick = { page = BMenuPage.FEATURES }
                             )
                             BMenuAction(
                                 title = "Консоль и логи",''',
@@ -227,7 +224,7 @@ b = replace_text_once(
 b = replace_text_once(
     b,
     '''                        BMenuPage.CONTROLS -> {''',
-    '''                        BMenuPage.GAME -> {
+    '''                        BMenuPage.FEATURES -> {
                             BMenuSectionTitle("Основные настройки Minecraft")
                             BMenuAction(
                                 title = if (showFpsHud) "Скрыть FPS и RAM" else "Показывать FPS и RAM",
@@ -319,6 +316,11 @@ for imp in (
 # Make the glass lighter so the shared video is still visible through both panel and cards.
 b = b.replace("private val BMenuSurface = Color(0xB04D637D)", "private val BMenuSurface = Color(0x8E4D637D)")
 b = b.replace("private val BMenuCard = Color(0x884D6783)", "private val BMenuCard = Color(0x664D6783)")
+# Emit the exact enum and page identifiers used by the Kotlin compiler.
+enum_start = b.find("private enum class BMenuPage")
+enum_end = b.find("}", enum_start)
+print("BOUNTY BMenuPage enum:\\n" + b[enum_start:enum_end + 1])
+print("BMenuPage references:", sorted(set(re.findall(r"BMenuPage\\.([A-Z_]+)", b))))
 B_MENU.write_text(b, encoding="utf-8")
 
 g = GAME.read_text(encoding="utf-8")
@@ -330,7 +332,7 @@ if callback_count == 0:
     print("No legacy settings callback remains in GameActivity; modern BL-Menu handles settings internally.")
 
 # Every in-game gear/FPS entry point now opens the modern BL-Menu.
-g = g.replace("showInGameSettingsDialog = true", "showBLClientBMenu = true")
+# Visibility state is resolved from the generated BLClientBMenu call below.
 
 # Inject live Minecraft settings into the actual modern BL-Menu invocation.
 # Earlier patches may change indentation or named-argument ordering, so parse Kotlin parentheses.
@@ -339,9 +341,15 @@ if bounds is None:
     raise SystemExit("BLClientBMenu invocation is missing from GameActivity; refusing to build without the modern menu.")
 call_open, call_close = bounds
 call_body = g[call_open + 1:call_close]
+visible_match = re.search(r"\bvisible\s*=\s*(\w+)", call_body)
+if not visible_match:
+    raise SystemExit("Could not identify the real BL-Menu visibility state.")
+menu_state = visible_match.group(1)
+g = g.replace("showInGameSettingsDialog = true", menu_state + " = true")
+g = re.sub(r"showBLClientBMenu\s*=\s*true", menu_state + " = true", g)
 
 # Any legacy callback is disabled; the modern page handles Settings internally.
-callback_pattern = re.compile(r"onOpenGameSettings\\s*=\\s*\\{.*?\\},", re.S)
+callback_pattern = re.compile(r"onOpenGameSettings\s*=\s*\{.*?\},", re.S)
 call_body, _ = callback_pattern.subn("onOpenGameSettings = {},", call_body, count=1)
 
 if "showFpsHud =" not in call_body:
@@ -366,7 +374,7 @@ if "showFpsHud =" not in call_body:
                 SettingsManager.updateSettings(context, launcherSettings.copy(gyroSensitivity = value))
             },
             resolutionRatio = launcherSettings.resolutionRatio,
-            onResolutionRatioChange = { ratio -> applyDynamicResolution(ratio) }
+            onResolutionRatioChange = { ratio -> SettingsManager.updateSettings(context, launcherSettings.copy(resolutionRatio = ratio)) }
 """
     trimmed = call_body.rstrip()
     if trimmed.endswith(","):
@@ -395,7 +403,7 @@ if "GameMenuSheet(" in g:
     raise SystemExit("Legacy GameMenuSheet remains active in GameActivity.")
 if "showInGameSettingsDialog = true" in g:
     raise SystemExit("An in-game entry point still opens the legacy settings sheet.")
-if "showBLClientBMenu = true" not in g:
+if menu_state + " = true" not in g:
     raise SystemExit("No in-game entry point reaches the modern BL-Menu.")
 
 GAME.write_text(g, encoding="utf-8")

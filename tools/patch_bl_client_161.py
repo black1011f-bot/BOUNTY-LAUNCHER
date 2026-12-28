@@ -409,8 +409,33 @@ if SPLASH.is_file():
     replace_once(
         SPLASH,
         "var splashVisible by rememberSaveable { mutableStateOf(true) }",
-        "var splashVisible by remember { mutableStateOf(true) }",
-        "make startup animation process-local"
+        "var splashVisible by rememberSaveable { mutableStateOf(true) }",
+        "preserve startup state across Activity recreation"
+    )
+    replace_once(
+        SPLASH,
+        """    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalBLGuideController provides guideController) {
+            content()
+        }
+        AnimatedVisibility(
+            visible = splashVisible,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(280))
+        ) {
+            BLIntroSplash()
+        }
+    }""",
+        """    Box(Modifier.fillMaxSize().background(BLIntroBlack)) {
+        if (splashVisible) {
+            BLIntroSplash()
+        } else {
+            CompositionLocalProvider(LocalBLGuideController provides guideController) {
+                content()
+            }
+        }
+    }""",
+        "show startup animation before composing the home screen"
     )
 
 # Keep the Minecraft download dialog translucent so the shared video remains visible.

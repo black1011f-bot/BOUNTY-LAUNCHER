@@ -85,9 +85,9 @@ object BLGraphicsPrefs {
             renderDistance = prefs.getInt("renderDistance", defaults.renderDistance).coerceIn(2, 32),
             simulationDistance = prefs.getInt("simulationDistance", defaults.simulationDistance).coerceIn(5, 32),
             fpsLimit = prefs.getInt("fpsLimit", defaults.fpsLimit).coerceIn(30, 260),
-            graphicsPreset = prefs.getString("graphicsPreset", defaults.graphicsPreset)
+            graphicsPreset = prefs.get("graphicsPreset", defaults.graphicsPreset)
                 ?.takeIf { it == "fast" || it == "fancy" } ?: defaults.graphicsPreset,
-            clouds = prefs.getString("clouds", defaults.clouds)
+            clouds = prefs.get("clouds", defaults.clouds)
                 ?.takeIf { it == "off" || it == "fast" || it == "fancy" } ?: defaults.clouds,
             particles = prefs.getInt("particles", defaults.particles).coerceIn(0, 2),
             smoothLighting = prefs.getBoolean("smoothLighting", defaults.smoothLighting),

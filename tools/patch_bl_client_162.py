@@ -229,32 +229,30 @@ if manifest.is_file():
 
 bmenu = JAVA / "BLClientBMenu.kt"
 if bmenu.is_file():
-    x = bmenu.read_text(encoding="utf-8")
-    # The preceding legacy-menu patch may leave either of two translucent blue
-    # palette revisions. Normalize the menu tokens directly rather than relying
-    # on one exact prior color literal.
-    x, surface_count = re.subn(
-        r"(?m)^(\\s*private val BMenuSurface = Color\\()0x[0-9A-Fa-f]{8}(\\)\\s*)$",
-        r"\\g<1>0xE8F0F4F8\\g<2>",
-        x,
-        count=1
-    )
-    x, card_count = re.subn(
-        r"(?m)^(\\s*private val BMenuCard = Color\\()0x[0-9A-Fa-f]{8}(\\)\\s*)$",
-        r"\\g<1>0xBFFFFFFF\\g<2>",
-        x,
-        count=1
-    )
-    if surface_count != 1 or card_count != 1:
-        raise SystemExit(f"Could not normalize B-Menu glass palette (surface={surface_count}, card={card_count}).")
-    x = x.replace("private val BMenuLine = Color(0x66D5E4F4)", "private val BMenuLine = Color(0x66818E9B)")
-    x = x.replace("private val BMenuSelected = Color(0xA66D8AA8)", "private val BMenuSelected = Color(0xDDE3EAF1)")
-    bmenu.write_text(x, encoding="utf-8")
+    lines = bmenu.read_text(encoding="utf-8").splitlines()
+    def normalize_menu_color(property_name: str, argb: str) -> bool:
+        for index, line in enumerate(lines):
+            if property_name in line and "Color(" in line:
+                color_start = line.index("Color(")
+                color_end = line.index(")", color_start) + 1
+                lines[index] = line[:color_start] + f"Color({argb})" + line[color_end:]
+                return True
+        return False
+
+    surface_ok = normalize_menu_color("BMenuSurface", "0xE8F0F4F8")
+    card_ok = normalize_menu_color("BMenuCard", "0xBFFFFFFF")
+    normalize_menu_color("BMenuLine", "0x66818E9B")
+    normalize_menu_color("BMenuSelected", "0xDDE3EAF1")
+    if not surface_ok or not card_ok:
+        raise SystemExit(f"Could not normalize B-Menu glass palette (surface={surface_ok}, card={card_ok}).")
+
+    x = "\n".join(lines) + "\n"
     if "private val BMenuSurface = Color(0xE8F0F4F8)" not in x:
         raise SystemExit("BL-Menu did not receive its white Liquid Glass surface.")
     if "private val BMenuCard = Color(0xBFFFFFFF)" not in x:
         raise SystemExit("BL-Menu cards did not receive the white glass palette.")
     if '"BL-CLIENT"' in x or '"BL-Client"' in x:
         raise SystemExit("A legacy BL-Client label remains in the in-game menu.")
+    bmenu.write_text(x, encoding="utf-8")
 
 print("BOUNTY Launcher 1.1.0: white translucent Liquid Glass applied to launcher screens, dialogs and BL-Menu.")

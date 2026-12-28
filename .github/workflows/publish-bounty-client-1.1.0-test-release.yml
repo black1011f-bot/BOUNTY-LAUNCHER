@@ -47,6 +47,6 @@ jobs:
             dist/BOUNTY-LAUNCHER-Android-1.1.0-TEST-armv7.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$TARGET_SHA" \
-            --title "BOUNTY CLIENT 1.1.0 — TEST build ${RUN_NUMBER}" \
-            --notes "Тестовая сборка BOUNTY CLIENT 1.1.0. Это предварительный TEST-релиз, не стабильный релиз. APK подписаны тестовым ключом и устанавливаются отдельно от стабильного приложения." \
+            --title "BOUNTY LAUNCHER 1.1.0 — TEST build ${RUN_NUMBER}" \
+            --notes "Тестовая сборка BOUNTY LAUNCHER 1.1.0. Это предварительный TEST-релиз, не стабильный релиз. APK подписаны тестовым ключом и устанавливаются отдельно от стабильного приложения." \
             --prerelease

@@ -58,7 +58,7 @@ manifest.write_text(manifest_text, encoding="utf-8")
 
 settings = ROOT / "third_party/AmberLauncher/settings.gradle.kts"
 replace(settings, 'rootProject.name = "AmberLauncher"',
-        'rootProject.name = "BL-Client"', "Gradle project name")
+        'rootProject.name = "Bounty Launcher"', "Gradle project name")
 
 # Black/white visual identity: remove the upstream yellow/amber accent choices and make
 # the single default accent white. Preserve layout, settings and control functionality.
@@ -111,42 +111,19 @@ theme_xml.write_text(tx, encoding="utf-8")
 # full decode and fall back to the bundled launcher PNG instead of shipping a blank icon.
 from PIL import Image, UnidentifiedImageError
 
-icon_candidates = [
-    ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp",
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bl_overlay_user.webp",
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/drawable-nodpi/bounty_launcher_user.webp",
-    ROOT / "BOUNTY-LAUNCHER-MOBILE/app/src/main/res/mipmap-nodpi/ic_launcher.png",
-]
-source_icon = None
-icon_image = None
-icon_errors = []
-for candidate in icon_candidates:
-    if not candidate.is_file():
-        icon_errors.append(f"{candidate}: missing")
-        continue
-    try:
-        with Image.open(candidate) as opened_icon:
-            opened_icon.load()
-            if opened_icon.format not in ("WEBP", "PNG"):
-                raise ValueError(f"unsupported image format {opened_icon.format!r}")
-            if opened_icon.width < 48 or opened_icon.height < 48:
-                raise ValueError(f"image is too small: {opened_icon.size}")
-            if opened_icon.width != opened_icon.height:
-                raise ValueError(f"app icon must be square: {opened_icon.size}")
-            icon_image = opened_icon.convert("RGBA")
-            source_icon = candidate
-            break
-    except Exception as exc:
-        icon_errors.append(f"{candidate.name}: {exc}")
-
-if icon_image is None or source_icon is None:
-    raise SystemExit("No usable Bounty app icon could be decoded: " + "; ".join(icon_errors))
-
-# The installed app icon must be the dedicated BL-Client mark (BL monogram + gear),
-# never the B-Menu cube/banner artwork or a legacy launcher icon.
-preferred_bl_icon = ROOT / "BL-CLIENT-ANDROID/assets/bounty_client_app_icon.webp"
-if preferred_bl_icon.is_file() and source_icon != preferred_bl_icon:
-    raise SystemExit("BL-Client app icon selection changed unexpectedly; refusing to use a menu/banner icon.")
+import io
+icon_source = ROOT / "BL-CLIENT-ANDROID/assets/bounty_launcher_icon_arm64.webp.b64"
+if not icon_source.is_file() or icon_source.stat().st_size == 0:
+    raise SystemExit(f"The user's exact ARM64 anime icon is missing: {icon_source}")
+try:
+    icon_bytes = base64.b64decode(icon_source.read_text(encoding="ascii").strip(), validate=True)
+    with Image.open(io.BytesIO(icon_bytes)) as opened_icon:
+        opened_icon.load()
+        if opened_icon.format != "WEBP" or opened_icon.width < 96 or opened_icon.height < 96 or opened_icon.width != opened_icon.height:
+            raise ValueError(f"expected a square WebP >=96px, got {opened_icon.format} {opened_icon.size}")
+        icon_image = opened_icon.convert("RGBA")
+except Exception as exc:
+    raise SystemExit(f"Could not decode the user's exact ARM64 anime icon: {exc}") from exc
 
 # Normalize the master to a true 512px transparent PNG. The 64px legacy PNG fallback
 # is enlarged only when the two original 512px WebP assets cannot be decoded.

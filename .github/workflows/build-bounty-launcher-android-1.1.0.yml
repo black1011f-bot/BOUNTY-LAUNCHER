@@ -363,6 +363,7 @@ jobs:
           [[ "$VERSION" = "1.1.0" ]]
           APK="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          python3 tools/verify_bounty_icon_apk.py arm64 "$APK"
           APK_SIZE="$(stat -c%s "$APK")"
           echo "Feature-test APK size: $APK_SIZE bytes"
           VIDEO_BYTES="$(unzip -l "$APK" | awk '/assets\/bounty_background_loop.mp4$/ {print $1}')"
@@ -423,6 +424,7 @@ jobs:
           mkdir -p ../../dist
           cp "$SRC" "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
           unzip -tq "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
+          python3 tools/verify_bounty_icon_apk.py armv7 "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk"
           VIDEO_BYTES="$(unzip -l "../../dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-armv7.apk" | awk '/assets\/bounty_background_loop.mp4$/ {print $1}')"
           if [[ -n "$VIDEO_BYTES" ]]; then
             [[ "$VIDEO_BYTES" -ge 45000000 && "$VIDEO_BYTES" -le 60000000 ]]

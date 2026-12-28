@@ -15,6 +15,12 @@ def edit(rel: str, transform):
     source = path.read_text(encoding="utf-8")
     updated = transform(source)
     if updated == source:
+        if rel == "ui/screens/BLLaunchExperience.kt" and "Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки." in source:
+            print("BL-Launch splash already uses the shared transparent video background; legacy static-painter change skipped.")
+            return
+        if rel == "ui/screens/DashboardScreen.kt" and "showAboutDialog" not in source:
+            print("Dashboard About dialog state is already absent; no legacy callback change needed.")
+            return
         raise SystemExit("No change made to " + rel + "; source anchor may have drifted.")
     path.write_text(updated, encoding="utf-8")
 

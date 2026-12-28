@@ -95,101 +95,7 @@ if manifest.is_file():
     m = m.replace('android:label="BL-Client"', 'android:label="Bounty Launcher"')
     manifest.write_text(m, encoding="utf-8")
 
-# A failed Java extraction must stop the install immediately. Previously the result was
-# ignored and the downloader marked the instance ready, leaving PLAY to fail later.
-replace_once(
-    dashboard,
-    """            JavaRuntimeManager.extractRuntime(appContext, targetRuntime) { p, msg ->
-                dl.progress = p
-                dl.message = msg
-            }
-            // Dibatalkan lewat tombol Batal: layar sudah dikembalikan oleh pemanggil, jangan disentuh lagi.
-            if (!isActive) return@start
-
-            val res = MinecraftDownloader(appContext).downloadInstance(inst) { p, msg ->""",
-    """            val runtimeResult = JavaRuntimeManager.extractRuntime(appContext, targetRuntime) { p, msg ->
-                dl.progress = p
-                dl.message = msg
-            }
-            if (!isActive) return@start
-            if (runtimeResult.isFailure) {
-                InstallSession.reportFailure(
-                    "Gagal menyiapkan Java Runtime",
-                    runtimeResult.exceptionOrNull(),
-                    retryInstanceId = inst.id
-                )
-                return@start
-            }
-
-            val res = MinecraftDownloader(appContext).downloadInstance(inst) { p, msg ->""",
-    "stop install when Java Runtime extraction fails"
-)
-
 # Fail early with repair instructions when Minecraft metadata or its runtime is missing.
-game_launcher = JAVA / "core/launch/GameLauncher.kt"
-replace_once(
-    game_launcher,
-    """        if (versionJson.exists()) {
-            try {
-                val detail = gson.fromJson(versionJson.readText(), VersionDetail::class.java)
-                versionDetail = detail
-                detail.mainClass?.let { mainClass = it }
-                detail.assetIndex?.id?.let { assetIndexId = it }
-                mojangJavaMajor = detail.javaVersion?.majorVersion
-            } catch (e: Exception) {
-                LauncherLog.w("Peluncuran", "Berkas versi ${versionJson.name} tidak terbaca: ${e.message}", e)
-            }
-        } else {
-            LauncherLog.w("Peluncuran", "Berkas versi tidak ada: ${versionJson.absolutePath} (instance belum diunduh?)")
-        }""",
-    """        if (!versionJson.isFile || versionJson.length() <= 0L) {
-            InstanceManager.updateInstance(context, instance.copy(isDownloaded = false))
-            throw LaunchBlocked("Metadata Minecraft hilang atau kosong. Tekan «Восстановить игру» pada главной странице.")
-        }
-        val parsedVersion = try {
-            gson.fromJson(versionJson.readText(), VersionDetail::class.java)
-                ?: throw IllegalStateException("Metadata Minecraft kosong")
-        } catch (e: Exception) {
-            LauncherLog.e("Запуск", "Metadata versi ${versionJson.name} rusak", e)
-            InstanceManager.updateInstance(context, instance.copy(isDownloaded = false))
-            throw LaunchBlocked("Metadata Minecraft повреждена. Нажмите «Восстановить игру» на главной странице.")
-        }
-        versionDetail = parsedVersion
-        parsedVersion.mainClass?.let { mainClass = it }
-        parsedVersion.assetIndex?.id?.let { assetIndexId = it }
-        mojangJavaMajor = parsedVersion.javaVersion?.majorVersion""",
-    "validate Minecraft version metadata before launch"
-)
-
-replace_once(
-    game_launcher,
-    """        val runtimeHome = com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.getRuntimeHome(context, runtimeName)""",
-    """        if (!com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.isRuntimeInstalled(context, runtimeName)) {
-            throw LaunchBlocked("Java Runtime $runtimeName не установлен. Нажмите «Восстановить игру» или повторите подготовку Java.")
-        }
-        val runtimeHome = com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.getRuntimeHome(context, runtimeName)""",
-    "verify selected Java Runtime before launch"
-)
-
-replace_once(
-    game_launcher,
-    """        val clientJar = File(versionDir, "${instance.mcVersion}.jar")
-        if (clientJar.exists()) {
-            classpathEntries.add(clientJar.absolutePath)
-        } else {
-            LauncherLog.w("Peluncuran", "Client Minecraft tidak ada: ${clientJar.absolutePath}")
-        }""",
-    """        val clientJar = File(versionDir, "${instance.mcVersion}.jar")
-        if (!clientJar.isFile || clientJar.length() <= 0L) {
-            InstanceManager.updateInstance(context, instance.copy(isDownloaded = false))
-            throw LaunchBlocked("Файл Minecraft Client отсутствует или пуст. Нажмите «Восстановить игру» на главной странице.")
-        }
-        classpathEntries.add(clientJar.absolutePath)""",
-    "block launch when Minecraft client jar is missing"
-)
-
-# Fail before creating GameActivity if the version metadata is unreadable. A missing or
-# malformed JSON otherwise leaves an empty classpath and looks like "Minecraft does not open".
 game_launcher = JAVA / "core/launch/GameLauncher.kt"
 replace_once(
     game_launcher,
@@ -373,6 +279,37 @@ replace_once(
     }""",
     "universal bundled video background installer"
 )
+
+# A failed Java extraction must stop the install immediately. Previously the result was
+# ignored and the downloader marked the instance ready, leaving PLAY to fail later.
+replace_once(
+    dashboard,
+    """            JavaRuntimeManager.extractRuntime(appContext, targetRuntime) { p, msg ->
+                dl.progress = p
+                dl.message = msg
+            }
+            // Dibatalkan lewat tombol Batal: layar sudah dikembalikan oleh pemanggil, jangan disentuh lagi.
+            if (!isActive) return@start
+
+            val res = MinecraftDownloader(appContext).downloadInstance(inst) { p, msg ->""",
+    """            val runtimeResult = JavaRuntimeManager.extractRuntime(appContext, targetRuntime) { p, msg ->
+                dl.progress = p
+                dl.message = msg
+            }
+            if (!isActive) return@start
+            if (runtimeResult.isFailure) {
+                InstallSession.reportFailure(
+                    "Gagal menyiapkan Java Runtime",
+                    runtimeResult.exceptionOrNull(),
+                    retryInstanceId = inst.id
+                )
+                return@start
+            }
+
+            val res = MinecraftDownloader(appContext).downloadInstance(inst) { p, msg ->""",
+    "stop install when Java Runtime extraction fails"
+)
+
 
 replace_once(
     dashboard,

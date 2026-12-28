@@ -716,8 +716,33 @@ if 'setStyle("liquid")' not in require(amber_ui):
     raise SystemExit("Liquid Glass was not made the active app style.")
 if "R.drawable.bounty_background_primary" not in require(dashboard):
     raise SystemExit("The user's primary wallpaper is not wired into the shared app background.")
-if "R.drawable.bounty_background_secondary" not in require(versions):
-    raise SystemExit("The user's secondary wallpaper is not wired into the Versions background.")
+versions_source = require(versions)
+secondary_image_call = "painter = painterResource(id = R.drawable.bounty_background_secondary)"
+if secondary_image_call not in versions_source:
+    page_start = versions_source.find("fun BLVersionsPage(")
+    if page_start < 0:
+        raise SystemExit("Cannot locate BLVersionsPage for the final wallpaper wiring.")
+    root_box_pattern = re.compile(
+        r"(?m)^(\\s*)Box\\(modifier\\s*=\\s*modifier\\.fillMaxSize\\(\\)\\)\\s*\\{"
+    )
+    root_match = root_box_pattern.search(versions_source, page_start)
+    if root_match is None:
+        raise SystemExit("Cannot locate the Versions root Box for the final wallpaper wiring.")
+    indent = root_match.group(1) + "    "
+    root_image = (
+        indent + "Image(\\n"
+        + indent + "    painter = painterResource(id = R.drawable.bounty_background_secondary),\\n"
+        + indent + "    contentDescription = null,\\n"
+        + indent + "    contentScale = ContentScale.Crop,\\n"
+        + indent + "    modifier = Modifier.fillMaxSize()\\n"
+        + indent + ")\\n"
+    )
+    insert_at = root_match.end()
+    versions_source = versions_source[:insert_at] + "\\n" + root_image + versions_source[insert_at:]
+    versions.write_text(versions_source, encoding="utf-8")
+    versions_source = require(versions)
+if secondary_image_call not in versions_source:
+    raise SystemExit("The secondary user photo is not rendered as the Versions screen background.")
 menu_source = require(menu)
 if "WindowManager.LayoutParams.FLAG_BLUR_BEHIND" not in menu_source or "menuWindow.setBackgroundBlurRadius(24)" not in menu_source:
     raise SystemExit("The in-game BL-Menu has no real Android Dialog backdrop blur.")

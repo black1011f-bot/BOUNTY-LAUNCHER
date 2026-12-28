@@ -1,0 +1,59 @@
+name: BOUNTY CLIENT 1.2.0 - Static validation
+
+on:
+  push:
+    branches:
+      - feature/bounty-client-android-1.2.0-liquid-glass
+    paths:
+      - "tools/patch_bl_client_*.py"
+      - "tools/prepare_bounty_icon.py"
+      - ".github/workflows/build-bounty-client-android-1.2.0.yml"
+      - ".github/workflows/publish-bounty-client-1.2.0-test-release.yml"
+      - ".github/workflows/validate-bounty-client-1.2.0.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout BOUNTY CLIENT 1.2.0
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Python patch syntax
+        run: |
+          python -m py_compile \
+            tools/patch_bl_client_160.py \
+            tools/patch_bl_client_161.py \
+            tools/patch_bl_client_162.py \
+            tools/patch_bl_client_163.py \
+            tools/patch_bl_client_164.py \
+            tools/patch_bl_client_165.py \
+            tools/prepare_bounty_icon.py
+
+      - name: Validate workflow YAML
+        run: |
+          python -m pip install pyyaml
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          paths = [
+              Path(".github/workflows/build-bounty-client-android-1.2.0.yml"),
+              Path(".github/workflows/publish-bounty-client-1.2.0-test-release.yml"),
+              Path(".github/workflows/validate-bounty-client-1.2.0.yml"),
+          ]
+          for path in paths:
+              data = yaml.safe_load(path.read_text(encoding="utf-8"))
+              assert isinstance(data, dict), path
+              assert data.get("jobs"), path
+              print(f"YAML OK: {path}")
+          PY

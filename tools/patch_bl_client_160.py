@@ -242,26 +242,27 @@ replace_once(
             }.getOrDefault(false)
 
             val videoReady = runCatching {
-                val expectedLength = context.assets.openFd("bounty_background_loop.mp4").use { it.length }
-                require(expectedLength in 20_000_000L..100_000_000L) {
-                    "Unexpected bundled video length: $expectedLength"
-                }
+                // Copy through AssetManager.open(): openFd() fails for compressed APK assets.
+                // Validate the copied bytes instead of assuming the asset is stored uncompressed.
                 val prefs = context.getSharedPreferences("bounty_launcher_video", Context.MODE_PRIVATE)
-                if (!prefs.getBoolean("installed_1_1_0", false) ||
-                    !bgVideoFile.isFile || bgVideoFile.length() != expectedLength
-                ) {
+                val installed = prefs.getBoolean("installed_1_1_0", false) &&
+                    bgVideoFile.isFile && bgVideoFile.length() in 20_000_000L..100_000_000L
+                if (!installed) {
                     val temp = File(bgVideoFile.parentFile, bgVideoFile.name + ".bounty.tmp")
+                    if (temp.exists()) temp.delete()
                     context.assets.open("bounty_background_loop.mp4").use { input ->
                         temp.outputStream().use { output -> input.copyTo(output) }
                     }
-                    require(temp.length() == expectedLength) { "Bundled background copy length mismatch" }
+                    require(temp.length() in 20_000_000L..100_000_000L) {
+                        "Unexpected copied background video length: ${temp.length()}"
+                    }
                     if (bgVideoFile.exists() && !bgVideoFile.delete()) {
                         error("Could not replace the previous background video")
                     }
                     require(temp.renameTo(bgVideoFile)) { "Could not install the bundled background video" }
                     prefs.edit().putBoolean("installed_1_1_0", true).apply()
                 }
-                bgVideoFile.isFile && bgVideoFile.length() == expectedLength
+                bgVideoFile.isFile && bgVideoFile.length() in 20_000_000L..100_000_000L
             }.onFailure {
                 android.util.Log.e("BOUNTY-LAUNCHER", "Could not install the bundled video background", it)
             }.getOrDefault(false)

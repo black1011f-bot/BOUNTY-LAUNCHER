@@ -423,16 +423,23 @@ for old, new in (
 ):
     d = d.replace(old, new)
 
-old_cancel = """Button(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
-                            shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {"""
-new_cancel = """OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
-                            shape = RoundedCornerShape(13.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White
-                            )) {"""
-d = replace_text_once(d, old_cancel, new_cancel, "make cancel action translucent")
+# Make the cancel action glass whether the current UI uses Button or OutlinedButton.
+if "Button(onClick = onCancel" in d:
+    d = d.replace("Button(onClick = onCancel", "OutlinedButton(onClick = onCancel", 1)
+    d = re.sub(
+        r"colors\\s*=\\s*ButtonDefaults\\.buttonColors\\(\\s*containerColor\\s*=\\s*Color\\.White\\s*,\\s*contentColor\\s*=\\s*Color\\.Black\\s*\\)",
+        "border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f)),\\n                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White)",
+        d,
+        count=1,
+    )
+elif "OutlinedButton(onClick = onCancel" in d:
+    d = d.replace(
+        "containerColor = Color.White, contentColor = Color.Black",
+        "containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White",
+        1,
+    )
+else:
+    raise SystemExit("Cannot locate Minecraft download cancel button in the current dialog source.")
 DOWNLOAD.write_text(d, encoding="utf-8")
 
 # Reveal installed-version rows with a short fade/slide as they enter the scrolling viewport.

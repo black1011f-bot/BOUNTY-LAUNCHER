@@ -221,18 +221,28 @@ replace_once(
 )
 
 # Route the branded splash and first-run spotlight guide through the Activity.
-replace_once(
-    main_activity,
-    """                                com.israadev.nuxlauncher.ui.components.AmberMotionProvider {
-                                    DashboardScreen()
-                                }""",
-    """                                com.israadev.nuxlauncher.ui.components.AmberMotionProvider {
-                                    com.israadev.nuxlauncher.ui.screens.BLLaunchExperience {
-                                        DashboardScreen()
-                                    }
-                                }""",
-    "connect BOUNTY startup splash and first-run tutorial"
-)
+# Earlier patches may have changed indentation or wrappers; match the DashboardScreen call
+# structurally and keep the existing parent layout intact.
+main_activity_source = main_activity.read_text(encoding="utf-8")
+if "com.israadev.nuxlauncher.ui.screens.BLLaunchExperience" not in main_activity_source:
+    dashboard_call = re.search(r"(?m)^(\\s*)DashboardScreen\\(\\)\\s*$", main_activity_source)
+    if not dashboard_call:
+        raise SystemExit("Could not locate the DashboardScreen call to connect the BOUNTY splash.")
+    indent = dashboard_call.group(1)
+    wrapped_call = (
+        indent
+        + "com.israadev.nuxlauncher.ui.screens.BLLaunchExperience {\\n"
+        + indent + "    DashboardScreen()\\n"
+        + indent + "}"
+    )
+    main_activity_source = (
+        main_activity_source[:dashboard_call.start()]
+        + wrapped_call
+        + main_activity_source[dashboard_call.end():]
+    )
+    main_activity.write_text(main_activity_source, encoding="utf-8")
+else:
+    print("BOUNTY startup splash already connected to MainActivity.")
 
 # DashboardScreen already owns one background layer behind all tabs. Feed our bundled loop
 # through its existing HomeVideoLayer/MediaPlayer/TextureView path so it survives navigation.

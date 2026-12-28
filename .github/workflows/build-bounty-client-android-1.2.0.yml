@@ -352,6 +352,12 @@ jobs:
           set -euo pipefail
           python3 tools/apply_bounty_icon.py arm64
 
+      - name: Restore persistent 1.2.0 feature-test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: bounty-client-android-1.2.0-test-signing-v1
+
       - name: Build isolated BOUNTY Launcher 1.2.0 feature-test APK
         shell: bash
         run: |

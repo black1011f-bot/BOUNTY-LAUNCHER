@@ -333,15 +333,22 @@ g, callback_count = callback_pattern.subn("onOpenGameSettings = {},", g, count=1
 if callback_count == 0:
     print("No legacy settings callback remains in GameActivity; modern BL-Menu handles settings internally.")
 
-# Route all existing in-game settings entry points to the modern BL-Menu.
-# This must happen BEFORE locating call offsets: changing the state-name length after
-# parsing a Kotlin call invalidates those offsets and can splice code into the wrong place.
-g = g.replace("showInGameSettingsDialog = true", menu_state + " = true")
-
-# Resolve the call after every preceding text transformation so the offsets match g.
+# Read the actual menu visibility state first, then route legacy open actions to it.
 bounds = find_kotlin_call_bounds(g, "BLClientBMenu(")
 if bounds is None:
     raise SystemExit("BLClientBMenu invocation is missing from GameActivity; refusing to build without the modern menu.")
+call_open, call_close = bounds
+call_body = g[call_open + 1:call_close]
+visible_match = re.search(r"\\bvisible\\s*=\\s*(\\w+)", call_body)
+if not visible_match:
+    raise SystemExit("Could not identify the real BL-Menu visibility state.")
+menu_state = visible_match.group(1)
+
+# Changing the state assignment can change text length. Never reuse old offsets.
+g = g.replace("showInGameSettingsDialog = true", menu_state + " = true")
+bounds = find_kotlin_call_bounds(g, "BLClientBMenu(")
+if bounds is None:
+    raise SystemExit("BLClientBMenu invocation disappeared while routing settings actions.")
 call_open, call_close = bounds
 call_body = g[call_open + 1:call_close]
 

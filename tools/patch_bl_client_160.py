@@ -400,6 +400,8 @@ for imp in (
     "androidx.compose.animation.core.tween",
     "androidx.compose.foundation.interaction.MutableInteractionSource",
     "androidx.compose.foundation.interaction.collectIsPressedAsState",
+    "androidx.compose.foundation.interaction.collectIsHoveredAsState",
+    "androidx.compose.foundation.hoverable",
     "androidx.compose.ui.graphics.graphicsLayer",
 ):
     b = add_import(b, imp)
@@ -413,8 +415,9 @@ bmenu_anchor = """    val shape = RoundedCornerShape(13.dp)
 bmenu_new = """    val shape = RoundedCornerShape(13.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
+        targetValue = if (pressed) 0.96f else if (hovered) 1.012f else 1f,
         animationSpec = tween(120),
         label = "bmenu-action-press"
     )
@@ -422,6 +425,7 @@ bmenu_new = """    val shape = RoundedCornerShape(13.dp)
         modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape)
             .background(if (active) BMenuSelected else BMenuCard)
             .border(1.dp, Color.White.copy(alpha = if (active) 0.30f else 0.14f), shape)
+            .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)"""
 if bmenu_anchor in b:
     b = b.replace(bmenu_anchor, bmenu_new, 1)

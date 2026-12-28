@@ -302,16 +302,24 @@ for package in (
 ):
     add_import(versions, package)
 v = require(versions)
-v = v.replace(
+# patch_bl_client_160 already removes the animated winter placeholder and leaves
+# a comment in its place. Replace either that marker or the original call exactly once.
+background_markers = (
+    "        // Shared BOUNTY anime video is the only full-screen background.",
     "        BLWinterVersionsBackground(Modifier.fillMaxSize())",
-    """        Image(
+)
+background_replacement = """        Image(
             painter = painterResource(id = R.drawable.bounty_background_secondary),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
-        )""",
-    1
-)
+        )"""
+if "R.drawable.bounty_background_secondary" not in v:
+    found = [marker for marker in background_markers if marker in v]
+    if len(found) != 1:
+        raise SystemExit("Cannot locate the Versions screen background marker after the 1.1.0 patch.")
+    v = v.replace(found[0], background_replacement, 1)
+
 if "R.drawable.bounty_background_secondary" not in v:
     raise SystemExit("The second user-provided wallpaper is not connected to the Versions screen.")
 versions.write_text(v, encoding="utf-8")

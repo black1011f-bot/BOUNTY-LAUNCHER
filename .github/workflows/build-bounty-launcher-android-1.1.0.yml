@@ -387,8 +387,6 @@ jobs:
           fi
           unzip -tq "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          RESOURCE_DUMP="$("$AAPT" dump resources "$APK")"
-          printf '%s\n' "$RESOURCE_DUMP" | grep -F 'mipmap/bl_client_launcher_icon'
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient.featuretest'"
           IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$VERSION"

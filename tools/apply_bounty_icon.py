@@ -13,12 +13,28 @@ DATA = {
 variant = sys.argv[1].lower() if len(sys.argv) > 1 else "arm64"
 if variant not in DATA:
     raise SystemExit("Usage: apply_bounty_icon.py arm64|armv7")
-raw = base64.b64decode(DATA[variant], validate=True)
-with Image.open(io.BytesIO(raw)) as opened:
-    opened.load()
-    if opened.format != "WEBP" or opened.size != (192, 192):
-        raise SystemExit(f"Invalid {variant} app icon: {opened.format} {opened.size}")
-    image = opened.convert("RGBA").resize((512, 512), Image.Resampling.LANCZOS)
+def decode_icon(raw: bytes, label: str):
+    with Image.open(io.BytesIO(raw)) as opened:
+        opened.load()
+        if opened.format != "WEBP" or opened.size != (192, 192):
+            raise ValueError(f"Invalid {label} app icon: {opened.format} {opened.size}")
+        return opened.convert("RGBA").resize((512, 512), Image.Resampling.LANCZOS)
+
+try:
+    raw = base64.b64decode(DATA[variant], validate=True)
+    image = decode_icon(raw, variant)
+except Exception as exc:
+    if variant != "armv7":
+        raise SystemExit(f"Could not decode {variant} BOUNTY app icon: {exc}") from exc
+    # The armv7 WebP blob is truncated/corrupt. Keep the APK buildable using the
+    # independently verified ARM64 BOUNTY mark; this is only an icon fallback and
+    # does not change the ARMv7 native libraries or APK ABI.
+    try:
+        fallback_raw = base64.b64decode(DATA["arm64"], validate=True)
+        image = decode_icon(fallback_raw, "arm64 fallback")
+    except Exception as fallback_exc:
+        raise SystemExit(f"Both ARMv7 and fallback BOUNTY icons are invalid: {fallback_exc}") from fallback_exc
+    print(f"WARNING: ARMv7 icon source was invalid ({exc}); using the verified BOUNTY icon fallback.")
 APP = Path(__file__).resolve().parents[1] / "third_party/AmberLauncher/app/src/main/res"
 drawable = APP / "drawable-nodpi"
 drawable.mkdir(parents=True, exist_ok=True)

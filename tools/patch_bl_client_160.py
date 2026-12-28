@@ -158,6 +158,113 @@ replace_once(
     "block launch when Minecraft client jar is missing"
 )
 
+# Re-check existing modpack files against their declared hashes before skipping downloads.
+# A stale/corrupt JAR must be removed and fetched again, otherwise a pack appears installed
+# while Minecraft crashes when it tries to load the broken mod.
+mod_manager = JAVA / "core/mods/NuxModManager.kt"
+replace_once(
+    mod_manager,
+    """                        if (!targetFile.exists()) {
+                            targetFile.parentFile?.mkdirs()
+                            onProgress("Mengunduh mod ($currentIdx/$totalFiles): ${targetFile.name}...", currentIdx, totalFiles)
+                            try {
+                                downloadFile(entry.url, targetFile)
+                                verifyHashes(targetFile, entry.hashes)
+                                installedRelativeFiles.add(entry.relPath)
+                            } catch (e: Exception) {
+                                failedFiles++
+                                LauncherLog.e("NuxModManager", "Gagal unduh file modpack: ${entry.url}", e)
+                            }
+                        } else {""",
+    """                        if (targetFile.exists() && !targetFile.isFile) {
+                            targetFile.deleteRecursively()
+                        }
+                        if (targetFile.isFile) {
+                            try {
+                                verifyHashes(targetFile, entry.hashes)
+                            } catch (e: Exception) {
+                                targetFile.delete()
+                                LauncherLog.w("NuxModManager", "File modpack lama rusak, akan diunduh ulang: ${targetFile.name}", e)
+                            }
+                        }
+                        if (!targetFile.isFile) {
+                            targetFile.parentFile?.mkdirs()
+                            onProgress("Mengunduh mod ($currentIdx/$totalFiles): ${targetFile.name}...", currentIdx, totalFiles)
+                            try {
+                                downloadFile(entry.url, targetFile)
+                                verifyHashes(targetFile, entry.hashes)
+                                installedRelativeFiles.add(entry.relPath)
+                            } catch (e: Exception) {
+                                targetFile.delete()
+                                failedFiles++
+                                LauncherLog.e("NuxModManager", "Gagal unduh file modpack: ${entry.url}", e)
+                            }
+                        } else {""",
+    "verify cached Modrinth modpack artifacts before skipping downloads"
+)
+
+replace_once(
+    mod_manager,
+    """                        if (!targetFile.exists()) {
+                            targetFile.parentFile?.mkdirs()
+                            onProgress("Mengunduh mod ($currentIdx/$totalFiles): ${targetFile.name}...", currentIdx, totalFiles)
+                            try {
+                                downloadFile(dlUrl, targetFile)
+                                verifyHashes(targetFile, info.sha1?.let { mapOf("sha1" to it) })
+                                installedRelativeFiles.add(relPath)
+                            } catch (e: Exception) {
+                                failedFiles++
+                                LauncherLog.e("NuxModManager", "Gagal unduh file modpack: $dlUrl", e)
+                            }
+                        } else {""",
+    """                        if (targetFile.exists() && !targetFile.isFile) {
+                            targetFile.deleteRecursively()
+                        }
+                        if (targetFile.isFile) {
+                            try {
+                                verifyHashes(targetFile, info.sha1?.let { mapOf("sha1" to it) })
+                            } catch (e: Exception) {
+                                targetFile.delete()
+                                LauncherLog.w("NuxModManager", "File CurseForge lama rusak, akan diunduh ulang: ${targetFile.name}", e)
+                            }
+                        }
+                        if (!targetFile.isFile) {
+                            targetFile.parentFile?.mkdirs()
+                            onProgress("Mengunduh mod ($currentIdx/$totalFiles): ${targetFile.name}...", currentIdx, totalFiles)
+                            try {
+                                downloadFile(dlUrl, targetFile)
+                                verifyHashes(targetFile, info.sha1?.let { mapOf("sha1" to it) })
+                                installedRelativeFiles.add(relPath)
+                            } catch (e: Exception) {
+                                targetFile.delete()
+                                failedFiles++
+                                LauncherLog.e("NuxModManager", "Gagal unduh file modpack: $dlUrl", e)
+                            }
+                        } else {""",
+    "verify cached CurseForge modpack artifacts before skipping downloads"
+)
+
+# A local modpack import must report failed dependencies instead of returning success
+# merely because the archive was copied. The archive remains available for retry.
+replace_once(
+    mod_manager,
+    """                processMrpackFile(instance, destFile, context) { statusText, cur, tot ->
+                    onProgress?.invoke(statusText, cur, tot)
+                }""",
+    """                val report = processMrpackFile(instance, destFile, context) { statusText, cur, tot ->
+                    onProgress?.invoke(statusText, cur, tot)
+                }
+                if (report.failed > 0) {
+                    return@withContext Result.failure(
+                        IOException(
+                            "Модпак частично установлен: ${report.installedMods} модов готово, " +
+                                "${report.failed} файлов не удалось скачать. Исходный архив сохранён — повторите импорт после проверки сети."
+                        )
+                    )
+                }""",
+    "surface incomplete local modpack installation to the user"
+)
+
 # The native activity Surface must not cover the shared video background.
 main_activity = JAVA / "MainActivity.kt"
 main_activity_source = main_activity.read_text(encoding="utf-8")

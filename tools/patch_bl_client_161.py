@@ -365,7 +365,7 @@ if "showFpsHud =" not in call_body:
             ignoreNotch = launcherSettings.ignoreNotch,
             onIgnoreNotchChange = { on ->
                 SettingsManager.updateSettings(context, launcherSettings.copy(ignoreNotch = on))
-                onIgnoreNotchChange()
+                onIgnoreNotchChanged()
             },
             gyroEnabled = launcherSettings.gyroEnabled,
             onGyroEnabledChange = { on ->

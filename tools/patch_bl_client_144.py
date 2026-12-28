@@ -16,7 +16,15 @@ legacy_home = ROOT / "BL-CLIENT-ANDROID/BLHomeScene.kt"
 if legacy_home.is_file():
     legacy_source = legacy_home.read_text(encoding="utf-8")
     if "BoxWithConstraints(modifier.fillMaxSize())" in legacy_source and "BLNavigationMenu(" in legacy_source:
-        print("BL-CLIENT 1.0.41 legacy black-theme/static-wallpaper patch skipped; 1.1.0 owns the glass UI and video background.")
+        # Keep the poster drawable available for the video player's first frame/fallback.
+        # This is not drawn as a persistent wallpaper; the shared MP4 remains the real background.
+        background_source = ROOT / "BL-CLIENT-ANDROID/assets/bl_home_background.webp"
+        background_target = APP / "src/main/res/drawable-nodpi/bl_home_background.webp"
+        if not background_source.is_file():
+            raise SystemExit("Required BOUNTY startup poster asset is missing.")
+        background_target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(background_source, background_target)
+        print("BOUNTY 1.1.0 startup poster retained; legacy opaque black theme/static wallpaper patch skipped.")
         raise SystemExit(0)
 
 def app_read(rel):

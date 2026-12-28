@@ -164,9 +164,7 @@ replace_once(
                 android.util.Log.e("BOUNTY-LAUNCHER", "Could not install the startup poster", it)
             }.getOrDefault(false)
 
-            val videoReady = if (!video_available) {
-                false
-            } else runCatching {
+            val videoReady = runCatching {
                 val expectedLength = context.assets.openFd("bounty_background_loop.mp4").use { it.length }
                 require(expectedLength in 20_000_000L..100_000_000L) {
                     "Unexpected bundled video length: $expectedLength"
@@ -365,7 +363,7 @@ loading_text = loading_text.replace("private val LOADING_BACKGROUND = Color(0xFF
 loading_text = loading_text.replace(".background(LOADING_BACKGROUND)", ".background(Color.Transparent)")
 static_loading_image = """        Image(
             painter = painterResource(R.drawable.bl_loading_background),
-            contentDescription = "Фон загрузки BL-CLIENT",
+            contentDescription = "Фон загрузки BOUNTY CLIENT",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )

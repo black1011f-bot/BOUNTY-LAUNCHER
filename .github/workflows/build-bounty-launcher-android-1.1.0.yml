@@ -314,6 +314,13 @@ jobs:
       - name: Apply BOUNTY Launcher 1.1.0 universal video background and glass redesign
         run: python3 tools/patch_bl_client_160.py
 
+      - name: Validate BOUNTY Launcher 1.1.0 modern in-game menu patch
+        run: python3 -m py_compile tools/patch_bl_client_161.py
+
+      - name: Replace legacy GameMenuSheet with modern BOUNTY BL-Menu settings
+        run: python3 tools/patch_bl_client_161.py
+
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

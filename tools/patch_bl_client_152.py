@@ -950,7 +950,7 @@ def patch_launch_experience(source: str) -> str:
     # BOUNTY 1.1.0 splash is already transparent and sits above DashboardScreen's shared
     # anime video. Animate its translucent scrim and glass panel, not a legacy static image.
     if "Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки." in source:
-        anchor = '    LaunchedEffect(Unit) { delay(110); titleVisible = true }\\n'
+        anchor = '    LaunchedEffect(Unit) { delay(110); titleVisible = true }\n'
         replacement = anchor + """    val backgroundScale by animateFloatAsState(
         targetValue = if (titleVisible) 1f else 1.045f,
         animationSpec = tween(1650, delayMillis = 30, easing = FastOutSlowInEasing),
@@ -988,7 +988,7 @@ def patch_launch_experience(source: str) -> str:
         return source
 
     # Compatibility path for the older non-video BL-Client splash.
-    anchor = '    LaunchedEffect(Unit) { delay(110); titleVisible = true }\\n'
+    anchor = '    LaunchedEffect(Unit) { delay(110); titleVisible = true }\n'
     replacement = anchor + """    val backgroundScale by animateFloatAsState(
         targetValue = if (titleVisible) 1f else 1.045f,
         animationSpec = tween(1650, delayMillis = 30, easing = FastOutSlowInEasing),
@@ -1003,14 +1003,14 @@ def patch_launch_experience(source: str) -> str:
     source = once(source, anchor, replacement, "startup animation state")
     source = once(
         source,
-        '            modifier = Modifier.fillMaxSize()\\n        )\\n        Box(\\n            Modifier.fillMaxSize().background(',
-        '            modifier = Modifier.fillMaxSize().graphicsLayer {\\n                scaleX = backgroundScale\\n                scaleY = backgroundScale\\n            }\\n        )\\n        Box(\\n            Modifier.fillMaxSize().background(',
+        '            modifier = Modifier.fillMaxSize()\n        )\n        Box(\n            Modifier.fillMaxSize().background(',
+        '            modifier = Modifier.fillMaxSize().graphicsLayer {\n                scaleX = backgroundScale\n                scaleY = backgroundScale\n            }\n        )\n        Box(\n            Modifier.fillMaxSize().background(',
         "startup background zoom"
     )
     source = once(
         source,
-        '.background(Color.Black.copy(alpha = 0.34f))\\n                .padding(horizontal = 24.dp, vertical = 34.dp),',
-        '.background(Color.Black.copy(alpha = 0.34f))\\n                .graphicsLayer { scaleX = panelScale; scaleY = panelScale; alpha = panelScale }\\n                .padding(horizontal = 24.dp, vertical = 34.dp),',
+        '.background(Color.Black.copy(alpha = 0.34f))\n                .padding(horizontal = 24.dp, vertical = 34.dp),',
+        '.background(Color.Black.copy(alpha = 0.34f))\n                .graphicsLayer { scaleX = panelScale; scaleY = panelScale; alpha = panelScale }\n                .padding(horizontal = 24.dp, vertical = 34.dp),',
         "startup panel scale"
     )
     return source

@@ -384,33 +384,10 @@ replace_once(
     "remove opaque dashboard background"
 )
 
-replace_once(
-    dashboard,
-    """    if (currentTab == "gui_editor") {
-        CustomGuiEditorScreen(
-            onNavigateBack = { currentTab = "settings" },
-            modifier = Modifier.fillMaxSize()
-        )
-    } else {""",
-    """    if (currentTab == "gui_editor") {
-        Box(Modifier.fillMaxSize()) {
-            HomeBackground(
-                customFile = if (hasCustomBg) bgFile else null,
-                version = bgVersion,
-                videoFile = if (hasVideoBg) bgVideoFile else null,
-                animate = true,
-                videoVolume = 0f,
-                ambient = null,
-                modifier = Modifier.fillMaxSize()
-            )
-            CustomGuiEditorScreen(
-                onNavigateBack = { currentTab = "settings" },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    } else {""",
-    "universal video behind GUI editor"
-)
+# GUI editor stays inside DashboardScreen's root Box, which already paints the
+# single shared video/poster background behind every tab. Do not mount a second player here.
+if 'if (currentTab == "gui_editor")' not in dashboard or "HomeBackground(" not in dashboard:
+    raise SystemExit("GUI editor route or shared root background is missing.")
 
 # Dialog surfaces and legacy screen backgrounds now reveal the shared video beneath them.
 tokens = JAVA / "ui/theme/NuxDesignTokens.kt"

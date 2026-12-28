@@ -274,290 +274,46 @@ d = d.replace('fontSize = 20.sp,\n            lineHeight = 24.sp', 'fontSize = 1
 d = d.replace('fontSize = 12.sp,\n            lineHeight = 17.sp', 'fontSize = 11.sp,\n            lineHeight = 14.sp')
 design.write_text(d, encoding="utf-8")
 
-# 4. Install the two user's landscape images as the global launcher background. Each section
-# uses one of the two, and a short Crossfade animates transitions while preserving custom wallpapers.
+# 4. Make the user's first image the shared launcher wallpaper. The existing pinned
+# DashboardScreen already feeds this bundled poster through HomeBackground on every tab.
 dashboard = JAVA / "ui/screens/DashboardScreen.kt"
 s = require(dashboard)
-for package in ("androidx.compose.animation.Crossfade", "androidx.compose.animation.core.tween"):
-    add_import(dashboard, package)
-s = require(dashboard)
-# The root background call has accumulated named arguments across prior integration patches.
-# Parse that call rather than depending on a brittle exact whitespace/argument ordering.
-call_limit = s.find("private fun HomeBackground(")
-call_start = s.find("HomeBackground(", 0, call_limit if call_limit >= 0 else len(s))
-if call_start < 0:
-    raise SystemExit("Cannot find the shared HomeBackground call in DashboardScreen.kt.")
-open_paren = call_start + len("HomeBackground")
-depth = 0
-quote = False
-escape = False
-call_end = -1
-for index in range(open_paren, len(s)):
-    ch = s[index]
-    if quote:
-        if escape:
-            escape = False
-        elif ch == "\\":
-            escape = True
-        elif ch == '"':
-            quote = False
-        continue
-    if ch == '"':
-        quote = True
-    elif ch == "(":
-        depth += 1
-    elif ch == ")":
-        depth -= 1
-        if depth == 0:
-            call_end = index
-            break
-if call_end < 0:
-    raise SystemExit("Cannot parse the shared HomeBackground argument list.")
-call_source = s[call_start:call_end]
-if "defaultImageRes =" not in call_source:
-    call_source = call_source.rstrip()
-    if not call_source.endswith(","):
-        call_source += ","
-    call_source = call_source + """
-                    defaultImageRes = when (currentTab) {
-                        "home", "versions", "mods", "accounts", "fps", "features", "crosshair" ->
-                            R.drawable.bounty_background_primary
-                        else -> R.drawable.bounty_background_secondary
-                    },"""
-    s = s[:call_start] + call_source + s[call_end:]
-# Static fallback should select one of the two supplied photos per section; retain the
-# custom video path only when an actual loop file exists.
-s = s.replace(
-    "customFile = if (hasCustomBg) bgFile else null,",
-    "customFile = if (hasVideoBg && hasCustomBg) bgFile else null,",
-    1
-)
-
-s = replace_once(
-    s,
-    """private fun HomeBackground(
-    customFile: File?,
-    version: Int,
-    videoFile: File?,""",
-    """private fun HomeBackground(
-    customFile: File?,
-    version: Int,
-    defaultImageRes: Int,
-    videoFile: File?,""",
-    "add user wallpaper argument to the shared screen background"
-)
-# Forward the selected photo into both the normal poster and video-not-ready fallback.
-s = s.replace(
-    """                    customFile = customFile,
-                    version = version,
-                    animate = false,""",
-    """                    customFile = customFile,
-                    version = version,
-                    defaultImageRes = defaultImageRes,
-                    animate = false,"""
-)
-s = s.replace(
-    """            customFile = customFile,
-            version = version,
-            animate = animate,""",
-    """            customFile = customFile,
-            version = version,
-            defaultImageRes = defaultImageRes,
-            animate = animate,"""
-)
-s = replace_once(
-    s,
-    """private fun HomeStillBackground(
-    customFile: File?,
-    version: Int,
-    animate: Boolean,""",
-    """private fun HomeStillBackground(
-    customFile: File?,
-    version: Int,
-    defaultImageRes: Int,
-    animate: Boolean,""",
-    "add user wallpaper argument to static background fallback"
-)
 home_start = s.find("private fun HomeStillBackground(")
 home_end = s.find("/** Dialog kecil:", home_start)
 if home_start < 0 or home_end < 0:
     raise SystemExit("Could not isolate HomeStillBackground.")
-home = s[home_start:home_end]
-home = home.replace("painterResource(id = R.drawable.mc_hero_bg)", "painterResource(id = defaultImageRes)")
-old = """    if (customFile == null) {
-        Image(
-            painter = painterResource(id = defaultImageRes),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-        )
-        return
-    }"""
-new = """    if (customFile == null) {
-        Crossfade(
-            targetState = defaultImageRes,
-            animationSpec = tween(520),
-            label = "bounty-section-wallpaper"
-        ) { imageRes ->
-            Image(
-                painter = painterResource(id = imageRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = modifier
-            )
-        }
-        return
-    }"""
-home = replace_once(home, old, new, "animate transitions between the user's two backgrounds")
+home = s[home_start:home_end].replace(
+    "painterResource(id = R.drawable.mc_hero_bg)",
+    "painterResource(id = R.drawable.bounty_background_primary)"
+)
+if "R.drawable.bounty_background_primary" not in home:
+    raise SystemExit("The user's primary BOUNTY wallpaper is not used by HomeStillBackground.")
 s = s[:home_start] + home + s[home_end:]
 dashboard.write_text(s, encoding="utf-8")
 
-# 5. The Versions page now uses the global user wallpaper, not the old winter placeholder,
-# and every header/control/card sits inside a scroll container.
+# 5. Use the user's second photograph as the dedicated Minecraft Versions backdrop,
+# behind the dark glass panel. Keep its title, filters and list in their scroll container.
 versions = JAVA / "ui/screens/BLVersionsScreen.kt"
 v = require(versions)
 for package in (
-    "androidx.compose.animation.AnimatedVisibility",
-    "androidx.compose.animation.fadeIn",
-    "androidx.compose.animation.fadeOut",
-    "androidx.compose.animation.slideInVertically",
-    "androidx.compose.animation.slideOutVertically",
-    "androidx.compose.runtime.snapshotFlow",
-    "androidx.compose.ui.zIndex",
-    "kotlinx.coroutines.flow.collect",
+    "androidx.compose.foundation.Image",
+    "androidx.compose.ui.res.painterResource",
+    "androidx.compose.ui.layout.ContentScale",
 ):
     add_import(versions, package)
 v = require(versions)
-v = v.replace("private val BLVBgPanel = Color(0xD90C1219)", "private val BLVBgPanel = Color(0x79101925)")
-v = v.replace("private val BLVCard = Color(0xE6121921)", "private val BLVCard = Color(0x64131B28)")
-v = v.replace("private val BLVCardActive = Color(0xEA202A35)", "private val BLVCardActive = Color(0x7C244058)")
-v = v.replace("private val BLVBorder = Color(0x805B6876)", "private val BLVBorder = Color(0x55D4E5F5)")
-v = v.replace("private val BLVAccent = Color(0xFFF0F3F6)", "private val BLVAccent = Color(0x714A6682)")
-v = v.replace("private val BLVDark = Color(0xFF10161D)", "private val BLVDark = Color(0xFFF4F6F8)")
-v = v.replace('RELEASE("Release")', 'RELEASE("Релиз")')
-v = v.replace('SNAPSHOT("Snapshot")', 'SNAPSHOT("Снапшот")')
-v = v.replace('BETA("Beta")', 'BETA("Бета")')
-v = v.replace('ALPHA("Alpha")', 'ALPHA("Альфа")')
-v = v.replace("        BLWinterVersionsBackground(Modifier.fillMaxSize())\n", "")
-v = v.replace("0f to Color(0xA600050A)", "0f to Color(0x4C00050A)")
-v = v.replace("0.48f to Color(0x66050B12)", "0.48f to Color(0x21050B12)")
-v = v.replace("1f to Color(0xB800050A)", "1f to Color(0x5600050A)")
-# Make the large header and filters scroll together; the compact header appears only when the user scrolls up.
-if ".verticalScroll(" not in v:
-    anchor = """            modifier = Modifier.fillMaxSize()
-                .padding(start = 15.dp, end = 15.dp, top = 13.dp, bottom = 8.dp),"""
-    replacement = """            modifier = Modifier.fillMaxSize()
-                .verticalScroll(pageScrollState)
-                .padding(start = 15.dp, end = 15.dp, top = 13.dp, bottom = 8.dp),"""
-    v = replace_once(v, anchor, replacement, "make the Versions header part of the scroll")
-else:
-    v = v.replace(".verticalScroll(rememberScrollState())", ".verticalScroll(pageScrollState)", 1)
-
-state_anchor = """    var installFilter by remember { mutableStateOf(BLVInstallFilter.ALL) }
-
-    val selected = instances.firstOrNull { it.id == selectedId }"""
-state_new = """    var installFilter by remember { mutableStateOf(BLVInstallFilter.ALL) }
-    val pageScrollState = rememberScrollState()
-    var compactHeaderVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(pageScrollState) {
-        var previous = 0
-        snapshotFlow { pageScrollState.value }.collect { current ->
-            compactHeaderVisible = current > 110 && current < previous
-            previous = current
-        }
-    }
-
-    val selected = instances.firstOrNull { it.id == selectedId }"""
-v = replace_once(v, state_anchor, state_new, "track scroll direction for the auto-reappearing mini header")
-# Replace nested LazyColumn only if the earlier 1.2.0 chain did not already flatten it.
-if "else -> LazyColumn(" in v:
-    old_list = """                else -> LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 14.dp)
-                ) {
-                    items(filtered, key = { it.id }) { instance ->
-                        BLVVersionCard(
-                            instance = instance,
-                            selected = instance.id == selectedId,
-                            onSelect = { onSelect(instance) },
-                            onEdit = { onEdit(instance) },
-                            onPlay = { onPlay(instance) },
-                            onDelete = { onDelete(instance) }
-                        )
-                    }
-                }"""
-    new_list = """                else -> Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    filtered.forEach { instance ->
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = fadeIn(tween(220)) + slideInVertically(tween(240)) { it / 14 }
-                        ) {
-                            BLVVersionCard(
-                                instance = instance,
-                                selected = instance.id == selectedId,
-                                onSelect = { onSelect(instance) },
-                                onEdit = { onEdit(instance) },
-                                onPlay = { onPlay(instance) },
-                                onDelete = { onDelete(instance) }
-                            )
-                        }
-                    }
-                }"""
-    v = replace_once(v, old_list, new_list, "avoid nesting a LazyColumn inside the shared scroll container")
-    v = re.sub(r'(BLVEmptyPanel\([\s\S]*?modifier = )Modifier\.weight\(1f\)', r'\1Modifier.fillMaxWidth()', v, count=2)
-
-# Selected-card art tile was a solid silver rectangle; make it a dark glass element.
-v = v.replace("Surface(color = Color(0xFFDFE5EB), shape = RoundedCornerShape(10.dp)", "Surface(color = Color(0x704A6682), shape = RoundedCornerShape(10.dp)")
-# Put the small title strip back on screen only while scrolling upward.
-overlay_anchor = """            }
-        }
-    }
-}
-
-@Composable
-private fun BLVSelectedVersionCard"""
-overlay_new = """            }
-        }
-        AnimatedVisibility(
-            visible = compactHeaderVisible,
-            modifier = Modifier.align(Alignment.TopCenter).zIndex(6f),
-            enter = fadeIn(tween(160)) + slideInVertically(tween(190)) { -it / 2 },
-            exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { -it / 2 }
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(start = 15.dp, end = 15.dp, top = 7.dp)
-                    .blLiquidGlass(RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Версии Minecraft", color = BLVText, fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Surface(
-                    color = BLVAccent, shape = RoundedCornerShape(9.dp),
-                    modifier = Modifier.height(32.dp).clickable(onClick = onCreate)
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, tint = BLVText, modifier = Modifier.size(15.dp))
-                        Text("НОВАЯ", color = BLVText, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BLVSelectedVersionCard"""
-v = replace_once(v, overlay_anchor, overlay_new, "add animated compact header on upward scroll")
+v = v.replace(
+    "        BLWinterVersionsBackground(Modifier.fillMaxSize())",
+    """        Image(
+            painter = painterResource(id = R.drawable.bounty_background_secondary),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )""",
+    1
+)
+if "R.drawable.bounty_background_secondary" not in v:
+    raise SystemExit("The second user-provided wallpaper is not connected to the Versions screen.")
 versions.write_text(v, encoding="utf-8")
 
 # 6. Rework the in-game BL-Menu without removing its legacy actions/settings wiring.

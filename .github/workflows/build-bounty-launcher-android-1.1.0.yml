@@ -320,6 +320,12 @@ jobs:
       - name: Replace legacy GameMenuSheet with modern BOUNTY BL-Menu settings
         run: python3 tools/patch_bl_client_161.py
 
+      - name: Validate BOUNTY Launcher 1.1.0 white Liquid Glass patch syntax
+        run: python3 -m py_compile tools/patch_bl_client_162.py
+
+      - name: Apply BOUNTY Launcher 1.1.0 white Liquid Glass to every section and dialog
+        run: python3 tools/patch_bl_client_162.py
+
 
       - name: Verify BOUNTY Launcher feature version
         shell: bash

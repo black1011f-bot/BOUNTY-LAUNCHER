@@ -493,7 +493,8 @@ replace_once(
 
 # GUI editor stays inside DashboardScreen's root Box, which already paints the
 # single shared video/poster background behind every tab. Do not mount a second player here.
-if 'if (currentTab == "gui_editor")' not in dashboard or "HomeBackground(" not in dashboard:
+dashboard_source = dashboard.read_text(encoding="utf-8")
+if 'if (currentTab == "gui_editor")' not in dashboard_source or "HomeBackground(" not in dashboard_source:
     raise SystemExit("GUI editor route or shared root background is missing.")
 
 # Dialog surfaces and legacy screen backgrounds now reveal the shared video beneath them.

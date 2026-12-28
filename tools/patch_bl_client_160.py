@@ -163,7 +163,7 @@ main_activity = JAVA / "MainActivity.kt"
 main_activity_source = main_activity.read_text(encoding="utf-8")
 
 # Add only missing imports; duplicate Kotlin imports can become conflicting references.
-package_end = main_activity_source.find("\\n")
+package_end = main_activity_source.find("\n")
 if package_end < 0:
     raise SystemExit("MainActivity package declaration is missing.")
 for import_line in (
@@ -173,16 +173,16 @@ for import_line in (
     if import_line not in main_activity_source:
         main_activity_source = (
             main_activity_source[:package_end + 1]
-            + "\\n"
+            + "\n"
             + import_line
             + main_activity_source[package_end + 1:]
         )
-        package_end = main_activity_source.find("\\n")
+        package_end = main_activity_source.find("\n")
 
 # Earlier 1.0.x patches may already have wrapped/reformatted MaterialTheme.
 # Add the glass color scheme when there is a clear call; otherwise preserve the existing theme.
 if "colorScheme = darkColorScheme(" not in main_activity_source:
-    theme_match = re.search(r"MaterialTheme\\s*(?:\\([^{}]*\\))?\\s*\\{", main_activity_source)
+    theme_match = re.search(r"MaterialTheme\s*(?:\([^{}]*\))?\s*\{", main_activity_source)
     if theme_match:
         themed_open = """MaterialTheme(
                     colorScheme = darkColorScheme(

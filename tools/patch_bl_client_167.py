@@ -72,7 +72,7 @@ def install_user_assets() -> None:
 
     icon = assets["launcher_icon.webp"]
     icon_b64 = ASSET_DIR / "bounty_launcher_icon_arm64.webp.b64"
-    icon_b64.write_text(base64.b64encode(icon).decode("ascii") + "\\n", encoding="ascii")
+    icon_b64.write_text(base64.b64encode(icon).decode("ascii") + "\n", encoding="ascii")
 
     drawable = RES / "drawable-nodpi"
     drawable.mkdir(parents=True, exist_ok=True)

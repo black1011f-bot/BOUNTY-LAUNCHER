@@ -150,7 +150,7 @@ replace_once(
             gson.fromJson(versionJson.readText(), VersionDetail::class.java)
                 ?: throw IllegalStateException("Metadata Minecraft kosong")
         } catch (e: Exception) {
-            LauncherLog.e("Peluncение", "Metadata versi ${versionJson.name} rusak", e)
+            LauncherLog.e("Запуск", "Metadata versi ${versionJson.name} rusak", e)
             InstanceManager.updateInstance(context, instance.copy(isDownloaded = false))
             throw LaunchBlocked("Metadata Minecraft повреждена. Нажмите «Восстановить игру» на главной странице.")
         }
@@ -165,7 +165,7 @@ replace_once(
     game_launcher,
     """        val runtimeHome = com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.getRuntimeHome(context, runtimeName)""",
     """        if (!com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.isRuntimeInstalled(context, runtimeName)) {
-            throw LaunchBlocked("Java Runtime $runtimeName не установлен. Нажмите «Восстановить игру» или «УНДУХ» для повторной подготовки.")
+            throw LaunchBlocked("Java Runtime $runtimeName не установлен. Нажмите «Восстановить игру» или повторите подготовку Java.")
         }
         val runtimeHome = com.israadev.nuxlauncher.core.runtime.JavaRuntimeManager.getRuntimeHome(context, runtimeName)""",
     "verify selected Java Runtime before launch"

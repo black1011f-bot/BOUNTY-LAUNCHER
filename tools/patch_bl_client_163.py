@@ -242,19 +242,8 @@ b = insert_before_page_close(b, "CONTROLS", "DISPLAY", controls_body)
 
 # DISPLAY: preserve screen scale, stretch, FPS readout, pinned counter and display cutout control.
 display_body = """
-                            BMenuSectionTitle("Счётчик и область экрана")
-                            BMenuSettingToggle("Показывать FPS и ОЗУ", "Счётчик производительности поверх игры",
-                                showFpsHud) { onShowFpsHudChange(it) }
-                            BMenuSettingToggle("Закрепить счётчик", "Оставлять FPS видимым при скрытии сенсорных кнопок",
-                                fpsPinned) { onFpsPinnedChange(it) }
-                            BMenuSettingToggle("Игнорировать вырез экрана", "Разрешить игре занимать область под вырезом",
-                                ignoreNotch) { onIgnoreNotchChange(it) }
-                            BMenuSettingSlider("Масштаб рендеринга", "Масштаб изображения Minecraft",
-                                resolutionRatio, 40..125) { newValue ->
-                                onResolutionRatioChange(newValue)
-                            }
                             if (settings.customResolution) {
-                                BMenuHint("Используется пользовательское разрешение Minecraft. Обычный масштаб рендеринга может не применяться.")
+                                BMenuHint("Сейчас включено пользовательское разрешение Minecraft. Для возврата к масштабу в процентах используй настройку «Разрешение рендера» выше.")
                             }
 """
 b = insert_before_page_close(b, "DISPLAY", "RECORD", display_body)
@@ -357,7 +346,7 @@ private fun BMenuSettingSlider(
                 Text(title, color = BMenuText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, color = BMenuMuted, fontSize = 9.sp, lineHeight = 12.sp)
             }
-            Text("$value%", color = BMenuText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (title == "Размер курсора") "$value dp" else "$value%", color = BMenuText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Slider(
             value = value.coerceIn(range.first, range.last).toFloat(),

@@ -11,7 +11,6 @@ import com.google.gson.JsonObject
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef.HWND
-import com.sun.jna.platform.win32.WinDef.POINT
 import com.sun.jna.platform.win32.WinDef.RECT
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
@@ -208,7 +207,7 @@ class DesktopOverlayController(
             GlobalScreen.removeNativeKeyListener(keyListener)
             GlobalScreen.removeNativeMouseListener(mouseListener)
         } catch (_: IllegalStateException) {
-            hookRegistered = GlobalScreen.isNativeHookRegistered
+            hookRegistered = GlobalScreen.isNativeHookRegistered()
         }
     }
 
@@ -226,7 +225,7 @@ class DesktopOverlayController(
             if (overlayWindow != null) return@invokeLater
             val window = JWindow()
             window.isAlwaysOnTop = true
-            window.isFocusableWindowState = false
+            window.setFocusableWindowState(false)
             window.type = Window.Type.UTILITY
             window.background = Color(0, 0, 0, 0)
             val panel = HudPanel()
@@ -243,9 +242,10 @@ class DesktopOverlayController(
     private fun makeClickThrough(window: Window) {
         runCatching {
             val handle = Native.getComponentPointer(window)
-            val style = User32.INSTANCE.GetWindowLong(handle, WinUser.GWL_EXSTYLE)
+            val hwnd = HWND(handle)
+            val style = User32.INSTANCE.GetWindowLong(hwnd, WinUser.GWL_EXSTYLE)
             val flags = 0x00080000 or 0x00000020 or 0x00000080 or 0x08000000
-            User32.INSTANCE.SetWindowLong(handle, WinUser.GWL_EXSTYLE, style or flags)
+            User32.INSTANCE.SetWindowLong(hwnd, WinUser.GWL_EXSTYLE, style or flags)
         }
     }
 
@@ -322,11 +322,10 @@ class DesktopOverlayController(
 
     private fun gameClientArea(pid: Long): java.awt.Rectangle? {
         val hwnd = findWindowForProcess(pid) ?: return null
+        // Use the outer window rectangle, which is consistently available through User32.
         val rect = RECT()
-        if (!User32.INSTANCE.GetClientRect(hwnd, rect)) return null
-        val point = POINT(rect.left, rect.top)
-        if (!User32.INSTANCE.ClientToScreen(hwnd, point)) return null
-        return java.awt.Rectangle(point.x, point.y, rect.right - rect.left, rect.bottom - rect.top)
+        if (!User32.INSTANCE.GetWindowRect(hwnd, rect)) return null
+        return java.awt.Rectangle(rect.left, rect.top, (rect.right - rect.left).coerceAtLeast(1), (rect.bottom - rect.top).coerceAtLeast(1))
     }
 
     private fun processCpuDuration(pid: Long): Duration =
@@ -344,9 +343,9 @@ class DesktopOverlayController(
         NativeKeyEvent.VC_S -> "S"
         NativeKeyEvent.VC_D -> "D"
         NativeKeyEvent.VC_SPACE -> "SPACE"
-        NativeKeyEvent.VC_SHIFT_L, NativeKeyEvent.VC_SHIFT_R -> "SHIFT"
-        NativeKeyEvent.VC_CONTROL_L, NativeKeyEvent.VC_CONTROL_R -> "CTRL"
-        NativeKeyEvent.VC_ALT_L, NativeKeyEvent.VC_ALT_R -> "ALT"
+        NativeKeyEvent.VC_SHIFT -> "SHIFT"
+        NativeKeyEvent.VC_CONTROL -> "CTRL"
+        NativeKeyEvent.VC_ALT -> "ALT"
         else -> null
     }
 

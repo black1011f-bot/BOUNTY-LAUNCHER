@@ -609,13 +609,6 @@ loading_text = loading_text.replace(
 # The BOUNTY loading overlay places the shared loop immediately after its root Box opens.
 loading_text = loading_text.replace("private val LOADING_BACKGROUND = Color(0xFF0F1115)", "private val LOADING_BACKGROUND = Color.Transparent")
 loading_text = loading_text.replace(".background(LOADING_BACKGROUND)", ".background(Color.Transparent)")
-static_loading_image = """        Image(
-            painter = painterResource(R.drawable.bl_loading_background),
-            contentDescription = "Фон загрузки BOUNTY CLIENT",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-"""
 loading_video_block = """        if (sharedVideoFile.isFile) {
             HomeVideoLayer(
                 file = sharedVideoFile,
@@ -635,9 +628,20 @@ loading_video_block = """        if (sharedVideoFile.isFile) {
             )
         }
 """
-if loading_text.count(static_loading_image) != 1:
-    raise SystemExit("Could not locate the original game-loading poster image.")
-loading_text = loading_text.replace(static_loading_image, loading_video_block, 1)
+# Older 1.0.x patches change the description text of the same static image.
+# Find the resource-backed Image structurally instead of relying on its description.
+poster_pattern = re.compile(
+    r"(?ms)^        Image\(\s*"
+    r"painter\s*=\s*painterResource\(R\.drawable\.bl_loading_background\),"
+    r".*?^        \)\s*"
+)
+poster_match = poster_pattern.search(loading_text)
+if poster_match:
+    loading_text = loading_text[:poster_match.start()] + loading_video_block + loading_text[poster_match.end():]
+elif "sharedVideoFile.isFile" in loading_text and "R.drawable.bl_home_background" in loading_text:
+    print("Game loading overlay already uses video/poster background.")
+else:
+    raise SystemExit("Could not locate the Image backed by R.drawable.bl_loading_background.")
 
 # Do not draw an opaque black plate over the persistent anime video during game startup.
 draw_start = loading_text.find("            .drawBehind {")

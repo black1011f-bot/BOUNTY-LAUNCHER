@@ -218,14 +218,19 @@ home = home.replace(
 )
 write(home_rel, home)
 
-# Navigation menu palette follows the same Dark Glass tokens.
+# Navigation menu palette follows the translucent glass brief. Keep the existing
+# cool blue-gray alpha surface instead of replacing it with an almost opaque black plate.
 chrome_rel = "ui/screens/BLLauncherChrome.kt"
 chrome = read(chrome_rel)
-chrome = chrome.replace("private val BLNavBlack = Color(0xA610151B)", "private val BLNavBlack = Color(0xF2050505)")
-chrome = chrome.replace("private val BLNavSurface = Color(0x541C232C)", "private val BLNavSurface = Color(0xFF292929)")
-chrome = chrome.replace("private val BLNavLine = Color(0xFF3B424C)", "private val BLNavLine = Color(0x66BDBDBD)")
-chrome = chrome.replace("private val BLNavWhite = Color(0xFFF4F6F8)", "private val BLNavWhite = Color(0xFFFFFFFF)")
-chrome = chrome.replace("private val BLNavMuted = Color(0xFF9AA4B0)", "private val BLNavMuted = Color(0xFFBDBDBD)")
+chrome = chrome.replace(
+    "private val BLNavBlack = Color(0xA610151B)",
+    "private val BLNavBlack = Color(0xA64A6078)"
+)
+if "private val BLNavBlack = Color(0xA64A6078)" not in chrome:
+    raise SystemExit("Could not establish the translucent navigation surface.")
+# Preserve the existing translucent selected-row and line colors.
+if "private val BLNavSurface = Color(0x6B6A88A8)" not in chrome:
+    raise SystemExit("Translucent navigation selection surface is missing.")
 write(chrome_rel, chrome)
 
 # Hard checks: keep the current BOUNTY home layout, but do not require a static image.
@@ -236,6 +241,6 @@ if "painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)" in 
     raise SystemExit("A legacy static home wallpaper would cover the shared video background.")
 if "label = \"Восстановить игру\"" not in home or "label = \"Играть\"" not in home or "label = \"Моды и текстурпаки\"" not in home:
     raise SystemExit("One or more home actions are missing.")
-if "BLNavBlack = Color(0xF2050505)" not in chrome:
-    raise SystemExit("Dark Glass navigation palette was not applied.")
-print("BOUNTY Launcher 1.0.32 home integration applied; shared video background and Play/Mods layout retained.")
+if "BLNavBlack = Color(0xA64A6078)" not in chrome:
+    raise SystemExit("Translucent navigation palette was not applied.")
+print("BOUNTY Launcher 1.0.32 home integration applied; translucent navigation and Play/Mods layout retained.")

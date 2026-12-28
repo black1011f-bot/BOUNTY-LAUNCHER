@@ -370,26 +370,28 @@ static_loading_image = """        Image(
             modifier = Modifier.fillMaxSize()
         )
 """
-loading_text = loading_text.replace(static_loading_image, "")
-
-video_anchor = """    ) {
-        // Keep the static BOUNTY background visible while maintaining high text contrast.
-        Box("""
-video_layer = """    ) {
-        HomeVideoLayer(
-            file = sharedVideoFile,
-            volume = 0f,
-            playing = true,
-            ambient = null,
-            onFrameReady = {},
-            onFailed = {},
-            modifier = Modifier.fillMaxSize()
-        )
-        // Keep the existing lightweight translucent text scrim over the shared loop.
-        Box("""
-if loading_text.count(video_anchor) != 1:
-    raise SystemExit("Could not locate the game-loading overlay root for the shared video layer.")
-loading_text = loading_text.replace(video_anchor, video_layer, 1)
+loading_video_block = """        if (sharedVideoFile.isFile) {
+            HomeVideoLayer(
+                file = sharedVideoFile,
+                volume = 0f,
+                playing = true,
+                ambient = null,
+                onFrameReady = {},
+                onFailed = {},
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Image(
+                painter = painterResource(R.drawable.bl_home_background),
+                contentDescription = "Фон BOUNTY Launcher",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+"""
+if loading_text.count(static_loading_image) != 1:
+    raise SystemExit("Could not locate the original game-loading poster image.")
+loading_text = loading_text.replace(static_loading_image, loading_video_block, 1)
 
 # Do not draw an opaque black plate over the persistent anime video during game startup.
 draw_start = loading_text.find("            .drawBehind {")
@@ -399,8 +401,8 @@ if draw_start >= 0:
         raise SystemExit("Could not locate game-loading decorative drawBehind block.")
     loading_text = loading_text[:draw_start] + loading_text[draw_end:]
 
-if "HomeVideoLayer(" not in loading_text or "volume = 0f" not in loading_text:
-    raise SystemExit("Game loading overlay must render the shared silent BOUNTY video background.")
+if "sharedVideoFile.isFile" not in loading_text or "R.drawable.bl_home_background" not in loading_text:
+    raise SystemExit("Game loading overlay must have both silent video playback and a non-black poster fallback.")
 if "import com.israadev.nuxlauncher.core.background.HomeVideo" not in loading_text:
     raise SystemExit("Game loading overlay is missing the shared HomeVideo file provider import.")
 loading_ui.write_text(loading_text, encoding="utf-8")

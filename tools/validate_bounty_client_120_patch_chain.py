@@ -71,6 +71,28 @@ def main() -> None:
     if missing:
         raise SystemExit("Patched Android sources are missing:\n" + "\n".join(missing))
 
+    # Verify the exact user-supplied icon and both user wallpapers are present in Android resources.
+    required_resources = [
+        app / "src/main/res/drawable-nodpi/bounty_background_primary.webp",
+        app / "src/main/res/drawable-nodpi/bounty_background_secondary.webp",
+        app / "src/main/res/mipmap-xxxhdpi/bl_client_launcher_icon.png",
+    ]
+    absent_resources = [str(p.relative_to(ROOT)) for p in required_resources if not p.is_file() or p.stat().st_size == 0]
+    if absent_resources:
+        raise SystemExit("User artwork missing after final patch: " + ", ".join(absent_resources))
+    menu = app / "src/main/java/com/israadev/nuxlauncher/BLClientBMenu.kt"
+    menu_source = menu.read_text(encoding="utf-8")
+    if "attrs.blurBehindRadius = 30" not in menu_source or "recordQuality" not in menu_source or "gyroSmoothing" not in menu_source:
+        raise SystemExit("Liquid Glass blur or legacy BL-Menu settings are missing.")
+    dashboard = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
+    dashboard_source = dashboard.read_text(encoding="utf-8")
+    if "R.drawable.bounty_background_primary" not in dashboard_source or "R.drawable.bounty_background_secondary" not in dashboard_source:
+        raise SystemExit("The two user backgrounds are not wired into the launcher.")
+    versions = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLVersionsScreen.kt"
+    versions_source = versions.read_text(encoding="utf-8")
+    if ".verticalScroll(pageScrollState)" not in versions_source or "compactHeaderVisible" not in versions_source:
+        raise SystemExit("The Versions header/filters are not scroll-aware.")
+
     # Assert that the Control Editor has not been given scroll-entry motion.
     editor = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
     if editor.is_file() and "blScrollReveal" in editor.read_text(encoding="utf-8"):

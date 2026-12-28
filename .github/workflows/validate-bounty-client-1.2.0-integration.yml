@@ -154,7 +154,11 @@ jobs:
           printf '%s\n' "$BADGING" | grep -F "versionCode='1002000'"
           printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
           printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
-          "$AAPT" dump resources "$APK" | grep -F "bl_home_background" | head -n 5
+          RESOURCES="$("$AAPT" dump resources "$APK")"
+          printf '%s\\n' "$RESOURCES" | grep -F "bounty_background_primary" >/dev/null
+          printf '%s\\n' "$RESOURCES" | grep -F "bounty_background_secondary" >/dev/null
+          printf '%s\\n' "$RESOURCES" | grep -F "bl_home_background" >/dev/null
+          echo "Verified both user's landscape wallpapers are packaged in the APK."
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           unzip -tq "$APK"
           APK_SIZE="$(stat -c%s "$APK")"

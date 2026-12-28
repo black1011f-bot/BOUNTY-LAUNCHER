@@ -95,6 +95,36 @@ if manifest.is_file():
     m = m.replace('android:label="BL-Client"', 'android:label="Bounty Launcher"')
     manifest.write_text(m, encoding="utf-8")
 
+# A failed Java extraction must stop the install immediately. Previously the result was
+# ignored and the downloader marked the instance ready, leaving PLAY to fail later.
+replace_once(
+    dashboard,
+    """            JavaRuntimeManager.extractRuntime(appContext, targetRuntime) { p, msg ->
+                dl.progress = p
+                dl.message = msg
+            }
+            // Dibatalkan lewat tombol Batal: layar sudah dikembalikan oleh pemanggil, jangan disentuh lagi.
+            if (!isActive) return@start
+
+            val res = MinecraftDownloader(appContext).downloadInstance(inst) { p, msg ->""",
+    """            val runtimeResult = JavaRuntimeManager.extractRuntime(appContext, targetRuntime) { p, msg ->
+                dl.progress = p
+                dl.message = msg
+            }
+            if (!isActive) return@start
+            if (runtimeResult.isFailure) {
+                InstallSession.reportFailure(
+                    "Gagal menyiapkan Java Runtime",
+                    runtimeResult.exceptionOrNull(),
+                    retryInstanceId = inst.id
+                )
+                return@start
+            }
+
+            val res = MinecraftDownloader(appContext).downloadInstance(inst) { p, msg ->""",
+    "stop install when Java Runtime extraction fails"
+)
+
 # The native activity Surface must not cover the shared video background.
 main_activity = JAVA / "MainActivity.kt"
 replace_once(

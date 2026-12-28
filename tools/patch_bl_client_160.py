@@ -99,7 +99,7 @@ home_scene = UI / "BLHomeScene.kt"
 replace_once(
     home_scene,
     "    BoxWithConstraints(modifier.fillMaxSize()) {",
-    "    BoxWithConstraints(modifier.fillMaxSize()) {\\n        val homeAvailableHeight = this.maxHeight",
+    "    BoxWithConstraints(modifier.fillMaxSize()) {\n        val homeAvailableHeight = this.maxHeight",
     "capture Home height before nested LazyColumn scopes"
 )
 home_scene_text = home_scene.read_text(encoding="utf-8")
@@ -274,12 +274,12 @@ replace_once(
 
 mod_manager_source = mod_manager.read_text(encoding="utf-8")
 if "import java.io.IOException" not in mod_manager_source:
-    package_match = re.search(r"(?m)^package [^\\n]+\\n", mod_manager_source)
+    package_match = re.search(r"(?m)^package [^\n]+\n", mod_manager_source)
     if package_match is None:
         raise SystemExit("NuxModManager package declaration is missing.")
     mod_manager_source = (
         mod_manager_source[:package_match.end()]
-        + "\\nimport java.io.IOException\\n"
+        + "\nimport java.io.IOException\n"
         + mod_manager_source[package_match.end():]
     )
     mod_manager.write_text(mod_manager_source, encoding="utf-8")

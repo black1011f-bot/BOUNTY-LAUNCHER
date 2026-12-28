@@ -427,8 +427,8 @@ for old, new in (
 if "Button(onClick = onCancel" in d:
     d = d.replace("Button(onClick = onCancel", "OutlinedButton(onClick = onCancel", 1)
     d = re.sub(
-        r"colors\\s*=\\s*ButtonDefaults\\.buttonColors\\(\\s*containerColor\\s*=\\s*Color\\.White\\s*,\\s*contentColor\\s*=\\s*Color\\.Black\\s*\\)",
-        "border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f)),\\n                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White)",
+        r"colors\s*=\s*ButtonDefaults\.buttonColors\(\s*containerColor\s*=\s*Color\.White\s*,\s*contentColor\s*=\s*Color\.Black\s*\)",
+        "border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f)),\n                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White)",
         d,
         count=1,
     )

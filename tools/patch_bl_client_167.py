@@ -281,18 +281,54 @@ s = require(dashboard)
 for package in ("androidx.compose.animation.Crossfade", "androidx.compose.animation.core.tween"):
     add_import(dashboard, package)
 s = require(dashboard)
-call_anchor = """                    customFile = if (hasCustomBg) bgFile else null,
-                    version = bgVersion,
-                    videoFile = if (hasVideoBg && hasCustomBg) bgVideoFile else null,"""
-call_new = """                    customFile = if (hasCustomBg) bgFile else null,
-                    version = bgVersion,
+# The root background call has accumulated named arguments across prior integration patches.
+# Parse that call rather than depending on a brittle exact whitespace/argument ordering.
+call_limit = s.find("private fun HomeBackground(")
+call_start = s.find("HomeBackground(", 0, call_limit if call_limit >= 0 else len(s))
+if call_start < 0:
+    raise SystemExit("Cannot find the shared HomeBackground call in DashboardScreen.kt.")
+open_paren = call_start + len("HomeBackground")
+depth = 0
+quote = False
+escape = False
+call_end = -1
+for index in range(open_paren, len(s)):
+    ch = s[index]
+    if quote:
+        if escape:
+            escape = False
+        elif ch == "\\\\":
+            escape = True
+        elif ch == '"':
+            quote = False
+        continue
+    if ch == '"':
+        quote = True
+    elif ch == "(":
+        depth += 1
+    elif ch == ")":
+        depth -= 1
+        if depth == 0:
+            call_end = index
+            break
+if call_end < 0:
+    raise SystemExit("Cannot parse the shared HomeBackground argument list.")
+call_source = s[call_start:call_end]
+if "defaultImageRes =" not in call_source:
+    call_source = call_source + """
                     defaultImageRes = when (currentTab) {
                         "home", "versions", "mods", "accounts", "fps", "features", "crosshair" ->
                             R.drawable.bounty_background_primary
                         else -> R.drawable.bounty_background_secondary
-                    },
-                    videoFile = if (hasVideoBg && hasCustomBg) bgVideoFile else null,"""
-s = replace_once(s, call_anchor, call_new, "wire user's backgrounds to every launcher section")
+                    },"""
+    s = s[:call_start] + call_source + s[call_end:]
+# Static fallback should select one of the two supplied photos per section; retain the
+# custom video path only when an actual loop file exists.
+s = s.replace(
+    "customFile = if (hasCustomBg) bgFile else null,",
+    "customFile = if (hasVideoBg && hasCustomBg) bgFile else null,",
+    1
+)
 
 s = replace_once(
     s,

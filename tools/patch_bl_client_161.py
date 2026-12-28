@@ -119,7 +119,7 @@ b = B_MENU.read_text(encoding="utf-8")
 
 # Rebuild the enum atomically: the modern menu has one Функции page containing game settings.
 enum_pattern = re.compile(
-    r"private enum class BMenuPage\\(val label: String, val icon: ImageVector\\) \\{.*?^\\}",
+    r"private enum class BMenuPage[(]val label: String, val icon: ImageVector[)] [{].*?^[}]".replace("{", r"\{").replace("}", r"\}"),
     re.S | re.M
 )
 enum_replacement = """private enum class BMenuPage(val label: String, val icon: ImageVector) {
@@ -320,7 +320,7 @@ b = b.replace("private val BMenuCard = Color(0x884D6783)", "private val BMenuCar
 enum_start = b.find("private enum class BMenuPage")
 enum_end = b.find("}", enum_start)
 print("BOUNTY BMenuPage enum:\\n" + b[enum_start:enum_end + 1])
-print("BMenuPage references:", sorted(set(re.findall(r"BMenuPage\\.([A-Z_]+)", b))))
+print("BMenuPage references:", sorted(set(re.findall(r"BMenuPage[.]([A-Z_]+)", b))))
 B_MENU.write_text(b, encoding="utf-8")
 
 g = GAME.read_text(encoding="utf-8")

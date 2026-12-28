@@ -280,7 +280,7 @@ g = replace_text_once(
                 SettingsManager.updateSettings(context, launcherSettings.copy(gyroSensitivity = value))
             },
             resolutionRatio = launcherSettings.resolutionRatio,
-            onResolutionRatioChange = onResolutionChange
+            onResolutionRatioChange = { ratio -> applyDynamicResolution(ratio) }
         )''',
     "wire settings into modern BL-Menu"
 )

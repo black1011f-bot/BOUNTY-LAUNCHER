@@ -94,6 +94,21 @@ for name in ("BLHomeScene.kt", "BLLaunchExperience.kt", "BLDesignSystem.kt", "BL
         raise SystemExit(f"Required BOUNTY UI overlay is missing: {source}")
     shutil.copy2(source, UI / name)
 
+# Capture BoxWithConstraints height before entering the nested LazyColumn DSL.
+home_scene = UI / "BLHomeScene.kt"
+replace_once(
+    home_scene,
+    "    BoxWithConstraints(modifier.fillMaxSize()) {",
+    "    BoxWithConstraints(modifier.fillMaxSize()) {\\n        val homeAvailableHeight = this.maxHeight",
+    "capture Home height before nested LazyColumn scopes"
+)
+home_scene_text = home_scene.read_text(encoding="utf-8")
+home_scene_text = home_scene_text.replace(
+    "max = (maxHeight * 0.34f).coerceIn(110.dp, 174.dp)",
+    "max = (homeAvailableHeight * 0.34f).coerceIn(110.dp, 174.dp)"
+)
+home_scene.write_text(home_scene_text, encoding="utf-8")
+
 # Make the Android app label match the new product name.
 strings = APP / "src/main/res/values/strings.xml"
 replace_once(
@@ -256,6 +271,18 @@ replace_once(
                         } else {""",
     "verify cached CurseForge modpack artifacts before skipping downloads"
 )
+
+mod_manager_source = mod_manager.read_text(encoding="utf-8")
+if "import java.io.IOException" not in mod_manager_source:
+    package_match = re.search(r"(?m)^package [^\\n]+\\n", mod_manager_source)
+    if package_match is None:
+        raise SystemExit("NuxModManager package declaration is missing.")
+    mod_manager_source = (
+        mod_manager_source[:package_match.end()]
+        + "\\nimport java.io.IOException\\n"
+        + mod_manager_source[package_match.end():]
+    )
+    mod_manager.write_text(mod_manager_source, encoding="utf-8")
 
 # A local modpack import must report failed dependencies instead of returning success
 # merely because the archive was copied. The archive remains available for retry.
@@ -614,11 +641,19 @@ loading_text = loading_text.replace(
     "import androidx.compose.ui.Modifier\nimport androidx.compose.runtime.remember\nimport androidx.compose.ui.platform.LocalContext\nimport com.israadev.nuxlauncher.core.background.HomeVideo",
     1
 )
-loading_text = loading_text.replace(
-    "    val accent = AmberUi.Accent\n    val accentSoft = AmberUi.AccentSoft",
-    "    val accent = AmberUi.Accent\n    val accentSoft = AmberUi.AccentSoft\n    val appContext = LocalContext.current.applicationContext\n    val sharedVideoFile = remember(appContext) { HomeVideo.file(appContext) }",
-    1
-)
+# 1.0.49 replaces this overlay with the room scene. Insert the shared video
+# file reference beside the existing infinite loading animation.
+if "val sharedVideoFile =" not in loading_text:
+    loading_text = loading_text.replace(
+        '    val transition = rememberInfiniteTransition(label = "world-loading")',
+        """    val appContext = LocalContext.current.applicationContext
+    val sharedVideoFile = remember(appContext) { HomeVideo.file(appContext) }
+    val transition = rememberInfiniteTransition(label = "world-loading")""",
+        1
+    )
+if "val sharedVideoFile =" not in loading_text:
+    raise SystemExit("Game loading overlay could not initialize its shared video file reference.")
+
 # The BOUNTY loading overlay places the shared loop immediately after its root Box opens.
 loading_text = loading_text.replace("private val LOADING_BACKGROUND = Color(0xFF0F1115)", "private val LOADING_BACKGROUND = Color.Transparent")
 loading_text = loading_text.replace(".background(LOADING_BACKGROUND)", ".background(Color.Transparent)")

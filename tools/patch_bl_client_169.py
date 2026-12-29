@@ -106,7 +106,7 @@ for token in (
     ".blLiquidGlass(shape, selected = selected)",
     'text = "УСТАНОВЛЕННЫЕ ВЕРСИИ"',
     'label = "Моды и текстурпаки"',
-    'text = "ИГРАТЬ"',
+    'label = "Играть"',
 ):
     if token not in home:
         raise SystemExit(f"The new Liquid Glass Home screen is missing: {token}")

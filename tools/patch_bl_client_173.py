@@ -30,6 +30,18 @@ def replace_once(source: str, old: str, new: str, description: str) -> str:
     return source.replace(old, new, 1)
 
 
+def replace_optional(source: str, old: str, new: str, description: str) -> str:
+    count = source.count(old)
+    if count == 1:
+        return source.replace(old, new, 1)
+    if count == 0:
+        if new in source:
+            return source
+        print(f"Skipped optional {description}: this screen already uses a different layout.")
+        return source
+    raise SystemExit(f"Expected at most one {description}, found {count}.")
+
+
 # 1) Floating toolbar and corner controls in the layout editor.
 toolbar = JAVA / "ui/screens/ControlEditorToolbar.kt"
 s = require(toolbar)
@@ -243,7 +255,7 @@ for package in (
 ):
     s = add_import(s, package)
 
-s = replace_once(
+s = replace_optional(
     s,
     """.background(Color(0xFF171717), RoundedCornerShape(10.dp))
                     .border(1.5.dp, Color(0xFF2E2E2E), RoundedCornerShape(10.dp))
@@ -273,7 +285,7 @@ s = replace_once(
                     .padding(horizontal = 6.dp, vertical = 4.dp), """,
     "control editor view-selector glass rail"
 )
-s = replace_once(
+s = replace_optional(
     s,
     """.background(if (chosen) Color(0xFFFFD60A) else Color(0xFF262626), RoundedCornerShape(6.dp))
                             .clickable {""",
@@ -326,19 +338,19 @@ for package in (
 ):
     s = add_import(s, package)
 
-s = replace_once(
+s = replace_optional(
     s,
     ".background(Amber.Yellow.copy(alpha = 0.16f)),",
     ".background(Color(0x447AB6D5)),",
     "preset-dialog header glass icon fill"
 )
-s = replace_once(
+s = replace_optional(
     s,
     'AmberIcon(\"gear\", if (shortScreen) 18.dp else 22.dp, Amber.Yellow)',
     'AmberIcon(\"gear\", if (shortScreen) 18.dp else 22.dp, Color(0xFFDDF3FF))',
     "preset-dialog header glass icon tint"
 )
-s = replace_once(
+s = replace_optional(
     s,
     """.background(Amber.Yellow.copy(alpha = 0.10f), bannerShape)
                             .border(1.dp, Amber.Yellow.copy(alpha = 0.5f), bannerShape)""",
@@ -365,7 +377,7 @@ s = replace_once(
                             )""",
     "editing-preset glass banner"
 )
-s = replace_once(
+s = replace_optional(
     s,
     """.fillMaxWidth()
             .background(Amber.Fill, shape)

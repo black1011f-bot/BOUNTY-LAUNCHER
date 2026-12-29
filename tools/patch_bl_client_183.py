@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""BOUNTY CLIENT 1.2.0: consistent entrance motion for dialog and modal windows."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "third_party/AmberLauncher/app"
+JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
+
+
+def require(path: Path) -> str:
+    if not path.is_file():
+        raise SystemExit(f"Required window source is missing: {path}")
+    return path.read_text(encoding="utf-8")
+
+
+def write(path: Path, source: str) -> None:
+    path.write_text(source, encoding="utf-8")
+
+
+def add_import(path: Path, package: str) -> str:
+    source = require(path)
+    line = "import " + package
+    if line not in source:
+        first = source.find("\n")
+        if first < 0:
+            raise SystemExit(f"Invalid Kotlin source while adding {line}: {path}")
+        source = source[:first + 1] + "\n" + line + "\n" + source[first + 1:]
+        write(path, source)
+    return source
+
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    old_count = source.count(old)
+    new_count = source.count(new)
+    if old_count == 0 and new_count == 1:
+        return source
+    if old_count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor, found {old_count}")
+    return source.replace(old, new, 1)
+
+
+def apply_once(path: Path, old: str, new: str, label: str) -> str:
+    source = require(path)
+    updated = replace_once(source, old, new, label)
+    if updated != source:
+        write(path, updated)
+    return updated
+
+
+# A single reusable entrance modifier. The panel fades in, scales from 94% and
+# rises slightly; it does not touch dialog callbacks, state or dismissal logic.
+motion = JAVA / "ui/components/BLWindowMotion.kt"
+motion_source = """package com.israadev.nuxlauncher.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
+
+/**
+ * Subtle modal entrance for BOUNTY CLIENT Liquid Glass windows.
+ * Keeps layout size and touch geometry unchanged while animating only the rendered layer.
+ */
+fun Modifier.blWindowEnter(): Modifier = composed {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        entered = true
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
+        label = "bounty-window-alpha"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.94f,
+        animationSpec = tween(durationMillis = 290, easing = FastOutSlowInEasing),
+        label = "bounty-window-scale"
+    )
+    val offsetY by animateFloatAsState(
+        targetValue = if (entered) 0f else 16f,
+        animationSpec = tween(durationMillis = 290, easing = FastOutSlowInEasing),
+        label = "bounty-window-offset"
+    )
+    this.graphicsLayer {
+        this.alpha = alpha
+        scaleX = scale
+        scaleY = scale
+        translationY = offsetY
+    }
+}
+"""
+if motion.exists():
+    existing = require(motion)
+    if "fun Modifier.blWindowEnter()" not in existing:
+        raise SystemExit("A different BLWindowMotion.kt already exists; refusing to overwrite it.")
+else:
+    motion.parent.mkdir(parents=True, exist_ok=True)
+    write(motion, motion_source)
+
+# 1. Animate the shared NuxDialog card. The dimmed scrim remains stationary.
+components = JAVA / "ui/components/NuxComponents.kt"
+s = require(components)
+s = replace_once(
+    s,
+    "modifier = shownModifier,",
+    "modifier = shownModifier.blWindowEnter(),",
+    "shared NuxDialog card entrance"
+)
+# NuxWindowDialog is the shared path for custom renderer/configuration windows.
+s = replace_once(
+    s,
+    """            androidx.compose.runtime.CompositionLocalProvider(
+                LocalGlassBackdrop provides if (accountGlass) sharedBackdrop else null
+            ) {
+                content()
+            }""",
+    """            androidx.compose.runtime.CompositionLocalProvider(
+                LocalGlassBackdrop provides if (accountGlass) sharedBackdrop else null
+            ) {
+                Box(
+                    modifier = Modifier.blWindowEnter(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    content()
+                }
+            }""",
+    "shared NuxWindowDialog entrance"
+)
+write(components, s)
+
+# 2. Add the same card entrance to the bespoke Adreno warning window.
+settings = JAVA / "ui/screens/SettingsScreen.kt"
+s = add_import(settings, "com.israadev.nuxlauncher.ui.components.blWindowEnter")
+s = replace_once(
+    s,
+    """                    modifier = Modifier
+                        .width(420.dp)
+                        .wrapContentHeight(),""",
+    """                    modifier = Modifier
+                        .blWindowEnter()
+                        .width(420.dp)
+                        .wrapContentHeight(),""",
+    "Adreno warning card entrance"
+)
+write(settings, s)
+
+# 3. Animate the actual in-game BL-Menu panel without moving its live Minecraft backdrop.
+menu = JAVA / "BLClientBMenu.kt"
+s = add_import(menu, "com.israadev.nuxlauncher.ui.components.blWindowEnter")
+s = replace_once(
+    s,
+    ".align(Alignment.CenterEnd)\n                    .fillMaxHeight(0.92f)",
+    ".align(Alignment.CenterEnd)\n                    .blWindowEnter()\n                    .fillMaxHeight(0.92f)",
+    "in-game BL-Menu panel entrance"
+)
+write(menu, s)
+
+# 4. Animate the first-run guide content inside its existing transparent Dialog.
+launch = JAVA / "ui/screens/BLLaunchExperience.kt"
+s = add_import(launch, "com.israadev.nuxlauncher.ui.components.blWindowEnter")
+s = replace_once(
+    s,
+    "Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {",
+    "Column(Modifier.fillMaxSize().blWindowEnter().padding(horizontal = 20.dp, vertical = 18.dp)) {",
+    "first-run guide window entrance"
+)
+write(launch, s)
+
+# Full-screen AmberPage windows already use their own amberPop() entrance.
+page = JAVA / "ui/components/AmberPage.kt"
+page_source = require(page)
+if ".amberPop()" not in page_source:
+    raise SystemExit("AmberPage lost its existing full-screen window entrance.")
+if "Dialog(onDismissRequest = onDismiss" not in page_source:
+    raise SystemExit("AmberPage dialog host is missing.")
+
+# Structural checks: common windows, bespoke windows and the in-game menu all use
+# the same entrance profile; the existing full-page transition remains intact.
+checks = (
+    (motion, ("fun Modifier.blWindowEnter()", "animateFloatAsState", "translationY = offsetY")),
+    (components, ("shownModifier.blWindowEnter()", "Modifier.blWindowEnter()", "fun NuxWindowDialog(", "fun NuxDialog(")),
+    (settings, ("Adreno GPU Warning Dialog", ".blWindowEnter()")),
+    (menu, ("fun BLClientBMenu(", ".blWindowEnter()", "Dialog(")),
+    (launch, ("fun BLGuideDialog(", ".blWindowEnter()")),
+    (page, (".amberPop()", "Dialog(onDismissRequest = onDismiss")),
+)
+for path, tokens in checks:
+    source = require(path)
+    missing = [token for token in tokens if token not in source]
+    if missing:
+        raise SystemExit(f"Window entrance integration is incomplete in {path}: " + ", ".join(missing))
+
+print("BOUNTY CLIENT 1.2.0: modal windows now fade in, rise slightly and scale from 94% to full size.")
+print("Shared NuxDialog/NuxWindowDialog, the Adreno warning, first-run guide and in-game BL-Menu are covered; AmberPage keeps its existing entrance transition.")
+print("Dismiss callbacks, dialog contents, game controls and all underlying actions remain unchanged.")

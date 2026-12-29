@@ -103,41 +103,40 @@ if "val downloadGlassTransition = rememberInfiniteTransition" not in d:
     d = d.replace(anchor, replacement, 1)
 
 if "bounty_background_secondary" not in d:
-    stacked_match = re.search(r"(?m)^(?P<indent>[ \t]*)if \(stacked\) \{\s*$", d)
-    if not stacked_match:
-        raise SystemExit("Cannot locate the responsive stacked/landscape content switch in the download card.")
-    indent = stacked_match.group("indent")
-    glass_layers = f"""{indent}Image(
-{indent}    painter = painterResource(com.israadev.nuxlauncher.R.drawable.bounty_background_secondary),
-{indent}    contentDescription = null,
-{indent}    contentScale = ContentScale.Crop,
-{indent}    modifier = Modifier.matchParentSize().blur(14.dp).graphicsLayer(alpha = 0.30f)
-{indent})
-{indent}Box(
-{indent}    Modifier.matchParentSize().background(
-{indent}        Brush.verticalGradient(
-{indent}            listOf(Color(0xA6070A12), Color(0x8A101A28))
-{indent}        )
-{indent}    )
-{indent})
-{indent}Canvas(Modifier.matchParentSize()) {{
-{indent}    val x = size.width * downloadGlassReflection
-{indent}    drawRect(
-{indent}        brush = Brush.linearGradient(
-{indent}            colors = listOf(
-{indent}                Color.Transparent,
-{indent}                Color.White.copy(alpha = 0.025f),
-{indent}                Color(0xFF9BDFFF).copy(alpha = 0.085f),
-{indent}                Color.White.copy(alpha = 0.035f),
-{indent}                Color.Transparent
-{indent}            ),
-{indent}            start = Offset(x - size.width * 0.32f, 0f),
-{indent}            end = Offset(x + size.width * 0.32f, size.height)
-{indent}        )
-{indent}    )
-{indent}}}
+    overlay_anchor = "        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {\n"
+    if d.count(overlay_anchor) != 1:
+        raise SystemExit("Cannot locate the download dialog's full-screen BoxWithConstraints.")
+    backdrop = """        Image(
+            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bounty_background_secondary),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize().blur(15.dp).graphicsLayer(alpha = 0.30f)
+        )
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    listOf(Color(0xB6070A12), Color(0x96101A28))
+                )
+            )
+        )
+        Canvas(Modifier.matchParentSize()) {
+            val x = size.width * downloadGlassReflection
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.025f),
+                        Color(0xFF9BDFFF).copy(alpha = 0.085f),
+                        Color.White.copy(alpha = 0.035f),
+                        Color.Transparent
+                    ),
+                    start = Offset(x - size.width * 0.32f, 0f),
+                    end = Offset(x + size.width * 0.32f, size.height)
+                )
+            )
+        }
 """
-    d = d[:stacked_match.start()] + glass_layers + d[stacked_match.start():]
+    d = d.replace(overlay_anchor, overlay_anchor + backdrop, 1)
 
 if "private val ProgressCardFill = Color(0xB20A1018)" not in d:
     raise SystemExit("Download progress card is not translucent.")

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BOUNTY CLIENT 1.2.0: Liquid Glass control-editor chrome, without changing game controls."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "third_party/AmberLauncher/app/src/main/java/com/israadev/nuxlauncher"
@@ -46,20 +47,35 @@ for package in (
 ):
     s = add_import(s, package)
 
-s = replace_once(
-    s,
-    """private val Gold = Color(0xFFFFD60A)
-private val Ink = Color(0xFF111111)
-private val BarDark = Color(0xE6171717)
-private val BarLine = Color(0xFF2E2E2E)
-private val ButtonDark = Color(0xFF2E2E2E)""",
-    """private val Gold = Color(0xFFBDE8FF)
-private val Ink = Color(0xFF10202D)
-private val BarDark = Color(0xB90A1723)
-private val BarLine = Color(0x88D5F0FF)
-private val ButtonDark = Color(0x80415C72)""",
-    "control editor glass palette"
-)
+# Older global theme migrations may already have changed the five values while
+# keeping their declaration names. Normalize the declaration values individually.
+palette = {
+    "Gold": "Color(0xFFBDE8FF)",
+    "Ink": "Color(0xFF10202D)",
+    "BarDark": "Color(0xB90A1723)",
+    "BarLine": "Color(0x88D5F0FF)",
+    "ButtonDark": "Color(0x80415C72)",
+}
+missing_palette = []
+for name, color in palette.items():
+    pattern = re.compile(r"(?m)^private val " + re.escape(name) + r"\s*=\s*Color\([^)]*\)\s*$")
+    matches = list(pattern.finditer(s))
+    if len(matches) == 1:
+        s = pattern.sub("private val " + name + " = " + color, s, count=1)
+    elif len(matches) == 0:
+        if re.search(r"\b" + re.escape(name) + r"\b", s):
+            missing_palette.append("private val " + name + " = " + color)
+    else:
+        raise SystemExit(f"Expected one {name} control-editor palette declaration, found {len(matches)}.")
+
+if missing_palette:
+    import_lines = list(re.finditer(r"(?m)^import [^\n]+$", s))
+    if not import_lines:
+        raise SystemExit("Cannot insert the missing control editor palette declarations.")
+    insert_at = import_lines[-1].end()
+    s = s[:insert_at] + "\n\n" + "\n".join(missing_palette) + s[insert_at:]
+if not all(("private val " + name + " = " + color) in s for name, color in palette.items()):
+    raise SystemExit("Control editor Liquid Glass palette could not be normalized.")
 
 # Only the editor's floating tools are restyled. Their sizes, click handlers and callbacks stay intact.
 start = s.find("@Composable\nprivate fun EditorBar(")

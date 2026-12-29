@@ -288,8 +288,8 @@ checks = {
     "Desktop lists": (desktop, ("MenuRow(", "StartRow(", ".blScrollReveal()")),
     "Renderer picker": (settings, ("rendererList", ".blScrollReveal()")),
     "Home scroll page": (home, (
-        ".blLiquidGlass(heroShape, selected = true)\\n                    .blScrollReveal()",
-        ".blLiquidGlass(versionsShape, selected = false)\\n                    .blScrollReveal()",
+        ".blLiquidGlass(heroShape, selected = true)\n                    .blScrollReveal()",
+        ".blLiquidGlass(versionsShape, selected = false)\n                    .blScrollReveal()",
         '.capture("play", it.boundsInRoot())',
     )),
     "Versions scroll page": (versions, (

@@ -418,6 +418,17 @@ write(page_rel, page)
 dialog_rel = "ui/components/NuxComponents.kt"
 dialogs = read(dialog_rel)
 dialogs = add_import(dialogs, "android.os.Build")
+for package in (
+    "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.RepeatMode",
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.ui.draw.shadow",
+    "androidx.compose.ui.geometry.Offset",
+):
+    dialogs = add_import(dialogs, package)
 dialogs = once(
     dialogs,
     """    overlay: @Composable BoxScope.() -> Unit = {},
@@ -436,8 +447,18 @@ dialogs = once(
     """    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f
     val accountDarkGlass = LocalBLAccountDarkGlass.current""",
     """    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f
-    val accountDarkGlass = LocalBLAccountDarkGlass.current""",
-    "NuxDialog system backdrop blur"
+    val accountDarkGlass = LocalBLAccountDarkGlass.current
+    val accountDialogGlass = rememberInfiniteTransition(label = "account-dialog-glass")
+    val accountDialogReflection by accountDialogGlass.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(6100, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "account-dialog-reflection"
+    )""",
+    "NuxDialog account glass reflection state"
 )
 
 dialogs = once(
@@ -474,6 +495,50 @@ dialogs = once(
                         BLAccountColors.Card.copy(alpha = 0.82f)
                     } else NuxColors.Panel,""",
     "NuxDialog translucent account card"
+)
+dialogs = once(
+    dialogs,
+    """                val shownModifier = if (cardAlpha != null) {
+                    dialogModifier.graphicsLayer { alpha = cardAlpha().coerceIn(0f, 1f) }
+                } else {
+                    dialogModifier
+                }
+                NuxCard(
+                    modifier = shownModifier,""",
+    """                val shownModifier = if (cardAlpha != null) {
+                    dialogModifier.graphicsLayer { alpha = cardAlpha().coerceIn(0f, 1f) }
+                } else {
+                    dialogModifier
+                }
+                val finalDialogModifier = if (accountDarkGlass || liquidGlassBackdrop) {
+                    shownModifier
+                        .shadow(22.dp, RoundedCornerShape(24.dp), clip = false)
+                        .drawBehind {
+                            val x = size.width * accountDialogReflection
+                            drawRect(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.035f),
+                                        Color(0xFF9BDDF5).copy(alpha = 0.11f),
+                                        Color.White.copy(alpha = 0.035f),
+                                        Color.Transparent
+                                    ),
+                                    start = Offset(x - size.width * 0.30f, 0f),
+                                    end = Offset(x + size.width * 0.22f, size.height)
+                                )
+                            )
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.30f),
+                                start = Offset(18.dp.toPx(), 1.dp.toPx()),
+                                end = Offset((size.width - 18.dp.toPx()).coerceAtLeast(18.dp.toPx()), 1.dp.toPx()),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                } else shownModifier
+                NuxCard(
+                    modifier = finalDialogModifier,""",
+    "NuxDialog animated glass card depth and reflection"
 )
 write(dialog_rel, dialogs)
 

@@ -175,12 +175,27 @@ def main() -> None:
         raise SystemExit("The secondary user background is not wired into the Versions screen.")
     if ".verticalScroll(pageScrollState)" not in versions_source or "compactHeaderVisible" not in versions_source:
         raise SystemExit("The Versions header/filters are not scroll-aware.")
+    selected_card_start = versions_source.find("private fun BLVSelectedVersionCard(")
+    search_field_start = versions_source.find("private fun BLVSearchField(", selected_card_start)
+    if selected_card_start < 0 or search_field_start < 0 or ".blScrollReveal()" not in versions_source[selected_card_start:search_field_start]:
+        raise SystemExit("The selected-version card is missing its viewport reveal.")
+    search_field_end = versions_source.find("private fun BLVFilterChip(", search_field_start)
+    if search_field_end < 0 or ".blScrollReveal()" not in versions_source[search_field_start:search_field_end]:
+        raise SystemExit("The Versions search field is missing its viewport reveal.")
+    if ".blScrollReveal().horizontalScroll(rememberScrollState())" not in versions_source:
+        raise SystemExit("The vertically scrolling Versions page category row is missing its viewport reveal.")
 
     # Ensure the main screen is scrollable and its primary actions use the shared glass material.
     home_scene = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
     home_source = home_scene.read_text(encoding="utf-8")
     if ".verticalScroll(homeScrollState)" not in home_source or ".blLiquidGlass(shape, selected = primary)" not in home_source:
         raise SystemExit("The redesigned Home screen is missing its scroll-aware Liquid Glass controls.")
+    if ".blLiquidGlass(heroShape, selected = true)\\n                    .blScrollReveal()" not in home_source:
+        raise SystemExit("The Home hero card is missing its viewport reveal.")
+    if ".blLiquidGlass(versionsShape, selected = false)\\n                    .blScrollReveal()" not in home_source:
+        raise SystemExit("The Home versions section is missing its viewport reveal.")
+    if ".blScrollReveal()\\n                    .onGloballyPositioned { guideController?.capture(\"play\"" not in home_source:
+        raise SystemExit("The Home Play action row is missing its viewport reveal.")
 
     # Ensure Mods uses the user's shared blurred wallpaper and hides its oversized controls on scroll.
     mods_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt"

@@ -282,6 +282,33 @@ def main() -> None:
     if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts" || currentTab == "crosshair" || currentTab == "settings"' not in dashboard_source:
         raise SystemExit("The user's blurred wallpaper is not assigned to the Settings tab.")
 
+    # Ensure the startup welcome and first-run tutorial use the user's primary wallpaper and Liquid Glass.
+    welcome = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLLaunchExperience.kt"
+    welcome_source = welcome.read_text(encoding="utf-8")
+    for required in (
+        "private fun BLIntroSplash() = BLAccountTheme {",
+        "fun BLGuideDialog(onDismiss: () -> Unit) = BLAccountTheme {",
+        "R.drawable.bounty_background_primary",
+        ".scale(1.06f).blur(22.dp)",
+        ".blAccountGlass(RoundedCornerShape(30.dp))",
+        ".blAccountGlass(RoundedCornerShape(28.dp))",
+        "window.setBackgroundBlurRadius(34)",
+        "LocalGlassBackdrop provides sharedBackdrop",
+        "modifier = Modifier.blAccountGlass(RoundedCornerShape(12.dp), nested = true)",
+        "BLSoundEffects.playStartup()",
+        "delay(1500)",
+        "first_spotlight_guide_091_done",
+        "controller",
+    ):
+        if required not in welcome_source:
+            raise SystemExit("Welcome Liquid Glass integration is missing: " + required)
+    if "R.drawable.bounty_background_secondary" in welcome_source:
+        raise SystemExit("The welcome screen must use only the primary user wallpaper.")
+    if "onClick = { if (pageIndex < pages.lastIndex) pageIndex++ else complete() }" not in welcome_source:
+        raise SystemExit("First-run greeting continue action was changed.")
+    if "onClick = complete" not in welcome_source or "onClick = { pageIndex-- }" not in welcome_source:
+        raise SystemExit("First-run greeting skip/back actions were changed.")
+
     # Ensure the second photo is used as a separate page backdrop, not blended over the Home image.
     if 'currentTab != "home" && currentTab != "gui_editor"' not in dashboard_source:
         raise SystemExit("The second user wallpaper is not assigned to non-home sections.")

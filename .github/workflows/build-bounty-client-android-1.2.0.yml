@@ -345,6 +345,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.0 Liquid Glass display stretch settings
         run: python3 tools/patch_bl_client_174.py
 
+      - name: Validate BOUNTY CLIENT 1.2.0 FPS Liquid Glass and settings sync patch
+        run: python3 -m py_compile tools/patch_bl_client_175.py
+
+      - name: Apply BOUNTY CLIENT 1.2.0 FPS Liquid Glass and launcher-game sync fixes
+        run: python3 tools/patch_bl_client_175.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

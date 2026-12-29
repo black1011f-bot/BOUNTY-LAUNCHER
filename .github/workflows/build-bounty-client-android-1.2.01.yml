@@ -8,7 +8,7 @@ on:
     paths:
       - "BL_CLIENT_VERSION"
       - "BL-CLIENT-ANDROID/assets/user_launcher_icon.webp.b64"
-      - "tools/patch_bl_client_184.py"
+      - "tools/patch_bl_client_*.py"
       - "tools/prepare_bounty_icon.py"
       - "tools/apply_bounty_icon.py"
       - "tools/brand_bl_java.py"

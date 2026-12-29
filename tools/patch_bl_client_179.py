@@ -154,7 +154,7 @@ label_block, start, end = function_block(s, "internal fun AmberSectionLabel(")
 if "settings-section-glass" not in label_block:
     old = """    Text(
         text = text,
-        color = AmberUi.TextDim,
+        color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.TextDim,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.2.sp,

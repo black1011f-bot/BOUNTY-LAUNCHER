@@ -37,9 +37,9 @@ def replace_scope(
     start = source.find(start_marker)
     if start < 0:
         raise SystemExit(f"{label}: function start is missing")
-    end = source.find(end_marker, start + len(start_marker))
+    end = source.find(end_marker, start + len(start_marker)) if end_marker else -1
     if end < 0:
-        raise SystemExit(f"{label}: function end marker is missing")
+        end = len(source)
     scope = source[start:end]
     if new in scope:
         return source
@@ -112,7 +112,7 @@ instance_settings = JAVA / "ui/dialogs/NuxInstanceSettingsDialog.kt"
 wire(
     instance_settings,
     "internal fun SectionCard(",
-    "private ",
+    "",
     ".amberGlass(shape)\n            .padding(16.dp)",
     ".amberGlass(shape)\n            .blScrollReveal()\n            .padding(16.dp)",
     "instance setting section cards",
@@ -134,7 +134,7 @@ installed_mods = JAVA / "ui/dialogs/NuxInstalledModsDialog.kt"
 wire(
     installed_mods,
     "private fun InstalledModTile(",
-    "\n",
+    "",
     ".fillMaxWidth()\n            .background(NuxColors.SurfaceWhite, shape)",
     ".fillMaxWidth()\n            .blScrollReveal()\n            .background(NuxColors.SurfaceWhite, shape)",
     "installed mod grid tiles",

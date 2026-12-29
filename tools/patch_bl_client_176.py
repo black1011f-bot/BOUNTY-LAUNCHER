@@ -341,7 +341,7 @@ mods = replace_once(mods, filter_anchor, filter_replacement, "animated Liquid Gl
 # Close the filter AnimatedVisibility after the BoxWithConstraints lambda.
 mods = close_animated_container(
     mods,
-    '        AnimatedVisibility(',
+    '                AnimatedVisibility(',
     16,
     "close animated Liquid Glass filter panel"
 )

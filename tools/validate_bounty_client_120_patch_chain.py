@@ -204,6 +204,81 @@ def main() -> None:
     if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts" || currentTab == "crosshair"' not in dashboard_source:
         raise SystemExit("The user's blurred wallpaper is not assigned to the Crosshair tab.")
 
+    # Ensure the complete Settings workspace uses the user's shared Liquid Glass material.
+    settings_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt"
+    settings_source = settings_screen.read_text(encoding="utf-8")
+    for required in (
+        "BLAccountTheme {",
+        ".background(Color.Transparent)",
+        "SettingsManager.settings.collectAsState()",
+        "fun commitSettings()",
+        "NuxRendererV2ConfigDialog(",
+        "window.setBackgroundBlurRadius(30)",
+    ):
+        if required not in settings_source:
+            raise SystemExit("Settings Liquid Glass integration is missing: " + required)
+
+    settings_controls = app / "src/main/java/com/israadev/nuxlauncher/ui/components/NuxSettingParts.kt"
+    settings_controls_source = settings_controls.read_text(encoding="utf-8")
+    for required in (
+        "blAccountGlass(shape, nested = !selected)",
+        "SettingSwitchRow",
+        "SettingSliderRow",
+        "checkedTrackColor",
+        "activeTrackColor",
+    ):
+        if required not in settings_controls_source:
+            raise SystemExit("Settings controls Liquid Glass integration is missing: " + required)
+
+    settings_shell = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/AmberScreenParts.kt"
+    settings_shell_source = settings_shell.read_text(encoding="utf-8")
+    for required in (
+        "Modifier.blAccountGlass(shape)",
+        "internal fun AmberSectionLabel(",
+        "internal fun AmberSideItem(",
+        "BLAccountColors.ButtonBrush",
+    ):
+        if required not in settings_shell_source:
+            raise SystemExit("Settings navigation / section glass is missing: " + required)
+
+    settings_pages = app / "src/main/java/com/israadev/nuxlauncher/ui/components/AmberPage.kt"
+    settings_pages_source = settings_pages.read_text(encoding="utf-8")
+    for required in (
+        "useLiquidGlassBackdrop",
+        "LocalGlassBackdrop provides if (useLiquidGlassBackdrop) sharedBackdrop else null",
+        "window.setBackgroundBlurRadius(32)",
+        "Modifier.blAccountGlass",
+    ):
+        if required not in settings_pages_source:
+            raise SystemExit("Settings page-window Liquid Glass is missing: " + required)
+
+    settings_alerts = app / "src/main/java/com/israadev/nuxlauncher/ui/components/AmberDialogs.kt"
+    settings_alerts_source = settings_alerts.read_text(encoding="utf-8")
+    for required in (
+        "Modifier.blAccountGlass(shape)",
+        "LocalBLAccountDarkGlass.current",
+    ):
+        if required not in settings_alerts_source:
+            raise SystemExit("Settings alert-window Liquid Glass is missing: " + required)
+
+    dialog_components = app / "src/main/java/com/israadev/nuxlauncher/ui/components/NuxComponents.kt"
+    settings_dialog_source = dialog_components.read_text(encoding="utf-8")
+    for required in (
+        "val useLiquidGlassBackdrop = liquidGlassBackdrop || accountDarkGlass",
+        "window.setBackgroundBlurRadius(30)",
+        "LocalGlassBackdrop provides if (accountGlass) sharedBackdrop else null",
+    ):
+        if required not in settings_dialog_source:
+            raise SystemExit("Settings standard / renderer dialog blur is missing: " + required)
+
+    renderer_config = app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxRendererV2ConfigDialog.kt"
+    renderer_config_source = renderer_config.read_text(encoding="utf-8")
+    if "LocalBLAccountDarkGlass.current" not in renderer_config_source or "blAccountGlass" not in renderer_config_source:
+        raise SystemExit("Renderer V2 settings window is missing the Liquid Glass theme.")
+
+    if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts" || currentTab == "crosshair" || currentTab == "settings"' not in dashboard_source:
+        raise SystemExit("The user's blurred wallpaper is not assigned to the Settings tab.")
+
     # Ensure the second photo is used as a separate page backdrop, not blended over the Home image.
     if 'currentTab != "home" && currentTab != "gui_editor"' not in dashboard_source:
         raise SystemExit("The second user wallpaper is not assigned to non-home sections.")

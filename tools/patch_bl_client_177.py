@@ -526,23 +526,36 @@ dialogs = once(
 )
 # Preserve the dialog's existing container color for non-account dialogs, while
 # using the shared translucent glass palette for account-scoped surfaces.
-nux_card_start = dialogs.find("NuxCard(")
-if nux_card_start < 0:
+nux_start = dialogs.find("fun NuxDialog(")
+nux_end = dialogs.find("fun NuxWindowDialog(", nux_start)
+if nux_start < 0:
+    raise SystemExit("Cannot locate the NuxDialog function.")
+if nux_end < 0:
+    nux_end = len(dialogs)
+nux_source = dialogs[nux_start:nux_end]
+card_call = nux_source.find("NuxCard(")
+if card_call < 0:
     raise SystemExit("Cannot locate the NuxDialog card composable.")
-background_match = re.search(
-    r"(?m)^([ \\t]*backgroundColor\\s*=\\s*)([^,\\n]+),",
-    dialogs[nux_card_start:]
-)
-if background_match is None:
+background_at = nux_source.find("backgroundColor =", card_call)
+if background_at < 0:
     raise SystemExit("Cannot locate the NuxDialog card backgroundColor parameter.")
-old_card_color = background_match.group(2).strip()
-new_card_color = (
-    "if (accountDarkGlass || liquidGlassBackdrop) "
-    "BLAccountColors.Card.copy(alpha = 0.82f) else " + old_card_color
-)
-absolute_start = nux_card_start + background_match.start()
-absolute_end = nux_card_start + background_match.end()
-dialogs = dialogs[:absolute_start] + background_match.group(1) + new_card_color + "," + dialogs[absolute_end:]
+value_start = background_at + len("backgroundColor =")
+value_end = nux_source.find(",", value_start)
+line_end = nux_source.find("\n", value_start)
+if value_end < 0 or (line_end >= 0 and line_end < value_end):
+    value_end = line_end
+if value_end < 0:
+    raise SystemExit("Cannot find the end of NuxDialog backgroundColor expression.")
+old_card_color = nux_source[value_start:value_end].strip()
+if "accountDarkGlass || liquidGlassBackdrop" not in old_card_color:
+    new_card_color = " if (accountDarkGlass || liquidGlassBackdrop) BLAccountColors.Card.copy(alpha = 0.82f) else " + old_card_color
+    nux_source = (
+        nux_source[:value_start]
+        + new_card_color
+        + nux_source[value_end:]
+    )
+    dialogs = dialogs[:nux_start] + nux_source + dialogs[nux_end:]
+
 
 dialogs = once(
     dialogs,

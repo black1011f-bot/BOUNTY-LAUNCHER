@@ -15,6 +15,7 @@ on:
       - "tools/patch_bl_client_166.py"
       - "tools/patch_bl_client_168.py"
       - "tools/patch_bl_client_170.py"
+      - "tools/patch_bl_client_171.py"
       - "tools/finalize_bounty_client_version.py"
       - "tools/prepare_bounty_icon.py"
       - ".github/workflows/build-bounty-client-android-1.2.01.yml"
@@ -53,6 +54,7 @@ jobs:
             tools/patch_bl_client_166.py \
             tools/patch_bl_client_168.py \
             tools/patch_bl_client_170.py \
+            tools/patch_bl_client_171.py \
             tools/finalize_bounty_client_version.py \
             tools/prepare_bounty_icon.py \
             tools/apply_bounty_icon.py \

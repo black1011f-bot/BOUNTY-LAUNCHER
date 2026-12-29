@@ -143,6 +143,8 @@ def main() -> None:
         "BLAccountTheme {",
         "Color.Transparent",
         "BLAccountButton(",
+        "Добавить аккаунт",
+        "blAccountGlass(shape, nested = isCurrent)",
         "AccountManager.selectAccount(acc)",
         "AccountManager.removeAccount(context, target)",
         "liquidGlassBackdrop = true",

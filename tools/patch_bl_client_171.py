@@ -88,7 +88,14 @@ start = s.find(
 )
 close_marker = "        if (showClose) {"
 end = s.find(close_marker, start + 1) if start >= 0 else -1
-new_content = """        val stage = resolveBountyLoadingStage(latestLog)
+new_content = """        val screenHeight = maxHeight.value
+        val titleSize = (screenHeight * 0.085f).coerceIn(24f, 44f).sp
+        val logSize = (screenHeight * 0.038f).coerceIn(12f, 17f).sp
+        val labelSize = (screenHeight * 0.03f).coerceIn(10f, 13f).sp
+        val barHeight = (screenHeight * 0.018f).coerceIn(6f, 8f).dp
+        val edge = (screenHeight * 0.05f).coerceIn(14f, 24f).dp
+        val closeSize = 42.dp
+        val stage = resolveBountyLoadingStage(latestLog)
         val glassTransition = rememberInfiniteTransition(label = "bounty-game-loading-glass")
         val glassSheen by glassTransition.animateFloat(
             initialValue = -0.35f,
@@ -133,8 +140,8 @@ new_content = """        val stage = resolveBountyLoadingStage(latestLog)
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (mcVersion.isNotBlank()) LoadingPill(mcVersion, logSize)
-                    if (loaderLabel.isNotBlank()) LoadingPill(loaderLabel, logSize)
+                    if (mcVersion.isNotBlank()) BountyLoadingPill(mcVersion)
+                    if (loaderLabel.isNotBlank()) BountyLoadingPill(loaderLabel)
                 }
             }
 
@@ -297,6 +304,7 @@ for package in (
     "androidx.compose.ui.draw.blur",
     "androidx.compose.ui.draw.shadow",
     "androidx.compose.ui.geometry.CornerRadius",
+    "androidx.compose.ui.geometry.Offset",
     "androidx.compose.ui.geometry.Size",
     "androidx.compose.foundation.Canvas",
     "androidx.compose.foundation.Image",
@@ -332,6 +340,26 @@ private fun resolveBountyLoadingStage(latestLog: String): BountyLoadingStage {
             BountyLoadingStage("ЗАПУСК MINECRAFT", "Загружаем клиент и завершаем подготовку игры.")
         else ->
             BountyLoadingStage("ПОДГОТОВКА MINECRAFT", "Инициализируем игру. Следующий этап появится автоматически.")
+    }
+}
+
+@Composable
+private fun BountyLoadingPill(value: String) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color(0x333C83B2))
+            .border(1.dp, Color(0x779BDFFF), CircleShape)
+            .padding(horizontal = 11.dp, vertical = 4.dp)
+    ) {
+        Text(
+            value,
+            color = Color(0xFFEAF8FF),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

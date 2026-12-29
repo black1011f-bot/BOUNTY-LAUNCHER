@@ -359,7 +359,7 @@ for token in (
     ".nestedScroll(headerScrollConnection)",
     "AnimatedVisibility(",
     ".modsLiquidGlass(shape)",
-    "onClick = { onOpenBrowse(activeType) }",
+    "onAdd = { onOpenBrowse(activeType) },",
     "onImport = {",
     "onInstall = { quickInstall(hit) }",
     "onToggle = {",

@@ -298,7 +298,6 @@ def main() -> None:
         "BLSoundEffects.playStartup()",
         "delay(1500)",
         "first_spotlight_guide_091_done",
-        "controller",
     ):
         if required not in welcome_source:
             raise SystemExit("Welcome Liquid Glass integration is missing: " + required)

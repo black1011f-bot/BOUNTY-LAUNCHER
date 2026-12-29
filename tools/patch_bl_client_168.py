@@ -206,9 +206,57 @@ if secondary_image not in s:
     s = s.replace(primary_image, primary_image + secondary_image, 1)
 if "secondaryWallpaperAlpha" not in s or "bounty_background_secondary" not in s:
     raise SystemExit("Both user's photos are not active in the welcome animation.")
+# Turn the onboarding primary action into a real translucent glass control too.
+old_primary_button = """                        Button(
+                            onClick = { if (pageIndex < pages.lastIndex) pageIndex++ else complete() },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF353D47), contentColor = Color.White)
+                        ) {"""
+new_primary_button = """                        OutlinedButton(
+                            onClick = { if (pageIndex < pages.lastIndex) pageIndex++ else complete() },
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f),
+                                contentColor = Color.White
+                            )
+                        ) {"""
+if old_primary_button in s:
+    s = s.replace(old_primary_button, new_primary_button, 1)
+elif "onClick = { if (pageIndex < pages.lastIndex) pageIndex++ else complete() }" not in s or "outlinedButtonColors(" not in s:
+    raise SystemExit("Cannot convert the onboarding primary action to Liquid Glass safely.")
 splash.write_text(s, encoding="utf-8")
 
-# 4. Confirm the global language default remains Russian and the original user icon remains
+# 4. Glassify the cancel action and compact download bar without changing download callbacks.
+cancel_anchor = """                        Button(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {"""
+cancel_replacement = """                        OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White
+                            )) {"""
+if cancel_anchor in d:
+    d = d.replace(cancel_anchor, cancel_replacement, 1)
+elif "OutlinedButton(onClick = onCancel" not in d:
+    raise SystemExit("Cannot locate the download cancel control for Liquid Glass conversion.")
+d = d.replace("color = Color(0xD90A0A0A), shape = RoundedCornerShape(15.dp)",
+              "color = Color(0xA60A1018), shape = RoundedCornerShape(15.dp)", 1)
+d = d.replace("trackColor = Color(0xFF303741)",
+              "trackColor = Color(0x55303A48)", 1)
+download.write_text(d, encoding="utf-8")
+
+# The earlier wallpaper patch copies the intro source before this final pass. Copy the
+# fully updated two-photo/cross-fade splash now so the compiled APK uses the same source.
+app_splash = JAVA / "ui/screens/BLLaunchExperience.kt"
+app_splash.parent.mkdir(parents=True, exist_ok=True)
+app_splash.write_text(s, encoding="utf-8")
+
+# 5. Confirm Russian, app icon, both wallpapers, copied intro and glass action states.
+
+
+# 5. Confirm the global language default remains Russian and the exact user icon remains
 # the manifest launcher icon; do not generate or replace the user's image.
 tr = require(ROOT / "BL-CLIENT-ANDROID/Tr.kt")
 if "const val DEFAULT_CHOICE = RU" not in tr:
@@ -226,4 +274,4 @@ for path in (
     if not path.is_file() or path.stat().st_size == 0:
         raise SystemExit(f"Required user asset is missing after asset installation: {path}")
 
-print("BOUNTY CLIENT 1.2.0: responsive BL-Menu, restored legacy controls, animated Liquid Glass actions, both user wallpapers in downloads and welcome animation, Russian default, and original app icon verified.")
+print("BOUNTY CLIENT 1.2.0: responsive BL-Menu, restored legacy controls, translucent animated glass buttons, two user wallpapers across screens and dialogs, Russian default, and the new user icon source verified.")

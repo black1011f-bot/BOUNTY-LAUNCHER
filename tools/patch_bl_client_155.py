@@ -108,7 +108,14 @@ home = read("ui/screens/BLHomeScene.kt")
 if "BLNavigationMenu(" in dashboard or home.count("BLNavigationMenu(") != 1:
     raise SystemExit("Expected zero inner-screen menus and exactly one Home hamburger.")
 if "Alignment.TopStart" not in home:
-    raise SystemExit("Account shortcut is not positioned on the upper-left.")
+    responsive_home_has_account = (
+        ".verticalScroll(homeScrollState)" in home
+        and "BLNavigationMenu(" in home
+        and 'onNavigate("accounts")' in home
+        and 'capture("profile"' in home
+    )
+    if not responsive_home_has_account:
+        raise SystemExit("Account shortcut is missing from the responsive Home navigation.")
 print("Navigation: removed " + str(removed) + " inner-screen hamburger call(s); one Home menu remains.")
 
 # 3) Prevent Android 13+ themed monochrome icons from replacing the supplied red artwork.
@@ -178,10 +185,16 @@ if not (direct_account_fill + white_modifier_fill + white_chain_fill + legacy_ba
     raise SystemExit("No active bright NuxButton fill expression was found.")
 write("ui/components/NuxComponents.kt", components)
 
-# The BOUNTY 1.1.0 HomeGlassButton already uses translucent blue-gray glass
-# surfaces, white labels and its own pressed/hovered animation. Do not overwrite it with
-# the opaque legacy black/white palette from the 1.0.51 patch.
-if "private fun HomeGlassButton(" in home and "Color(0x885B7897)" in home and ".hoverable(interaction)" in home:
+# Preserve the redesigned BOUNTY Liquid Glass button; legacy darkening rules must not replace it.
+if (
+    "private fun HomeGlassButton(" in home
+    and ".blLiquidGlass(shape, selected = primary)" in home
+    and ".scale(buttonScale)" in home
+):
+    if "color = Color.Transparent" not in home or "color = Color.White.copy(alpha = if (enabled) 1f else 0.55f)" not in home:
+        raise SystemExit("Redesigned BOUNTY HomeGlassButton lost its transparent surface or readable label.")
+    print("Preserved the responsive BOUNTY Liquid Glass HomeGlassButton and press animation.")
+elif "private fun HomeGlassButton(" in home and "Color(0x885B7897)" in home and ".hoverable(interaction)" in home:
     if "color = Color.White.copy(alpha = if (enabled) 1f else 0.55f)" not in home:
         raise SystemExit("BOUNTY HomeGlassButton lost its readable white label.")
     print("Preserved the BOUNTY 1.1.0 translucent animated HomeGlassButton palette.")

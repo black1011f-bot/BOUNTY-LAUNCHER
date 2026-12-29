@@ -363,6 +363,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.0 Liquid Glass Accounts, authentication and Wardrobe
         run: python3 tools/patch_bl_client_177.py
 
+      - name: Validate BOUNTY CLIENT 1.2.0 Liquid Glass Crosshair patch
+        run: python3 -m py_compile tools/patch_bl_client_178.py
+
+      - name: Apply BOUNTY CLIENT 1.2.0 Liquid Glass Crosshair settings and preview
+        run: python3 tools/patch_bl_client_178.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

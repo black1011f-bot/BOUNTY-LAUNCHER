@@ -307,6 +307,7 @@ for package in (
     "androidx.compose.ui.draw.shadow",
     "androidx.compose.ui.geometry.Offset",
     "androidx.compose.ui.graphics.Brush",
+    "androidx.compose.ui.graphics.Color",
     "androidx.compose.ui.layout.ContentScale",
     "androidx.compose.ui.res.painterResource",
 ):
@@ -323,6 +324,8 @@ for token in (
     "Pemulihan cepat",
     "CrashRecovery.apply(context, info, option)",
     "MCLogsUploader.uploadLog",
+    "CrashUtils.shareLogFile(context, logFile)",
+    "MCLogsUploader.uploadLogFile(logFile)",
 ):
     if token not in s:
         raise SystemExit("Recovery Liquid Glass validation failed: " + token)

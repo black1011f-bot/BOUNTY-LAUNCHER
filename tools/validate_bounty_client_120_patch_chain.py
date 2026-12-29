@@ -124,6 +124,51 @@ def main() -> None:
     if 'currentTab == "features" || currentTab == "mods"' not in dashboard_source:
         raise SystemExit("The shared user wallpaper is not blurred behind the Mods workspace.")
 
+    # Ensure Accounts and Wardrobe use the shared Liquid Glass theme, wallpaper and frosted modal windows.
+    accounts_theme = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLAccountDarkGlass.kt"
+    theme_source = accounts_theme.read_text(encoding="utf-8")
+    for required in (
+        "LocalBLAccountGlassReflection",
+        "rememberInfiniteTransition",
+        "drawLayer(backdrop)",
+        "Color(0x9C1D3447)",
+        "val ButtonText = Color(0xFFFFFFFF)",
+    ):
+        if required not in theme_source:
+            raise SystemExit("Account Liquid Glass material is missing: " + required)
+
+    accounts_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
+    accounts_source = accounts_screen.read_text(encoding="utf-8")
+    for required in (
+        "BLAccountTheme {",
+        "Color.Transparent",
+        "BLAccountButton(",
+        "AccountManager.selectAccount(acc)",
+        "AccountManager.removeAccount(context, target)",
+        "liquidGlassBackdrop = true",
+    ):
+        if required not in accounts_source:
+            raise SystemExit("Accounts Liquid Glass integration is missing: " + required)
+
+    wardrobe_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxWardrobeDialog.kt"
+    wardrobe_source = wardrobe_screen.read_text(encoding="utf-8")
+    for required in (
+        ".blAccountGlass(",
+        "liquidGlassBackdrop = true",
+        "MicrosoftWardrobeService.uploadSkin(",
+        "MicrosoftWardrobeService.changeCape(",
+    ):
+        if required not in wardrobe_source:
+            raise SystemExit("Wardrobe Liquid Glass integration is missing: " + required)
+
+    auth_dialog = app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxMicrosoftAuthDialog.kt"
+    auth_source = auth_dialog.read_text(encoding="utf-8")
+    if "authGlassReflection" not in auth_source or "liquidGlassBackdrop = true" not in auth_source:
+        raise SystemExit("Microsoft authorization dialog is missing Liquid Glass.")
+
+    if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts"' not in dashboard_source:
+        raise SystemExit("The shared user wallpaper is not blurred behind Accounts.")
+
     # Ensure the second photo is used as a separate page backdrop, not blended over the Home image.
     if 'currentTab != "home" && currentTab != "gui_editor"' not in dashboard_source:
         raise SystemExit("The second user wallpaper is not assigned to non-home sections.")

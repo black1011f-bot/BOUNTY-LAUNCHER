@@ -579,6 +579,7 @@ for package in (
     "androidx.compose.ui.graphics.Brush",
 ):
     ms = add_import(ms, package)
+ms = add_import(ms, "com.israadev.nuxlauncher.ui.screens.BLAccountButton")
 ms = once(
     ms,
     """    var statusText by remember { mutableStateOf("Menunggu login di browser...") }
@@ -648,6 +649,35 @@ ms = ms.replace(
     "backgroundColor = Color(0x80507895),\n                contentColor = Color.White,\n                borderColor = Color(0xB8DDF2FF),\n                cornerRadius = 14.dp,",
     1
 )
+
+ms = once(
+    ms,
+    """            NuxButton(
+                onClick = openInBrowser,
+                backgroundColor = NuxColors.Yellow,
+                cornerRadius = 20.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Buka di browser", fontWeight = FontWeight.Black, fontSize = 13.sp)
+            }""",
+    """            BLAccountButton(
+                text = "Открыть в браузере",
+                onClick = openInBrowser,
+                primary = true,
+                icon = Icons.Outlined.OpenInNew,
+                modifier = Modifier.fillMaxWidth()
+            )""",
+    "Microsoft auth Liquid Glass browser action"
+)
+ms = ms.replace("color = NuxColors.DarkGray,", "color = Color.White,")
+ms = ms.replace("color = NuxColors.GrayNeutral,", "color = Color(0xFFD0DDE7),")
+ms = ms.replace("Color(0xFF0078D4)", "Color(0xFFBDEBFF)")
 for token in (
     "MicrosoftAuthService.pollForToken(",
     "MicrosoftAuthService.completeMinecraftAuth(",

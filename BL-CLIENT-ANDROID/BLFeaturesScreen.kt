@@ -1,5 +1,18 @@
 package com.israadev.nuxlauncher.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.Image
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Build
@@ -60,14 +73,14 @@ import com.israadev.nuxlauncher.core.settings.BLFeatureSettings
 import java.io.File
 
 private object BLFeatureColors {
-    val Background = Color(0xFF050505)
-    val Card = Color(0xFF141414)
-    val Nested = Color(0xFF292929)
-    val Border = Color(0xFFBDBDBD)
-    val Primary = Color(0xFFFFFFFF)
-    val Secondary = Color(0xFFBDBDBD)
-    val Button = Color(0xFFFFFFFF)
-    val ButtonText = Color(0xFF050505)
+    val Background = Color.Transparent
+    val Card = Color(0xA51A2A39)
+    val Nested = Color(0x80516A80)
+    val Border = Color(0xB8D7EEFC)
+    val Primary = Color(0xFFF3F8FC)
+    val Secondary = Color(0xFFC1D0DC)
+    val Button = Color(0xB879B5D6)
+    val ButtonText = Color(0xFF10202D)
 }
 
 @Composable
@@ -84,21 +97,41 @@ fun BLFeaturesScreen(
     }
 
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = font)) {
-        Column(
-            modifier = modifier.fillMaxSize().background(BLFeatureColors.Background)
-                .verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Box(modifier = modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bounty_background_secondary),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(9.dp)
+            )
+            Box(
+                modifier = Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0x713C566B),
+                            Color(0xA40D1925),
+                            Color(0xD4070E16)
+                        )
+                    )
+                )
+            )
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("BL-Features", color = BLFeatureColors.Primary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Встроенные игровые инструменты BOUNTY CLIENT", color = BLFeatureColors.Secondary, fontSize = 11.sp)
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("BL-Features", color = BLFeatureColors.Primary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Встроенные игровые инструменты BOUNTY CLIENT", color = BLFeatureColors.Secondary, fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.size(2.dp))
                 }
-                Spacer(Modifier.size(2.dp))
             }
 
             FeatureSectionHeader("ИГРОВЫЕ ФУНКЦИИ", "Включай нужные инструменты. Состояние синхронизируется с BL-Menu.")
@@ -141,25 +174,111 @@ fun BLFeaturesScreen(
             GlassCard {
                 Text("Настройки сохраняются на устройстве и не зависят от выбранной версии Minecraft. Само отображение телеметрии зависит от доступных игровых и системных данных.", color = BLFeatureColors.Secondary, fontSize = 11.sp, lineHeight = 16.sp)
             }
+            }
         }
     }
 }
 
 @Composable
 private fun FeatureSectionHeader(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = BLFeatureColors.Secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text(subtitle, color = BLFeatureColors.Secondary.copy(alpha = 0.85f), fontSize = 10.sp, lineHeight = 14.sp)
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0x9A344D62), Color(0x75172737), Color(0x89101B27))
+                ),
+                shape
+            )
+            .drawBehind {
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.13f),
+                            Color.Transparent,
+                            Color(0x287FC8E9)
+                        )
+                    )
+                )
+            }
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.38f), Color(0x8C9EDCF6), Color.White.copy(alpha = 0.10f))
+                ),
+                shape
+            )
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(title, color = BLFeatureColors.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(subtitle, color = BLFeatureColors.Secondary.copy(alpha = 0.95f), fontSize = 10.sp, lineHeight = 14.sp)
     }
 }
 
 @Composable
 private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(17.dp)
+    val transition = rememberInfiniteTransition(label = "bounty-bl-features-glass")
+    val sheen by transition.animateFloat(
+        initialValue = -0.40f,
+        targetValue = 1.40f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(7600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bounty-bl-features-glass-reflection"
+    )
     Column(
-        modifier = Modifier.fillMaxWidth().clip(shape)
-            .background(BLFeatureColors.Card)
-            .border(1.dp, BLFeatureColors.Border.copy(alpha = 0.22f), shape)
+        modifier = Modifier.fillMaxWidth()
+            .shadow(19.dp, shape, clip = false)
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xB83C566B),
+                        Color(0x8D1C3041),
+                        Color(0xB50A1520)
+                    )
+                ),
+                shape
+            )
+            .drawBehind {
+                val x = size.width * sheen
+                drawRect(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.075f),
+                            Color(0x357BC7E8),
+                            Color.Transparent
+                        ),
+                        start = androidx.compose.ui.geometry.Offset(x - size.width * 0.30f, 0f),
+                        end = androidx.compose.ui.geometry.Offset(x + size.width * 0.20f, size.height)
+                    )
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = 0.22f),
+                    start = androidx.compose.ui.geometry.Offset(14.dp.toPx(), 1.dp.toPx()),
+                    end = androidx.compose.ui.geometry.Offset(
+                        (size.width - 14.dp.toPx()).coerceAtLeast(14.dp.toPx()),
+                        1.dp.toPx()
+                    ),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.54f),
+                        Color(0xB39EDCF6),
+                        Color.White.copy(alpha = 0.12f)
+                    )
+                ),
+                shape
+            )
             .padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
         content = content
@@ -177,9 +296,16 @@ private fun FeatureToggleCard(
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
-                    .background(BLFeatureColors.Nested)
-                    .border(1.dp, BLFeatureColors.Border.copy(alpha = 0.14f), RoundedCornerShape(11.dp)),
+                Modifier.size(38.dp).shadow(8.dp, RoundedCornerShape(11.dp), clip = false)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0xA86F8CA5), Color(0x7140576D), Color(0x8D172737))),
+                        RoundedCornerShape(11.dp)
+                    )
+                    .drawBehind {
+                        drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent, Color(0x257CC5E7))))
+                    }
+                    .border(1.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.material3.Icon(icon, contentDescription = null, tint = BLFeatureColors.Primary, modifier = Modifier.size(19.dp))
@@ -192,11 +318,11 @@ private fun FeatureToggleCard(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = BLFeatureColors.ButtonText,
-                    checkedTrackColor = BLFeatureColors.Button,
+                    checkedThumbColor = Color(0xFF10202D),
+                    checkedTrackColor = Color(0xB9DDF1FC),
                     uncheckedThumbColor = BLFeatureColors.Secondary,
-                    uncheckedTrackColor = BLFeatureColors.Nested,
-                    uncheckedBorderColor = BLFeatureColors.Border.copy(alpha = 0.3f)
+                    uncheckedTrackColor = Color(0x88516A80),
+                    uncheckedBorderColor = Color.White.copy(alpha = 0.34f)
                 )
             )
         }
@@ -217,9 +343,16 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
     GlassCard {
         Text("Предпросмотр", color = BLFeatureColors.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF080808))
-                .border(1.dp, BLFeatureColors.Border.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().height(132.dp).shadow(10.dp, RoundedCornerShape(12.dp), clip = false)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xAA344B60), Color(0x8A142636), Color(0xB20A141E))),
+                    RoundedCornerShape(12.dp)
+                )
+                .drawBehind {
+                    drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.13f), Color.Transparent, Color(0x287FC8E9))))
+                }
+                .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(12.dp))
         ) {
             val previewScale = scale / 100f
             val previewAlpha = opacity / 100f
@@ -227,7 +360,8 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
                 x = (maxWidth * (cpsX / 100f)).coerceAtMost((maxWidth - 80.dp).coerceAtLeast(0.dp)),
                 y = (maxHeight * (cpsY / 100f)).coerceAtMost((maxHeight - 22.dp).coerceAtLeast(0.dp))
             ).graphicsLayer { scaleX = previewScale; scaleY = previewScale; alpha = previewAlpha }
-                .background(BLFeatureColors.Nested, RoundedCornerShape(7.dp)).padding(6.dp)) {
+                .background(Brush.verticalGradient(listOf(Color(0xB76E8AA2), Color(0x88364D62), Color(0xA80D1A25))), RoundedCornerShape(7.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(7.dp)).padding(6.dp)) {
                 Text("CPS  8 | 6", color = Color.White, fontSize = 9.sp)
             }
             Box(Modifier.offset(
@@ -271,8 +405,15 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
                     )
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = BLFeatureColors.Button, contentColor = BLFeatureColors.ButtonText),
+            modifier = Modifier.fillMaxWidth()
+                .shadow(10.dp, RoundedCornerShape(11.dp), clip = false)
+                .clip(RoundedCornerShape(11.dp))
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xB9DDF1FC), Color(0x8A5E87A6), Color(0x9A243D52))),
+                    RoundedCornerShape(11.dp)
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.48f), RoundedCornerShape(11.dp)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
             shape = RoundedCornerShape(11.dp)
         ) {
             Text("Сохранить расположение HUD", fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -292,9 +433,9 @@ private fun HudSlider(title: String, value: Int, range: IntRange, onChange: (Int
             onValueChange = { onChange(it.toInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
             colors = SliderDefaults.colors(
-                thumbColor = BLFeatureColors.Primary,
-                activeTrackColor = BLFeatureColors.Primary,
-                inactiveTrackColor = BLFeatureColors.Border.copy(alpha = 0.28f)
+                thumbColor = Color(0xFFDDF2FF),
+                activeTrackColor = Color(0xB9A8DDF5),
+                inactiveTrackColor = Color.White.copy(alpha = 0.24f)
             )
         )
     }

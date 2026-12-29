@@ -945,6 +945,13 @@ write("ui/components/GameLoadingOverlay.kt", loading)
 
 # 8) Add a gentle zoom-in to the existing BL startup animation.
 def patch_launch_experience(source: str) -> str:
+    # The 1.2.0 integration later replaces this legacy welcome screen with
+    # BLLaunchExperience using the current primary wallpaper. If this file is not
+    # the 1.1.0 shared-video splash, leave it untouched instead of matching stale
+    # image modifiers from the old UI.
+    if "Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки." not in source:
+        print("Legacy 1.0.49 startup zoom skipped: the 1.2.0 welcome patch owns this screen.")
+        return source
     source = add_import(source, "androidx.compose.ui.graphics.graphicsLayer")
 
     # BOUNTY 1.1.0 splash is already transparent and sits above DashboardScreen's shared
@@ -1015,7 +1022,12 @@ def patch_launch_experience(source: str) -> str:
     )
     return source
 
-edit("ui/screens/BLLaunchExperience.kt", patch_launch_experience)
+launch_path = "ui/screens/BLLaunchExperience.kt"
+launch_current = read(launch_path)
+launch_updated = patch_launch_experience(launch_current)
+if launch_updated != launch_current:
+    write(launch_path, launch_updated)
+
 
 # 9) BL-Features: move CPS/Keystrokes/Network cards with a finger; discover server from game logs and measure TCP RTT.
 def patch_features_overlay(source: str) -> str:

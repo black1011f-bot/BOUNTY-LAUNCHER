@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BOUNTY CLIENT 1.0.48 follow-up: fix Compose compile errors from patch 150."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "third_party/AmberLauncher/app/src/main/java/com/israadev/nuxlauncher"
@@ -15,28 +16,45 @@ def edit(rel: str, transform):
     source = path.read_text(encoding="utf-8")
     updated = transform(source)
     if updated == source:
-        if rel == "ui/screens/BLLaunchExperience.kt" and "Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки." in source:
-            print("BL-Launch splash already uses the shared transparent video background; legacy static-painter change skipped.")
-            return
-        if rel == "ui/screens/DashboardScreen.kt" and "showAboutDialog" not in source:
-            print("Dashboard About dialog state is already absent; no legacy callback change needed.")
+        if rel == "ui/screens/BLLaunchExperience.kt" and (
+            "Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки." in source
+            or re.search(r"(?m)^\s*val\s+splashBackgroundPainter\s*=\s*try\s*\{", source) is None
+        ):
+            print("BL-Launch splash no longer contains the legacy try/catch painter; legacy static-painter change skipped.")
             return
         raise SystemExit("No change made to " + rel + "; source anchor may have drifted.")
     path.write_text(updated, encoding="utf-8")
 
 def fix_splash(source: str) -> str:
-    # BOUNTY 1.1.0 already uses a transparent splash above DashboardScreen's shared
-    # anime video. The legacy static-painter fix must not overwrite that implementation.
+    # The 1.1.0 and newer shells use a shared transparent splash. Do not inject a
+    # legacy still image if the old try/catch painter is no longer present.
     if "Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки." in source:
         return source
-    start_token = "        val splashBackgroundPainter = try {"
-    end_token = "        Box(\n            Modifier.fillMaxSize().background("
-    start = source.find(start_token)
-    end = source.find(end_token, start)
-    if start < 0 or end < 0:
-        if "painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)" in source and "val splashBackgroundPainter = try" not in source:
-            return source
-        raise SystemExit("Could not locate splash painter try/catch block.")
+
+    start_match = re.search(
+        r"(?m)^[ \t]*val\s+splashBackgroundPainter\s*=\s*try\s*\{",
+        source
+    )
+    if start_match is None:
+        # This compile fix only exists for the old painter variable. An already
+        # simplified splash has nothing for this migration to repair.
+        return source
+
+    # Find the first full-screen root Box following the painter setup. Older edits
+    # changed its modifier formatting, so do not depend on one exact whitespace form.
+    box_start = -1
+    for candidate in re.finditer(r"(?m)^\s{8}Box\s*\(", source[start_match.end():]):
+        absolute = start_match.end() + candidate.start()
+        header_end = source.find("{", absolute)
+        if header_end < 0:
+            continue
+        header = source[absolute:header_end]
+        if "Modifier.fillMaxSize()" in header or ".fillMaxSize()" in header:
+            box_start = absolute
+            break
+    if box_start < 0:
+        raise SystemExit("Found the legacy splash painter but could not locate its full-screen root Box.")
+
     replacement = """        Image(
             painter = painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background),
             contentDescription = "Фон BOUNTY CLIENT",
@@ -44,7 +62,7 @@ def fix_splash(source: str) -> str:
             modifier = Modifier.fillMaxSize()
         )
 """
-    return source[:start] + replacement + source[end:]
+    return source[:start_match.start()] + replacement + source[box_start:]
 
 def fix_about_callback(source: str) -> str:
     bad = "onOpenAbout = { showAboutDialog = true }"

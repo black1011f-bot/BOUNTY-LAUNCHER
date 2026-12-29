@@ -83,12 +83,11 @@ if missing_palette_values:
 if "val accent = Color(0xFF78B8DE)" not in s or "val accentSoft = Color(0xFFEAF8FF)" not in s:
     raise SystemExit("The game-loading cyan palette could not be verified.")
 
-start_marker = """        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)"""
-start = s.find(start_marker)
-end_marker = "\n    }\n}\n\n/** Pil kecil berwarna aksen"
-end = s.find(end_marker, start + 1) if start >= 0 else -1
+start = s.find(
+    "        Column(\n            modifier = Modifier.align(Alignment.Center)"
+)
+close_marker = "        if (showClose) {"
+end = s.find(close_marker, start + 1) if start >= 0 else -1
 new_content = """        val stage = resolveBountyLoadingStage(latestLog)
         val glassTransition = rememberInfiniteTransition(label = "bounty-game-loading-glass")
         val glassSheen by glassTransition.animateFloat(
@@ -264,26 +263,22 @@ new_content = """        val stage = resolveBountyLoadingStage(latestLog)
                     textAlign = TextAlign.Center
                 )
             }
-        }"""
-if start < 0 or end < 0:
-    if "resolveBountyLoadingStage(latestLog)" not in s:
-        raise SystemExit("Cannot locate the game-loading content panel for its Liquid Glass redesign.")
-else:
-    s = s[:start] + new_content + s[end:]
+        }
+"""
+if start < 0 or end < 0 or end <= start:
+    raise SystemExit(
+        "Cannot locate the generated BOUNTY loading card. "
+        f"center_column={start}, close_button={end}, first_column={s.find('        Column(')}"
+    )
+s = s[:start] + new_content + s[end:]
 
-# Recolor the version/loader chips so no red accent survives on this screen.
-s = s.replace(
-    ".background(AmberUi.Accent.copy(alpha = 0.20f), CircleShape)",
-    ".background(Color(0xFF78B8DE).copy(alpha = 0.20f), CircleShape)"
-)
-s = s.replace(
-    ".border(1.dp, AmberUi.AccentEdge.copy(alpha = 0.55f), CircleShape)",
-    ".border(1.dp, Color(0xFF9BDFFF).copy(alpha = 0.48f), CircleShape)"
-)
-s = s.replace(
-    "color = AmberUi.AccentSoft,",
-    "color = Color(0xFFEAF8FF),"
-)
+# Keep the original close action and update only the small footer label.
+s = s.replace("BL-CLIENT  •  MINECRAFT JAVA", "BOUNTY CLIENT  •  MINECRAFT JAVA")
+
+s = add_import(s, "androidx.compose.foundation.rememberScrollState")
+s = add_import(s, "androidx.compose.foundation.verticalScroll")
+s = add_import(s, "androidx.compose.ui.draw.drawBehind")
+s = add_import(s, "androidx.compose.ui.text.style.TextAlign")
 
 for package in (
     "androidx.compose.animation.AnimatedContent",
@@ -312,7 +307,9 @@ for package in (
     s = add_import(s, package)
 
 # Add a genuine indeterminate cyan loading animation. It never pretends to show a percent.
-helper_marker = "/** Pil kecil berwarna aksen untuk versi Minecraft dan loader. */"
+# Add the animated loading stages and bar before GameLoadingOverlay. The 1.0.49
+# migration generates a standalone full-screen BOUNTY composable, so it has no
+# old LoadingPill comment to use as an insertion anchor.
 stage_helpers = """private data class BountyLoadingStage(
     val title: String,
     val detail: String
@@ -387,10 +384,11 @@ private fun BountyGameLoadingBar(modifier: Modifier = Modifier) {
 }
 
 """
+function_marker = "@Composable\nfun GameLoadingOverlay("
 if "private fun resolveBountyLoadingStage(" not in s:
-    if helper_marker not in s:
-        raise SystemExit("Cannot insert the Minecraft loading stage helpers.")
-    s = s.replace(helper_marker, stage_helpers + helper_marker, 1)
+    if s.count(function_marker) != 1:
+        raise SystemExit("Cannot locate the generated BOUNTY GameLoadingOverlay declaration.")
+    s = s.replace(function_marker, stage_helpers + function_marker, 1)
 
 loading.write_text(s, encoding="utf-8")
 

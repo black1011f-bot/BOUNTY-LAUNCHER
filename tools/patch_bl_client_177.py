@@ -232,7 +232,7 @@ new_glass_fn = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = fa
         )
 }"""
 theme, glass_fn_count = re.subn(
-    r"(?s)fun Modifier\\.blAccountGlass\\(shape:\\s*Shape,\\s*nested:\\s*Boolean\\s*=\\s*false\\):\\s*Modifier.*?\\n\\}(?=\\s*@Composable\\s+internal fun BLAccountButton)",
+    r"(?s)fun Modifier\.blAccountGlass\(shape:\s*Shape,\s*nested:\s*Boolean\s*=\s*false\):\s*Modifier.*?\n\}(?=\s*@Composable\s+internal fun BLAccountButton)",
     new_glass_fn,
     theme,
     count=1

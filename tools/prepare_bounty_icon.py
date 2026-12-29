@@ -1,25 +1,61 @@
 #!/usr/bin/env python3
-"""Verify the exact user-supplied BOUNTY CLIENT icon used for ARM64 builds."""
+"""Fetch and prepare the exact user-provided BOUNTY CLIENT app icon for ARM64."""
 from pathlib import Path
 import base64
 import hashlib
 import io
+import urllib.request
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "BL-CLIENT-ANDROID/assets"
-source = ASSETS / "bounty_launcher_icon_arm64.webp.b64"
-mirror = ASSETS / "user_launcher_icon.webp.b64"
-encoded = source.read_text(encoding="ascii").strip()
-raw = base64.b64decode(encoded, validate=True)
-digest = hashlib.sha256(raw).hexdigest()
-expected = "0c671d6f88be00638b35278ef21ad1b37e6e3d875f91eb51315784a3c367ea81"
-if len(encoded) != 13540 or digest != expected:
-    raise SystemExit(f"User icon integrity check failed: bytes={len(raw)}, b64={len(encoded)}, sha256={digest}")
-with Image.open(io.BytesIO(raw)) as im:
-    im.load()
-    if im.format != "WEBP" or im.size != (224, 224):
-        raise SystemExit(f"Expected new user icon WEBP 224x224, got {im.format} {im.size}")
-if not mirror.is_file() or mirror.read_text(encoding="ascii").strip() != encoded:
-    raise SystemExit("The patch-chain icon source does not match the verified ARM64 user icon.")
-print(f"Verified the user's December 29 BOUNTY CLIENT icon: {len(raw)} bytes, SHA-256 {digest}.")
+ICON_URL = "https://i.postimg.cc/RVs715m8/7927bb38b622a02322eb463760317042.jpg"
+ASSETS.mkdir(parents=True, exist_ok=True)
+
+request = urllib.request.Request(
+    ICON_URL,
+    headers={"User-Agent": "BOUNTY-CLIENT-Android-Build/1.2.0"}
+)
+try:
+    with urllib.request.urlopen(request, timeout=45) as response:
+        original = response.read(12 * 1024 * 1024 + 1)
+except Exception as exc:
+    raise SystemExit(f"Cannot fetch the user's current BOUNTY CLIENT icon from the supplied image URL: {exc}") from exc
+if len(original) > 12 * 1024 * 1024 or len(original) < 4096:
+    raise SystemExit(f"Unexpected user icon download size: {len(original)} bytes")
+
+try:
+    with Image.open(io.BytesIO(original)) as opened:
+        opened.load()
+        if opened.width != opened.height or opened.width < 512:
+            raise ValueError(f"Expected the user's square high-resolution icon, got {opened.size}")
+        icon = opened.convert("RGB").resize((224, 224), Image.Resampling.LANCZOS)
+except Exception as exc:
+    raise SystemExit(f"The supplied BOUNTY CLIENT icon is not a valid square image: {exc}") from exc
+
+encoded_buffer = io.BytesIO()
+icon.save(encoded_buffer, "WEBP", quality=92, method=6)
+icon_bytes = encoded_buffer.getvalue()
+encoded = base64.b64encode(icon_bytes).decode("ascii")
+digest = hashlib.sha256(icon_bytes).hexdigest()
+
+# Both build-time consumers must receive the same user-supplied image.
+for name in ("bounty_launcher_icon_arm64.webp.b64", "user_launcher_icon.webp.b64"):
+    (ASSETS / name).write_text(encoded + "\n", encoding="ascii")
+
+# Re-read and validate the on-disk files before the icon-generation step runs.
+for name in ("bounty_launcher_icon_arm64.webp.b64", "user_launcher_icon.webp.b64"):
+    stored = (ASSETS / name).read_text(encoding="ascii").strip()
+    if stored != encoded:
+        raise SystemExit(f"Icon source mismatch after writing: {name}")
+    decoded = base64.b64decode(stored, validate=True)
+    with Image.open(io.BytesIO(decoded)) as check:
+        check.load()
+        if check.format != "WEBP" or check.size != (224, 224):
+            raise SystemExit(f"Invalid generated user icon resource: {name} {check.format} {check.size}")
+
+print(
+    f"Prepared the exact user-provided BOUNTY CLIENT icon: "
+    f"{len(original)} source bytes -> {len(icon_bytes)} WebP bytes, "
+    f"224x224, SHA-256 {digest}."
+)

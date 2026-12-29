@@ -1,0 +1,708 @@
+#!/usr/bin/env python3
+"""BOUNTY CLIENT 1.2.0: account-only Liquid Glass theme, wallpaper blur and frosted dialogs."""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "third_party/AmberLauncher/app"
+JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
+
+
+def read(rel: str) -> str:
+    path = APP / rel
+    if not path.is_file():
+        raise SystemExit("Required Android source missing: " + rel)
+    return path.read_text(encoding="utf-8")
+
+
+def write(rel: str, source: str) -> None:
+    path = APP / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(source, encoding="utf-8")
+
+
+def once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count == 0 and new in source:
+        return source
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
+    return source.replace(old, new, 1)
+
+
+def add_import(source: str, package: str) -> str:
+    line = "import " + package
+    if line not in source:
+        first = source.find("\n")
+        if first < 0:
+            raise SystemExit("Missing Kotlin package declaration: " + package)
+        source = source[:first + 1] + "\n" + line + "\n" + source[first + 1:]
+    return source
+
+
+# ---------------------------------------------------------------------------
+# 1. Shared account-scoped Liquid Glass material. This file is created by patch139.
+theme_rel = "ui/screens/BLAccountDarkGlass.kt"
+theme = read(theme_rel)
+for package in (
+    "android.os.Build",
+    "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.RepeatMode",
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.foundation.layout.fillMaxWidth",
+    "androidx.compose.runtime.getValue",
+    "androidx.compose.runtime.mutableStateOf",
+    "androidx.compose.runtime.setValue",
+    "androidx.compose.ui.composed",
+    "androidx.compose.ui.draw.drawBehind",
+    "androidx.compose.ui.draw.shadow",
+    "androidx.compose.ui.geometry.Offset",
+    "androidx.compose.ui.graphics.drawscope.translate",
+    "androidx.compose.ui.graphics.layer.drawLayer",
+    "androidx.compose.ui.layout.onGloballyPositioned",
+    "androidx.compose.ui.layout.positionInRoot",
+    "androidx.compose.ui.unit.IntOffset",
+    "com.israadev.nuxlauncher.ui.theme.LocalGlassBackdrop",
+):
+    theme = add_import(theme, package)
+
+theme = once(
+    theme,
+    """internal object BLAccountColors {
+    val Background = Color(0xFF050505)
+    val Card = Color(0xFF141414)
+    val Nested = Color(0xFF292929)
+    val Border = Color(0xFFBDBDBD)
+    val Primary = Color(0xFFFFFFFF)
+    val Secondary = Color(0xFFBDBDBD)
+    val Button = Color(0xFFFFFFFF)
+    val ButtonText = Color(0xFF050505)
+    val ButtonBrush = Brush.verticalGradient(listOf(Color.White, Color(0xFFF4F4F4)))
+}""",
+    """internal object BLAccountColors {
+    // Transparent root lets the user's secondary wallpaper remain visible beneath the account UI.
+    val Background = Color.Transparent
+    val Card = Color(0x9C1D3447)
+    val Nested = Color(0x77294358)
+    val Border = Color(0xFFBDEBFA)
+    val Primary = Color(0xFFFFFFFF)
+    val Secondary = Color(0xFFD0DDE7)
+    val Button = Color(0x8B4D7896)
+    val ButtonText = Color(0xFFFFFFFF)
+    val ButtonBrush = Brush.verticalGradient(
+        listOf(Color(0xB44D7998), Color(0x88405F79), Color(0x9930475D))
+    )
+}""",
+    "account glass palette"
+)
+theme = once(
+    theme,
+    "internal val LocalBLAccountDarkGlass = staticCompositionLocalOf { false }",
+    """internal val LocalBLAccountDarkGlass = staticCompositionLocalOf { false }
+internal val LocalBLAccountGlassReflection = staticCompositionLocalOf { 0f }""",
+    "account glass reflection local"
+)
+
+old_theme_fn = """@Composable
+internal fun BLAccountTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val typeface = remember(context) {
+        runCatching { Typeface.createFromAsset(context.assets, "fonts/Baloo2.ttf") }
+            .getOrDefault(Typeface.DEFAULT)
+    }
+    val family = remember(typeface) { FontFamily(typeface) }
+    val style = LocalTextStyle.current.copy(fontFamily = family, color = BLAccountColors.Primary)
+    CompositionLocalProvider(
+        LocalBLAccountDarkGlass provides true,
+        LocalTextStyle provides style
+    ) { content() }
+}"""
+new_theme_fn = """@Composable
+internal fun BLAccountTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val typeface = remember(context) {
+        runCatching { Typeface.createFromAsset(context.assets, "fonts/Baloo2.ttf") }
+            .getOrDefault(Typeface.DEFAULT)
+    }
+    val family = remember(typeface) { FontFamily(typeface) }
+    val style = LocalTextStyle.current.copy(fontFamily = family, color = BLAccountColors.Primary)
+    val glassTransition = rememberInfiniteTransition(label = "bounty-account-glass")
+    val reflection by glassTransition.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(6800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bounty-account-glass-reflection"
+    )
+    CompositionLocalProvider(
+        LocalBLAccountDarkGlass provides true,
+        LocalBLAccountGlassReflection provides reflection,
+        LocalTextStyle provides style
+    ) { content() }
+}"""
+theme = once(theme, old_theme_fn, new_theme_fn, "account theme reflection")
+
+old_glass_fn = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = false): Modifier {
+    val fill = if (nested) BLAccountColors.Nested else BLAccountColors.Card
+    return clip(shape)
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.055f), fill.copy(alpha = 0.98f), fill)), shape)
+        .border(1.dp, BLAccountColors.Border.copy(alpha = 0.28f), shape)
+}"""
+new_glass_fn = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = false): Modifier = composed {
+    val backdrop = LocalGlassBackdrop.current
+    val reflection = LocalBLAccountGlassReflection.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    this
+        .shadow(if (nested) 10.dp else 17.dp, shape, clip = false)
+        .clip(shape)
+        .onGloballyPositioned { origin = it.positionInRoot() }
+        .drawBehind {
+            if (backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                translate(-origin.x, -origin.y) { drawLayer(backdrop) }
+            }
+            drawRect(Color.Black.copy(alpha = if (nested) 0.13f else 0.22f))
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0x553D6680),
+                        if (nested) Color(0x66324D63) else Color(0x7A263F53),
+                        Color(0x9E0A1723)
+                    )
+                )
+            )
+            val x = size.width * reflection
+            drawRect(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.045f),
+                        Color(0xFF9BDDF5).copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.035f),
+                        Color.Transparent
+                    ),
+                    start = Offset(x - size.width * 0.30f, 0f),
+                    end = Offset(x + size.width * 0.22f, size.height)
+                )
+            )
+            drawLine(
+                color = Color.White.copy(alpha = if (nested) 0.20f else 0.34f),
+                start = Offset(14.dp.toPx(), 1.dp.toPx()),
+                end = Offset((size.width - 14.dp.toPx()).coerceAtLeast(14.dp.toPx()), 1.dp.toPx()),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+        .border(
+            1.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (nested) 0.42f else 0.62f),
+                    BLAccountColors.Border.copy(alpha = 0.42f),
+                    Color.White.copy(alpha = 0.12f)
+                )
+            ),
+            shape
+        )
+}"""
+theme = once(theme, old_glass_fn, new_glass_fn, "account frosted glass surface")
+
+old_button = """@Composable
+internal fun BLAccountButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    danger: Boolean = false,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    compact: Boolean = false
+) {
+    val shape = RoundedCornerShape(if (compact) 12.dp else 15.dp)
+    val fill = if (primary) BLAccountColors.Button else BLAccountColors.Nested
+    val label = if (primary) BLAccountColors.ButtonText else BLAccountColors.Primary
+    Row(
+        modifier = modifier.height(if (compact) 38.dp else 44.dp)
+            .clip(shape).background(fill.copy(alpha = if (enabled) 1f else 0.45f), shape)
+            .border(1.dp, BLAccountColors.Border.copy(alpha = if (primary) 0.58f else 0.26f), shape)
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = if (compact) 11.dp else 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = label.copy(alpha = if (enabled) 1f else 0.58f), modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, color = label.copy(alpha = if (enabled) 1f else 0.58f), fontSize = if (compact) 11.sp else 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}"""
+new_button = """@Composable
+internal fun BLAccountButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    danger: Boolean = false,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    compact: Boolean = false
+) {
+    val shape = RoundedCornerShape(if (compact) 12.dp else 15.dp)
+    val label = if (danger) Color(0xFFFFD6DC) else BLAccountColors.Primary
+    Row(
+        modifier = modifier.height(if (compact) 38.dp else 44.dp)
+            .blAccountGlass(shape, nested = !primary)
+            .background(
+                when {
+                    danger -> Color(0x664A2D3A)
+                    primary -> Color(0x5E5B8EAB)
+                    else -> Color(0x25324D62)
+                }.copy(alpha = if (enabled) 1f else 0.42f),
+                shape
+            )
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = if (compact) 11.dp else 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = label.copy(alpha = if (enabled) 1f else 0.52f), modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text,
+            color = label.copy(alpha = if (enabled) 1f else 0.48f),
+            fontSize = if (compact) 11.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}"""
+theme = once(theme, old_button, new_button, "account glass action buttons")
+
+old_icon = """@Composable
+internal fun BLAccountIconButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Box(
+        modifier = modifier.size(42.dp).clip(shape).background(BLAccountColors.Nested)
+            .border(1.dp, BLAccountColors.Border.copy(alpha = 0.28f), shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, contentDescription = description, tint = BLAccountColors.Primary) }
+}"""
+new_icon = """@Composable
+internal fun BLAccountIconButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Box(
+        modifier = modifier.size(42.dp)
+            .blAccountGlass(shape, nested = true)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, contentDescription = description, tint = BLAccountColors.Primary) }
+}"""
+theme = once(theme, old_icon, new_icon, "account glass icon button")
+write(theme_rel, theme)
+
+
+# ---------------------------------------------------------------------------
+# 2. Make Add Account / Wardrobe pages keep the shared user wallpaper layer and blur their window.
+page_rel = "ui/components/AmberPage.kt"
+page = read(page_rel)
+for package in (
+    "android.os.Build",
+    "android.view.WindowManager",
+    "androidx.compose.ui.window.DialogWindowProvider",
+    "androidx.compose.ui.platform.LocalView",
+    "androidx.compose.runtime.SideEffect",
+):
+    page = add_import(page, package)
+
+page = once(
+    page,
+    """    scrimAlpha: Float = 0.82f,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val inScaledScreen = LocalNuxScaled.current
+    val dismiss by rememberUpdatedState(onDismiss)
+
+    Dialog(""",
+    """    scrimAlpha: Float = 0.82f,
+    liquidGlassBackdrop: Boolean = false,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val inScaledScreen = LocalNuxScaled.current
+    val dismiss by rememberUpdatedState(onDismiss)
+    val sharedBackdrop = LocalGlassBackdrop.current
+    val dialogView = LocalView.current
+    if (liquidGlassBackdrop) {
+        SideEffect {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.setBackgroundBlurRadius(32)
+            }
+        }
+    }
+
+    Dialog(""",
+    "account overlay blur opt-in"
+)
+page = once(
+    page,
+    """.background(Color(0xFF121115).copy(alpha = scrimAlpha))""",
+    """.background(
+                            if (liquidGlassBackdrop) Color(0x82101A25)
+                            else Color(0xFF121115).copy(alpha = scrimAlpha)
+                        )""",
+    "account modal translucent scrim"
+)
+page = once(
+    page,
+    "CompositionLocalProvider(LocalGlassBackdrop provides null)",
+    "CompositionLocalProvider(LocalGlassBackdrop provides if (liquidGlassBackdrop) sharedBackdrop else null)",
+    "account dialog inherited blurred wallpaper"
+)
+page = once(
+    page,
+    """    scrimAlpha: Float = 0.82f,
+    actions: @Composable RowScope.(PageInfo) -> Unit = {},
+    content: @Composable BoxScope.(PageInfo) -> Unit
+) {
+    AmberOverlay(
+        onDismiss = onDismiss,
+        dismissOnScrimTap = dismissOnScrimTap,
+        scrimAlpha = scrimAlpha
+    ) {""",
+    """    scrimAlpha: Float = 0.82f,
+    liquidGlassBackdrop: Boolean = false,
+    actions: @Composable RowScope.(PageInfo) -> Unit = {},
+    content: @Composable BoxScope.(PageInfo) -> Unit
+) {
+    AmberOverlay(
+        onDismiss = onDismiss,
+        dismissOnScrimTap = dismissOnScrimTap,
+        scrimAlpha = scrimAlpha,
+        liquidGlassBackdrop = liquidGlassBackdrop
+    ) {""",
+    "AmberPage opt-in backdrop blur"
+)
+page = once(
+    page,
+    """                    subtitle = if (info.narrow) null else subtitle,
+                    onDismiss = onDismiss,
+                    info = info,
+                    actions = actions""",
+    """                    subtitle = if (info.narrow) null else subtitle,
+                    onDismiss = onDismiss,
+                    info = info,
+                    actions = actions""",
+    "confirm account page bar signature"
+)
+write(page_rel, page)
+
+
+# ---------------------------------------------------------------------------
+# 3. Add a backdrop blur option to standard dialogs; the account theme already
+# supplies the cool palette through LocalBLAccountDarkGlass.
+dialog_rel = "ui/components/NuxComponents.kt"
+dialogs = read(dialog_rel)
+dialogs = add_import(dialogs, "android.os.Build")
+dialogs = once(
+    dialogs,
+    """    overlay: @Composable BoxScope.() -> Unit = {},
+    content: @Composable () -> Unit
+) {
+    val inScaledScreen = LocalNuxScaled.current""",
+    """    overlay: @Composable BoxScope.() -> Unit = {},
+    liquidGlassBackdrop: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val inScaledScreen = LocalNuxScaled.current""",
+    "NuxDialog Liquid Glass option"
+)
+dialogs = once(
+    dialogs,
+    """    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f
+    val accountDarkGlass = LocalBLAccountDarkGlass.current""",
+    """    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f
+    val accountDarkGlass = LocalBLAccountDarkGlass.current
+    if (liquidGlassBackdrop) {
+        val dialogView = LocalView.current
+        SideEffect {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.setBackgroundBlurRadius(30)
+            }
+        }
+    }""",
+    "NuxDialog system backdrop blur"
+)
+dialogs = once(
+    dialogs,
+    """.background(Color.Black.copy(alpha = 0.62f))""",
+    """.background(
+                                if (liquidGlassBackdrop) Color(0x88101A25)
+                                else Color.Black.copy(alpha = 0.62f)
+                            )""",
+    "NuxDialog softer frosted scrim"
+)
+dialogs = once(
+    dialogs,
+    """backgroundColor = if (accountDarkGlass) BLAccountColors.Card else NuxColors.Panel,""",
+    """backgroundColor = if (accountDarkGlass || liquidGlassBackdrop) {
+                        BLAccountColors.Card.copy(alpha = 0.82f)
+                    } else NuxColors.Panel,""",
+    "NuxDialog translucent account card"
+)
+write(dialog_rel, dialogs)
+
+
+# ---------------------------------------------------------------------------
+# 4. Update the account home root, enable blur on Add / Delete, and preserve
+# existing BLAccountButton actions and account-local UI wiring from patch139.
+accounts_rel = "ui/screens/AccountsScreen.kt"
+accounts = read(accounts_rel)
+accounts = once(
+    accounts,
+    ".background(BLAccountColors.Background)",
+    ".background(Color.Transparent)",
+    "show the user's wallpaper behind Accounts"
+)
+accounts = once(
+    accounts,
+    """        subtitle = "Pilih cara masuk ke Minecraft"
+    ) { info ->""",
+    """        subtitle = "Pilih cara masuk ke Minecraft",
+        liquidGlassBackdrop = true
+    ) { info ->""",
+    "Add Account page frosted backdrop"
+)
+accounts = once(
+    accounts,
+    """    NuxDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier
+            .fillMaxWidth(0.55f)""",
+    """    NuxDialog(
+        onDismissRequest = onDismiss,
+        liquidGlassBackdrop = true,
+        modifier = Modifier
+            .fillMaxWidth(0.55f)""",
+    "Delete Account frosted dialog"
+)
+for token in (
+    "BLAccountTheme {",
+    "BLAccountButton(",
+    "AccountManager.selectAccount(acc)",
+    "AccountManager.addAccount(context, newAcc)",
+    "AccountManager.removeAccount(context, target)",
+    "liquidGlassBackdrop = true",
+):
+    if token not in accounts:
+        raise SystemExit("Accounts theme / action check failed: " + token)
+write(accounts_rel, accounts)
+
+
+# ---------------------------------------------------------------------------
+# 5. Wardrobe and skin/cape editor are already account-themed by patch139.
+# Enable the inherited blurred backdrop for this full-screen account-only page.
+wardrobe_rel = "ui/dialogs/NuxWardrobeDialog.kt"
+wardrobe = read(wardrobe_rel)
+wardrobe = once(
+    wardrobe,
+    """        subtitle = account.username,
+        actions = { info ->""",
+    """        subtitle = account.username,
+        liquidGlassBackdrop = true,
+        actions = { info ->""",
+    "Wardrobe frosted backdrop"
+)
+for token in (
+    ".blAccountGlass(",
+    "MicrosoftWardrobeService.uploadSkin(",
+    "MicrosoftWardrobeService.changeCape(",
+    "SkinUtils.importSkinFromUri(",
+    "SkinUtils.importCapeFromUri(",
+):
+    if token not in wardrobe:
+        raise SystemExit("Wardrobe account styling / action check failed: " + token)
+write(wardrobe_rel, wardrobe)
+
+
+# ---------------------------------------------------------------------------
+# 6. Microsoft device-code login: blurred system window, moving highlight,
+# translucent code/status surfaces, glass browser button.
+ms_rel = "ui/dialogs/NuxMicrosoftAuthDialog.kt"
+ms = read(ms_rel)
+for package in (
+    "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.RepeatMode",
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.ui.draw.drawBehind",
+    "androidx.compose.ui.geometry.Offset",
+    "androidx.compose.ui.graphics.Brush",
+):
+    ms = add_import(ms, package)
+ms = once(
+    ms,
+    """    var statusText by remember { mutableStateOf("Menunggu login di browser...") }
+
+    val linkUrl""",
+    """    var statusText by remember { mutableStateOf("Menunggu login di browser...") }
+    val authGlassTransition = rememberInfiniteTransition(label = "microsoft-auth-glass")
+    val authGlassReflection by authGlassTransition.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(6200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "microsoft-auth-reflection"
+    )
+
+    val linkUrl""",
+    "Microsoft auth reflection state"
+)
+ms = once(
+    ms,
+    """        modifier = Modifier.fillMaxWidth(0.9f)
+    ) {""",
+    """        modifier = Modifier.fillMaxWidth(0.9f),
+        liquidGlassBackdrop = true
+    ) {""",
+    "Microsoft auth frosted backdrop"
+)
+ms = once(
+    ms,
+    """            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),""",
+    """            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val x = size.width * authGlassReflection
+                    drawRect(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.04f),
+                                Color(0xFF9BDDF5).copy(alpha = 0.10f),
+                                Color.Transparent
+                            ),
+                            start = Offset(x - size.width * 0.28f, 0f),
+                            end = Offset(x + size.width * 0.18f, size.height)
+                        )
+                    )
+                }
+                .padding(horizontal = 16.dp, vertical = 14.dp), """,
+    "Microsoft auth moving reflection"
+)
+ms = ms.replace(
+    ".background(NuxColors.SurfaceInput, RoundedCornerShape(8.dp))",
+    ".background(Color(0x7A294255), RoundedCornerShape(11.dp))",
+    2
+)
+ms = ms.replace(
+    ".border(1.dp, Color(0xFF0078D4).copy(alpha = 0.5f), RoundedCornerShape(8.dp))",
+    ".border(1.dp, Color(0xB7BDEBFF), RoundedCornerShape(11.dp))",
+    1
+)
+ms = ms.replace(
+    "backgroundColor = NuxColors.Yellow,\n                cornerRadius = 20.dp,",
+    "backgroundColor = Color(0x80507895),\n                contentColor = Color.White,\n                borderColor = Color(0xB8DDF2FF),\n                cornerRadius = 14.dp,",
+    1
+)
+for token in (
+    "MicrosoftAuthService.pollForToken(",
+    "MicrosoftAuthService.completeMinecraftAuth(",
+    "onSuccess(account)",
+    "liquidGlassBackdrop = true",
+    "authGlassReflection",
+):
+    if token not in ms:
+        raise SystemExit("Microsoft auth Liquid Glass check failed: " + token)
+write(ms_rel, ms)
+
+
+# ---------------------------------------------------------------------------
+# 7. Use the same secondary wallpaper already drawn by DashboardScreen and blur
+# it only for the Accounts tab. Do not duplicate the image in AccountsScreen.
+dashboard_rel = "ui/screens/DashboardScreen.kt"
+dashboard = read(dashboard_rel)
+dashboard = once(
+    dashboard,
+    'currentTab == "features" || currentTab == "mods"',
+    'currentTab == "features" || currentTab == "mods" || currentTab == "accounts"',
+    "blur the shared wallpaper behind Accounts"
+)
+if 'currentTab == "accounts"' not in dashboard or ".blur(9.dp)" not in dashboard:
+    raise SystemExit("Shared account wallpaper blur was not applied.")
+write(dashboard_rel, dashboard)
+
+
+# ---------------------------------------------------------------------------
+# 8. Structural checks: design layer plus the real account/login operations.
+for rel, tokens in (
+    (theme_rel, (
+        "LocalBLAccountGlassReflection",
+        "rememberInfiniteTransition",
+        "drawLayer(backdrop)",
+        "Color(0x9C1D3447)",
+        "BLAccountColors.ButtonText = Color(0xFFFFFFFF)",
+    )),
+    (accounts_rel, (
+        "BLAccountTheme {",
+        "Color.Transparent",
+        "BLAccountButton(",
+        "AccountManager.selectAccount(acc)",
+        "AccountManager.removeAccount(context, target)",
+        "liquidGlassBackdrop = true",
+    )),
+    (page_rel, (
+        "liquidGlassBackdrop: Boolean = false",
+        "sharedBackdrop",
+        "window.setBackgroundBlurRadius(32)",
+    )),
+    (dialog_rel, (
+        "liquidGlassBackdrop: Boolean = false",
+        "window.setBackgroundBlurRadius(30)",
+        "BLAccountColors.Card.copy(alpha = 0.82f)",
+    )),
+    (wardrobe_rel, (
+        ".blAccountGlass(",
+        "liquidGlassBackdrop = true",
+        "MicrosoftWardrobeService.uploadSkin(",
+        "MicrosoftWardrobeService.changeCape(",
+    )),
+    (ms_rel, (
+        "liquidGlassBackdrop = true",
+        "authGlassReflection",
+        "MicrosoftAuthService.pollForToken(",
+    )),
+):
+    source = read(rel)
+    for token in tokens:
+        if token not in source:
+            raise SystemExit(f"Accounts Liquid Glass integration failed in {rel}: {token}")
+
+print("BOUNTY CLIENT 1.2.0: account cards, active badges, all account buttons, provider forms, Wardrobe and dialogs use translucent Liquid Glass.")
+print("The shared user wallpaper remains visible behind Accounts; Add Account, Wardrobe, Delete and Microsoft auth receive frosted backdrop blur.")
+print("Account selection, delete, Microsoft device-code auth, Ely.by credentials/2FA, token refresh, and skin/cape upload callbacks are preserved.")

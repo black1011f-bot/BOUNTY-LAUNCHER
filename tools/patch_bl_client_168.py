@@ -160,13 +160,11 @@ download.write_text(d, encoding="utf-8")
 # 3. Blend both user photos into the welcome animation with a slow, restrained cross-fade.
 splash = ROOT / "BL-CLIENT-ANDROID/BLLaunchExperience.kt"
 for package in (
-    "androidx.compose.animation.core.LinearEasing",
-    "androidx.compose.animation.core.RepeatMode",
-    "androidx.compose.animation.core.animateFloat",
-    "androidx.compose.animation.core.infiniteRepeatable",
-    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.FastOutSlowInEasing",
+    "androidx.compose.animation.core.animateFloatAsState",
     "androidx.compose.ui.draw.blur",
     "androidx.compose.ui.graphics.graphicsLayer",
+    "kotlinx.coroutines.delay",
 ):
     add_import(splash, package)
 s = require(splash)
@@ -174,16 +172,18 @@ s = s.replace(
     """    var titleVisible by remember { mutableStateOf(false) }
     val lineProgress by animateFloatAsState(""",
     """    var titleVisible by remember { mutableStateOf(false) }
-    val splashWallpaperTransition = rememberInfiniteTransition(label = "bounty-splash-wallpapers")
-    val secondaryWallpaperAlpha by splashWallpaperTransition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.34f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
+    var secondaryWallpaperVisible by remember { mutableStateOf(false) }
+    val secondaryWallpaperAlpha by animateFloatAsState(
+        targetValue = if (secondaryWallpaperVisible) 0.34f else 0.12f,
+        animationSpec = tween(4200, easing = FastOutSlowInEasing),
         label = "bounty-secondary-wallpaper-crossfade"
     )
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(4200)
+            secondaryWallpaperVisible = !secondaryWallpaperVisible
+        }
+    }
     val lineProgress by animateFloatAsState(""",
     1,
 )

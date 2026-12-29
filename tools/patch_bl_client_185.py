@@ -87,8 +87,8 @@ game = replace_once(game, old_options, new_options, "active mobile options profi
 
 game = replace_once(
     game,
-    '                LoggerBridge.append("▷ [MCOptions] Minecraft options verified (res=\${targetWidth}x\${targetHeight}, autoOptimize=\${activeSettings.autoOptimizeMinecraft})")',
-    '                LoggerBridge.append("▷ [MCOptions] Minecraft options verified (res=\${targetWidth}x\${targetHeight}, autoOptimize=\${activeSettings.autoOptimizeMinecraft})")\n'
+    '                LoggerBridge.append("▷ [MCOptions] Minecraft options verified (res=${targetWidth}x${targetHeight}, autoOptimize=${activeSettings.autoOptimizeMinecraft})")',
+    '                LoggerBridge.append("▷ [MCOptions] Minecraft options verified (res=${targetWidth}x${targetHeight}, autoOptimize=${activeSettings.autoOptimizeMinecraft})")\n'
     '                if (activeSettings.autoOptimizeMinecraft) {\n'
     '                    LoggerBridge.append("▷ [Mobile Performance] active profile: render=$defaultRenderDistance chunks, simulation=$defaultSimulationDistance chunks, Fast graphics, minimal particles, no clouds/shadows, mipmaps=0, FPS cap=60, V-Sync=off")\n'
     '                }',

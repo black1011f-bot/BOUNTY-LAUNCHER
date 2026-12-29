@@ -476,11 +476,12 @@ dialogs = once(
     val inScaledScreen = LocalNuxScaled.current""",
     "NuxDialog Liquid Glass option"
 )
-dialogs = once(
-    dialogs,
-    """    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f
-    val accountDarkGlass = LocalBLAccountDarkGlass.current""",
-    """    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f
+dialog_width_anchor = "    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f"
+if "val accountDialogGlass = rememberInfiniteTransition" not in dialogs:
+    dialogs = once(
+        dialogs,
+        dialog_width_anchor,
+        dialog_width_anchor + """ 
     val accountDarkGlass = LocalBLAccountDarkGlass.current
     val accountDialogGlass = rememberInfiniteTransition(label = "account-dialog-glass")
     val accountDialogReflection by accountDialogGlass.animateFloat(
@@ -492,8 +493,9 @@ dialogs = once(
         ),
         label = "account-dialog-reflection"
     )""",
-    "NuxDialog account glass reflection state"
-)
+        "NuxDialog account glass reflection state"
+    )
+
 
 dialogs = once(
     dialogs,

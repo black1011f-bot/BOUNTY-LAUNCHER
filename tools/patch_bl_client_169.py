@@ -102,6 +102,7 @@ splash.write_text(s, encoding="utf-8")
 home = require(JAVA / "ui/screens/BLHomeScene.kt")
 for token in (
     ".verticalScroll(homeScrollState)",
+    "Общий анимированный фон рисуется DashboardScreen под всеми разделами.",
     ".blLiquidGlass(shape, selected = primary)",
     ".blLiquidGlass(shape, selected = selected)",
     'text = "УСТАНОВЛЕННЫЕ ВЕРСИИ"',

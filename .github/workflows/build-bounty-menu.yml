@@ -1,0 +1,52 @@
+name: Build BOUNTY MENU (Fabric)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - prism-rework
+    paths:
+      - "bounty-menu/**"
+      - ".github/workflows/build-bounty-menu.yml"
+  pull_request:
+    branches:
+      - prism-rework
+    paths:
+      - "bounty-menu/**"
+      - ".github/workflows/build-bounty-menu.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Fabric 1.21.11 mod jar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle 9.2.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.2.1"
+
+      - name: Build mod
+        run: gradle --no-daemon clean build
+        working-directory: bounty-menu
+
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOUNTY-MENU-Fabric-1.21.11
+          path: |
+            bounty-menu/build/libs/*.jar
+            !bounty-menu/build/libs/*-sources.jar
+          if-no-files-found: error
+          compression-level: 0

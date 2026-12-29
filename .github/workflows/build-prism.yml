@@ -1,0 +1,208 @@
+name: Build BOUNTY LAUNCHER (Prism base)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'branding/**'
+      - 'bounty-menu/**'
+      - '.github/actions/**'
+      - '.github/workflows/build-prism.yml'
+      - 'README.md'
+      - 'PRISM-BASE.md'
+      - 'LICENSE'
+  push:
+    branches:
+      - prism-rework
+    paths:
+      - 'branding/**'
+      - 'bounty-menu/**'
+      - '.github/actions/**'
+      - '.github/workflows/build-prism.yml'
+      - 'README.md'
+      - 'PRISM-BASE.md'
+      - 'LICENSE'
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  build-windows:
+    name: Windows x64 (MSVC / Qt)
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARTIFACT_NAME: Windows-MSVC-Qt6
+      BUILD_PLATFORM: bounty-gaming
+      BUILD_TYPE: Release
+      CMAKE_PRESET: ci
+
+    steps:
+      - name: Checkout pinned Prism Launcher source
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: PrismLauncher/PrismLauncher
+          ref: 4ecd732a012a914871bb7ef59c49fdb2f705ddb4
+          submodules: true
+          persist-credentials: false
+
+      - name: Checkout BOUNTY customization
+        uses: actions/checkout@v7.0.1
+        with:
+          path: bounty-overlay
+
+      - name: Set up Java 21 for the built-in BOUNTY MENU
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle for the built-in BOUNTY MENU
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Build embedded BOUNTY MENU runtime
+        shell: pwsh
+        working-directory: bounty-overlay/bounty-menu
+        run: |
+          gradle --no-daemon clean build copyBountyRuntimeMods
+          if ($LASTEXITCODE -ne 0) { throw 'BOUNTY MENU build failed.' }
+          $menuJar = Get-ChildItem 'build/libs/bounty-menu-*.jar' | Where-Object { $_.Name -notlike '*sources*' } | Select-Object -First 1
+          $apiJar = Get-ChildItem 'build/runtime-mods/fabric-api-*.jar' | Select-Object -First 1
+          if (-not $menuJar) { throw 'Built-in BOUNTY MENU jar was not produced.' }
+          if (-not $apiJar) { throw 'Fabric API runtime dependency was not resolved.' }
+          Copy-Item $menuJar.FullName (Join-Path $env:GITHUB_WORKSPACE 'bounty-menu-embedded.jar') -Force
+          Copy-Item $apiJar.FullName (Join-Path $env:GITHUB_WORKSPACE 'fabric-api-embedded.jar') -Force
+
+      - name: Set up Python for BOUNTY icon and source package
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Install icon tooling
+        run: python -m pip install --upgrade pip pillow
+
+      - name: Apply BOUNTY branding and UI
+        shell: pwsh
+        run: |
+          & .\bounty-overlay\branding\apply-bounty-branding.ps1
+          python .\bounty-overlay\branding\make-icon.py
+          if ($LASTEXITCODE -ne 0) { throw 'BOUNTY icon generation failed.' }
+
+      - name: Include BOUNTY corresponding-source materials
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'BOUNTY-CUSTOMIZATION' | Out-Null
+          Copy-Item 'bounty-overlay\README.md' 'BOUNTY-CUSTOMIZATION\README.md' -Force
+          Copy-Item 'bounty-overlay\PRISM-BASE.md' 'BOUNTY-CUSTOMIZATION\PRISM-BASE.md' -Force
+          Copy-Item 'bounty-overlay\LICENSE' 'BOUNTY-CUSTOMIZATION\LICENSE' -Force
+          Copy-Item 'bounty-overlay\branding' 'BOUNTY-CUSTOMIZATION\branding' -Recurse -Force
+          Copy-Item 'bounty-overlay\.github\actions' 'BOUNTY-CUSTOMIZATION\.github\actions' -Recurse -Force
+          Copy-Item 'bounty-overlay\.github\workflows\build-prism.yml' 'BOUNTY-CUSTOMIZATION\build-prism.yml' -Force
+          New-Item -ItemType Directory -Force 'BOUNTY-CUSTOMIZATION\bounty-menu\src' | Out-Null
+          Copy-Item 'bounty-overlay\bounty-menu\README.md' 'BOUNTY-CUSTOMIZATION\bounty-menu\README.md' -Force
+          Copy-Item 'bounty-overlay\bounty-menu\build.gradle' 'BOUNTY-CUSTOMIZATION\bounty-menu\build.gradle' -Force
+          Copy-Item 'bounty-overlay\bounty-menu\gradle.properties' 'BOUNTY-CUSTOMIZATION\bounty-menu\gradle.properties' -Force
+          Copy-Item 'bounty-overlay\bounty-menu\settings.gradle' 'BOUNTY-CUSTOMIZATION\bounty-menu\settings.gradle' -Force
+          Copy-Item 'bounty-overlay\bounty-menu\src' 'BOUNTY-CUSTOMIZATION\bounty-menu\src' -Recurse -Force
+          Copy-Item 'bounty-overlay\.github\workflows\build-bounty-menu.yml' 'BOUNTY-CUSTOMIZATION\build-bounty-menu.yml' -Force
+
+      - name: Setup Prism build dependencies
+        uses: ./.github/actions/setup-dependencies
+        with:
+          build-type: Release
+          artifact-name: Windows-MSVC
+          vcvars-arch: amd64
+          qt-version: 6.11.2
+
+      - name: Configure BOUNTY build
+        env:
+          BOUNTY_MSA_CLIENT_ID: ${{ secrets.BOUNTY_MSA_CLIENT_ID }}
+          BOUNTY_CURSEFORGE_API_KEY: ${{ secrets.BOUNTY_CURSEFORGE_API_KEY }}
+        run: |
+          cmake --preset "$CMAKE_PRESET" \
+            -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" \
+            -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET" \
+            -D Launcher_MSA_CLIENT_ID="$BOUNTY_MSA_CLIENT_ID" \
+            -D Launcher_CURSEFORGE_API_KEY="$BOUNTY_CURSEFORGE_API_KEY" \
+            -D Launcher_BUILD_PLATFORM="$BUILD_PLATFORM" \
+            -D Launcher_UPDATER_GITHUB_REPO="https://github.com/black1011f-bot/BOUNTY-LAUNCHER" \
+            -D Launcher_BUILD_ARTIFACT="windows-qt6"
+
+      - name: Build
+        run: cmake --build --preset "$CMAKE_PRESET" --config "$BUILD_TYPE"
+
+      - name: Run tests
+        env:
+          MSYS2_PATH_TYPE: inherit
+        run: ctest --preset "$CMAKE_PRESET" --build-config "$BUILD_TYPE"
+
+      - name: Create Windows installer and portable package
+        uses: ./.github/actions/package/windows
+        with:
+          version: bounty-prism
+          build-type: Release
+          artifact-name: Windows-MSVC
+          msystem: ''
+          azure-client-id: ${{ secrets.BOUNTY_AZURE_CLIENT_ID }}
+          azure-tenant-id: ${{ secrets.BOUNTY_AZURE_TENANT_ID }}
+          azure-subscription-id: ${{ secrets.BOUNTY_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Stage branded installer and portable ZIP
+        shell: pwsh
+        run: |
+          $installer = 'BountyLauncher-Setup.exe'
+          if (-not (Test-Path $installer)) {
+            throw "Expected installer was not produced: $installer"
+          }
+          Move-Item $installer 'BOUNTY-LAUNCHER-Windows-Qt6-Setup.exe' -Force
+          if (-not (Test-Path 'install-portable')) {
+            throw 'Portable install directory was not produced.'
+          }
+          Compress-Archive -Path 'install-portable\*' -DestinationPath 'BOUNTY-LAUNCHER-Windows-Qt6-Portable.zip' -Force
+          if ((Get-Item 'BOUNTY-LAUNCHER-Windows-Qt6-Setup.exe').Length -lt 1000000) {
+            throw 'Installer is unexpectedly small.'
+          }
+
+      - name: Build corresponding modified source archive
+        run: python bounty-overlay/branding/create-source-archive.py
+
+      - name: Upload Windows packages and source
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOUNTY-LAUNCHER-Prism-Windows-x64
+          path: |
+            BOUNTY-LAUNCHER-Windows-Qt6-Setup.exe
+            BOUNTY-LAUNCHER-Windows-Qt6-Portable.zip
+            BOUNTY-LAUNCHER-Prism-source.zip
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish BOUNTY release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bounty-launcher-prism-v1.0
+          name: BOUNTY LAUNCHER — Prism base v1.0
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          overwrite_files: true
+          files: |
+            BOUNTY-LAUNCHER-Windows-Qt6-Setup.exe
+            BOUNTY-LAUNCHER-Windows-Qt6-Portable.zip
+            BOUNTY-LAUNCHER-Prism-source.zip
+          body: |
+            BOUNTY LAUNCHER is an independent GPL-3.0 derivative based on Prism Launcher.
+
+            This build applies BOUNTY branding and a monochrome interface while retaining the upstream Minecraft instance and launch engine, cancellable tasks, and OpenGL skin preview.
+
+            The corresponding patched source archive is attached. The built-in BOUNTY MENU runtime is bundled with the Windows setup and portable package. It activates automatically in Minecraft Java 1.21.11 Fabric instances; no manual JAR installation is needed. See the included LICENSE and BOUNTY-CUSTOMIZATION/PRISM-BASE.md for source and attribution details.
+
+            Microsoft and CurseForge integrations require BOUNTY-owned API credentials configured by the repository maintainer.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,9 @@
+{
+  "key.category.bounty_menu.main": "BOUNTY MENU",
+  "key.bounty_menu.open_menu": "Открыть BOUNTY MENU",
+  "bounty_menu.coordinates_on": "Координаты: ВКЛ",
+  "bounty_menu.coordinates_off": "Координаты: ВЫКЛ",
+  "bounty_menu.fps_on": "Счётчик FPS: ВКЛ",
+  "bounty_menu.fps_off": "Счётчик FPS: ВЫКЛ",
+  "bounty_menu.close": "ЗАКРЫТЬ МЕНЮ"
+}

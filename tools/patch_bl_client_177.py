@@ -409,18 +409,6 @@ page = once(
     ) {""",
     "AmberPage opt-in backdrop blur"
 )
-page = once(
-    page,
-    """                    subtitle = if (info.narrow) null else subtitle,
-                    onDismiss = onDismiss,
-                    info = info,
-                    actions = actions""",
-    """                    subtitle = if (info.narrow) null else subtitle,
-                    onDismiss = onDismiss,
-                    info = info,
-                    actions = actions""",
-    "confirm account page bar signature"
-)
 write(page_rel, page)
 
 

@@ -9,14 +9,14 @@ JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
 
 
 def read(rel: str) -> str:
-    path = APP / rel
+    path = JAVA / rel
     if not path.is_file():
         raise SystemExit("Required Android source missing: " + rel)
     return path.read_text(encoding="utf-8")
 
 
 def write(rel: str, source: str) -> None:
-    path = APP / rel
+    path = JAVA / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source, encoding="utf-8")
 
@@ -46,7 +46,7 @@ def add_import(source: str, package: str) -> str:
 # Rehydrate the exact original theme template from patch139 rather than failing
 # the whole 1.2.01 build or silently dropping Accounts styling.
 theme_rel = "ui/screens/BLAccountDarkGlass.kt"
-theme_path = APP / theme_rel
+theme_path = JAVA / theme_rel
 if not theme_path.is_file():
     legacy_patch = ROOT / "tools/patch_bl_client_139.py"
     if not legacy_patch.is_file():

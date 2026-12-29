@@ -94,73 +94,249 @@ fun BLHomeScene(
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // Общий анимированный фон рисуется DashboardScreen под всеми разделами.
-        // Здесь не создаём непрозрачный слой и не перекрываем видео отдельной картинкой.
+        val homeScrollState = rememberScrollState()
+        val compactLayout = maxWidth < 600.dp
+        val contentSidePadding = if (compactLayout) 15.dp else 24.dp
+        val versionListMaxHeight = (maxHeight * 0.28f).coerceIn(112.dp, 208.dp)
+        val topBrandAlpha by animateFloatAsState(
+            targetValue = if (homeScrollState.value > 24) 0.72f else 1f,
+            animationSpec = tween(220),
+            label = "bounty-home-brand-scroll"
+        )
+
+        // Один фон на экран: пользовательский зимний кадр уже установлен общим слоем DashboardScreen.
+        // Не добавляем вторую фотографию поверх него — стеклянные панели показывают фон сквозь себя.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color(0x120A1320),
-                    0.55f to Color.Transparent,
-                    1f to Color(0x1C0A1320)
+                    0f to Color(0x16070D16),
+                    0.48f to Color(0x08070D16),
+                    1f to Color(0x44050A12)
                 )
             )
         )
 
-        // Название и библиотека установленных версий находятся справа.
-        Column(
+        // Маленькая закреплённая панель навигации. Большой заголовок находится в прокручиваемом содержимом.
+        Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 70.dp, end = 20.dp)
-                .fillMaxWidth(0.52f)
-                .widthIn(max = 455.dp),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = contentSidePadding, vertical = 9.dp)
+                .zIndex(12f),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "BOUNTY LAUNCHER",
-                color = Color.White,
-                fontSize = 31.sp,
-                lineHeight = 35.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 0.2.sp,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
-
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .blLiquidGlass(RoundedCornerShape(19.dp), selected = true)
-                    .padding(12.dp)
-                    .onGloballyPositioned { guideController?.capture("version", it.boundsInRoot()) },
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                modifier = Modifier.weight(1f).graphicsLayer(alpha = topBrandAlpha),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 Text(
-                    text = "УСТАНОВЛЕННЫЕ ВЕРСИИ",
-                    color = Color.White.copy(alpha = 0.82f),
-                    fontSize = 10.sp,
+                    text = "BOUNTY",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.1.sp
+                )
+                Text(
+                    text = "CLIENT  /  MINECRAFT JAVA",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.05.sp
                 )
+            }
+            BLNavigationMenu(
+                currentTab = "home",
+                modifier = Modifier.onGloballyPositioned { guideController?.capture("menu", it.boundsInRoot()) },
+                onNavigate = onNavigate,
+                onOpenAbout = onOpenAbout
+            )
+            val profileShape = RoundedCornerShape(14.dp)
+            Surface(
+                modifier = Modifier
+                    .size(43.dp)
+                    .clip(profileShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onNavigate("accounts") }
+                    .blLiquidGlass(profileShape, selected = false)
+                    .onGloballyPositioned { guideController?.capture("profile", it.boundsInRoot()) },
+                shape = profileShape,
+                color = Color.Transparent,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.36f)),
+                shadowElevation = 9.dp
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.035f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (profileHead != null) {
+                        Image(
+                            bitmap = profileHead!!,
+                            contentDescription = "Аватар аккаунта",
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier.fillMaxSize().padding(4.dp).clip(RoundedCornerShape(10.dp))
+                        )
+                    } else {
+                        androidx.compose.material3.Icon(
+                            imageVector = Icons.Outlined.Person,
+                            contentDescription = "Аккаунт",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxSize()
+                .padding(top = 66.dp, bottom = 10.dp)
+                .widthIn(max = 720.dp)
+                .verticalScroll(homeScrollState)
+                .padding(horizontal = contentSidePadding, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val heroShape = RoundedCornerShape(24.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .blLiquidGlass(heroShape, selected = true)
+                    .padding(horizontal = 17.dp, vertical = 16.dp)
+                    .onGloballyPositioned { guideController?.capture("home_hero", it.boundsInRoot()) },
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "ТВОЙ ИГРОВОЙ ЦЕНТР",
+                    color = Color.White.copy(alpha = 0.74f),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.65.sp
+                )
+                Text(
+                    text = "BOUNTY CLIENT",
+                    color = Color.White,
+                    fontSize = if (compactLayout) 25.sp else 30.sp,
+                    lineHeight = if (compactLayout) 29.sp else 34.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.3.sp
+                )
+                Text(
+                    text = "Выбери сборку, настрой клиент и запускай Minecraft Java Edition.",
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                if (instance != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.075f))
+                            .padding(horizontal = 11.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "ВЫБРАННАЯ СБОРКА",
+                                color = Color.White.copy(alpha = 0.64f),
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                            Text(
+                                text = instance.name,
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Minecraft " + instance.mcVersion + " • " + instance.loader.uppercase(),
+                                color = Color.White.copy(alpha = 0.72f),
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = if (isReady) "ГОТОВО" else "НЕ ГОТОВО",
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                }
+            }
+
+            val versionsShape = RoundedCornerShape(22.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .blLiquidGlass(versionsShape, selected = false)
+                    .padding(13.dp)
+                    .onGloballyPositioned { guideController?.capture("version", it.boundsInRoot()) },
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = "МОИ СБОРКИ",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.05.sp
+                        )
+                        Text(
+                            text = "Установленные версии Minecraft",
+                            color = Color.White.copy(alpha = 0.70f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    HomeGlassButton(
+                        label = "ВСЕ",
+                        modifier = Modifier.widthIn(min = 60.dp, max = 76.dp),
+                        compact = true,
+                        onClick = onPickInstance
+                    )
+                }
 
                 if (installedVersions.isEmpty()) {
                     Box(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 76.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.045f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Пока нет загруженных версий Minecraft",
-                            color = Color.White.copy(alpha = 0.88f),
-                            fontSize = 12.sp,
+                            text = "Здесь появятся твои установленные сборки",
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontSize = 11.sp,
                             textAlign = TextAlign.Center,
-                            lineHeight = 17.sp
+                            lineHeight = 16.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp)
                         )
                     }
                 } else {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 84.dp, max = (maxHeight * 0.34f).coerceIn(110.dp, 174.dp)),
+                            .heightIn(max = versionListMaxHeight),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(installedVersions, key = { it.id }) { installed ->
@@ -172,87 +348,47 @@ fun BLHomeScene(
                         }
                     }
                 }
+
+                HomeGlassButton(
+                    label = "Добавить версию",
+                    modifier = Modifier.fillMaxWidth(),
+                    compact = true,
+                    onClick = onCreateInstance
+                )
             }
 
-            HomeGlassButton(
-                label = "Добавить версию",
-                modifier = Modifier.widthIn(min = 170.dp, max = 218.dp),
-                compact = true,
-                onClick = onCreateInstance
-            )
-        }
-
-        // Главное меню и миниатюра профиля — две отдельные компактные кнопки.
-        Row(
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 18.dp).zIndex(12f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BLNavigationMenu(
-                currentTab = "home",
-                modifier = Modifier.onGloballyPositioned { guideController?.capture("menu", it.boundsInRoot()) },
-                onNavigate = onNavigate,
-                onOpenAbout = onOpenAbout
-            )
-            Surface(
+            Row(
                 modifier = Modifier
-                    .size(43.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onNavigate("accounts") }
-                    .onGloballyPositioned { guideController?.capture("profile", it.boundsInRoot()) },
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0x754F647D),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.54f)),
-                shadowElevation = 7.dp
+                    .fillMaxWidth()
+                    .onGloballyPositioned { guideController?.capture("play", it.boundsInRoot()) },
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (profileHead != null) {
-                        Image(
-                            bitmap = profileHead!!,
-                            contentDescription = "Голова скина профиля",
-                            contentScale = ContentScale.FillBounds,
-                            modifier = Modifier.fillMaxSize().padding(4.dp).clip(RoundedCornerShape(7.dp))
-                        )
-                    } else {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Outlined.Person,
-                            contentDescription = "Аккаунт",
-                            tint = Color.White,
-                            modifier = Modifier.size(23.dp)
-                        )
-                    }
-                }
+                HomeGlassButton(
+                    label = "ИГРАТЬ",
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                    enabled = instance != null && !legacyBuild,
+                    onClick = onPlay
+                )
+                HomeGlassButton(
+                    label = "МОДЫ И ТЕКСТУРПАКИ",
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .onGloballyPositioned { guideController?.capture("mods", it.boundsInRoot()) },
+                    compact = true,
+                    onClick = { onNavigate("mods") }
+                )
             }
-        }
 
-        // Две основные кнопки стоят в нижней левой части поверх фона.
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(0.54f)
-                .padding(start = 20.dp, bottom = 19.dp)
-                .onGloballyPositioned { guideController?.capture("play", it.boundsInRoot()) },
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HomeGlassButton(
-                label = "Играть",
-                modifier = Modifier.weight(0.86f),
-                primary = true,
-                enabled = instance != null && !legacyBuild,
-                onClick = onPlay
-            )
-            HomeGlassButton(
-                label = "Моды и текстурпаки",
-                modifier = Modifier.weight(1.35f)
-                    .onGloballyPositioned { guideController?.capture("mods", it.boundsInRoot()) },
-                onClick = { onNavigate("mods") }
+            Text(
+                text = "BOUNTY CLIENT  •  ARM64",
+                color = Color.White.copy(alpha = 0.56f),
+                fontSize = 8.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 6.dp),
+                textAlign = TextAlign.Center
             )
         }
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
@@ -28,13 +29,26 @@ fun Modifier.blLiquidGlass(shape: Shape, selected: Boolean = false): Modifier {
     val top = if (selected) 0.19f else 0.12f
     val edge = if (selected) 0.48f else 0.34f
     return this
+        .shadow(if (selected) 18.dp else 12.dp, shape, clip = false)
         .clip(shape)
         .background(
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = top),
-                    Color.White.copy(alpha = 0.045f),
-                    Color(0xFF536B86).copy(alpha = 0.16f)
+                    Color.White.copy(alpha = if (selected) 0.23f else 0.16f),
+                    Color.White.copy(alpha = 0.055f),
+                    Color(0xFF536B86).copy(alpha = 0.19f)
+                )
+            ),
+            shape
+        )
+        // Soft diagonal reflection gives the glass a visible polished highlight.
+        .background(
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.12f),
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.025f),
+                    Color.Transparent
                 )
             ),
             shape

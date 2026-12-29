@@ -149,8 +149,8 @@ if "bounty_background_secondary" not in d:
 """
     d = d[:brace_index + 1] + backdrop + d[brace_index + 1:]
 
-if "Color(0xB20A1018)" not in d:
-    raise SystemExit("Download progress card is not translucent.")
+if "ProgressCardFill = Color(0xBFEAF2F8)" not in d:
+    raise SystemExit("Download progress card is not using the frosted glass fill.")
 download.write_text(d, encoding="utf-8")
 
 # 3. Blend both user photos into the welcome animation with a slow, restrained cross-fade.

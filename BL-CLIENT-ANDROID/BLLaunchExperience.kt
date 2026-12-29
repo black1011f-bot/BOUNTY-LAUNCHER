@@ -94,7 +94,13 @@ private fun BLIntroSplash() {
     LaunchedEffect(Unit) { delay(110); titleVisible = true }
 
     Box(Modifier.fillMaxSize()) {
-        // Аниме-видео уже рисуется общим слоем DashboardScreen ниже заставки.
+        Image(
+            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bounty_background_primary),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        // Основные обои BOUNTY остаются единственным фоном приветствия.
         // Оставляем только лёгкое затемнение, чтобы не перекрывать фон.
         Box(
             Modifier.fillMaxSize().background(

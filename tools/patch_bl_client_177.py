@@ -161,7 +161,7 @@ internal fun BLAccountTheme(content: @Composable () -> Unit) {
     ) { content() }
 }"""
 theme, theme_fn_count = re.subn(
-    r"(?s)@Composable\\s+internal fun BLAccountTheme\\(content:\\s*@Composable\\s*\\(\\)\\s*->\\s*Unit\\)\\s*\\{.*?\\n\\}(?=\\s*fun Modifier\\.blAccountGlass)",
+    r"(?s)@Composable\s+internal fun BLAccountTheme\(content:\s*@Composable\s*\(\)\s*->\s*Unit\)\s*\{.*?\n\}(?=\s*fun Modifier\.blAccountGlass)",
     new_theme_fn,
     theme,
     count=1

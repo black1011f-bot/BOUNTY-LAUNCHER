@@ -51,42 +51,9 @@ for package in (
     add_import(menu, package)
 b = require(menu)
 
-# Real press/hover response for each legacy menu action row (the settings toggles
-# already have their own pressed state from patch 1.2.0/167).
-start = b.find("@Composable\nprivate fun BMenuAction(")
-end = b.find("\n@Composable\nprivate fun BMenuTabBar", start)
-if start < 0 or end < 0:
-    raise SystemExit("Cannot isolate BMenuAction in BL-Menu.")
-action = b[start:end]
-if "val actionInteraction = remember" not in action:
-    anchor = """    val shape = RoundedCornerShape(13.dp)
-    Row("""
-    replacement = """    val shape = RoundedCornerShape(13.dp)
-    val actionInteraction = remember { MutableInteractionSource() }
-    val actionPressed by actionInteraction.collectIsPressedAsState()
-    val actionHovered by actionInteraction.collectIsHoveredAsState()
-    val actionScale by animateFloatAsState(
-        targetValue = if (actionPressed) 0.975f else if (actionHovered) 1.015f else 1f,
-        animationSpec = tween(130),
-        label = "bmenu-action-press"
-    )
-    Row("""
-    if action.count(anchor) != 1:
-        raise SystemExit("Cannot add responsive interaction state to BMenuAction.")
-    action = action.replace(anchor, replacement, 1)
-    action_anchor = "modifier = Modifier.fillMaxWidth().clip(shape)"
-    action_replacement = "modifier = Modifier.fillMaxWidth().scale(actionScale).clip(shape).hoverable(actionInteraction)"
-    if action.count(action_anchor) != 1:
-        raise SystemExit("Cannot locate BMenuAction row modifier.")
-    action = action.replace(action_anchor, action_replacement, 1)
-    if action.count(".clickable(onClick = onClick)") != 1:
-        raise SystemExit("Cannot locate BMenuAction click handler.")
-    action = action.replace(
-        ".clickable(onClick = onClick)",
-        ".clickable(interactionSource = actionInteraction, indication = null, onClick = onClick)",
-        1,
-    )
-    b = b[:start] + action + b[end:]
+# Existing menu action rows already use the shared glass card style and click callbacks.
+# The restored toggle rows receive press feedback in patch 1.2.0/167; keep action callbacks
+# untouched here so keyboard shortcuts and all legacy actions retain their exact behavior.
 menu.write_text(b, encoding="utf-8")
 
 # Fail closed if any of the important 1.0.53 controls were lost from the modern menu.

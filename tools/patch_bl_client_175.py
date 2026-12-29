@@ -400,6 +400,7 @@ manager_path.write_text(m, encoding="utf-8")
 #    potentially stale Compose snapshot captured by the menu composition.
 game_path = JAVA / "GameActivity.kt"
 g = require(game_path)
+g = add_import(g, "kotlin.concurrent.thread")
 menu_call = re.search(r"(?m)^[ \t]*GameMenuSheet\s*\(", g)
 if menu_call is None:
     raise SystemExit("Cannot find the in-game settings menu call.")

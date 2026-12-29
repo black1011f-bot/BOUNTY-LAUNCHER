@@ -188,11 +188,28 @@ home = once(
     "Home restore callback"
 )
 
-start = home.find("        // Главное меню и миниатюра профиля")
-end = home.find("        // Две основные кнопки", start)
-if start < 0 or end < 0:
-    raise SystemExit("Could not locate the home Account/menu controls.")
-home_controls = r'''        // Account is anchored to the upper-left; the single section menu stays upper-right.
+if ".verticalScroll(homeScrollState)" in home:
+    # The current BOUNTY Home already has the account and menu in its compact glass top bar.
+    # Preserve that responsive layout; add the functional Restore action inside its scroll body.
+    restore_button = r'''            HomeGlassButton(
+                label = "Восстановить игру",
+                modifier = Modifier.fillMaxWidth()
+                    .onGloballyPositioned { guideController?.capture("restore", it.boundsInRoot()) },
+                compact = true,
+                enabled = instance != null,
+                onClick = onRestoreGame
+            )
+
+'''
+    footer_anchor = '''            Text(
+                text = "BOUNTY CLIENT  •  ARM64",'''
+    home = once(home, footer_anchor, restore_button + footer_anchor, "insert Restore action into the scrollable Home")
+else:
+    start = home.find("        // Главное меню и миниатюра профиля")
+    end = home.find("        // Две основные кнопки", start)
+    if start < 0 or end < 0:
+        raise SystemExit("Could not locate the legacy home Account/menu controls.")
+    home_controls = r'''        // Account is anchored to the upper-left; the single section menu stays upper-right.
         Surface(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -242,13 +259,13 @@ home_controls = r'''        // Account is anchored to the upper-left; the single
         )
 
 '''
-home = home[:start] + home_controls + home[end:]
+    home = home[:start] + home_controls + home[end:]
 
-bottom_start = home.find("        // Две основные кнопки стоят в нижней левой части поверх фона.")
-bottom_end = home.find("        guideController?.let { BLSpotlightGuideOverlay(it) }", bottom_start)
-if bottom_start < 0 or bottom_end < 0:
-    raise SystemExit("Could not locate the home Play/Mods button row.")
-bottom_controls = r'''        // Restore is a full-width action directly above Play and Mods.
+    bottom_start = home.find("        // Две основные кнопки стоят в нижней левой части поверх фона.")
+    bottom_end = home.find("        guideController?.let { BLSpotlightGuideOverlay(it) }", bottom_start)
+    if bottom_start < 0 or bottom_end < 0:
+        raise SystemExit("Could not locate the legacy home Play/Mods button row.")
+    bottom_controls = r'''        // Restore is a full-width action directly above Play and Mods.
         Column(
             modifier = Modifier.align(Alignment.BottomStart)
                 .fillMaxWidth(0.54f)
@@ -286,7 +303,7 @@ bottom_controls = r'''        // Restore is a full-width action directly above P
         }
 
 '''
-home = home[:bottom_start] + bottom_controls + home[bottom_end:]
+    home = home[:bottom_start] + bottom_controls + home[bottom_end:]
 write("ui/screens/BLHomeScene.kt", home)
 if home_custom_path.is_file():
     home_custom_path.write_text(home, encoding="utf-8")
@@ -973,11 +990,23 @@ components = once(
 write("ui/components/NuxComponents.kt", components)
 
 # 14) Structural verification: stop the build if a requested integration was only partially patched.
+home_check_source = read("ui/screens/BLHomeScene.kt")
+if ".verticalScroll(homeScrollState)" in home_check_source:
+    for token in (
+        ".verticalScroll(homeScrollState)",
+        'onRestoreGame: () -> Unit',
+        'capture("restore"',
+        'label = "Восстановить игру"',
+        '.blLiquidGlass(shape, selected = primary)'
+    ):
+        if token not in home_check_source:
+            raise SystemExit("1.0.50 redesigned Home verification failed: missing " + token)
+else:
+    for token in ('Alignment.TopStart', 'Alignment.TopEnd', 'onRestoreGame', 'capture("restore"', 'label = "Восстановить игру"'):
+        if token not in home_check_source:
+            raise SystemExit("1.0.50 legacy Home verification failed: missing " + token)
+
 checks = {
-    "ui/screens/BLHomeScene.kt": (
-        'Alignment.TopStart', 'Alignment.TopEnd', 'onRestoreGame', 'capture("restore"',
-        'label = "Восстановить игру"'
-    ),
     "ui/screens/DashboardScreen.kt": (
         "fun restoreInstance(inst: Instance)", "verifyAndRepairInstance(inst)",
         "onRestoreGame = { selectedInstance?.let { restoreInstance(it) } }",

@@ -82,8 +82,17 @@ for package in (
 ):
     add_import(download, package)
 d = require(download)
-d = d.replace("private val ProgressCardFill = Color(0xFF18171C)",
-              "private val ProgressCardFill = Color(0xB20A1018)")
+fill_pattern = re.compile(
+    r"(?m)^(?P<indent>\s*private val ProgressCardFill\s*=\s*Color\()0x[0-9A-Fa-f]{8}(\))"
+)
+d, fill_count = fill_pattern.subn(
+    lambda m: m.group("indent") + "0xB20A1018" + m.group(2),
+    d,
+    count=1,
+)
+if fill_count != 1 and "private val ProgressCardFill = Color(0xB20A1018)" not in d:
+    fill_lines = [line.strip() for line in d.splitlines() if "ProgressCardFill" in line]
+    raise SystemExit("Cannot set the download card's translucent fill. Found: " + repr(fill_lines))
 if "val downloadGlassTransition = rememberInfiniteTransition" not in d:
     anchor = """    val percent = (fraction * 100f).toInt()
 """

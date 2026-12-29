@@ -107,12 +107,19 @@ if "import androidx.compose.material3.AlertDialog" not in home:
         "import androidx.compose.material3.Surface\nimport androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.TextButton\n",
         1
     )
-home = once(
-    home,
-    "    val guideController = LocalBLGuideController.current",
-    "    val guideController = LocalBLGuideController.current\n    var showRepairInfo by remember { mutableStateOf(false) }",
-    "add repair information dialog state"
-)
+if ".verticalScroll(homeScrollState)" not in home:
+    if "import androidx.compose.material3.AlertDialog" not in home:
+        home = home.replace(
+            "import androidx.compose.material3.Surface\n",
+            "import androidx.compose.material3.Surface\nimport androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.TextButton\n",
+            1
+        )
+    home = once(
+        home,
+        "    val guideController = LocalBLGuideController.current",
+        "    val guideController = LocalBLGuideController.current\n    var showRepairInfo by remember { mutableStateOf(false) }",
+        "add repair information dialog state"
+    )
 old_actions = """        // Две основные кнопки стоят в нижней левой части поверх фона.
         Row(
             modifier = Modifier
@@ -198,7 +205,12 @@ new_actions = """        // Existing Play and Mods controls retain their origina
         }
 
         guideController?.let { BLSpotlightGuideOverlay(it) }"""
-home = once(home, old_actions, new_actions, "insert restore button without moving existing actions")
+if old_actions in home:
+    home = once(home, old_actions, new_actions, "insert restore button without moving existing actions")
+elif ".verticalScroll(homeScrollState)" in home and "onClick = onPlay" in home:
+    print("New scroll-aware BOUNTY Home detected; preserving its Play/Mods glass layout.")
+else:
+    raise SystemExit("Neither the legacy Home action row nor redesigned BOUNTY Home was found.")
 # Restyle the existing button surface without changing its size or placement.
 home = home.replace(
     "color = if (primary) Color.White else Color.Black.copy(alpha = if (enabled) 0.31f else 0.18f),",
@@ -239,8 +251,13 @@ if "BoxWithConstraints" not in home:
     raise SystemExit("Home root container was unexpectedly changed.")
 if "painterResource(com.israadev.nuxlauncher.R.drawable.bl_home_background)" in home:
     raise SystemExit("A legacy static home wallpaper would cover the shared video background.")
-if "label = \"Восстановить игру\"" not in home or "label = \"Играть\"" not in home or "label = \"Моды и текстурпаки\"" not in home:
-    raise SystemExit("One or more home actions are missing.")
+if ".verticalScroll(homeScrollState)" in home:
+    required_home_actions = ('label = "Играть"', 'label = "Моды и текстурпаки"', '.blLiquidGlass(shape, selected = primary)')
+else:
+    required_home_actions = ('label = "Восстановить игру"', 'label = "Играть"', 'label = "Моды и текстурпаки"')
+for required in required_home_actions:
+    if required not in home:
+        raise SystemExit("One or more home actions are missing: " + required)
 if "BLNavBlack = Color(0xA64A6078)" not in chrome:
     raise SystemExit("Translucent navigation palette was not applied.")
-print("BOUNTY Launcher 1.0.32 home integration applied; translucent navigation and Play/Mods layout retained.")
+print("BOUNTY CLIENT: legacy styling and translucent navigation applied without replacing the redesigned scroll-aware Home layout.")

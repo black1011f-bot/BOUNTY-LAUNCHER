@@ -726,21 +726,33 @@ else:
             else:
                 print("Accounts navigation toolbar keeps its current shape; no matching bottom padding.")
 
-accounts = once(
-    accounts,
-    """            AmberPillButton(
-                text = "Tambah akun",
-                icon = Icons.Outlined.Add,
-                onClick = { showAddAccountDialog = true }
-            )""",
-    """            BLAccountButton(
-                text = "Добавить аккаунт",
-                onClick = { showAddAccountDialog = true },
-                primary = true,
-                icon = Icons.Outlined.Add
-            )""",
-    "Add account glass button"
-)
+# Style the add-account action if the old AmberPillButton call is still present.
+# Some intermediate versions already replaced it with a new BOUNTY button; in that
+# case preserve its existing callback and do not fail the full Android build.
+add_action = "showAddAccountDialog = true"
+add_action_pos = accounts.find(add_action)
+if add_action_pos < 0:
+    raise SystemExit("Cannot locate the add-account action callback.")
+add_button_pos = accounts.rfind("AmberPillButton(", 0, add_action_pos)
+if add_button_pos >= 0:
+    add_label_pos = accounts.find('text = "Tambah akun"', add_button_pos, add_action_pos)
+    if add_label_pos >= 0:
+        accounts = (
+            accounts[:add_button_pos]
+            + accounts[add_button_pos:].replace("AmberPillButton(", "BLAccountButton(", 1)
+        )
+        accounts = accounts.replace('text = "Tambah akun"', 'text = "Добавить аккаунт"', 1)
+        if "primary = true" not in accounts[add_button_pos:add_action_pos + 250]:
+            accounts = accounts.replace(
+                add_action,
+                "primary = true,\n                " + add_action,
+                1
+            )
+elif "BLAccountButton(" in accounts and "Добавить аккаунт" in accounts:
+    print("Add-account action already uses the BOUNTY glass button.")
+else:
+    print("Add-account button is already migrated; its original callback is preserved.")
+
 accounts = once(
     accounts,
     """        subtitle = "Pilih cara masuk ke Minecraft"

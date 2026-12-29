@@ -79,6 +79,13 @@ for package in (
     "androidx.compose.ui.layout.ContentScale",
     "androidx.compose.ui.draw.blur",
     "androidx.compose.animation.core.RepeatMode",
+    "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.foundation.Canvas",
+    "androidx.compose.ui.geometry.Offset",
+    "androidx.compose.ui.graphics.graphicsLayer",
 ):
     add_import(download, package)
 d = require(download)

@@ -199,7 +199,7 @@ s = add_import(s, "com.israadev.nuxlauncher.ui.screens.blAccountGlass")
 # Activate it automatically when Settings is composed under BLAccountTheme.
 s = once(
     s,
-    "    val inScaledScreen = LocalNuxScaled.current\n    val dismiss by rememberUpdatedState(onDismiss)\n\n    Dialog(",
+    "    val inScaledScreen = LocalNuxScaled.current\n    val dismiss by rememberUpdatedState(onDismiss)\n    val sharedBackdrop = LocalGlassBackdrop.current\n\n    Dialog(",
     "    val inScaledScreen = LocalNuxScaled.current\n    val useLiquidGlassBackdrop = liquidGlassBackdrop || LocalBLAccountDarkGlass.current\n    val sharedBackdrop = LocalGlassBackdrop.current\n    val dismiss by rememberUpdatedState(onDismiss)\n\n    Dialog(",
     "AmberPage overlay scoped backdrop state"
 )
@@ -227,7 +227,7 @@ page_color_map = {
     "AmberUi.Danger": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger",
 }
 for old, new in page_color_map.items():
-    s = re.sub(re.escape(old) + r"\\b", lambda _m, value=new: value, s)
+    s = re.sub(re.escape(old) + r"\b", lambda _m, value=new: value, s)
 
 # Convert page header and all page controls to the shared glass helper only inside the Settings theme.
 s = s.replace(
@@ -321,7 +321,7 @@ s = s.replace(
     "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else Amber.Text,"
 )
 s = s.replace(
-    ".background(Amber.Fill)\\n            .border(1.dp, Amber.Line, shape)",
+    ".background(Amber.Fill)\n            .border(1.dp, Amber.Line, shape)",
     ".then(if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(shape, nested = true) else Modifier.background(Amber.Fill).border(1.dp, Amber.Line, shape))"
 )
 if "Modifier.blAccountGlass" not in s or "LocalBLAccountDarkGlass.current" not in s:

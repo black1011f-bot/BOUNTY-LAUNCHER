@@ -166,6 +166,20 @@ def main() -> None:
     if "authGlassReflection" not in auth_source or "liquidGlassBackdrop = true" not in auth_source:
         raise SystemExit("Microsoft authorization dialog is missing Liquid Glass.")
 
+    account_page = app / "src/main/java/com/israadev/nuxlauncher/ui/components/AmberPage.kt"
+    account_page_source = account_page.read_text(encoding="utf-8")
+    if "window.setBackgroundBlurRadius(32)" not in account_page_source or "sharedBackdrop" not in account_page_source:
+        raise SystemExit("Add Account / Wardrobe windows are missing the inherited blurred wallpaper.")
+
+    dialog_components = app / "src/main/java/com/israadev/nuxlauncher/ui/components/NuxComponents.kt"
+    dialog_source = dialog_components.read_text(encoding="utf-8")
+    if (
+        "accountDialogReflection" not in dialog_source
+        or "window.setBackgroundBlurRadius(30)" not in dialog_source
+        or "finalDialogModifier" not in dialog_source
+    ):
+        raise SystemExit("Account confirmation / Microsoft dialogs are missing Liquid Glass depth and reflection.")
+
     if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts"' not in dashboard_source:
         raise SystemExit("The shared user wallpaper is not blurred behind Accounts.")
 

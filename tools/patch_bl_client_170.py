@@ -127,6 +127,20 @@ elif ".shadow(26.dp, RoundedCornerShape(20.dp)" not in d or "downloadGlassSheen"
     raise SystemExit("Cannot locate the actual download card; refusing to alter unrelated components.")
 
 # The compact download bar uses the same pale translucent glass material.
+mini_start = d.find("fun DownloadMiniBar(")
+if mini_start < 0:
+    raise SystemExit("The compact download bar function is missing.")
+mini_end = d.find("\\n}\\n", mini_start)
+if mini_end < 0:
+    raise SystemExit("Cannot locate the end of DownloadMiniBar.")
+mini = d[mini_start:mini_end]
+for old_fill in (
+    ".background(Color(0xD90A0A0A), shape)",
+    ".background(Color(0xDDF2F5F8), shape)",
+    ".background(Color(0xA64A6078), shape)",
+):
+    mini = mini.replace(old_fill, ".background(Color(0xBCEAF2F8), shape)", 1)
+d = d[:mini_start] + mini + d[mini_end:]
 d = d.replace(
     ".background(Color(0xDDF2F5F8), shape)",
     ".background(Color(0xBCEAF2F8), shape)",

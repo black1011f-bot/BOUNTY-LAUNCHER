@@ -26,16 +26,65 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
 # Other sections switch to the second user photo instead of drawing both photos at once.
 dashboard = JAVA / "ui/screens/DashboardScreen.kt"
 d = require(dashboard)
-home_background = """                HomeBackground(
-                    customFile = if (hasCustomBg) bgFile else null,
-                    version = bgVersion,
-                    videoFile = if (hasVideoBg && hasCustomBg) bgVideoFile else null,
-                    animate = animateBackground,
-                    videoVolume = videoVolume,
-                    ambient = null,
-                    modifier = Modifier.fillMaxSize()
-                )"""
-secondary_section = home_background + """
+# Insert the second wallpaper immediately after the single root HomeBackground() call.
+# Older patch revisions changed its arguments/formatting, so match the Kotlin call structurally.
+def matching_call_end(source: str, opening: int) -> int:
+    depth = 0
+    state = "code"
+    escaped = False
+    i = opening
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "line_comment":
+            if ch == "\n":
+                state = "code"
+        elif state == "block_comment":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 1
+        elif state == "string":
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                state = "code"
+        elif state == "char":
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == "'":
+                state = "code"
+        else:
+            if ch == "/" and nxt == "/":
+                state = "line_comment"
+                i += 1
+            elif ch == "/" and nxt == "*":
+                state = "block_comment"
+                i += 1
+            elif ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return i + 1
+        i += 1
+    raise SystemExit("Could not match the root HomeBackground() call.")
+
+if 'currentTab != "home" && currentTab != "gui_editor"' not in d:
+    import re
+    matches = list(re.finditer(r"\bHomeBackground\s*\(", d))
+    if len(matches) != 1:
+        raise SystemExit(f"Expected one root HomeBackground() call, found {len(matches)}")
+    open_paren = d.find("(", matches[0].start())
+    call_end = matching_call_end(d, open_paren)
+    secondary_section = """
                 if (currentTab != "home" && currentTab != "gui_editor") {
                     Image(
                         painter = painterResource(id = R.drawable.bounty_background_secondary),
@@ -44,7 +93,7 @@ secondary_section = home_background + """
                         modifier = Modifier.fillMaxSize()
                     )
                 }"""
-d = replace_once(d, home_background, secondary_section, "distribute the second wallpaper to non-home sections")
+    d = d[:call_end] + secondary_section + d[call_end:]
 if 'currentTab != "home" && currentTab != "gui_editor"' not in d:
     raise SystemExit("The second user wallpaper is not mapped to separate non-home sections.")
 for required_import in (
@@ -54,7 +103,10 @@ for required_import in (
     "import com.israadev.nuxlauncher.R",
 ):
     if required_import not in d:
-        raise SystemExit(f"DashboardScreen is missing required image import: {required_import}")
+        first_newline = d.find("\n")
+        if first_newline < 0:
+            raise SystemExit("DashboardScreen package declaration is missing.")
+        d = d[:first_newline + 1] + "\n" + required_import + d[first_newline + 1:]
 dashboard.write_text(d, encoding="utf-8")
 
 

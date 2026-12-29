@@ -6,6 +6,9 @@ on:
       - feature/bounty-client-android-1.2.0-liquid-glass
     paths:
       - "tools/patch_bl_client_*.py"
+      - "tools/prepare_bounty_icon.py"
+      - "tools/apply_bounty_icon.py"
+      - "tools/verify_bounty_icon_apk.py"
       - "tools/validate_bounty_client_120_patch_chain.py"
       - ".github/workflows/build-bounty-client-android-1.2.0.yml"
       - ".github/workflows/validate-bounty-client-1.2.0-integration.yml"

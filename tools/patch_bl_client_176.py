@@ -223,7 +223,7 @@ top_row_anchor = """        Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {"""
-top_row_replacement = """        AnimatedVisibility(
+    '        AnimatedVisibility('
             visible = compactHeaderVisible,
             enter = fadeIn(animationSpec = tween(180)) +
                 slideInVertically(animationSpec = tween(200)) { -it / 2 },
@@ -289,7 +289,7 @@ filter_anchor = """                BoxWithConstraints(
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
                 ) {"""
-filter_replacement = """                AnimatedVisibility(
+    '        AnimatedVisibility('
                     visible = compactHeaderVisible,
                     enter = fadeIn(animationSpec = tween(170)) +
                         slideInVertically(animationSpec = tween(190)) { -it / 3 },

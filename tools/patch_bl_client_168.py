@@ -29,16 +29,25 @@ def add_import(path: Path, package: str) -> None:
 # 1. Make the actual in-game BL-Menu comfortably usable on phones and tablets.
 menu = JAVA / "BLClientBMenu.kt"
 b = require(menu)
-old_width = """.fillMaxHeight(0.94f)
-                    .fillMaxWidth(0.62f)
-                    .widthIn(max = 420.dp)"""
-new_width = """.fillMaxHeight(0.92f)
-                    .fillMaxWidth(0.88f)
-                    .widthIn(min = 300.dp, max = 520.dp)"""
-if old_width in b:
-    b = b.replace(old_width, new_width, 1)
-elif new_width not in b:
-    raise SystemExit("Cannot locate the in-game BL-Menu width anchor; refusing an unsafe layout edit.")
+width_pattern = re.compile(
+    r"(?m)^(?P<indent>[ \\t]*)\\.fillMaxHeight\\(0\\.94f\\)\\n"
+    r"(?P=indent)\\.fillMaxWidth\\(0\\.62f\\)\\n"
+    r"(?P=indent)\\.widthIn\\(max = 420\\.dp\\)"
+)
+new_width = ".fillMaxHeight(0.92f)\\n" + ""
+width_match, width_count = width_pattern.subn(
+    lambda m: (
+        m.group("indent") + ".fillMaxHeight(0.92f)\\n" +
+        m.group("indent") + ".fillMaxWidth(0.88f)\\n" +
+        m.group("indent") + ".widthIn(min = 300.dp, max = 520.dp)"
+    ),
+    b,
+    count=1,
+)
+if width_count == 1:
+    b = width_match
+elif "fillMaxWidth(0.88f)" not in b or "widthIn(min = 300.dp, max = 520.dp)" not in b:
+    raise SystemExit("Cannot locate the BL-Menu panel width; refusing an unsafe layout edit.")
 
 for package in (
     "androidx.compose.animation.core.tween",

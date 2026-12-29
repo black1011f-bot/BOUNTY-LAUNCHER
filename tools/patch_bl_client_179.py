@@ -250,10 +250,13 @@ s = s.replace(
     ".then(if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = true) else Modifier.background(AmberUi.SurfaceRaised, CircleShape).border(1.dp, AmberUi.OutlineStrong, CircleShape))"
 )
 # Selected pills/rail items/buttons become frosted instead of a solid legacy accent.
-s = s.replace(
-    "Modifier\n                        .background(AmberUi.AccentBrush, CircleShape)\n                        .border(1.dp, AmberUi.AccentEdge, CircleShape)",
-    "if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = true).background(Color.White.copy(alpha = 0.07f), CircleShape) else Modifier.background(AmberUi.AccentBrush, CircleShape).border(1.dp, AmberUi.AccentEdge, CircleShape)"
+selected_page_surface = re.compile(
+    r"Modifier\s*\.background\(AmberUi\.AccentBrush,\s*CircleShape\)\s*\.border\(1\.dp,\s*if \(LocalBLAccountDarkGlass\.current\) BLAccountColors\.Border\.copy\(alpha = 0\.42f\) else AmberUi\.AccentEdge,\s*CircleShape\)"
 )
+selected_page_glass = "if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = true).background(Color.White.copy(alpha = 0.07f), CircleShape) else Modifier.background(AmberUi.AccentBrush, CircleShape).border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.42f) else AmberUi.AccentEdge, CircleShape)"
+s, selected_page_count = selected_page_surface.subn(selected_page_glass, s)
+if selected_page_count == 0 and "Modifier.blAccountGlass(CircleShape, nested = true)" not in s:
+    raise SystemExit("Selected page pills did not receive the glass material.")
 s = s.replace(
     ".background(if (filled) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), CircleShape)",
     ".then(if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = !filled).then(if (filled) Modifier.background(BLAccountColors.Button.copy(alpha = 0.13f), CircleShape) else Modifier) else Modifier.background(if (filled) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), CircleShape))"

@@ -1,61 +1,46 @@
 #!/usr/bin/env python3
-"""Fetch and prepare the exact user-provided BOUNTY CLIENT app icon for ARM64."""
+"""Prepare the exact user-uploaded launcher icon from the committed local asset."""
 from pathlib import Path
 import base64
 import hashlib
 import io
-import urllib.request
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "BL-CLIENT-ANDROID/assets"
-ICON_URL = "https://i.postimg.cc/RVs715m8/7927bb38b622a02322eb463760317042.jpg"
-ASSETS.mkdir(parents=True, exist_ok=True)
-
-request = urllib.request.Request(
-    ICON_URL,
-    headers={"User-Agent": "BOUNTY-CLIENT-Android-Build/1.2.0"}
+SOURCE = ASSETS / "user_launcher_icon.webp.b64"
+TARGETS = (
+    ASSETS / "bounty_launcher_icon_arm64.webp.b64",
+    ASSETS / "user_launcher_icon.webp.b64",
 )
-try:
-    with urllib.request.urlopen(request, timeout=45) as response:
-        original = response.read(12 * 1024 * 1024 + 1)
-except Exception as exc:
-    raise SystemExit(f"Cannot fetch the user's current BOUNTY CLIENT icon from the supplied image URL: {exc}") from exc
-if len(original) > 12 * 1024 * 1024 or len(original) < 4096:
-    raise SystemExit(f"Unexpected user icon download size: {len(original)} bytes")
+
+if not SOURCE.is_file() or SOURCE.stat().st_size == 0:
+    raise SystemExit(f"The user's uploaded app icon is missing: {SOURCE}")
 
 try:
-    with Image.open(io.BytesIO(original)) as opened:
+    raw = base64.b64decode(SOURCE.read_text(encoding="ascii").strip(), validate=True)
+    with Image.open(io.BytesIO(raw)) as opened:
         opened.load()
-        if opened.width != opened.height or opened.width < 512:
-            raise ValueError(f"Expected the user's square high-resolution icon, got {opened.size}")
-        icon = opened.convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
+        if opened.format != "WEBP" or opened.width != opened.height or opened.width < 96:
+            raise ValueError(f"Expected a square WebP >=96px, got {opened.format} {opened.size}")
+        image = opened.convert("RGB")
 except Exception as exc:
-    raise SystemExit(f"The supplied BOUNTY CLIENT icon is not a valid square image: {exc}") from exc
+    raise SystemExit(f"Cannot decode the user's uploaded BOUNTY CLIENT icon: {exc}") from exc
 
-encoded_buffer = io.BytesIO()
-icon.save(encoded_buffer, "WEBP", quality=92, method=6)
-icon_bytes = encoded_buffer.getvalue()
-encoded = base64.b64encode(icon_bytes).decode("ascii")
-digest = hashlib.sha256(icon_bytes).hexdigest()
+buffer = io.BytesIO()
+image.save(buffer, "WEBP", quality=92, method=6)
+encoded_bytes = buffer.getvalue()
+encoded = base64.b64encode(encoded_bytes).decode("ascii")
+digest = hashlib.sha256(encoded_bytes).hexdigest()
 
-# Both build-time consumers must receive the same user-supplied image.
-for name in ("bounty_launcher_icon_arm64.webp.b64", "user_launcher_icon.webp.b64"):
-    (ASSETS / name).write_text(encoded + "\n", encoding="ascii")
-
-# Re-read and validate the on-disk files before the icon-generation step runs.
-for name in ("bounty_launcher_icon_arm64.webp.b64", "user_launcher_icon.webp.b64"):
-    stored = (ASSETS / name).read_text(encoding="ascii").strip()
-    if stored != encoded:
-        raise SystemExit(f"Icon source mismatch after writing: {name}")
-    decoded = base64.b64decode(stored, validate=True)
-    with Image.open(io.BytesIO(decoded)) as check:
+for target in TARGETS:
+    target.write_text(encoded + "\n", encoding="ascii")
+    stored = base64.b64decode(target.read_text(encoding="ascii").strip(), validate=True)
+    if stored != encoded_bytes:
+        raise SystemExit(f"Icon source mismatch after writing: {target}")
+    with Image.open(io.BytesIO(stored)) as check:
         check.load()
-        if check.format != "WEBP" or check.size != (512, 512):
-            raise SystemExit(f"Invalid generated user icon resource: {name} {check.format} {check.size}")
+        if check.format != "WEBP" or check.size != image.size:
+            raise SystemExit(f"Invalid generated user icon: {target} {check.format} {check.size}")
 
-print(
-    f"Prepared the exact user-provided BOUNTY CLIENT icon: "
-    f"{len(original)} source bytes -> {len(icon_bytes)} WebP bytes, "
-    f"512x512, SHA-256 {digest}."
-)
+print(f"Loaded the user's locally committed icon: {image.width}x{image.height} WebP, SHA-256 {digest}.")

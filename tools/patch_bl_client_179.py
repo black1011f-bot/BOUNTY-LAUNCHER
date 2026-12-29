@@ -91,6 +91,69 @@ def glass_selector(source: str, signature: str, label: str) -> str:
 
 s = glass_selector(s, "fun SettingChip(", "Settings category chip")
 s = glass_selector(s, "private fun SettingTabButton(", "Settings sub-tab")
+
+s = glass_selector(s, "fun SettingTab(", "Settings legacy category tab")
+
+# Icon actions and option rows can appear inside Settings dialogs (gamepad, renderer, presets).
+icon_block, icon_start, icon_end = function_block(s, "fun NuxIconButton(")
+icon_old = """            .then(
+                if (ring) {
+                    Modifier
+                        .background(NuxColors.SurfaceElevated, CircleShape)
+                        .border(NuxSizes.GlassBorder, NuxColors.CardBorder, CircleShape)
+                } else {
+                    Modifier
+                }
+            )"""
+icon_new = """            .then(
+                if (LocalBLAccountDarkGlass.current) {
+                    Modifier.blAccountGlass(CircleShape, nested = true)
+                } else if (ring) {
+                    Modifier
+                        .background(NuxColors.SurfaceElevated, CircleShape)
+                        .border(NuxSizes.GlassBorder, NuxColors.CardBorder, CircleShape)
+                } else {
+                    Modifier
+                }
+            )"""
+icon_block = once(icon_block, icon_old, icon_new, "Settings icon action glass")
+icon_block = icon_block.replace(
+    "tint = tint,",
+    "tint = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else tint,"
+)
+s = s[:icon_start] + icon_block + s[icon_end:]
+
+pick_block, pick_start, pick_end = function_block(s, "fun NuxPickRow(")
+pick_pattern = re.compile(
+    r"\\.background\\(if \\(selected\\) NuxColors\\.YellowPale else NuxColors\\.SurfaceWhite, shape\\)\\s*"
+    r"\\.border\\(\\s*NuxSizes\\.GlassBorder,\\s*if \\(selected\\) NuxColors\\.Yellow\\.copy\\(alpha = 0\\.55f\\) else NuxColors\\.CardBorder,\\s*shape\\s*\\)"
+)
+pick_replacement = """.then(
+                if (LocalBLAccountDarkGlass.current) {
+                    Modifier
+                        .blAccountGlass(shape, nested = !selected)
+                        .then(
+                            if (selected) Modifier.background(BLAccountColors.Button.copy(alpha = 0.16f), shape)
+                            else Modifier
+                        )
+                } else {
+                    Modifier
+                        .background(if (selected) NuxColors.YellowPale else NuxColors.SurfaceWhite, shape)
+                        .border(
+                            NuxSizes.GlassBorder,
+                            if (selected) NuxColors.Yellow.copy(alpha = 0.55f) else NuxColors.CardBorder,
+                            shape
+                        )
+                }
+            )"""
+pick_block, pick_count = pick_pattern.subn(pick_replacement, pick_block, count=1)
+if pick_count != 1 and "blAccountGlass(shape, nested = !selected)" not in pick_block:
+    raise SystemExit("Settings option-row glass surface anchor not found.")
+pick_block = pick_block.replace(
+    "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
+    "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else if (selected) NuxColors.Yellow else NuxColors.DarkGray,"
+)
+s = s[:pick_start] + pick_block + s[pick_end:]
 # Low-contrast dividers remain thin, but inherit the cool glass edge.
 s = s.replace(
     ".background(AmberUi.Border)",

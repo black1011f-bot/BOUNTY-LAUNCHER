@@ -224,6 +224,9 @@ def main() -> None:
         "blAccountGlass(shape, nested = !selected)",
         "SettingSwitchRow",
         "SettingSliderRow",
+        "NuxIconButton(",
+        "fun NuxPickRow(",
+        "blAccountGlass(shape, nested = !selected)",
         "checkedTrackColor",
         "activeTrackColor",
     ):

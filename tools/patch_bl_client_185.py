@@ -38,10 +38,10 @@ new_profile = """                val defaultRenderDistance = when {
                     totalRamForOptions >= 5000 -> "4"
                     else -> "2"
                 }
+                // Java 1.18+ enforces a minimum of five simulation chunks.
                 val defaultSimulationDistance = when {
-                    totalRamForOptions >= 7000 -> "4"
-                    totalRamForOptions >= 5000 -> "3"
-                    else -> "2"
+                    totalRamForOptions >= 7000 -> "6"
+                    else -> "5"
                 }
 """
 game = replace_once(game, old_profile, new_profile, "adaptive Android render/simulation distances")
@@ -78,7 +78,7 @@ new_options = """                    // When autoOptimizeMinecraft is enabled, a
                         set("biomeBlendRadius", "0")
                         set("entityDistanceScaling", "0.5")
                         set("mipmapLevels", "0")
-                        set("ao", "0")
+                        set("ao", "false")
                         set("maxFps", "60")
                         set("enableVsync", "false")
                     }
@@ -131,11 +131,11 @@ new_switch = """                                SettingSwitchRow(
                                         val suggestedResolution = SettingsManager.recommendedResolutionRatio(totalRamMb, minSidePx)
                                         // Keep extra memory for Android and GPU drivers on 6 GB phones.
                                         val suggestedRam = when {
-                                            totalRamMb >= 12000 -> 4096
-                                            totalRamMb >= 8000 -> 3072
-                                            totalRamMb >= 6000 -> 2048
+                                            totalRamMb >= 11000 -> 4096
+                                            totalRamMb >= 7000 -> 3072
+                                            totalRamMb >= 5500 -> 2048
                                             totalRamMb >= 4500 -> 1792
-                                            totalRamMb >= 4000 -> 1536
+                                            totalRamMb >= 3500 -> 1536
                                             else -> SettingsManager.recommendedRamMb(totalRamMb)
                                         }.coerceAtMost(maxAllocatableRam).coerceAtLeast(1024)
                                         val updated = live.copy(

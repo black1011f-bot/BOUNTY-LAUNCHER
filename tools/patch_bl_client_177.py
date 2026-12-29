@@ -557,6 +557,22 @@ accounts = once(
 
 accounts = once(
     accounts,
+    """            .clip(shape)
+            .then(
+                if (isCurrent) {
+                    Modifier
+                        .background(BLAccountColors.Card, shape)
+                        .border(1.5.dp, BLAccountColors.Border.copy(alpha = 0.34f), shape)
+                } else {
+                    Modifier.blAccountGlass(shape)
+                }
+            )""",
+    """            .blAccountGlass(shape, nested = isCurrent)""",
+    "Selected account card Liquid Glass reflection"
+)
+
+accounts = once(
+    accounts,
     """            modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 10.dp),

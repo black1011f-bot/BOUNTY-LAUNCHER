@@ -101,7 +101,7 @@ private fun Modifier.modsLiquidGlass(
     marker = "private fun getMimeTypesForType("
     if mods.count(marker) != 1:
         raise SystemExit("Cannot locate a stable top-level insertion point in ModsScreen.")
-    mods = mods.replace(marker, helper + "\\n" + marker, 1)
+    mods = mods.replace(marker, helper + "\n" + marker, 1)
 
 
 # 2. Track actual list scroll direction. A downward content swipe collapses the

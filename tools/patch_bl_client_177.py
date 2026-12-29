@@ -937,34 +937,15 @@ ms = ms.replace(
     1
 )
 
-ms = once(
-    ms,
-    """            NuxButton(
-                onClick = openInBrowser,
-                backgroundColor = NuxColors.Yellow,
-                cornerRadius = 20.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Buka di browser", fontWeight = FontWeight.Black, fontSize = 13.sp)
-            }""",
-    """            BLAccountButton(
-                text = "Открыть в браузере",
-                onClick = openInBrowser,
-                primary = true,
-                icon = Icons.Outlined.OpenInNew,
-                modifier = Modifier.fillMaxWidth()
-            )""",
-    "Microsoft auth Liquid Glass browser action"
-)
-ms = ms.replace("color = NuxColors.DarkGray,", "color = Color.White,")
-ms = ms.replace("color = NuxColors.GrayNeutral,", "color = Color(0xFFD0DDE7),")
-ms = ms.replace("Color(0xFF0078D4)", "Color(0xFFBDEBFF)")
+# NuxButton already inherits the scoped account glass treatment from patch141.
+# Keep the existing browser action exactly intact and localize only its caption.
+if "onClick = openInBrowser" not in ms:
+    raise SystemExit("Microsoft browser action callback is missing.")
+if 'Text("Buka di browser"' in ms:
+    ms = ms.replace('Text("Buka di browser"', 'Text("Открыть в браузере"', 1)
+elif 'Text("Открыть в браузере"' not in ms:
+    raise SystemExit("Microsoft browser action caption is missing.")
+
 for token in (
     "MicrosoftAuthService.pollForToken(",
     "MicrosoftAuthService.completeMinecraftAuth(",

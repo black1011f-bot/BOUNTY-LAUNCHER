@@ -557,9 +557,9 @@ if "accountDarkGlass || liquidGlassBackdrop" not in old_card_color:
     dialogs = dialogs[:nux_start] + nux_source + dialogs[nux_end:]
 
 
-# Find the actual NuxCard modifier argument inside NuxDialog. Earlier migrations
-# sometimes rename shownModifier, so wrap the argument expression by its call-site
-# instead of matching the surrounding local variable declaration.
+# Find the actual NuxCard modifier argument inside NuxDialog. The expression may be
+# a variable, a chained modifier, or a conditional expression; scan its balanced
+# parentheses/braces and append the glass layer without discarding existing behavior.
 nux_start = dialogs.find("fun NuxDialog(")
 nux_end = dialogs.find("fun NuxWindowDialog(", nux_start)
 if nux_start < 0:
@@ -570,17 +570,69 @@ nux_source = dialogs[nux_start:nux_end]
 card_call = nux_source.find("NuxCard(")
 if card_call < 0:
     raise SystemExit("Cannot locate NuxDialog's NuxCard call.")
-if "val finalDialogModifier =" not in nux_source:
-    modifier_match = re.search(
-        r"modifier\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\s*,",
-        nux_source[card_call:]
-    )
-    if modifier_match is None:
-        raise SystemExit("Cannot locate the actual modifier argument of the NuxDialog card.")
-    original_modifier = modifier_match.group(1)
-    insert_at = card_call
-    modifier_code = """val finalDialogModifier = """ + original_modifier + """
-                    .then(
+if "accountDialogReflection" not in nux_source:
+    raise SystemExit("NuxDialog glass reflection state was not installed.")
+
+card_args_start = card_call + len("NuxCard(")
+modifier_label = "modifier"
+modifier_pos = nux_source.find(modifier_label, card_args_start)
+while modifier_pos >= 0:
+    before = nux_source[modifier_pos - 1] if modifier_pos > 0 else " "
+    after = nux_source[modifier_pos + len(modifier_label)] if modifier_pos + len(modifier_label) < len(nux_source) else " "
+    if not (before.isalnum() or before == "_") and after.isspace():
+        break
+    modifier_pos = nux_source.find(modifier_label, modifier_pos + len(modifier_label))
+if modifier_pos < 0:
+    raise SystemExit("Cannot locate the NuxDialog card modifier argument.")
+equals_pos = nux_source.find("=", modifier_pos + len(modifier_label))
+if equals_pos < 0:
+    raise SystemExit("NuxDialog card modifier argument is malformed.")
+expr_start = equals_pos + 1
+while expr_start < len(nux_source) and nux_source[expr_start].isspace():
+    expr_start += 1
+
+depth_paren = 0
+depth_brace = 0
+depth_bracket = 0
+in_string = False
+escaped = False
+expr_end = -1
+for idx in range(expr_start, len(nux_source)):
+    ch = nux_source[idx]
+    if in_string:
+        if escaped:
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == '"':
+            in_string = False
+        continue
+    if ch == '"':
+        in_string = True
+    elif ch == "(":
+        depth_paren += 1
+    elif ch == ")":
+        if depth_paren == 0 and depth_brace == 0 and depth_bracket == 0:
+            expr_end = idx
+            break
+        depth_paren = max(0, depth_paren - 1)
+    elif ch == "{":
+        depth_brace += 1
+    elif ch == "}":
+        depth_brace = max(0, depth_brace - 1)
+    elif ch == "[":
+        depth_bracket += 1
+    elif ch == "]":
+        depth_bracket = max(0, depth_bracket - 1)
+    elif ch == "," and depth_paren == 0 and depth_brace == 0 and depth_bracket == 0:
+        expr_end = idx
+        break
+if expr_end < 0:
+    raise SystemExit("Cannot find the end of the NuxDialog card modifier expression.")
+
+old_card_modifier = nux_source[expr_start:expr_end].strip()
+if "accountDialogReflection" not in old_card_modifier:
+    new_card_modifier = """(""" + old_card_modifier + """).then(
                         if (accountDarkGlass || liquidGlassBackdrop) {
                             Modifier
                                 .shadow(22.dp, RoundedCornerShape(24.dp), clip = false)
@@ -607,21 +659,12 @@ if "val finalDialogModifier =" not in nux_source:
                                     )
                                 }
                         } else Modifier
-                    )
-                """
-    nux_source = nux_source[:insert_at] + modifier_code + nux_source[insert_at:]
-    card_call = nux_source.find("NuxCard(", nux_start if False else 0)
-    # Replace the actual modifier argument on the first NuxCard call after insertion.
-    card_args_start = nux_source.find("NuxCard(", nux_source.find("val finalDialogModifier ="))
-    mod_arg = re.search(
-        r"modifier\s*=\s*" + re.escape(original_modifier) + r"\s*,",
-        nux_source[card_args_start:]
+                    )"""
+    nux_source = (
+        nux_source[:expr_start]
+        + new_card_modifier
+        + nux_source[expr_end:]
     )
-    if mod_arg is None:
-        raise SystemExit("Cannot rebind the NuxDialog card to its glass modifier.")
-    absolute = card_args_start + mod_arg.start()
-    absolute_end = card_args_start + mod_arg.end()
-    nux_source = nux_source[:absolute] + "modifier = finalDialogModifier," + nux_source[absolute_end:]
     dialogs = dialogs[:nux_start] + nux_source + dialogs[nux_end:]
 
 

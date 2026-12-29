@@ -95,6 +95,13 @@ page = once(
     """.background(Color(0xFF101A25).copy(alpha = effectiveScrimAlpha))""",
     "account page translucent scrim"
 )
+
+page = once(
+    page,
+    "CompositionLocalProvider(LocalGlassBackdrop provides null)",
+    "CompositionLocalProvider(LocalGlassBackdrop provides if (liquidGlassBackdrop) LocalGlassBackdrop.current else null)",
+    "inherit shared glass backdrop only for account dialogs"
+)
 page = once(
     page,
     """                    // Isinya (bukan tabir gelapnya) muncul pelan seperti jendela
@@ -307,6 +314,7 @@ for package in (
     "androidx.compose.ui.graphics.Brush",
     "androidx.compose.ui.graphics.Shape",
     "androidx.compose.ui.geometry.Offset",
+    "androidx.compose.ui.unit.Dp",
 ):
     accounts = add_import(accounts, package)
 
@@ -824,6 +832,7 @@ for package in (
     "androidx.compose.ui.geometry.Offset",
     "androidx.compose.ui.graphics.Brush",
     "androidx.compose.ui.graphics.Shape",
+    "androidx.compose.ui.unit.Dp",
 ):
     wardrobe = add_import(wardrobe, package)
 
@@ -1034,8 +1043,7 @@ wardrobe = once(
 # The option cards now use the same frosted glass whether selected or not.
 wardrobe = once(
     wardrobe,
-    """    val shape = RoundedCornerShape(20.dp)
-    Row(
+    """    Row(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 44.dp)
@@ -1086,10 +1094,8 @@ wardrobe = once(
 wardrobe = wardrobe.replace("private val CapeAccent = Color(0xFFC084FC)", "private val CapeAccent = Color(0xFF9BDDF5)")
 wardrobe = wardrobe.replace("private val ElyByAccent = Color(0xFFB79CFF)", "private val ElyByAccent = Color(0xFFAFCFE4)")
 # All former amberGlass calls inside the screen should now have a dedicated wardrobe glass implementation.
-if ".amberGlass(" in wardrobe:
-    remaining = [line.strip() for line in wardrobe.splitlines() if ".amberGlass(" in line]
-    if remaining:
-        raise SystemExit("Wardrobe retained legacy glass modifier: " + "; ".join(remaining))
+if wardrobe.count(".amberGlass(") != 1:
+    raise SystemExit("Wardrobe should use its shared Liquid Glass helper for all legacy surfaces.")
 for token in (
     "private fun Modifier.wardrobeLiquidGlass(",
     "WardrobeGlassPanel {",
@@ -1248,7 +1254,7 @@ for path, tokens in (
     )),
     (page_path, (
         "liquidGlassBackdrop: Boolean = false",
-        "LocalGlassBackdrop provides null",
+        "LocalGlassBackdrop provides if (liquidGlassBackdrop) LocalGlassBackdrop.current else null",
         "window.setBackgroundBlurRadius(32)",
     )),
     (dialog_path, (

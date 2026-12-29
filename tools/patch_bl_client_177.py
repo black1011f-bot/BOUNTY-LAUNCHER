@@ -41,8 +41,29 @@ def add_import(source: str, package: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. Shared account-scoped Liquid Glass material. This file is created by patch139.
+# 1. Shared account-scoped Liquid Glass material. patch139 normally creates
+# this file, but some legacy migration combinations can leave the asset absent.
+# Rehydrate the exact original theme template from patch139 rather than failing
+# the whole 1.2.01 build or silently dropping Accounts styling.
 theme_rel = "ui/screens/BLAccountDarkGlass.kt"
+theme_path = APP / theme_rel
+if not theme_path.is_file():
+    legacy_patch = ROOT / "tools/patch_bl_client_139.py"
+    if not legacy_patch.is_file():
+        raise SystemExit("Cannot recover the shared account theme: patch139 source is missing.")
+    legacy_source = legacy_patch.read_text(encoding="utf-8")
+    template_start_marker = "theme = r'''"
+    template_end_marker = """'''
+write("ui/screens/BLAccountDarkGlass.kt", theme)"""
+    template_start = legacy_source.find(template_start_marker)
+    template_end = legacy_source.find(template_end_marker, template_start + len(template_start_marker))
+    if template_start < 0 or template_end < 0:
+        raise SystemExit("Cannot recover the account theme template embedded in patch139.")
+    theme_template = legacy_source[
+        template_start + len(template_start_marker):template_end
+    ]
+    write(theme_rel, theme_template)
+    print("Recovered missing BLAccountDarkGlass.kt from the original 1.0.38 theme template.")
 theme = read(theme_rel)
 for package in (
     "android.os.Build",

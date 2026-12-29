@@ -82,13 +82,54 @@ def main() -> None:
         raise SystemExit("User artwork missing after final patch: " + ", ".join(absent_resources))
     menu = app / "src/main/java/com/israadev/nuxlauncher/BLClientBMenu.kt"
     menu_source = menu.read_text(encoding="utf-8")
+    menu_required = (
+        "WindowManager.LayoutParams.FLAG_BLUR_BEHIND",
+        "menuWindow.setBackgroundBlurRadius(16)",
+        "attrs.dimAmount = 0.06f",
+        "ColorDrawable(android.graphics.Color.TRANSPARENT)",
+        "private fun Modifier.bMenuGlassSurface(",
+        ".bMenuGlassSurface(",
+        "toggleable(",
+        "Switch(checked = checked, onCheckedChange = null)",
+        "Назначить клавишу меню",
+        "Быстрые клавиши Minecraft",
+        "settings.recordQuality",
+        "settings.recordFps",
+        "settings.recordMic",
+        "settings.recordThermalGuard",
+        "gyroSmoothing",
+        "settings.physicalMouseCursorSpeed",
+        "settings.physicalMouseCameraSpeed",
+        "settings.cursorSensitivity",
+        "settings.captureSensitivity",
+    )
+    missing_menu_features = [token for token in menu_required if token not in menu_source]
+    if missing_menu_features:
+        raise SystemExit("Repaired BL-Menu is missing: " + ", ".join(missing_menu_features))
     if (
-        "WindowManager.LayoutParams.FLAG_BLUR_BEHIND" not in menu_source
-        or "menuWindow.setBackgroundBlurRadius(24)" not in menu_source
-        or "recordQuality" not in menu_source
-        or "gyroSmoothing" not in menu_source
+        "HomeVideoLayer(" in menu_source
+        or "sharedVideoFile" in menu_source
+        or "R.drawable.bounty_background_secondary" in menu_source
     ):
-        raise SystemExit("Real BL-Menu backdrop blur or legacy BL-Menu settings are missing.")
+        raise SystemExit("BL-Menu incorrectly covers Minecraft with a launcher wallpaper/video.")
+    if "R.drawable.bl_client_icon" not in menu_source:
+        raise SystemExit("BL-Menu header lost the BOUNTY CLIENT icon.")
+
+    game_activity = app / "src/main/java/com/israadev/nuxlauncher/GameActivity.kt"
+    game_activity_source = game_activity.read_text(encoding="utf-8")
+    game_required = (
+        "onResolutionRatioChange = { ratio -> onResolutionChange(ratio) }",
+        "MenuMouse.overlayOpen = overlayCoversGame",
+        "LaunchedEffect(overlayCoversGame)",
+        "onSendKeycode",
+        "onToggleRecord",
+        "SettingsManager.settings.value.copy(gyroSensitivity = value)",
+    )
+    missing_game_features = [token for token in game_required if token not in game_activity_source]
+    if missing_game_features:
+        raise SystemExit("GameActivity BL-Menu integration is missing: " + ", ".join(missing_game_features))
+    if not re.search(r"val overlayCoversGame = .*showBLClientBMenu", game_activity_source):
+        raise SystemExit("The open BL-Menu does not block mouse/touch input from reaching Minecraft.")
     dashboard = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
     dashboard_source = dashboard.read_text(encoding="utf-8")
     if "R.drawable.bounty_background_primary" not in dashboard_source:

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BOUNTY Launcher Android 1.1.0: universal video wallpaper, translucent UI and BL-Menu."""
 from pathlib import Path
+import base64
 import re
 import shutil
 import sys
@@ -54,8 +55,18 @@ else:
 # Install the BOUNTY poster exactly once. Older launcher revisions already carry a PNG
 # with the same Android resource name; Android treats PNG/WebP variants as duplicate resources.
 poster_source = CUSTOM / "assets/bl_home_background.webp"
-if not poster_source.is_file():
-    raise SystemExit("Required BOUNTY launcher poster is missing: BL-CLIENT-ANDROID/assets/bl_home_background.webp")
+user_primary_source = CUSTOM / "assets/user_background_primary.webp.b64"
+if not user_primary_source.is_file():
+    raise SystemExit("The user's primary wallpaper source is missing: BL-CLIENT-ANDROID/assets/user_background_primary.webp.b64")
+try:
+    user_primary_bytes = base64.b64decode(user_primary_source.read_text(encoding="ascii").strip(), validate=True)
+    with Image.open(io.BytesIO(user_primary_bytes)) as user_primary_image:
+        user_primary_image.load()
+        if user_primary_image.format != "WEBP" or user_primary_image.width < 600 or user_primary_image.height < 300:
+            raise ValueError(f"Unexpected user primary wallpaper: {user_primary_image.format} {user_primary_image.size}")
+    poster_source.write_bytes(user_primary_bytes)
+except Exception as exc:
+    raise SystemExit(f"Cannot install the user's primary wallpaper as the Home poster: {exc}") from exc
 poster_dir = APP / "src/main/res/drawable-nodpi"
 poster_dir.mkdir(parents=True, exist_ok=True)
 poster_webp = poster_dir / "bl_home_background.webp"

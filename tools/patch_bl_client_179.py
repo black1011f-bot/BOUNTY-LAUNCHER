@@ -245,7 +245,7 @@ s = s.replace(
 )
 # Selected pills/rail items/buttons become frosted instead of a solid legacy accent.
 s = s.replace(
-    "Modifier\n                        .background(AmberUi.AccentBrush, CircleShape)\n                        .border(1.dp, AmberUi.AccentEdge, CircleShape)",
+    "if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = true).background(Color.White.copy(alpha = 0.07f), CircleShape) else Modifier.background(AmberUi.AccentBrush, CircleShape).border(1.dp, AmberUi.AccentEdge, CircleShape)",
     "Modifier.blAccountGlass(CircleShape, nested = true).background(Color.White.copy(alpha = 0.07f), CircleShape)"
 )
 s = s.replace(

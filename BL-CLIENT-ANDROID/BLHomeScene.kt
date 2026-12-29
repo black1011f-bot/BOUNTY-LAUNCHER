@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -319,8 +320,7 @@ fun BLHomeScene(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 76.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.045f)),
+                            .blLiquidGlass(RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -414,11 +414,10 @@ private fun HomeInstalledVersionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(if (selected) Color.White.copy(alpha = 0.22f) else Color(0x66475F78))
             .scale(rowScale)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .blLiquidGlass(shape, selected = selected)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -467,22 +466,19 @@ private fun HomeGlassButton(
     Surface(
         modifier = modifier
             .scale(buttonScale)
-            .clip(shape)
+            .graphicsLayer(alpha = if (enabled) 1f else 0.56f)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .blLiquidGlass(shape, selected = primary),
         shape = shape,
-        color = if (primary) Color(0x885B7897) else Color(0x66485E77).copy(alpha = if (enabled) 1f else 0.55f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (primary) Color.White.copy(alpha = 0.78f) else Color.White.copy(alpha = if (enabled) 0.62f else 0.24f)
-        ),
-        shadowElevation = if (primary) 12.dp else 7.dp
+        color = Color.Transparent,
+        shadowElevation = if (primary) 13.dp else 8.dp
     ) {
         Box(
             modifier = Modifier
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = if (primary) 0.28f else 0.17f), Color.White.copy(alpha = 0.055f))
+                        listOf(Color.White.copy(alpha = if (primary) 0.14f else 0.075f), Color.White.copy(alpha = 0.025f))
                     )
                 )
                 .heightIn(min = if (compact) 39.dp else 53.dp)

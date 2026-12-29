@@ -100,6 +100,22 @@ def main() -> None:
     if ".verticalScroll(pageScrollState)" not in versions_source or "compactHeaderVisible" not in versions_source:
         raise SystemExit("The Versions header/filters are not scroll-aware.")
 
+    # Ensure the main screen is scrollable and its primary actions use the shared glass material.
+    home_scene = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
+    home_source = home_scene.read_text(encoding="utf-8")
+    if ".verticalScroll(homeScrollState)" not in home_source or ".blLiquidGlass(shape, selected = primary)" not in home_source:
+        raise SystemExit("The redesigned Home screen is missing its scroll-aware Liquid Glass controls.")
+
+    # Ensure the second photo is used as a separate page backdrop, not blended over the Home image.
+    if 'currentTab != "home" && currentTab != "gui_editor"' not in dashboard_source:
+        raise SystemExit("The second user wallpaper is not assigned to non-home sections.")
+    splash = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLLaunchExperience.kt"
+    splash_source = splash.read_text(encoding="utf-8")
+    if "R.drawable.bounty_background_secondary" in splash_source or "secondaryWallpaperAlpha" in splash_source:
+        raise SystemExit("The welcome animation combines both wallpapers instead of using one image at a time.")
+    if "R.drawable.bounty_background_primary" not in splash_source:
+        raise SystemExit("The primary user wallpaper is missing from the welcome animation.")
+
     # Assert that the Control Editor has not been given scroll-entry motion.
     editor = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
     if editor.is_file() and "blScrollReveal" in editor.read_text(encoding="utf-8"):

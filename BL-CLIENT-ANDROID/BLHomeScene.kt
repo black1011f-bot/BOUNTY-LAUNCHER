@@ -365,7 +365,7 @@ fun BLHomeScene(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 HomeGlassButton(
-                    label = "ИГРАТЬ",
+                    label = "Играть",
                     modifier = Modifier.weight(1f),
                     primary = true,
                     enabled = instance != null && !legacyBuild,

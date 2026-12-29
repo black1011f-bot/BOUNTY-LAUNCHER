@@ -289,7 +289,7 @@ filter_anchor = """                BoxWithConstraints(
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
                 ) {"""
-    '        AnimatedVisibility('
+filter_replacement = """                AnimatedVisibility(
                     visible = compactHeaderVisible,
                     enter = fadeIn(animationSpec = tween(170)) +
                         slideInVertically(animationSpec = tween(190)) { -it / 3 },
@@ -341,7 +341,7 @@ mods = replace_once(mods, filter_anchor, filter_replacement, "animated Liquid Gl
 # Close the filter AnimatedVisibility after the BoxWithConstraints lambda.
 mods = close_animated_container(
     mods,
-filter_replacement = """                AnimatedVisibility(
+    '                AnimatedVisibility(',
     16,
     "close animated Liquid Glass filter panel"
 )

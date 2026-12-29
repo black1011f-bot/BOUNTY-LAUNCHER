@@ -111,8 +111,8 @@ old_switch = """                                SettingSwitchRow(
                                 )
 """
 new_switch = """                                SettingSwitchRow(
-                                    title = "Optimasi otomatis Minecraft",
-                                    desc = "Saat aktif, setiap peluncuran menerapkan grafis Fast, jarak render/simulasi yang sesuai RAM, partikel minimal, tanpa awan/bayangan, mipmap 0, batas 60 FPS dan V-Sync mati. Matikan untuk mempertahankan pengaturan grafis manual.",
+                                    title = "Автоматическая оптимизация Minecraft",
+                                    desc = "При запуске применяет профиль Fast: дистанция рендера и симуляции подбирается по RAM, частицы минимальные, без облаков и теней, mipmap 0, лимит 60 FPS и V-Sync выключен. Отключи, чтобы управлять графикой вручную.",
                                     checked = autoOptimizeMC,
                                     onCheckedChange = {
                                         autoOptimizeMC = it
@@ -121,9 +121,9 @@ new_switch = """                                SettingSwitchRow(
                                 )
                                 SettingDivider()
                                 SettingActionRow(
-                                    title = "Optimalkan untuk perangkat ini",
-                                    desc = "Atur RAM game, skala resolusi, renderer otomatis, optimasi grafis dan kunci layar 60 Hz bila didukung. Bisa disesuaikan lagi setelahnya.",
-                                    actionLabel = "Optimalkan",
+                                    title = "Оптимизировать для этого устройства",
+                                    desc = "Подбирает объём RAM, масштаб разрешения, автоматический renderer, графический профиль и 60 Гц, если экран это поддерживает. После применения параметры можно изменить вручную.",
+                                    actionLabel = "Применить профиль",
                                     onClick = {
                                         val live = SettingsManager.settings.value
                                         val metrics = context.resources.displayMetrics
@@ -140,7 +140,7 @@ new_switch = """                                SettingSwitchRow(
                                         }.coerceAtMost(maxAllocatableRam).coerceAtLeast(1024)
                                         val updated = live.copy(
                                             ramMb = suggestedRam,
-                                            initialHeapMb = minOf(live.initialHeapMb, suggestedRam),
+                                            initialHeapMb = suggestedRam,
                                             resolutionRatio = suggestedResolution,
                                             customResolution = false,
                                             autoOptimizeMinecraft = true,
@@ -184,9 +184,9 @@ for token in (
         raise SystemExit("Game performance profile validation failed: " + token)
 
 for token in (
-    'title = "Optimasi otomatis Minecraft"',
-    'title = "Optimalkan untuk perangkat ini"',
-    'actionLabel = "Optimalkan"',
+    'title = "Автоматическая оптимизация Minecraft"',
+    'title = "Оптимизировать для этого устройства"',
+    'actionLabel = "Применить профиль"',
     'selectedRenderer = "auto"',
     'generalGcMode = DeviceProfiles.GC_AUTO',
     'lockRefresh60 = showRefreshLock',

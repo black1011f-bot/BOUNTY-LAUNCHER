@@ -85,11 +85,7 @@ d = require(download)
 d = d.replace("private val ProgressCardFill = Color(0xFF18171C)",
               "private val ProgressCardFill = Color(0xB20A1018)")
 if "val downloadGlassTransition = rememberInfiniteTransition" not in d:
-    anchor = """    val enter = animateFloatAsState(
-        targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-        label = "downloadEnter"
-    )
+    anchor = """    val percent = (fraction * 100f).toInt()
 """
     replacement = anchor + """    val downloadGlassTransition = rememberInfiniteTransition(label = "download-glass")
     val downloadGlassReflection by downloadGlassTransition.animateFloat(
@@ -103,7 +99,7 @@ if "val downloadGlassTransition = rememberInfiniteTransition" not in d:
     )
 """
     if d.count(anchor) != 1:
-        raise SystemExit("Cannot locate download dialog entrance-animation state.")
+        raise SystemExit("Cannot locate the download-progress percentage state.")
     d = d.replace(anchor, replacement, 1)
 
 card_anchor = """.padding(if (compact) 14.dp else 20.dp)

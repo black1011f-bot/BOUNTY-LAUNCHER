@@ -144,8 +144,8 @@ s = s[:icon_start] + icon_block + s[icon_end:]
 
 pick_block, pick_start, pick_end = function_block(s, "fun NuxPickRow(")
 pick_pattern = re.compile(
-    r"\\.background\\(if \\(selected\\) NuxColors\\.YellowPale else NuxColors\\.SurfaceWhite, shape\\)\\s*"
-    r"\\.border\\(\\s*NuxSizes\\.GlassBorder,\\s*if \\(selected\\) NuxColors\\.Yellow\\.copy\\(alpha = 0\\.55f\\) else NuxColors\\.CardBorder,\\s*shape\\s*\\)"
+    r"\.background\(if \(selected\) NuxColors\.YellowPale else NuxColors\.SurfaceWhite, shape\)\s*"
+    r"\.border\(\s*NuxSizes\.GlassBorder,\s*if \(selected\) NuxColors\.Yellow\.copy\(alpha = 0\.55f\) else NuxColors\.CardBorder,\s*shape\s*\)"
 )
 pick_replacement = """.then(
                 if (LocalBLAccountDarkGlass.current) {

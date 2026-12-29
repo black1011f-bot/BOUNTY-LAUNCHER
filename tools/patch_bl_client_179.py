@@ -539,6 +539,12 @@ color_map = {
     "NuxColors.CardBorder": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else NuxColors.CardBorder",
     "NuxColors.Panel": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Card.copy(alpha = 0.82f) else NuxColors.Panel",
     "NuxColors.Amber": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Button else NuxColors.Amber",
+    "NuxColors.Yellow": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border else NuxColors.Yellow",
+    "NuxColors.LightGray": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.LightGray",
+    "NuxColors.Ink": "if (LocalBLAccountDarkGlass.current) BLAccountColors.ButtonText else NuxColors.Ink",
+    "NuxColors.SurfaceWhite": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Nested else NuxColors.SurfaceWhite",
+    "NuxColors.MintGreen": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.MintGreen",
+    "NuxColors.ErrorRed": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.ErrorRed",
 }
 for old, new in color_map.items():
     s = re.sub(re.escape(old) + r"\b", lambda _m, value=new: value, s)

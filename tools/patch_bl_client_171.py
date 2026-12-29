@@ -59,12 +59,29 @@ elif "R.drawable.bounty_background_primary" not in s:
 
 # Keep the stage label in Russian and infer it from the real latest launcher/game log.
 # No fabricated percentage: the launch overlay has no reliable overall byte/phase total.
-accent_before = "    val accent = AmberUi.Accent\n    val accentSoft = AmberUi.AccentSoft"
-accent_after = "    val accent = Color(0xFF78B8DE)\n    val accentSoft = Color(0xFFEAF8FF)"
-if accent_before in s:
-    s = s.replace(accent_before, accent_after, 1)
-elif accent_after not in s:
-    raise SystemExit("Cannot set the loading screen's non-red progress palette.")
+# Earlier theme passes can rename or rewrite the legacy AmberUi aliases.
+# Normalize the local values by declaration name; if a previous patch removed
+# them, define them in the composable scope before the loading container.
+missing_palette_values = []
+for name, color in (
+    ("accent", "Color(0xFF78B8DE)"),
+    ("accentSoft", "Color(0xFFEAF8FF)"),
+):
+    pattern = re.compile(r"(?m)^([ \t]*)val\s+" + re.escape(name) + r"\s*=.*$")
+    match = pattern.search(s)
+    if match:
+        s = pattern.sub(lambda m: m.group(1) + "val " + name + " = " + color, s, count=1)
+    else:
+        missing_palette_values.append("    val " + name + " = " + color)
+
+if missing_palette_values:
+    container_anchor = "    BoxWithConstraints("
+    if s.count(container_anchor) != 1:
+        raise SystemExit("Cannot locate the game-loading container for the cyan progress palette.")
+    s = s.replace(container_anchor, "\n".join(missing_palette_values) + "\n" + container_anchor, 1)
+
+if "val accent = Color(0xFF78B8DE)" not in s or "val accentSoft = Color(0xFFEAF8FF)" not in s:
+    raise SystemExit("The game-loading cyan palette could not be verified.")
 
 start_marker = """        Column(
             modifier = Modifier

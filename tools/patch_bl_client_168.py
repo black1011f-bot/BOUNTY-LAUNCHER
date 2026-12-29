@@ -78,14 +78,10 @@ for package in (
     "androidx.compose.ui.res.painterResource",
     "androidx.compose.ui.layout.ContentScale",
     "androidx.compose.ui.draw.blur",
-    "androidx.compose.animation.core.RepeatMode",
-    "androidx.compose.animation.core.LinearEasing",
-    "androidx.compose.animation.core.animateFloat",
-    "androidx.compose.animation.core.infiniteRepeatable",
-    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.ui.graphics.graphicsLayer",
     "androidx.compose.foundation.Canvas",
     "androidx.compose.ui.geometry.Offset",
-    "androidx.compose.ui.graphics.graphicsLayer",
+    "androidx.compose.animation.core.animateFloatAsState",
 ):
     add_import(download, package)
 d = require(download)
@@ -102,23 +98,18 @@ if card_fill_count == 0 and "Color(0xB20A1018)" not in d:
     ]
     raise SystemExit("Cannot set the download card's translucent fill. Candidate lines: " + repr(fill_lines[:80]))
 
-if "val downloadGlassTransition = rememberInfiniteTransition" not in d:
+if "val downloadGlassReflection by animateFloatAsState" not in d:
     anchor = """    val percent = (fraction * 100f).toInt()
 """
-    replacement = anchor + """    val downloadGlassTransition = rememberInfiniteTransition(label = "download-glass")
-    val downloadGlassReflection by downloadGlassTransition.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(5600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+    state = anchor + """    val downloadGlassReflection by animateFloatAsState(
+        targetValue = 0.15f + fraction * 0.78f,
         label = "download-glass-reflection"
     )
 """
     if d.count(anchor) != 1:
         raise SystemExit("Cannot locate the download-progress percentage state.")
-    d = d.replace(anchor, replacement, 1)
+    d = d.replace(anchor, state, 1)
+
 
 if "bounty_background_secondary" not in d:
     function_start = d.find("fun NuxDownloadProgressDialog(")

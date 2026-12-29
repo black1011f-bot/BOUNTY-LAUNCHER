@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bounty-client-android-1-2-0-liquid-glass
+  group: bounty-client-android-1-2-01-keyboard-icon
   cancel-in-progress: true
 
 jobs:

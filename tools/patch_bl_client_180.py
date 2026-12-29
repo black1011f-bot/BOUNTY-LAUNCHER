@@ -224,9 +224,12 @@ splash = splash.replace(
 )
 # Close the CompositionLocalProvider opened around the Dialog's content.
 tail = "\n            }\n        }\n    }\n}"
+trailing_newline = "\n" if splash.endswith("\n") else ""
+if trailing_newline:
+    splash = splash[:-1]
 if not splash.endswith(tail):
     raise SystemExit("Could not close the first-run greeting glass composition safely.")
-splash = splash[:-len(tail)] + "\n            }\n        }\n        }\n    }\n}"
+splash = splash[:-len(tail)] + "\n            }\n        }\n        }\n    }\n}" + trailing_newline
 
 for token in (
     "private fun BLIntroSplash() = BLAccountTheme {",

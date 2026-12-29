@@ -382,15 +382,18 @@ page = once(
     Dialog(""",
     "account overlay blur opt-in"
 )
-page = once(
-    page,
-    """.background(Color(0xFF121115).copy(alpha = scrimAlpha))""",
-    """.background(
+page, scrim_count = re.subn(
+    r"(?m)^([ \\t]*)\\.background\\(.*\\.copy\\(alpha\\s*=\\s*scrimAlpha\\)\\)$",
+    lambda m: m.group(1) + """.background(
                             if (liquidGlassBackdrop) Color(0x82101A25)
                             else Color(0xFF121115).copy(alpha = scrimAlpha)
                         )""",
-    "account modal translucent scrim"
+    page,
+    count=1
 )
+if scrim_count != 1 and "if (liquidGlassBackdrop) Color(0x82101A25)" not in page:
+    raise SystemExit("Cannot locate the account modal scrim background.")
+
 page = once(
     page,
     "CompositionLocalProvider(LocalGlassBackdrop provides null)",

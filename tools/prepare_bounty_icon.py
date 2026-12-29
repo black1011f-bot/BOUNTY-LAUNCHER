@@ -37,7 +37,7 @@ except Exception as exc:
 
 # Preserve the user's uploaded image bytes exactly; Android density assets are generated later.
 for target in TARGETS:
-    target.write_text(encoded + "\\n", encoding="ascii")
+    target.write_text(encoded + "\n", encoding="ascii")
     stored = base64.b64decode(target.read_text(encoding="ascii").strip(), validate=True)
     if stored != raw:
         raise SystemExit(f"Icon source mismatch after writing: {target}")

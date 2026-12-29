@@ -82,21 +82,19 @@ for package in (
 ):
     add_import(download, package)
 d = require(download)
-fill_pattern = re.compile(
-    r"(?m)^(?P<indent>\s*private val ProgressCardFill\s*=\s*Color\()0x[0-9A-Fa-f]{8}(\))"
+d, card_fill_count = re.subn(
+    r"Color\(0xED08090B\)",
+    "Color(0xB20A1018)",
+    d
 )
-d, fill_count = fill_pattern.subn(
-    lambda m: m.group("indent") + "0xB20A1018" + m.group(2),
-    d,
-    count=1,
-)
-if fill_count != 1 and "private val ProgressCardFill = Color(0xB20A1018)" not in d:
+if card_fill_count == 0 and "Color(0xB20A1018)" not in d:
     fill_lines = [
         f"{i + 1}: {line.strip()}"
         for i, line in enumerate(d.splitlines())
-        if any(term in line for term in ("background(", "BoxWithConstraints", "Card", "Fill", "Progress"))
+        if ".background(" in line or "Color(" in line and "0x" in line
     ]
     raise SystemExit("Cannot set the download card's translucent fill. Candidate lines: " + repr(fill_lines[:80]))
+
 if "val downloadGlassTransition = rememberInfiniteTransition" not in d:
     anchor = """    val percent = (fraction * 100f).toInt()
 """
@@ -154,7 +152,7 @@ if "bounty_background_secondary" not in d:
 """
     d = d[:brace_index + 1] + backdrop + d[brace_index + 1:]
 
-if "private val ProgressCardFill = Color(0xB20A1018)" not in d:
+if "Color(0xB20A1018)" not in d:
     raise SystemExit("Download progress card is not translucent.")
 download.write_text(d, encoding="utf-8")
 

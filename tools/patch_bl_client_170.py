@@ -123,6 +123,19 @@ d = d.replace(
     1
 )
 
+# The percentage sits over a dark glass tank: retain white contrast after the app-wide
+# light palette pass (which otherwise converts every white label to graphite).
+d = d.replace(
+    "private val TankInnerFill = Color(0xFF101014)",
+    "private val TankInnerFill = Color(0xB7284255)",
+    1
+)
+d = d.replace(
+    'text = "$percent%",\\n                color = Color(0xFF1B2732),',
+    'text = "$percent%",\\n                color = Color.White,',
+    1
+)
+
 d = add_import(d, "androidx.compose.ui.draw.shadow")
 download.write_text(d, encoding="utf-8")
 

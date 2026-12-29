@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -30,15 +31,14 @@ def add_import(path: Path, package: str) -> None:
 menu = JAVA / "BLClientBMenu.kt"
 b = require(menu)
 width_pattern = re.compile(
-    r"(?m)^(?P<indent>[ \\t]*)\\.fillMaxHeight\\(0\\.94f\\)\\n"
-    r"(?P=indent)\\.fillMaxWidth\\(0\\.62f\\)\\n"
-    r"(?P=indent)\\.widthIn\\(max = 420\\.dp\\)"
+    r"(?m)^(?P<indent>[ \t]*)\.fillMaxHeight\(0\.94f\)\n"
+    r"(?P=indent)\.fillMaxWidth\(0\.62f\)\n"
+    r"(?P=indent)\.widthIn\(max = 420\.dp\)"
 )
-new_width = ".fillMaxHeight(0.92f)\\n" + ""
 width_match, width_count = width_pattern.subn(
     lambda m: (
-        m.group("indent") + ".fillMaxHeight(0.92f)\\n" +
-        m.group("indent") + ".fillMaxWidth(0.88f)\\n" +
+        m.group("indent") + ".fillMaxHeight(0.92f)\n" +
+        m.group("indent") + ".fillMaxWidth(0.88f)\n" +
         m.group("indent") + ".widthIn(min = 300.dp, max = 520.dp)"
     ),
     b,

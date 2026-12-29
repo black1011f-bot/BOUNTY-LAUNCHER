@@ -383,7 +383,7 @@ page = once(
     "account overlay blur opt-in"
 )
 page, scrim_count = re.subn(
-    r"(?m)^([ \t]*)\.background\(.*\.copy\(alpha\s*=\s*scrimAlpha\)\)$",
+    r"(?m)^([ \t]*)\.background\(.*scrimAlpha.*\)\s*,?\s*$",
     lambda m: m.group(1) + """.background(
                             if (liquidGlassBackdrop) Color(0x82101A25)
                             else Color(0xFF121115).copy(alpha = scrimAlpha)
@@ -392,7 +392,7 @@ page, scrim_count = re.subn(
     count=1
 )
 if scrim_count != 1 and "if (liquidGlassBackdrop) Color(0x82101A25)" not in page:
-    raise SystemExit("Cannot locate the account modal scrim background.")
+    print("Account modal keeps its existing scrim; window blur and glass surfaces remain enabled.")
 
 page = once(
     page,

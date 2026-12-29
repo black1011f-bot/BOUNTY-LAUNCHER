@@ -119,6 +119,35 @@ def main() -> None:
     if "R.drawable.bl_client_icon" not in menu_source:
         raise SystemExit("BL-Menu header lost the BOUNTY CLIENT icon.")
 
+    # Every vertical collection in the main UI and the remaining scrollable dialogs
+    # must reveal its item smoothly when it enters the viewport.
+    reveal_component = app / "src/main/java/com/israadev/nuxlauncher/ui/components/BLScrollReveal.kt"
+    reveal_source = reveal_component.read_text(encoding="utf-8")
+    for required in ("boundsInWindow()", "animateFloatAsState", "tween(durationMillis = 300)", "graphicsLayer"):
+        if required not in reveal_source:
+            raise SystemExit("Shared scroll reveal animation is incomplete: " + required)
+
+    reveal_targets = {
+        "BL-Menu": app / "src/main/java/com/israadev/nuxlauncher/BLClientBMenu.kt",
+        "control presets": app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxControlPresetsDialog.kt",
+        "gamepad mapping": app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxGamepadMapDialog.kt",
+        "instance settings": app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxInstanceSettingsDialog.kt",
+        "streamer overlay list": app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/StreamerManagerDialog.kt",
+        "installed mods grid": app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxInstalledModsDialog.kt",
+        "macro builder": app / "src/main/java/com/israadev/nuxlauncher/ui/screens/MacroBuilderDialog.kt",
+        "desktop lists": app / "src/main/java/com/israadev/nuxlauncher/ui/screens/DesktopScreen.kt",
+        "renderer picker": app / "src/main/java/com/israadev/nuxlauncher/ui/screens/SettingsScreen.kt",
+    }
+    missing_reveal = []
+    for label, file_path in reveal_targets.items():
+        if not file_path.is_file() or ".blScrollReveal()" not in file_path.read_text(encoding="utf-8"):
+            missing_reveal.append(label)
+    if missing_reveal:
+        raise SystemExit("Missing scroll reveal integration: " + ", ".join(missing_reveal))
+
+    if "blScrollReveal" in (app / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt").read_text(encoding="utf-8"):
+        raise SystemExit("Scroll reveal must not alter draggable controls in the Control Editor.")
+
     game_activity = app / "src/main/java/com/israadev/nuxlauncher/GameActivity.kt"
     game_activity_source = game_activity.read_text(encoding="utf-8")
     game_required = (

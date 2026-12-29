@@ -231,7 +231,15 @@ new_glass_fn = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = fa
             shape
         )
 }"""
-theme = once(theme, old_glass_fn, new_glass_fn, "account frosted glass surface")
+theme, glass_fn_count = re.subn(
+    r"(?s)fun Modifier\\.blAccountGlass\\(shape:\\s*Shape,\\s*nested:\\s*Boolean\\s*=\\s*false\\):\\s*Modifier.*?\\n\\}(?=\\s*@Composable\\s+internal fun BLAccountButton)",
+    new_glass_fn,
+    theme,
+    count=1
+)
+if glass_fn_count != 1 and new_glass_fn not in theme:
+    raise SystemExit("Cannot normalize the account frosted glass modifier.")
+
 
 old_button = """@Composable
 internal fun BLAccountButton(

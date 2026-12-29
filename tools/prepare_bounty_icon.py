@@ -29,7 +29,7 @@ try:
         opened.load()
         if opened.width != opened.height or opened.width < 512:
             raise ValueError(f"Expected the user's square high-resolution icon, got {opened.size}")
-        icon = opened.convert("RGB").resize((224, 224), Image.Resampling.LANCZOS)
+        icon = opened.convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
 except Exception as exc:
     raise SystemExit(f"The supplied BOUNTY CLIENT icon is not a valid square image: {exc}") from exc
 
@@ -51,11 +51,11 @@ for name in ("bounty_launcher_icon_arm64.webp.b64", "user_launcher_icon.webp.b64
     decoded = base64.b64decode(stored, validate=True)
     with Image.open(io.BytesIO(decoded)) as check:
         check.load()
-        if check.format != "WEBP" or check.size != (224, 224):
+        if check.format != "WEBP" or check.size != (512, 512):
             raise SystemExit(f"Invalid generated user icon resource: {name} {check.format} {check.size}")
 
 print(
     f"Prepared the exact user-provided BOUNTY CLIENT icon: "
     f"{len(original)} source bytes -> {len(icon_bytes)} WebP bytes, "
-    f"224x224, SHA-256 {digest}."
+    f"512x512, SHA-256 {digest}."
 )

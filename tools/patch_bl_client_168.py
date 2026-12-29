@@ -91,8 +91,12 @@ d, fill_count = fill_pattern.subn(
     count=1,
 )
 if fill_count != 1 and "private val ProgressCardFill = Color(0xB20A1018)" not in d:
-    fill_lines = [line.strip() for line in d.splitlines() if "ProgressCardFill" in line]
-    raise SystemExit("Cannot set the download card's translucent fill. Found: " + repr(fill_lines))
+    fill_lines = [
+        f"{i + 1}: {line.strip()}"
+        for i, line in enumerate(d.splitlines())
+        if any(term in line for term in ("background(", "BoxWithConstraints", "Card", "Fill", "Progress"))
+    ]
+    raise SystemExit("Cannot set the download card's translucent fill. Candidate lines: " + repr(fill_lines[:80]))
 if "val downloadGlassTransition = rememberInfiniteTransition" not in d:
     anchor = """    val percent = (fraction * 100f).toInt()
 """

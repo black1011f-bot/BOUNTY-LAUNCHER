@@ -342,6 +342,30 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.01 Liquid Glass download screen
         run: python3 tools/patch_bl_client_170.py
 
+      - name: Verify the BOUNTY custom download dialog and callbacks
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("third_party/AmberLauncher/app/src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxDownloadProgressDialog.kt")
+          source = p.read_text(encoding="utf-8")
+          required = (
+              "R.drawable.bounty_background_secondary",
+              ".blur(9.dp).graphicsLayer(alpha = 0.82f)",
+              "download-card-iridescence-position",
+              "downloadGlassSheen",
+              ".shadow(26.dp, RoundedCornerShape(20.dp)",
+              "private val BLDownloadCard = Color(0xBCEAF2F8)",
+              "onClick = pause",
+              "onClick = cancel",
+              "onTogglePause?.let",
+              "onCancel?.let",
+          )
+          for token in required:
+              if token not in source:
+                  raise SystemExit("Download glass verification failed: " + token)
+          print("Custom download wallpaper, glass card, moving highlight and pause/cancel callbacks verified.")
+          PY
+
       - name: Validate BOUNTY CLIENT 1.2.01 animated Minecraft startup overlay
         run: python3 -m py_compile tools/patch_bl_client_171.py
 

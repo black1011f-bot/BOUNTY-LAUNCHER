@@ -29,11 +29,11 @@ s = require(settings)
 # Separate the real group call from a possible helper-function declaration left
 # by an earlier attempt. The previous guard conflated these two and could skip
 # installation when only one of them existed.
-group_pattern = re.compile(r'SettingsGroup\s*\(\s*(?:label\s*=\s*)?"Resolusi dan FPS"\s*\)\s*\{')
+group_pattern = re.compile(r'SettingsGroup\s*\(\s*(?:label\s*=\s*)?"(?:Resolusi dan FPS|Разрешение и экран)"\s*\)\s*\{')
 s, group_count = group_pattern.subn("StretchLiquidGlassSettingsGroup {", s, count=1)
 if group_count == 0 and "StretchLiquidGlassSettingsGroup {" not in s:
     labels = re.findall(r'SettingsGroup\s*\(\s*(?:label\s*=\s*)?"([^"]+)"', s)
-    raise SystemExit("Cannot find the 'Resolusi dan FPS' settings group call; found groups: " + repr(labels[:40]))
+    raise SystemExit("Cannot find the display stretch settings group call; found groups: " + repr(labels[:40]))
 
 for package in (
     "androidx.compose.animation.core.LinearEasing",

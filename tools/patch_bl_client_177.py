@@ -90,20 +90,7 @@ for package in (
 ):
     theme = add_import(theme, package)
 
-theme = once(
-    theme,
-    """internal object BLAccountColors {
-    val Background = Color(0xFF050505)
-    val Card = Color(0xFF141414)
-    val Nested = Color(0xFF292929)
-    val Border = Color(0xFFBDBDBD)
-    val Primary = Color(0xFFFFFFFF)
-    val Secondary = Color(0xFFBDBDBD)
-    val Button = Color(0xFFFFFFFF)
-    val ButtonText = Color(0xFF050505)
-    val ButtonBrush = Brush.verticalGradient(listOf(Color.White, Color(0xFFF4F4F4)))
-}""",
-    """internal object BLAccountColors {
+new_account_palette = """internal object BLAccountColors {
     // Transparent root lets the user's secondary wallpaper remain visible beneath the account UI.
     val Background = Color.Transparent
     val Card = Color(0x9C1D3447)
@@ -116,9 +103,16 @@ theme = once(
     val ButtonBrush = Brush.verticalGradient(
         listOf(Color(0xB44D7998), Color(0x88405F79), Color(0x9930475D))
     )
-}""",
-    "account glass palette"
+}"""
+theme, palette_count = re.subn(
+    r"(?s)internal object BLAccountColors\\s*\\{.*?\\n\\}",
+    lambda _: new_account_palette,
+    theme,
+    count=1
 )
+if palette_count != 1 and new_account_palette not in theme:
+    raise SystemExit("Cannot normalize the account glass palette declaration.")
+
 theme = once(
     theme,
     "internal val LocalBLAccountDarkGlass = staticCompositionLocalOf { false }",

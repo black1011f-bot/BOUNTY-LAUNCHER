@@ -255,7 +255,7 @@ def main() -> None:
     settings_alerts = app / "src/main/java/com/israadev/nuxlauncher/ui/components/AmberDialogs.kt"
     settings_alerts_source = settings_alerts.read_text(encoding="utf-8")
     for required in (
-        "Modifier.blAccountGlass(shape)",
+        "Modifier.blAccountGlass(shape, nested = true)",
         "LocalBLAccountDarkGlass.current",
     ):
         if required not in settings_alerts_source:

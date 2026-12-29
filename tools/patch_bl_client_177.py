@@ -644,6 +644,40 @@ wardrobe_rel = "ui/dialogs/NuxWardrobeDialog.kt"
 wardrobe = read(wardrobe_rel)
 wardrobe = once(
     wardrobe,
+    """            .clip(CircleShape)
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(tint.copy(alpha = 0.20f), CircleShape)
+                        .border(1.dp, tint, CircleShape)
+                } else {
+                    Modifier.blAccountGlass(CircleShape)
+                }
+            )""",
+    """            .blAccountGlass(CircleShape, nested = selected)
+            .background(
+                if (selected) tint.copy(alpha = 0.10f) else Color.Transparent,
+                CircleShape
+            )""",
+    "Selected cape option Liquid Glass"
+)
+wardrobe = once(
+    wardrobe,
+    """            .clip(shape)
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(SolidColor(BLAccountColors.Nested), shape)
+                        .border(1.dp, BLAccountColors.Border.copy(alpha = 0.36f), shape)
+                } else {
+                    Modifier.blAccountGlass(shape)
+                }
+            )""",
+    """            .blAccountGlass(shape, nested = selected)""",
+    "Selected model option Liquid Glass"
+)
+wardrobe = once(
+    wardrobe,
     """        subtitle = account.username,
         actions = { info ->""",
     """        subtitle = account.username,

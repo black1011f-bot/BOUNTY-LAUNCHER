@@ -1,12 +1,8 @@
 package com.israadev.nuxlauncher.ui.screens
 
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.blur
-import androidx.compose.foundation.Image
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
@@ -98,19 +94,15 @@ fun BLFeaturesScreen(
 
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = font)) {
         Box(modifier = modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(com.israadev.nuxlauncher.R.drawable.bounty_background_secondary),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(9.dp)
-            )
+            // The shared Dashboard background remains the only photo layer; keep this screen's
+            // own surface clear so it does not draw the same wallpaper a second time.
             Box(
                 modifier = Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0x713C566B),
-                            Color(0xA40D1925),
-                            Color(0xD4070E16)
+                            Color(0x160B1722),
+                            Color(0x3009131E),
+                            Color(0x4A070E16)
                         )
                     )
                 )

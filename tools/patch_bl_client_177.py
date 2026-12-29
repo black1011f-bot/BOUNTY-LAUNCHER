@@ -666,7 +666,7 @@ for rel, tokens in (
         "rememberInfiniteTransition",
         "drawLayer(backdrop)",
         "Color(0x9C1D3447)",
-        "BLAccountColors.ButtonText = Color(0xFFFFFFFF)",
+        "val ButtonText = Color(0xFFFFFFFF)",
     )),
     (accounts_rel, (
         "BLAccountTheme {",

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+import base64
+import io
+from PIL import Image
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -264,6 +267,19 @@ if "const val DEFAULT_CHOICE = RU" not in tr:
 manifest = require(APP / "src/main/AndroidManifest.xml")
 if "@mipmap/bl_client_launcher_icon" not in manifest:
     raise SystemExit("Android launcher manifest is not using the user's own app icon.")
+
+# Confirm the exact icon source is high-resolution and was installed as the density master.
+icon_source = ROOT / "BL-CLIENT-ANDROID/assets/bounty_launcher_icon_arm64.webp.b64"
+icon_bytes = base64.b64decode(icon_source.read_text(encoding="ascii").strip(), validate=True)
+with Image.open(io.BytesIO(icon_bytes)) as user_icon:
+    user_icon.load()
+    if user_icon.format != "WEBP" or user_icon.width != user_icon.height or user_icon.width < 256:
+        raise SystemExit(f"New user app icon must be square WebP >=256px; got {user_icon.format} {user_icon.size}.")
+app_splash = require(JAVA / "ui/screens/BLLaunchExperience.kt")
+if "secondaryWallpaperAlpha" not in app_splash or "bounty_background_secondary" not in app_splash:
+    raise SystemExit("The compiled app splash has not received both user wallpapers.")
+if "OutlinedButton(" not in app_splash or "outlinedButtonColors(" not in app_splash:
+    raise SystemExit("The splash primary action is not using the Liquid Glass button style.")
 
 # The 1.2.0 patch chain creates both photo resources from the exact user uploads.
 for path in (

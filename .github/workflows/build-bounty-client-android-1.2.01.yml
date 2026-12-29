@@ -9,6 +9,7 @@ on:
       - "BL_CLIENT_VERSION"
       - "BL-CLIENT-ANDROID/assets/user_launcher_icon.webp.b64"
       - "tools/patch_bl_client_*.py"
+      - "tools/finalize_bounty_client_version.py"
       - "tools/prepare_bounty_icon.py"
       - "tools/apply_bounty_icon.py"
       - "tools/brand_bl_java.py"
@@ -182,6 +183,12 @@ jobs:
       - name: Apply BL-Client 1.0.31 Dark Glass home screen
         run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_132.py
 
+      - name: Set legacy source-migration baseline after final app branding
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '1.0.32\n' > BL_CLIENT_VERSION
+
       - name: Apply BL-Client 1.0.32 native animated home eyes
         run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_133.py
 
@@ -308,6 +315,9 @@ jobs:
 
       - name: Apply BOUNTY CLIENT 1.2.01 settings, audio, HUD and scroll fixes
         run: python3 tools/patch_bl_client_163.py
+
+      - name: Finalize BOUNTY CLIENT 1.2.01 version metadata after legacy migrations
+        run: python3 tools/finalize_bounty_client_version.py
 
       - name: Validate BOUNTY CLIENT 1.2.01 animation integration patch
         run: python3 -m py_compile tools/patch_bl_client_164.py

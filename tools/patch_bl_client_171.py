@@ -99,7 +99,7 @@ new_content = """        val stage = resolveBountyLoadingStage(latestLog)
                 .widthIn(max = 660.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = edge, vertical = edge * 0.75f),
+                .padding(start = edge, end = edge, top = closeSize + edge, bottom = edge),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(edge * 0.36f)
         ) {
@@ -181,7 +181,7 @@ new_content = """        val stage = resolveBountyLoadingStage(latestLog)
                     )
                     Spacer(Modifier.width(9.dp))
                     Text(
-                        text = "ЗАПУСК BOUNTY CLIENT",
+                        text = "MINECRAFT JAVA EDITION",
                         color = Color.White.copy(alpha = 0.76f),
                         fontSize = labelSize,
                         fontWeight = FontWeight.Bold,

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BOUNTY CLIENT 1.2.0: Liquid Glass Mods workspace and direction-aware collapsing header."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
@@ -41,48 +42,32 @@ mods = require(mods_path)
 
 # 1. Make the user's shared secondary wallpaper visible through translucent surfaces.
 # DashboardScreen already owns the single wallpaper image; do not draw a duplicate here.
-mods = replace_once(
-    mods,
-    "private object ModsDarkGlass {\n"
-    "    val Background = Color(0xFF050505)\n"
-    "    val Surface = Color(0xFF141414)\n"
-    "    val SurfaceRaised = Color(0xFF292929)\n"
-    "    val Outline = Color(0x55BDBDBD)\n"
-    "    val OutlineStrong = Color(0x88BDBDBD)\n"
-    "    val Text = Color(0xFFFFFFFF)\n"
-    "    val TextDim = Color(0xFFBDBDBD)\n"
-    "    val Accent = Color(0xFFFFFFFF)\n"
-    "    val AccentSoft = Color(0xFFFFFFFF)\n"
-    "    val AccentEdge = Color(0x66BDBDBD)\n"
-    "    val DarkGray = Color(0xFFFFFFFF)\n"
-    "    val GrayNeutral = Color(0xFFBDBDBD)\n"
-    "    val CardBorder = Color(0x55BDBDBD)\n"
-    "    val SurfaceElevated = Color(0xFF292929)\n"
-    "    val Yellow = Color(0xFFFFFFFF)\n"
-    "    val YellowPale = Color(0x22FFFFFF)\n"
-    "    val ErrorRed = Color(0xFFBDBDBD)\n"
-    "}",
-    "private object ModsDarkGlass {\n"
-    "    val Background = Color(0xFF07111B)\n"
-    "    val Surface = Color(0x99152534)\n"
-    "    val SurfaceRaised = Color(0xC42B4357)\n"
-    "    val Outline = Color(0x72C9E9F7)\n"
-    "    val OutlineStrong = Color(0xD9EAF8FF)\n"
-    "    val Text = Color(0xFFFFFFFF)\n"
-    "    val TextDim = Color(0xFFD0DDE7)\n"
-    "    val Accent = Color(0xFFF5FAFF)\n"
-    "    val AccentSoft = Color(0xFF9DE1F7)\n"
-    "    val AccentEdge = Color(0xAA8CD8F2)\n"
-    "    val DarkGray = Color(0xFFFFFFFF)\n"
-    "    val GrayNeutral = Color(0xFFD0DDE7)\n"
-    "    val CardBorder = Color(0x88D4ECF8)\n"
-    "    val SurfaceElevated = Color(0xA72A4053)\n"
-    "    val Yellow = Color(0xFFEAF7FF)\n"
-    "    val YellowPale = Color(0x2799DFF5)\n"
-    "    val ErrorRed = Color(0xFFD9AEB6)\n"
-    "}",
-    "translucent Liquid Glass palette"
-)
+# Some previous source variants already define a ModsDarkGlass palette; normalize
+# only declarations that exist. The pinned upstream screen does not define this
+# object, so the shared Liquid Glass modifier below owns the actual surface colors.
+if "private object ModsDarkGlass {" in mods:
+    palette = {
+        "Background": "Color(0xFF07111B)",
+        "Surface": "Color(0x99152534)",
+        "SurfaceRaised": "Color(0xC42B4357)",
+        "Outline": "Color(0x72C9E9F7)",
+        "OutlineStrong": "Color(0xD9EAF8FF)",
+        "Text": "Color(0xFFFFFFFF)",
+        "TextDim": "Color(0xFFD0DDE7)",
+        "Accent": "Color(0xFFF5FAFF)",
+        "AccentSoft": "Color(0xFF9DE1F7)",
+        "AccentEdge": "Color(0xAA8CD8F2)",
+        "DarkGray": "Color(0xFFFFFFFF)",
+        "GrayNeutral": "Color(0xFFD0DDE7)",
+        "CardBorder": "Color(0x88D4ECF8)",
+        "SurfaceElevated": "Color(0xA72A4053)",
+        "Yellow": "Color(0xFFEAF7FF)",
+        "YellowPale": "Color(0x2799DFF5)",
+        "ErrorRed": "Color(0xFFD9AEB6)",
+    }
+    for name, value in palette.items():
+        pattern = re.compile(r"(?m)^(\s*val\s+" + re.escape(name) + r"\s*=\s*)Color\([^)]*\)")
+        mods, _ = pattern.subn(lambda m: m.group(1) + value, mods, count=1)
 
 # A shared glass modifier replaces opaque legacy pills/cards without changing their actions.
 if "private fun Modifier.modsLiquidGlass(" not in mods:
@@ -206,18 +191,29 @@ mods = replace_once(
 )
 
 # The root is transparent so the Dashboard's blurred user wallpaper shows through it.
-root_anchor = """        modifier = modifier
-            .fillMaxSize()
-            .background(ModsDarkGlass.Background)
-            .animateContentSize(animationSpec = tween(220))
-            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)"""
-root_replacement = """        modifier = modifier
-            .fillMaxSize()
-            .nestedScroll(headerScrollConnection)
-            .background(Color.Transparent)
-            .animateContentSize(animationSpec = tween(220))
-            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)"""
-mods = replace_once(mods, root_anchor, root_replacement, "transparent Mods root and nested scroll connection")
+# The root is transparent so DashboardScreen's shared wallpaper is visible.
+# The pinned upstream version starts with a plain fillMaxSize/padding modifier;
+# later migrated variants may also contain an opaque palette background.
+root_column_start = mods.find("    Column(\n        modifier = modifier\n")
+if root_column_start < 0:
+    raise SystemExit("Cannot locate the root ModsScreen Column.")
+
+root_pad = mods.find(".padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)", root_column_start)
+root_fill = mods.find(".fillMaxSize()", root_column_start, root_pad if root_pad >= 0 else None)
+if root_pad < 0 or root_fill < 0:
+    raise SystemExit("Cannot locate the root ModsScreen modifier chain.")
+
+root_modifier = mods[root_column_start:root_pad]
+if ".nestedScroll(headerScrollConnection)" not in root_modifier:
+    fill_end = root_modifier.find(".fillMaxSize()") + len(".fillMaxSize()")
+    root_modifier = (
+        root_modifier[:fill_end]
+        + "\n            .nestedScroll(headerScrollConnection)"
+        + root_modifier[fill_end:]
+    )
+root_modifier = root_modifier.replace(".background(ModsDarkGlass.Background)", ".background(Color.Transparent)")
+mods = mods[:root_column_start] + root_modifier + mods[root_pad:]
+
 
 # 3. Wrap the navigation/source/search toolbar in a compact animated glass strip.
 top_row_anchor = """        Row(
@@ -391,14 +387,24 @@ write(mods_path, mods)
 # 6. Blur the already shared secondary user wallpaper behind Mods; never add a second Image.
 dashboard_path = JAVA / "ui/screens/DashboardScreen.kt"
 dashboard = require(dashboard_path)
+dashboard = add_import(dashboard, "androidx.compose.ui.draw.blur")
 dashboard = replace_once(
     dashboard,
-    'modifier = if (currentTab == "features") {',
-    'modifier = if (currentTab == "features" || currentTab == "mods") {',
+    """                    ambient = null,
+                    modifier = Modifier.fillMaxSize()
+                )""",
+    """                    ambient = null,
+                    modifier = if (currentTab == "mods") {
+                        Modifier.fillMaxSize().blur(9.dp)
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                )""",
     "blur the shared wallpaper behind Mods"
 )
-if "currentTab == \"mods\"" not in dashboard or ".blur(9.dp)" not in dashboard:
+if 'currentTab == "mods"' not in dashboard or ".blur(9.dp)" not in dashboard:
     raise SystemExit("The shared user wallpaper is not blurred behind the Mods workspace.")
+
 write(dashboard_path, dashboard)
 
 print("BOUNTY CLIENT 1.2.0: Mods uses the user's blurred shared wallpaper, translucent Liquid Glass surfaces, reflections and depth.")

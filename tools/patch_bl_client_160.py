@@ -2,9 +2,12 @@
 """BOUNTY Launcher Android 1.1.0: universal video wallpaper, translucent UI and BL-Menu."""
 from pathlib import Path
 import base64
+import io
 import re
 import shutil
 import sys
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"

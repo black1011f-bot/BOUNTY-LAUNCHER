@@ -303,6 +303,7 @@ for package in (
     "androidx.compose.foundation.Image",
     "androidx.compose.foundation.layout.ColumnScope",
     "androidx.compose.ui.draw.blur",
+    "androidx.compose.ui.draw.drawBehind",
     "androidx.compose.ui.draw.shadow",
     "androidx.compose.ui.geometry.Offset",
     "androidx.compose.ui.graphics.Brush",

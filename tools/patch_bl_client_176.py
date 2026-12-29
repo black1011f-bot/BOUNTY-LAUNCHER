@@ -98,32 +98,11 @@ private fun Modifier.modsLiquidGlass(
         )
 }
 '''
-    marker = "private object ModsDarkGlass {"
+    marker = "private fun getMimeTypesForType("
     if mods.count(marker) != 1:
-        raise SystemExit("Cannot locate the Mods Liquid Glass palette.")
-    mods = mods.replace(marker, helper + "\n" + marker, 1)
+        raise SystemExit("Cannot locate a stable top-level insertion point in ModsScreen.")
+    mods = mods.replace(marker, helper + "\\n" + marker, 1)
 
-for package in (
-    "androidx.compose.animation.AnimatedVisibility",
-    "androidx.compose.animation.fadeIn",
-    "androidx.compose.animation.fadeOut",
-    "androidx.compose.animation.slideInVertically",
-    "androidx.compose.animation.slideOutVertically",
-    "androidx.compose.animation.core.LinearEasing",
-    "androidx.compose.animation.core.animateFloat",
-    "androidx.compose.animation.core.RepeatMode",
-    "androidx.compose.animation.core.infiniteRepeatable",
-    "androidx.compose.animation.core.rememberInfiniteTransition",
-    "androidx.compose.ui.draw.drawBehind",
-    "androidx.compose.ui.draw.shadow",
-    "androidx.compose.ui.geometry.Offset",
-    "androidx.compose.ui.input.nestedscroll.NestedScrollConnection",
-    "androidx.compose.ui.input.nestedscroll.NestedScrollSource",
-    "androidx.compose.ui.input.nestedscroll.nestedScroll",
-    "androidx.compose.ui.platform.LocalDensity",
-    "kotlin.math.abs",
-):
-    mods = add_import(mods, package)
 
 # 2. Track actual list scroll direction. A downward content swipe collapses the
 # toolbar; scrolling back toward the top reveals it. A small threshold prevents flicker.

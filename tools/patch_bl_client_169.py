@@ -90,7 +90,11 @@ if 'currentTab != "home"' not in d:
                         painter = painterResource(id = R.drawable.bounty_background_secondary),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = if (currentTab == "features") {
+                            Modifier.fillMaxSize().blur(9.dp)
+                        } else {
+                            Modifier.fillMaxSize()
+                        }
                     )
                 }"""
     d = d[:call_end] + secondary_section + d[call_end:]
@@ -99,6 +103,7 @@ if 'currentTab != "home"' not in d:
 for required_import in (
     "import androidx.compose.foundation.Image",
     "import androidx.compose.ui.layout.ContentScale",
+    "import androidx.compose.ui.draw.blur",
     "import androidx.compose.ui.res.painterResource",
     "import com.israadev.nuxlauncher.R",
 ):

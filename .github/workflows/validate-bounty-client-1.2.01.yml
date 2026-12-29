@@ -13,8 +13,8 @@ on:
       - "tools/patch_bl_client_152.py"
       - "tools/patch_bl_client_155.py"
       - "tools/patch_bl_client_166.py"
-      - "tools/patch_bl_client_168.py"\
-      - "tools/patch_bl_client_170.py"\
+      - "tools/patch_bl_client_168.py"
+      - "tools/patch_bl_client_170.py"
       - "tools/finalize_bounty_client_version.py"
       - "tools/prepare_bounty_icon.py"
       - ".github/workflows/build-bounty-client-android-1.2.01.yml"

@@ -778,7 +778,8 @@ accounts = once(
 for token in (
     "BLAccountTheme {",
     "BLAccountButton(",
-    "AccountManager.selectAccount(acc)",
+    "AccountListCard(",
+    "onClick = {",
     "AccountManager.addAccount(context, newAcc)",
     "AccountManager.removeAccount(context, target)",
     "liquidGlassBackdrop = true",

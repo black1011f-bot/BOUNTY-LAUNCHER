@@ -190,11 +190,11 @@ def main() -> None:
     home_source = home_scene.read_text(encoding="utf-8")
     if ".verticalScroll(homeScrollState)" not in home_source or ".blLiquidGlass(shape, selected = primary)" not in home_source:
         raise SystemExit("The redesigned Home screen is missing its scroll-aware Liquid Glass controls.")
-    if ".blLiquidGlass(heroShape, selected = true)\\n                    .blScrollReveal()" not in home_source:
+    if ".blLiquidGlass(heroShape, selected = true)\n                    .blScrollReveal()" not in home_source:
         raise SystemExit("The Home hero card is missing its viewport reveal.")
-    if ".blLiquidGlass(versionsShape, selected = false)\\n                    .blScrollReveal()" not in home_source:
+    if ".blLiquidGlass(versionsShape, selected = false)\n                    .blScrollReveal()" not in home_source:
         raise SystemExit("The Home versions section is missing its viewport reveal.")
-    if ".blScrollReveal()\\n                    .onGloballyPositioned { guideController?.capture(\"play\"" not in home_source:
+    if ".blScrollReveal()\n                    .onGloballyPositioned { guideController?.capture(\"play\"" not in home_source:
         raise SystemExit("The Home Play action row is missing its viewport reveal.")
 
     # Ensure Mods uses the user's shared blurred wallpaper and hides its oversized controls on scroll.

@@ -423,8 +423,8 @@ s = s.replace(
 # Keep the Settings page itself transparent so the Dashboard's secondary user wallpaper shows through.
 s = once(
     s,
-    ".background(BLAccountColors.Background).padding(",
-    ".background(Color.Transparent).padding(",
+    ".background(BLAccountColors.Background)\\n            .padding(",
+    ".background(Color.Transparent)\\n            .padding(",
     "Settings transparent wallpaper root"
 )
 if "BLAccountTheme {" not in s or ".background(Color.Transparent)" not in s or "window.setBackgroundBlurRadius(30)" not in s:

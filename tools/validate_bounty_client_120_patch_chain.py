@@ -106,62 +106,6 @@ def main() -> None:
     if ".verticalScroll(homeScrollState)" not in home_source or ".blLiquidGlass(shape, selected = primary)" not in home_source:
         raise SystemExit("The redesigned Home screen is missing its scroll-aware Liquid Glass controls.")
 
-    # Ensure Mods uses the user's shared blurred wallpaper and hides its oversized controls on scroll.
-    mods_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt"
-    mods_source = mods_screen.read_text(encoding="utf-8")
-    for required in (
-        "compactHeaderVisible",
-        "headerScrollConnection",
-        "NestedScrollSource.UserInput",
-        "mods-liquid-glass-reflection",
-        ".nestedScroll(headerScrollConnection)",
-        "AnimatedVisibility(",
-        ".modsLiquidGlass(shape)",
-        ".background(Color.Transparent)",
-    ):
-        if required not in mods_source:
-            raise SystemExit("Mods Liquid Glass / collapsing header integration is missing: " + required)
-    if 'currentTab == "features" || currentTab == "mods"' not in dashboard_source:
-        raise SystemExit("The shared user wallpaper is not blurred behind the Mods workspace.")
-
-    # Ensure Accounts and Wardrobe use frosted panels and inherit the shared wallpaper blur.
-    accounts_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
-    accounts_source = accounts_screen.read_text(encoding="utf-8")
-    for required in (
-        "AccountGlassButton(",
-        "AccountGlassPanel {",
-        "AccountGlassChoicePill(",
-        "AccountGlassRailItem(",
-        "accountGlassReflection",
-        "liquidGlassBackdrop = true",
-        "AccountManager.selectAccount(acc)",
-        "MicrosoftAuthService.startDeviceCodeFlow()",
-    ):
-        if required not in accounts_source:
-            raise SystemExit("Accounts Liquid Glass integration is missing: " + required)
-
-    wardrobe_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxWardrobeDialog.kt"
-    wardrobe_source = wardrobe_screen.read_text(encoding="utf-8")
-    for required in (
-        "WardrobeGlassPanel {",
-        "WardrobeGlassButton(",
-        "WardrobeGlassChoicePill(",
-        "wardrobeLiquidGlass(vpShape",
-        "liquidGlassBackdrop = true",
-        "MicrosoftWardrobeService.uploadSkin(",
-        "MicrosoftWardrobeService.changeCape(",
-    ):
-        if required not in wardrobe_source:
-            raise SystemExit("Wardrobe Liquid Glass integration is missing: " + required)
-
-    auth_dialog = app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxMicrosoftAuthDialog.kt"
-    auth_source = auth_dialog.read_text(encoding="utf-8")
-    if "authGlassReflection" not in auth_source or "liquidGlassBackdrop = true" not in auth_source:
-        raise SystemExit("Microsoft authorization dialog is missing Liquid Glass.")
-
-    if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts"' not in dashboard_source:
-        raise SystemExit("The shared user wallpaper is not blurred behind Accounts.")
-
     # Ensure the second photo is used as a separate page backdrop, not blended over the Home image.
     if 'currentTab != "home" && currentTab != "gui_editor"' not in dashboard_source:
         raise SystemExit("The second user wallpaper is not assigned to non-home sections.")

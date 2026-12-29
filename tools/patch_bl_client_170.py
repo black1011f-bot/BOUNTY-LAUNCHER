@@ -128,6 +128,11 @@ elif ".shadow(26.dp, RoundedCornerShape(20.dp)" not in d or "downloadGlassSheen"
 
 # The compact download bar uses the same pale translucent glass material.
 d = d.replace(
+    ".background(Color(0xDDF2F5F8), shape)",
+    ".background(Color(0xBCEAF2F8), shape)",
+    1
+)
+d = d.replace(
     ".background(Color(0xA64A6078), shape)",
     ".background(Color(0xBCEAF2F8), shape)",
     1

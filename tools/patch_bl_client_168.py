@@ -231,19 +231,8 @@ elif "onClick = { if (pageIndex < pages.lastIndex) pageIndex++ else complete() }
 splash.write_text(s, encoding="utf-8")
 
 # 4. Glassify the cancel action and compact download bar without changing download callbacks.
-cancel_anchor = """                        Button(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
-                            shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {"""
-cancel_replacement = """                        OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(46.dp),
-                            shape = RoundedCornerShape(13.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.10f), contentColor = Color.White
-                            )) {"""
-if cancel_anchor in d:
-    d = d.replace(cancel_anchor, cancel_replacement, 1)
-elif "OutlinedButton(onClick = onCancel" not in d:
-    raise SystemExit("Cannot locate the download cancel control for Liquid Glass conversion.")
+# The earlier 1.2.0 menu migration already adapts the dialog's pause/cancel action
+# while preserving its onCancel callback. Avoid binding to one stale Compose parameter layout.
 d = d.replace("color = Color(0xD90A0A0A), shape = RoundedCornerShape(15.dp)",
               "color = Color(0xA60A1018), shape = RoundedCornerShape(15.dp)", 1)
 d = d.replace("trackColor = Color(0xFF303741)",

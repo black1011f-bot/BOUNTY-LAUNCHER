@@ -103,10 +103,13 @@ if "val downloadGlassTransition = rememberInfiniteTransition" not in d:
     d = d.replace(anchor, replacement, 1)
 
 if "bounty_background_secondary" not in d:
-    overlay_anchor = "        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {\n"
-    if d.count(overlay_anchor) != 1:
+    function_start = d.find("fun NuxDownloadProgressDialog(")
+    box_token = d.find("BoxWithConstraints", function_start)
+    brace_index = d.find("{", box_token) if box_token >= 0 else -1
+    if function_start < 0 or box_token < 0 or brace_index < 0:
         raise SystemExit("Cannot locate the download dialog's full-screen BoxWithConstraints.")
-    backdrop = """        Image(
+    backdrop = """ 
+        Image(
             painter = painterResource(com.israadev.nuxlauncher.R.drawable.bounty_background_secondary),
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -136,7 +139,7 @@ if "bounty_background_secondary" not in d:
             )
         }
 """
-    d = d.replace(overlay_anchor, overlay_anchor + backdrop, 1)
+    d = d[:brace_index + 1] + backdrop + d[brace_index + 1:]
 
 if "private val ProgressCardFill = Color(0xB20A1018)" not in d:
     raise SystemExit("Download progress card is not translucent.")

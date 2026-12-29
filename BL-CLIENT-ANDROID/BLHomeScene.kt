@@ -294,7 +294,7 @@ fun BLHomeScene(
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = "МОИ СБОРКИ",
+                            text = "УСТАНОВЛЕННЫЕ ВЕРСИИ",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -372,7 +372,7 @@ fun BLHomeScene(
                     onClick = onPlay
                 )
                 HomeGlassButton(
-                    label = "МОДЫ И ТЕКСТУРПАКИ",
+                    label = "Моды и текстурпаки",
                     modifier = Modifier
                         .weight(1.2f)
                         .onGloballyPositioned { guideController?.capture("mods", it.boundsInRoot()) },

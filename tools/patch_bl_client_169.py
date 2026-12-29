@@ -104,6 +104,8 @@ for token in (
     ".verticalScroll(homeScrollState)",
     ".blLiquidGlass(shape, selected = primary)",
     ".blLiquidGlass(shape, selected = selected)",
+    'text = "УСТАНОВЛЕННЫЕ ВЕРСИИ"',
+    'label = "Моды и текстурпаки"',
     'text = "ИГРАТЬ"',
 ):
     if token not in home:

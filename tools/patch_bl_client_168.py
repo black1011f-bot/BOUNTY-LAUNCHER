@@ -180,7 +180,7 @@ if "val x = size.width * downloadGlassReflection" not in d:
 # Translucent glass fill. The exact action callbacks, telemetry and progress state remain unchanged.
 import re
 d, card_palette_count = re.subn(
-    r"(?m)^private val BLDownloadCard = Color\\(0x[0-9A-Fa-f]{8}\\)$",
+    r"(?m)^private val BLDownloadCard = Color\(0x[0-9A-Fa-f]{8}\)$",
     "private val BLDownloadCard = Color(0xBCEAF2F8)",
     d,
     count=1

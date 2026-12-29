@@ -160,7 +160,15 @@ internal fun BLAccountTheme(content: @Composable () -> Unit) {
         LocalTextStyle provides style
     ) { content() }
 }"""
-theme = once(theme, old_theme_fn, new_theme_fn, "account theme reflection")
+theme, theme_fn_count = re.subn(
+    r"(?s)@Composable\\s+internal fun BLAccountTheme\\(content:\\s*@Composable\\s*\\(\\)\\s*->\\s*Unit\\)\\s*\\{.*?\\n\\}(?=\\s*fun Modifier\\.blAccountGlass)",
+    new_theme_fn,
+    theme,
+    count=1
+)
+if theme_fn_count != 1 and new_theme_fn not in theme:
+    raise SystemExit("Cannot normalize the account theme function declaration.")
+
 
 old_glass_fn = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = false): Modifier {
     val fill = if (nested) BLAccountColors.Nested else BLAccountColors.Card

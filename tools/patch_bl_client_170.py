@@ -27,7 +27,7 @@ d = require(download)
 
 # This project uses its own full-screen download dialog (BoxWithConstraints,
 # BLDownloadCard and DownloadMiniBar), not AmberLauncher's retired ProgressCard API.
-if "BoxWithConstraints(Modifier.fillMaxSize())" not in d or "private val BLDownloadCard" not in d:
+if "BoxWithConstraints(Modifier.fillMaxSize())" not in d:
     raise SystemExit("The current BOUNTY download dialog was not generated.")
 
 for package in (

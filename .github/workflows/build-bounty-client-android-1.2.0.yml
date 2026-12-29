@@ -315,6 +315,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.0 distributed wallpapers and redesigned Home screen
         run: python3 tools/patch_bl_client_169.py
 
+      - name: Validate BOUNTY CLIENT 1.2.0 Liquid Glass download screen patch
+        run: python3 -m py_compile tools/patch_bl_client_170.py
+
+      - name: Apply BOUNTY CLIENT 1.2.0 Liquid Glass download screen
+        run: python3 tools/patch_bl_client_170.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

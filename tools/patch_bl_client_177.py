@@ -524,14 +524,21 @@ dialogs = once(
                             )""",
     "NuxDialog softer frosted scrim"
 )
-dialogs = once(
-    dialogs,
-    """backgroundColor = if (accountDarkGlass) BLAccountColors.Card else NuxColors.Panel,""",
-    """backgroundColor = if (accountDarkGlass || liquidGlassBackdrop) {
+dialog_card_fill = """backgroundColor = if (accountDarkGlass || liquidGlassBackdrop) {
                         BLAccountColors.Card.copy(alpha = 0.82f)
-                    } else NuxColors.Panel,""",
-    "NuxDialog translucent account card"
-)
+                    } else containerColor,"""
+legacy_dialog_card_fill = "backgroundColor = if (accountDarkGlass) BLAccountColors.Card else NuxColors.Panel,"
+current_dialog_card_fill = "backgroundColor = containerColor,"
+if current_dialog_card_fill in dialogs:
+    dialogs = dialogs.replace(current_dialog_card_fill, dialog_card_fill, 1)
+elif legacy_dialog_card_fill in dialogs:
+    dialogs = dialogs.replace(
+        legacy_dialog_card_fill,
+        dialog_card_fill.replace("else containerColor", "else NuxColors.Panel"),
+        1
+    )
+elif dialog_card_fill not in dialogs:
+    raise SystemExit("Cannot locate the NuxDialog card fill parameter.")
 dialogs = once(
     dialogs,
     """                val shownModifier = if (cardAlpha != null) {

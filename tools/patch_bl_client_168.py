@@ -93,7 +93,7 @@ for package in (
     add_import(download, package)
 d = require(download)
 
-if "BoxWithConstraints(Modifier.fillMaxSize())" not in d or "private val BLDownloadCard" not in d:
+if "BoxWithConstraints(Modifier.fillMaxSize())" not in d:
     raise SystemExit("The current BOUNTY full-screen download dialog structure is missing.")
 
 # Keep the user's secondary wallpaper as the only download-screen backdrop.
@@ -177,16 +177,8 @@ if "val x = size.width * downloadGlassReflection" not in d:
         raise SystemExit("Cannot insert the download-screen glass reflection.")
     d = d.replace(canvas_anchor, canvas_layer, 1)
 
-# Translucent glass fill. The exact action callbacks, telemetry and progress state remain unchanged.
-import re
-d, card_palette_count = re.subn(
-    r"(?m)^private val BLDownloadCard = Color\(0x[0-9A-Fa-f]{8}\)$",
-    "private val BLDownloadCard = Color(0xBCEAF2F8)",
-    d,
-    count=1
-)
-if card_palette_count == 0 and "private val BLDownloadCard = Color(0xBCEAF2F8)" not in d:
-    raise SystemExit("Cannot locate the actual BOUNTY download-card palette.")
+# The main progress panel is converted to the translucent glass material by patch170,
+# after this wallpaper layer has been installed.
 
 download.write_text(d, encoding="utf-8")
 
@@ -195,7 +187,6 @@ for token in (
     ".blur(13.dp)",
     "download-glass-reflection",
     "val x = size.width * downloadGlassReflection",
-    "private val BLDownloadCard = Color(0xBCEAF2F8)",
 ):
     if token not in d:
         raise SystemExit("Liquid Glass download background verification failed: " + token)

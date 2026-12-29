@@ -105,7 +105,7 @@ new_account_palette = """internal object BLAccountColors {
     )
 }"""
 theme, palette_count = re.subn(
-    r"(?s)internal object BLAccountColors\\s*\\{.*?\\n\\}",
+    r"(?s)internal object BLAccountColors\s*\{.*?\n\}",
     lambda _: new_account_palette,
     theme,
     count=1

@@ -20,6 +20,72 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
     return source.replace(old, new, 1)
 
 
+def find_kotlin_call_bounds(source: str, marker: str):
+    """Return (open_paren, close_paren) for a Kotlin call, ignoring comments and literals."""
+    start = source.find(marker)
+    if start < 0:
+        return None
+    opening = source.find("(", start + len(marker) - 1)
+    if opening < 0:
+        return None
+    depth = 0
+    i = opening
+    state = "code"
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "code":
+            if source.startswith('"""', i):
+                state = "raw"
+                i += 3
+                continue
+            if ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "/" and nxt == "/":
+                state = "line"
+                i += 2
+                continue
+            elif ch == "/" and nxt == "*":
+                state = "block"
+                i += 2
+                continue
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return opening, i
+        elif state == "string":
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == '"':
+                state = "code"
+        elif state == "raw":
+            if source.startswith('"""', i):
+                state = "code"
+                i += 3
+                continue
+        elif state == "char":
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == "'":
+                state = "code"
+        elif state == "line":
+            if ch == "\n":
+                state = "code"
+        elif state == "block":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 2
+                continue
+        i += 1
+    return None
+
+
 def add_import(source: str, package: str) -> str:
     line = "import " + package
     if line in source:
@@ -401,24 +467,25 @@ manager_path.write_text(m, encoding="utf-8")
 game_path = JAVA / "GameActivity.kt"
 g = require(game_path)
 g = add_import(g, "kotlin.concurrent.thread")
-menu_call = re.search(r"(?m)^[ \t]*GameMenuSheet\s*\(", g)
-if menu_call is None:
-    raise SystemExit("Cannot find the in-game settings menu call.")
-menu_start = menu_call.start()
-menu_tail = g[menu_call.end():]
-menu_end_match = re.search(
-    r"(?m)^[ \t]*leftPanel\s*=\s*if\s*\(\s*launcherSettings\.streamerMode\s*\)\s*streamerSidePanel\s*else\s*null",
-    menu_tail
-)
-if menu_end_match is None:
-    raise SystemExit("Cannot find the end of the in-game settings menu call.")
-menu_end = menu_call.end() + menu_end_match.end()
-menu_block = g[menu_start:menu_end]
+# patch161 replaces legacy GameMenuSheet with BLClientBMenu. patch163 wires every
+# modern callback; update only the generated BL-Menu call so all mutations use
+# the latest StateFlow snapshot instead of the captured Compose parameter.
+bounds = find_kotlin_call_bounds(g, "BLClientBMenu(")
+if bounds is None:
+    raise SystemExit("Cannot find the modern BLClientBMenu invocation.")
+menu_open, menu_close = bounds
+menu_block = g[menu_open + 1:menu_close]
 old_count = menu_block.count("launcherSettings.copy(")
-if old_count < 8:
-    raise SystemExit(f"Expected multiple in-game menu snapshot updates, found {old_count}.")
-menu_block = menu_block.replace("launcherSettings.copy(", "SettingsManager.settings.value.copy(")
-g = g[:menu_start] + menu_block + g[menu_end:]
+if old_count < 5:
+    raise SystemExit(
+        "Expected the modern BL-Menu persisted-setting callbacks, found "
+        + str(old_count)
+    )
+menu_block = menu_block.replace(
+    "launcherSettings.copy(",
+    "SettingsManager.settings.value.copy("
+)
+g = g[:menu_open + 1] + menu_block + g[menu_close:]
 
 # The game runs in :game, with its own SettingsManager StateFlow. Reload shared settings when
 # returning from Android background / launcher, preserving the per-instance overrides above.
@@ -451,7 +518,7 @@ checks = {
     "scheduled task is cancellable": "pendingWrite?.cancel(false)" in m,
     "flush invalidates old generation": "writeGeneration++" in m,
     "sync keeps instance overrides": "_settings.value = applyOverrides(global, selectedOverrides)" in m,
-    "in-game settings use live state": "launcherSettings.copy(" not in g[g.find("        GameMenuSheet("):g.find("            leftPanel = if (launcherSettings.streamerMode) streamerSidePanel else null")],
+    "in-game settings use live state": (lambda b: b is not None and "launcherSettings.copy(" not in g[b[0] + 1:b[1]])(find_kotlin_call_bounds(g, "BLClientBMenu(")),
     "game reloads settings on resume": 'override fun onResume()' in g and "SettingsManager.syncFromDisk()" in g,
     "dedicated FPS section": 'AmberSectionLabel("FPS и производительность")' in s,
     "user wallpaper on FPS section": "R.drawable.bounty_background_secondary" in s and "bounty-fps-glass-reflection" in s,

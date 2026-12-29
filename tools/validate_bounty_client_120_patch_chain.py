@@ -185,6 +185,25 @@ def main() -> None:
     if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts"' not in dashboard_source:
         raise SystemExit("The shared user wallpaper is not blurred behind Accounts.")
 
+    # Ensure Crosshair uses the shared Liquid Glass material and keeps the live overlay/prefs intact.
+    crosshair_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLCrosshairSettingsScreen.kt"
+    crosshair_source = crosshair_screen.read_text(encoding="utf-8")
+    for required in (
+        "BLAccountTheme {",
+        ".background(Color.Transparent).verticalScroll",
+        ".blAccountGlass(panel)",
+        "BLAccountButton(",
+        "OutlinedTextFieldDefaults.colors(",
+        "BLCrosshairPrefs.save(context, next)",
+        "BLCrosshairOverlay(config = cfg.copy(enabled = true), visible = true)",
+        "Быстрые пресеты",
+    ):
+        if required not in crosshair_source:
+            raise SystemExit("Crosshair Liquid Glass integration is missing: " + required)
+
+    if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts" || currentTab == "crosshair"' not in dashboard_source:
+        raise SystemExit("The user's blurred wallpaper is not assigned to the Crosshair tab.")
+
     # Ensure the second photo is used as a separate page backdrop, not blended over the Home image.
     if 'currentTab != "home" && currentTab != "gui_editor"' not in dashboard_source:
         raise SystemExit("The second user wallpaper is not assigned to non-home sections.")

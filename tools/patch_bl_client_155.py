@@ -229,12 +229,23 @@ else:
     write("ui/screens/BLHomeScene.kt", home)
 
 features = read("ui/screens/BLFeaturesScreen.kt")
-features = once(
-    features,
-    "    val Button = Color(0xFFFFFFFF)\n    val ButtonText = Color(0xFF050505)",
-    "    val Button = Color(0xFF353D47)\n    val ButtonText = Color(0xFFFFFFFF)",
-    "dark BL-Features save button"
+old_button_palette = (
+    "    val Button = Color(0xFFFFFFFF)\n    val ButtonText = Color(0xFF050505)"
 )
+legacy_blue_palette = (
+    "    val Button = Color(0xB879B5D6)\n    val ButtonText = Color(0xFF10202D)"
+)
+dark_button_palette = (
+    "    val Button = Color(0xFF353D47)\n    val ButtonText = Color(0xFFFFFFFF)"
+)
+if old_button_palette in features:
+    features = features.replace(old_button_palette, dark_button_palette, 1)
+elif legacy_blue_palette in features:
+    features = features.replace(legacy_blue_palette, dark_button_palette, 1)
+elif dark_button_palette in features:
+    pass
+else:
+    raise SystemExit("BL-Features save button palette is unknown; refusing to alter its action.")
 features = features.replace(
     "Сетевой индикатор и телеметрия соединения. Ping появится при подключении игрового источника данных.",
     "Показывает задержку до Minecraft-сервера в миллисекундах (ms), а не в секундах."

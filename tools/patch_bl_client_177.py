@@ -347,16 +347,6 @@ page = once(
     val inScaledScreen = LocalNuxScaled.current
     val dismiss by rememberUpdatedState(onDismiss)
     val sharedBackdrop = LocalGlassBackdrop.current
-    val dialogView = LocalView.current
-    if (liquidGlassBackdrop) {
-        SideEffect {
-            val window = (dialogView.parent as? DialogWindowProvider)?.window
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                window.setBackgroundBlurRadius(32)
-            }
-        }
-    }
 
     Dialog(""",
     "account overlay blur opt-in"
@@ -375,6 +365,25 @@ page = once(
     "CompositionLocalProvider(LocalGlassBackdrop provides null)",
     "CompositionLocalProvider(LocalGlassBackdrop provides if (liquidGlassBackdrop) sharedBackdrop else null)",
     "account dialog inherited blurred wallpaper"
+)
+
+page = once(
+    page,
+    """        GamepadWindowHook()
+        NuxReadable(scale = if (inScaledScreen) 1f else 0.9f, boost = 1f) {""",
+    """        GamepadWindowHook()
+        if (liquidGlassBackdrop) {
+            val dialogView = LocalView.current
+            SideEffect {
+                val window = (dialogView.parent as? DialogWindowProvider)?.window
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    window.setBackgroundBlurRadius(32)
+                }
+            }
+        }
+        NuxReadable(scale = if (inScaledScreen) 1f else 0.9f, boost = 1f) {""",
+    "apply blur to the actual AmberOverlay dialog window"
 )
 page = once(
     page,
@@ -439,18 +448,27 @@ dialogs = once(
     """    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f
     val accountDarkGlass = LocalBLAccountDarkGlass.current""",
     """    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f
-    val accountDarkGlass = LocalBLAccountDarkGlass.current
-    if (liquidGlassBackdrop) {
-        val dialogView = LocalView.current
-        SideEffect {
-            val window = (dialogView.parent as? DialogWindowProvider)?.window
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                window.setBackgroundBlurRadius(30)
+    val accountDarkGlass = LocalBLAccountDarkGlass.current""",
+    "NuxDialog system backdrop blur"
+)
+
+dialogs = once(
+    dialogs,
+    """        GamepadWindowHook()
+        if (scrimAlpha != null) {""",
+    """        GamepadWindowHook()
+        if (liquidGlassBackdrop) {
+            val dialogView = LocalView.current
+            SideEffect {
+                val window = (dialogView.parent as? DialogWindowProvider)?.window
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    window.setBackgroundBlurRadius(30)
+                }
             }
         }
-    }""",
-    "NuxDialog system backdrop blur"
+        if (scrimAlpha != null) {""",
+    "apply blur to the actual NuxDialog window"
 )
 dialogs = once(
     dialogs,

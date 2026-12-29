@@ -102,6 +102,10 @@ def main() -> None:
         "settings.physicalMouseCameraSpeed",
         "settings.cursorSensitivity",
         "settings.captureSensitivity",
+        "stretchEnabled",
+        "onStretchEnabledChange",
+        "Отключить растяг",
+        "Включить растяг",
     )
     missing_menu_features = [token for token in menu_required if token not in menu_source]
     if missing_menu_features:
@@ -124,6 +128,8 @@ def main() -> None:
         "onSendKeycode",
         "onToggleRecord",
         "SettingsManager.settings.value.copy(gyroSensitivity = value)",
+        "BLStretchPrefs.save(context, next)",
+        "BLStretchPrefs.ACTION_STRETCH_CHANGED",
     )
     missing_game_features = [token for token in game_required if token not in game_activity_source]
     if missing_game_features:

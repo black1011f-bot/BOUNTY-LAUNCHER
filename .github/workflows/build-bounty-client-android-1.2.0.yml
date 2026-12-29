@@ -393,6 +393,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.0 smooth reveal to all remaining vertical lists
         run: python3 tools/patch_bl_client_182.py
 
+      - name: Validate BOUNTY CLIENT 1.2.0 modal window entrance animation patch
+        run: python3 -m py_compile tools/patch_bl_client_183.py
+
+      - name: Apply BOUNTY CLIENT 1.2.0 Liquid Glass window entrance animations
+        run: python3 tools/patch_bl_client_183.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

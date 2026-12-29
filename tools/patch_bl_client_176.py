@@ -223,7 +223,7 @@ top_row_anchor = """        Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {"""
-    '        AnimatedVisibility('
+top_row_replacement = """        AnimatedVisibility(
             visible = compactHeaderVisible,
             enter = fadeIn(animationSpec = tween(180)) +
                 slideInVertically(animationSpec = tween(200)) { -it / 2 },
@@ -341,7 +341,7 @@ mods = replace_once(mods, filter_anchor, filter_replacement, "animated Liquid Gl
 # Close the filter AnimatedVisibility after the BoxWithConstraints lambda.
 mods = close_animated_container(
     mods,
-    '                AnimatedVisibility(',
+filter_replacement = """                AnimatedVisibility(
     16,
     "close animated Liquid Glass filter panel"
 )

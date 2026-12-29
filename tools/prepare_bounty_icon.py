@@ -13,34 +13,33 @@ TARGETS = (
     ASSETS / "bounty_launcher_icon_arm64.webp.b64",
     ASSETS / "user_launcher_icon.webp.b64",
 )
+EXPECTED_SHA256 = "63e634b8ffa2f0c8de401d75fc5428bb1293d66ff092b1a21cc583117e721258"
 
 if not SOURCE.is_file() or SOURCE.stat().st_size == 0:
     raise SystemExit(f"The user's uploaded app icon is missing: {SOURCE}")
 
+encoded = SOURCE.read_text(encoding="ascii").strip()
 try:
-    raw = base64.b64decode(SOURCE.read_text(encoding="ascii").strip(), validate=True)
+    raw = base64.b64decode(encoded, validate=True)
     with Image.open(io.BytesIO(raw)) as opened:
         opened.load()
         if opened.format != "WEBP" or opened.width != opened.height or opened.width < 96:
             raise ValueError(f"Expected a square WebP >=96px, got {opened.format} {opened.size}")
+        size = opened.size
         image = opened.convert("RGB")
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != EXPECTED_SHA256:
+        raise ValueError(f"Unexpected icon content SHA-256: {digest}")
+    if image.getbbox() is None or max(hi - lo for lo, hi in image.getextrema()) < 2:
+        raise ValueError("The uploaded icon is blank.")
 except Exception as exc:
-    raise SystemExit(f"Cannot decode the user's uploaded BOUNTY CLIENT icon: {exc}") from exc
+    raise SystemExit(f"Cannot validate the user's uploaded BOUNTY CLIENT icon: {exc}") from exc
 
-buffer = io.BytesIO()
-image.save(buffer, "WEBP", quality=92, method=6)
-encoded_bytes = buffer.getvalue()
-encoded = base64.b64encode(encoded_bytes).decode("ascii")
-digest = hashlib.sha256(encoded_bytes).hexdigest()
-
+# Preserve the user's uploaded image bytes exactly; Android density assets are generated later.
 for target in TARGETS:
-    target.write_text(encoded + "\n", encoding="ascii")
+    target.write_text(encoded + "\\n", encoding="ascii")
     stored = base64.b64decode(target.read_text(encoding="ascii").strip(), validate=True)
-    if stored != encoded_bytes:
+    if stored != raw:
         raise SystemExit(f"Icon source mismatch after writing: {target}")
-    with Image.open(io.BytesIO(stored)) as check:
-        check.load()
-        if check.format != "WEBP" or check.size != image.size:
-            raise SystemExit(f"Invalid generated user icon: {target} {check.format} {check.size}")
 
-print(f"Loaded the user's locally committed icon: {image.width}x{image.height} WebP, SHA-256 {digest}.")
+print(f"Verified the exact locally committed user icon: {size[0]}x{size[1]} WebP, SHA-256 {digest}.")

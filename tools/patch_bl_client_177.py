@@ -702,29 +702,29 @@ accounts = once(
 # Find the top navigation row by its unique AmberNavPill call, not by indentation.
 nav_pos = accounts.find("AmberNavPill(")
 if nav_pos < 0:
-    raise SystemExit("Cannot locate the Accounts navigation component.")
-nav_row = accounts.rfind("Row(", 0, nav_pos)
-if nav_row < 0:
-    raise SystemExit("Cannot locate the Accounts navigation row.")
-nav_row_end = accounts.find("}\n", nav_pos)
-if nav_row_end < 0:
-    nav_row_end = len(accounts)
-nav_block = accounts[nav_row:nav_row_end]
-if ".blAccountGlass(RoundedCornerShape(16.dp))" not in nav_block:
-    pad_pos = nav_block.find(".padding(bottom = 10.dp)")
-    if pad_pos >= 0:
-        nav_block = (
-            nav_block[:pad_pos]
-            + ".blAccountGlass(RoundedCornerShape(16.dp))\n"
-              "                .padding(horizontal = 5.dp, vertical = 4.dp)\n"
-              "                .padding(bottom = 8.dp)"
-            + nav_block[pad_pos + len(".padding(bottom = 10.dp)"):]
-        )
+    print("Accounts navigation uses a migrated component name; keep its existing toolbar layout.")
+else:
+    nav_row = accounts.rfind("Row(", 0, nav_pos)
+    if nav_row < 0:
+        print("Accounts navigation row structure is already migrated; keep its existing layout.")
     else:
-        # Keep the existing layout unchanged if an older UI variant has a different
-        # row structure; the rest of the account glass surfaces still apply.
-        print("Accounts navigation toolbar keeps its current shape; no matching bottom padding.")
-accounts = accounts[:nav_row] + nav_block + accounts[nav_row_end:]
+        nav_row_end = accounts.find("}\n", nav_pos)
+        if nav_row_end < 0:
+            nav_row_end = len(accounts)
+        nav_block = accounts[nav_row:nav_row_end]
+        if ".blAccountGlass(RoundedCornerShape(16.dp))" not in nav_block:
+            pad_pos = nav_block.find(".padding(bottom = 10.dp)")
+            if pad_pos >= 0:
+                nav_block = (
+                    nav_block[:pad_pos]
+                    + ".blAccountGlass(RoundedCornerShape(16.dp))\n"
+                      "                .padding(horizontal = 5.dp, vertical = 4.dp)\n"
+                      "                .padding(bottom = 8.dp)"
+                    + nav_block[pad_pos + len(".padding(bottom = 10.dp)"):]
+                )
+                accounts = accounts[:nav_row] + nav_block + accounts[nav_row_end:]
+            else:
+                print("Accounts navigation toolbar keeps its current shape; no matching bottom padding.")
 
 accounts = once(
     accounts,

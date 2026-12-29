@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Apply the actual BOUNTY CLIENT 1.2.0 patch chain and validate the resulting source tree.
+
+This is a compile-only CI check. The exact user video is intentionally skipped here;
+the dedicated APK build downloads and hashes it before packaging.
+"""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github/workflows/build-bounty-client-android-1.2.0.yml"
+VERSION_FILE = ROOT / "BL_CLIENT_VERSION"
+
+PREFIXES = ("Validate ", "Apply ", "Replace ", "Decode ", "Rebuild ", "Finalize ", "Fix ", "Remove ")
+SKIP_EXACT = {
+    "Download the exact user video with original audio",
+    "Build isolated BOUNTY Launcher 1.2.0 feature-test APK",
+    "Verify isolated feature-test ARM64 APK",
+    "Stage isolated ARM64 test APK",
+    "Upload BOUNTY Launcher 1.2.0 ARM64 test APK",
+}
+
+def run_step(name: str, command: str) -> None:
+    print(f"\n===== {name} =====", flush=True)
+    env = os.environ.copy()
+    env["GITHUB_REF_NAME"] = "bounty-client-release"
+    subprocess.run(
+        ["bash", "-e", "-o", "pipefail", "-c", command],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
+
+def main() -> None:
+    if not WORKFLOW.is_file():
+        raise SystemExit(f"Build workflow not found: {WORKFLOW}")
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["build"]["steps"]
+
+    selected = []
+    for step in steps:
+        name = step.get("name", "")
+        command = step.get("run")
+        if not command or name in SKIP_EXACT:
+            continue
+        if name.startswith(PREFIXES):
+            selected.append((name, command))
+
+    if not selected:
+        raise SystemExit("No patch steps found in the 1.2.0 build workflow.")
+
+    print(f"Applying {len(selected)} build-workflow steps; user video download is skipped for this compile-only check.", flush=True)
+    for name, command in selected:
+        run_step(name, command)
+
+    version = VERSION_FILE.read_text(encoding="utf-8").strip()
+    if version != "1.2.0":
+        raise SystemExit(f"Patch chain finished at version {version}, expected 1.2.0.")
+
+    app = ROOT / "third_party/AmberLauncher/app"
+    required = [
+        app / "src/main/java/com/israadev/nuxlauncher/ui/components/BLScrollReveal.kt",
+        app / "src/main/java/com/israadev/nuxlauncher/BLClientBMenu.kt",
+        app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLVersionsScreen.kt",
+        app / "src/main/java/com/israadev/nuxlauncher/ui/control/BLFeaturesOverlay.kt",
+    ]
+    missing = [str(p.relative_to(ROOT)) for p in required if not p.is_file()]
+    if missing:
+        raise SystemExit("Patched Android sources are missing:\n" + "\n".join(missing))
+
+    # Verify the exact user-supplied icon and both user wallpapers are present in Android resources.
+    required_resources = [
+        app / "src/main/res/drawable-nodpi/bounty_background_primary.webp",
+        app / "src/main/res/drawable-nodpi/bounty_background_secondary.webp",
+        app / "src/main/res/mipmap-xxxhdpi/bl_client_launcher_icon.png",
+    ]
+    absent_resources = [str(p.relative_to(ROOT)) for p in required_resources if not p.is_file() or p.stat().st_size == 0]
+    if absent_resources:
+        raise SystemExit("User artwork missing after final patch: " + ", ".join(absent_resources))
+    menu = app / "src/main/java/com/israadev/nuxlauncher/BLClientBMenu.kt"
+    menu_source = menu.read_text(encoding="utf-8")
+    if (
+        "WindowManager.LayoutParams.FLAG_BLUR_BEHIND" not in menu_source
+        or "menuWindow.setBackgroundBlurRadius(24)" not in menu_source
+        or "recordQuality" not in menu_source
+        or "gyroSmoothing" not in menu_source
+    ):
+        raise SystemExit("Real BL-Menu backdrop blur or legacy BL-Menu settings are missing.")
+    dashboard = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/DashboardScreen.kt"
+    dashboard_source = dashboard.read_text(encoding="utf-8")
+    if "R.drawable.bounty_background_primary" not in dashboard_source:
+        raise SystemExit("The primary user background is not wired into the shared launcher background.")
+    versions = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLVersionsScreen.kt"
+    versions_source = versions.read_text(encoding="utf-8")
+    if "R.drawable.bounty_background_secondary" not in versions_source:
+        raise SystemExit("The secondary user background is not wired into the Versions screen.")
+    if ".verticalScroll(pageScrollState)" not in versions_source or "compactHeaderVisible" not in versions_source:
+        raise SystemExit("The Versions header/filters are not scroll-aware.")
+
+    # Ensure the main screen is scrollable and its primary actions use the shared glass material.
+    home_scene = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLHomeScene.kt"
+    home_source = home_scene.read_text(encoding="utf-8")
+    if ".verticalScroll(homeScrollState)" not in home_source or ".blLiquidGlass(shape, selected = primary)" not in home_source:
+        raise SystemExit("The redesigned Home screen is missing its scroll-aware Liquid Glass controls.")
+
+    # Ensure Mods uses the user's shared blurred wallpaper and hides its oversized controls on scroll.
+    mods_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/ModsScreen.kt"
+    mods_source = mods_screen.read_text(encoding="utf-8")
+    for required in (
+        "compactHeaderVisible",
+        "headerScrollConnection",
+        "NestedScrollSource.UserInput",
+        "mods-liquid-glass-reflection",
+        ".nestedScroll(headerScrollConnection)",
+        "AnimatedVisibility(",
+        ".modsLiquidGlass(shape)",
+        ".background(Color.Transparent)",
+    ):
+        if required not in mods_source:
+            raise SystemExit("Mods Liquid Glass / collapsing header integration is missing: " + required)
+    if 'currentTab == "features" || currentTab == "mods"' not in dashboard_source:
+        raise SystemExit("The shared user wallpaper is not blurred behind the Mods workspace.")
+
+    # Ensure Accounts and Wardrobe use frosted panels and inherit the shared wallpaper blur.
+    accounts_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/AccountsScreen.kt"
+    accounts_source = accounts_screen.read_text(encoding="utf-8")
+    for required in (
+        "AccountGlassButton(",
+        "AccountGlassPanel {",
+        "AccountGlassChoicePill(",
+        "AccountGlassRailItem(",
+        "accountGlassReflection",
+        "liquidGlassBackdrop = true",
+        "AccountManager.selectAccount(acc)",
+        "MicrosoftAuthService.startDeviceCodeFlow()",
+    ):
+        if required not in accounts_source:
+            raise SystemExit("Accounts Liquid Glass integration is missing: " + required)
+
+    wardrobe_screen = app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxWardrobeDialog.kt"
+    wardrobe_source = wardrobe_screen.read_text(encoding="utf-8")
+    for required in (
+        "WardrobeGlassPanel {",
+        "WardrobeGlassButton(",
+        "WardrobeGlassChoicePill(",
+        "wardrobeLiquidGlass(vpShape",
+        "liquidGlassBackdrop = true",
+        "MicrosoftWardrobeService.uploadSkin(",
+        "MicrosoftWardrobeService.changeCape(",
+    ):
+        if required not in wardrobe_source:
+            raise SystemExit("Wardrobe Liquid Glass integration is missing: " + required)
+
+    auth_dialog = app / "src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxMicrosoftAuthDialog.kt"
+    auth_source = auth_dialog.read_text(encoding="utf-8")
+    if "authGlassReflection" not in auth_source or "liquidGlassBackdrop = true" not in auth_source:
+        raise SystemExit("Microsoft authorization dialog is missing Liquid Glass.")
+
+    if 'currentTab == "features" || currentTab == "mods" || currentTab == "accounts"' not in dashboard_source:
+        raise SystemExit("The shared user wallpaper is not blurred behind Accounts.")
+
+    # Ensure the second photo is used as a separate page backdrop, not blended over the Home image.
+    if 'currentTab != "home" && currentTab != "gui_editor"' not in dashboard_source:
+        raise SystemExit("The second user wallpaper is not assigned to non-home sections.")
+    splash = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/BLLaunchExperience.kt"
+    splash_source = splash.read_text(encoding="utf-8")
+    if "R.drawable.bounty_background_secondary" in splash_source or "secondaryWallpaperAlpha" in splash_source:
+        raise SystemExit("The welcome animation combines both wallpapers instead of using one image at a time.")
+    if "R.drawable.bounty_background_primary" not in splash_source:
+        raise SystemExit("The primary user wallpaper is missing from the welcome animation.")
+
+    # Assert that the Control Editor has not been given scroll-entry motion.
+    editor = app / "src/main/java/com/israadev/nuxlauncher/ui/screens/CustomGuiEditorScreen.kt"
+    if editor.is_file() and "blScrollReveal" in editor.read_text(encoding="utf-8"):
+        raise SystemExit("Control Editor unexpectedly contains scroll-entry animation.")
+
+    print("\nBOUNTY CLIENT 1.2.0 patch chain applied. Starting Android compilation.", flush=True)
+
+if __name__ == "__main__":
+    main()

@@ -139,8 +139,14 @@ if "blAccountGlass(CircleShape, nested = true)" not in side:
     side = side.replace(
         """.background(if (LocalBLAccountDarkGlass.current) BLAccountColors.ButtonBrush else AmberUi.AccentBrush, CircleShape)
                         .border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.38f) else AmberUi.AccentEdge, CircleShape)""",
-        """.blAccountGlass(CircleShape, nested = true)
-                        .background(Color.White.copy(alpha = 0.07f), CircleShape)"""
+        """if (LocalBLAccountDarkGlass.current) {
+                        Modifier.blAccountGlass(CircleShape, nested = true)
+                            .background(Color.White.copy(alpha = 0.07f), CircleShape)
+                    } else {
+                        Modifier
+                            .background(AmberUi.AccentBrush, CircleShape)
+                            .border(1.dp, AmberUi.AccentEdge, CircleShape)
+                    }"""
     )
     s = s[:start] + side + s[end:]
 # Section headings become small floating glass labels without changing their text or sizing.
@@ -245,8 +251,8 @@ s = s.replace(
 )
 # Selected pills/rail items/buttons become frosted instead of a solid legacy accent.
 s = s.replace(
-    "if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = true).background(Color.White.copy(alpha = 0.07f), CircleShape) else Modifier.background(AmberUi.AccentBrush, CircleShape).border(1.dp, AmberUi.AccentEdge, CircleShape)",
-    "Modifier.blAccountGlass(CircleShape, nested = true).background(Color.White.copy(alpha = 0.07f), CircleShape)"
+    "Modifier\n                        .background(AmberUi.AccentBrush, CircleShape)\n                        .border(1.dp, AmberUi.AccentEdge, CircleShape)",
+    "if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = true).background(Color.White.copy(alpha = 0.07f), CircleShape) else Modifier.background(AmberUi.AccentBrush, CircleShape).border(1.dp, AmberUi.AccentEdge, CircleShape)"
 )
 s = s.replace(
     ".background(if (filled) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), CircleShape)",

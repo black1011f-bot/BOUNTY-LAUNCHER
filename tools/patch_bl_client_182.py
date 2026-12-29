@@ -55,6 +55,72 @@ def wire(path: Path, start: str, end: str, old: str, new: str, label: str) -> No
     path.write_text(source, encoding="utf-8")
 
 
+# 0. Home and Versions have a long vertical page as well as nested lists.
+# Reveal their hero/section/search/filter cards when they enter the viewport.
+home = JAVA / "ui/screens/BLHomeScene.kt"
+h = add_import(home)
+h = replace_scope(
+    h,
+    "val heroShape =",
+    "val versionsShape =",
+    ".blLiquidGlass(heroShape, selected = true)\n                    .padding(horizontal = 17.dp, vertical = 16.dp)",
+    ".blLiquidGlass(heroShape, selected = true)\n                    .blScrollReveal()\n                    .padding(horizontal = 17.dp, vertical = 16.dp)",
+    "Home hero card",
+)
+h = replace_scope(
+    h,
+    "val versionsShape =",
+    "private fun HomeInstalledVersionRow(",
+    ".blLiquidGlass(versionsShape, selected = false)\n                    .padding(13.dp)",
+    ".blLiquidGlass(versionsShape, selected = false)\n                    .blScrollReveal()\n                    .padding(13.dp)",
+    "Home installed versions section",
+)
+h = replace_scope(
+    h,
+    "val versionsShape =",
+    "private fun HomeInstalledVersionRow(",
+    '.fillMaxWidth()\n                    .onGloballyPositioned { guideController?.capture("play", it.boundsInRoot()) },',
+    '.fillMaxWidth()\n                    .blScrollReveal()\n                    .onGloballyPositioned { guideController?.capture("play", it.boundsInRoot()) },',
+    "Home Play action row",
+)
+home.write_text(h, encoding="utf-8")
+
+versions = JAVA / "ui/screens/BLVersionsScreen.kt"
+v = add_import(versions)
+v = replace_scope(
+    v,
+    "private fun BLVSelectedVersionCard(",
+    "private fun BLVSearchField(",
+    "modifier = Modifier.fillMaxWidth(),",
+    "modifier = Modifier.fillMaxWidth().blScrollReveal(),",
+    "selected version card",
+)
+v = replace_scope(
+    v,
+    "private fun BLVSearchField(",
+    "private fun BLVFilterChip(",
+    "modifier = Modifier.fillMaxWidth(),",
+    "modifier = Modifier.fillMaxWidth().blScrollReveal(),",
+    "versions search field",
+)
+v = replace_scope(
+    v,
+    'BLVSearchField(\n',
+    'Row(\n                modifier = Modifier.fillMaxWidth(),\n                horizontalArrangement = Arrangement.spacedBy(7.dp)\n            ) {',
+    "modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),",
+    "modifier = Modifier.fillMaxWidth().blScrollReveal().horizontalScroll(rememberScrollState()),",
+    "versions category filter row",
+)
+v = replace_scope(
+    v,
+    'Row(\n                modifier = Modifier.fillMaxWidth(),\n                horizontalArrangement = Arrangement.spacedBy(7.dp)\n            ) {',
+    "Row(\n                modifier = Modifier.fillMaxWidth(),\n                verticalAlignment = Alignment.CenterVertically\n            ) {",
+    "modifier = Modifier.fillMaxWidth(),",
+    "modifier = Modifier.fillMaxWidth().blScrollReveal(),",
+    "versions installed-state filters",
+)
+versions.write_text(v, encoding="utf-8")
+
 # 1. B-Menu: every row that can enter its scroll viewport gets the same reveal,
 # while page transitions, click handlers, settings callbacks and scroll state stay intact.
 menu = JAVA / "BLClientBMenu.kt"

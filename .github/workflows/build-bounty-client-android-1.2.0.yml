@@ -321,6 +321,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.0 Liquid Glass download screen
         run: python3 tools/patch_bl_client_170.py
 
+      - name: Validate BOUNTY CLIENT 1.2.0 animated Minecraft startup overlay
+        run: python3 -m py_compile tools/patch_bl_client_171.py
+
+      - name: Apply BOUNTY CLIENT 1.2.0 Liquid Glass Minecraft startup overlay
+        run: python3 tools/patch_bl_client_171.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

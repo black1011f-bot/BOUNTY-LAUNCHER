@@ -94,6 +94,25 @@ s = glass_selector(s, "private fun SettingTabButton(", "Settings sub-tab")
 
 s = glass_selector(s, "fun SettingTab(", "Settings legacy category tab")
 
+tab_block, tab_start, tab_end = function_block(s, "fun SettingTab(")
+tab_block = tab_block.replace(
+    ".background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)",
+    ".background(if (selected) NuxColors.YellowPale else Color.Transparent, shape)"
+)
+tab_block = tab_block.replace(
+    "1.dp,\n                            if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong,\n                            shape",
+    "NuxSizes.GlassBorder,\n                            if (selected) NuxColors.Yellow.copy(alpha = 0.45f) else Color.Transparent,\n                            shape"
+)
+tab_block = tab_block.replace(
+    "tint = if (selected) NuxColors.Yellow else NuxColors.GrayNeutral,",
+    "tint = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else if (selected) NuxColors.Yellow else NuxColors.GrayNeutral,"
+)
+tab_block = tab_block.replace(
+    "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
+    "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else if (selected) NuxColors.Yellow else NuxColors.DarkGray,"
+)
+s = s[:tab_start] + tab_block + s[tab_end:]
+
 # Icon actions and option rows can appear inside Settings dialogs (gamepad, renderer, presets).
 icon_block, icon_start, icon_end = function_block(s, "fun NuxIconButton(")
 icon_old = """            .then(

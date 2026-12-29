@@ -557,50 +557,74 @@ if "accountDarkGlass || liquidGlassBackdrop" not in old_card_color:
     dialogs = dialogs[:nux_start] + nux_source + dialogs[nux_end:]
 
 
-dialogs = once(
-    dialogs,
-    """                val shownModifier = if (cardAlpha != null) {
-                    dialogModifier.graphicsLayer { alpha = cardAlpha().coerceIn(0f, 1f) }
-                } else {
-                    dialogModifier
-                }
-                NuxCard(
-                    modifier = shownModifier,""",
-    """                val shownModifier = if (cardAlpha != null) {
-                    dialogModifier.graphicsLayer { alpha = cardAlpha().coerceIn(0f, 1f) }
-                } else {
-                    dialogModifier
-                }
-                val finalDialogModifier = if (accountDarkGlass || liquidGlassBackdrop) {
-                    shownModifier
-                        .shadow(22.dp, RoundedCornerShape(24.dp), clip = false)
-                        .drawBehind {
-                            val x = size.width * accountDialogReflection
-                            drawRect(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.White.copy(alpha = 0.035f),
-                                        Color(0xFF9BDDF5).copy(alpha = 0.11f),
-                                        Color.White.copy(alpha = 0.035f),
-                                        Color.Transparent
-                                    ),
-                                    start = Offset(x - size.width * 0.30f, 0f),
-                                    end = Offset(x + size.width * 0.22f, size.height)
-                                )
-                            )
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.30f),
-                                start = Offset(18.dp.toPx(), 1.dp.toPx()),
-                                end = Offset((size.width - 18.dp.toPx()).coerceAtLeast(18.dp.toPx()), 1.dp.toPx()),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
-                } else shownModifier
-                NuxCard(
-                    modifier = finalDialogModifier,""",
-    "NuxDialog animated glass card depth and reflection"
-)
+# Find the actual NuxCard modifier argument inside NuxDialog. Earlier migrations
+# sometimes rename shownModifier, so wrap the argument expression by its call-site
+# instead of matching the surrounding local variable declaration.
+nux_start = dialogs.find("fun NuxDialog(")
+nux_end = dialogs.find("fun NuxWindowDialog(", nux_start)
+if nux_start < 0:
+    raise SystemExit("Cannot locate NuxDialog function for its glass card.")
+if nux_end < 0:
+    nux_end = len(dialogs)
+nux_source = dialogs[nux_start:nux_end]
+card_call = nux_source.find("NuxCard(")
+if card_call < 0:
+    raise SystemExit("Cannot locate NuxDialog's NuxCard call.")
+if "val finalDialogModifier =" not in nux_source:
+    modifier_match = re.search(
+        r"modifier\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\s*,",
+        nux_source[card_call:]
+    )
+    if modifier_match is None:
+        raise SystemExit("Cannot locate the actual modifier argument of the NuxDialog card.")
+    original_modifier = modifier_match.group(1)
+    insert_at = card_call
+    modifier_code = """val finalDialogModifier = """ + original_modifier + """
+                    .then(
+                        if (accountDarkGlass || liquidGlassBackdrop) {
+                            Modifier
+                                .shadow(22.dp, RoundedCornerShape(24.dp), clip = false)
+                                .drawBehind {
+                                    val x = size.width * accountDialogReflection
+                                    drawRect(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                Color.White.copy(alpha = 0.035f),
+                                                Color(0xFF9BDDF5).copy(alpha = 0.11f),
+                                                Color.White.copy(alpha = 0.035f),
+                                                Color.Transparent
+                                            ),
+                                            start = Offset(x - size.width * 0.30f, 0f),
+                                            end = Offset(x + size.width * 0.22f, size.height)
+                                        )
+                                    )
+                                    drawLine(
+                                        color = Color.White.copy(alpha = 0.30f),
+                                        start = Offset(18.dp.toPx(), 1.dp.toPx()),
+                                        end = Offset((size.width - 18.dp.toPx()).coerceAtLeast(18.dp.toPx()), 1.dp.toPx()),
+                                        strokeWidth = 1.dp.toPx()
+                                    )
+                                }
+                        } else Modifier
+                    )
+                """
+    nux_source = nux_source[:insert_at] + modifier_code + nux_source[insert_at:]
+    card_call = nux_source.find("NuxCard(", nux_start if False else 0)
+    # Replace the actual modifier argument on the first NuxCard call after insertion.
+    card_args_start = nux_source.find("NuxCard(", nux_source.find("val finalDialogModifier ="))
+    mod_arg = re.search(
+        r"modifier\s*=\s*" + re.escape(original_modifier) + r"\s*,",
+        nux_source[card_args_start:]
+    )
+    if mod_arg is None:
+        raise SystemExit("Cannot rebind the NuxDialog card to its glass modifier.")
+    absolute = card_args_start + mod_arg.start()
+    absolute_end = card_args_start + mod_arg.end()
+    nux_source = nux_source[:absolute] + "modifier = finalDialogModifier," + nux_source[absolute_end:]
+    dialogs = dialogs[:nux_start] + nux_source + dialogs[nux_end:]
+
+
 write(dialog_rel, dialogs)
 
 

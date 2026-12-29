@@ -3,11 +3,6 @@ name: BOUNTY CLIENT - Android 1.2.0 Liquid Glass test build
 
 on:
   workflow_dispatch:
-    inputs:
-      video_url:
-        description: "Прямая HTTPS-ссылка на этот MP4 (53 757 646 байт). Не ссылка на YouTube."
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -272,39 +267,11 @@ jobs:
       - name: Apply BOUNTY Launcher 1.2.0 storage, launch and backup fixes
         run: python3 tools/patch_bl_client_159.py
 
-      - name: Download the exact user video with original audio
-        env:
-          VIDEO_URL: ${{ inputs.video_url }}
-        shell: bash
+      - name: Confirm static wallpaper fallback is used until the user supplies a new video
         run: |
-          set -euo pipefail
-          mkdir -p BL-CLIENT-ANDROID/assets
-          VIDEO="BL-CLIENT-ANDROID/assets/bounty_background_loop.mp4"
-          [[ "$VIDEO_URL" == https://* ]] || { echo "::error::Нужна прямая HTTPS-ссылка на MP4."; exit 1; }
-          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 "$VIDEO_URL" --output "$VIDEO"
-          [[ "$(stat -c%s "$VIDEO")" == "53757646" ]]
-          echo "60a8705b55c04984ba5daf19d1bd74a77b4396ed6b69fe15c967236048c30193  $VIDEO" | sha256sum --check
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          ffprobe -v error -show_entries format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,channels,sample_rate -of json "$VIDEO" > /tmp/bounty-video.json
-          python3 - <<'PY'
-          import json
-          from fractions import Fraction
-          d = json.load(open("/tmp/bounty-video.json", encoding="utf-8"))
-          v = [s for s in d.get("streams", []) if s.get("codec_type") == "video"]
-          a = [s for s in d.get("streams", []) if s.get("codec_type") == "audio"]
-          assert len(v) == 1, f"Expected one video stream, found {len(v)}"
-          assert len(a) == 1, f"Expected original audio stream, found {len(a)}"
-          assert v[0].get("codec_name") == "h264"
-          assert (v[0].get("width"), v[0].get("height")) == (1920, 1080)
-          fps = float(Fraction(v[0].get("avg_frame_rate", "0/1")))
-          assert 59.8 <= fps <= 60.2, f"Expected 60 FPS, got {fps}"
-          assert a[0].get("codec_name") == "aac"
-          assert a[0].get("channels") == 2 and a[0].get("sample_rate") == "44100"
-          duration = float(d.get("format", {}).get("duration", 0))
-          assert 139.9 <= duration <= 140.2, f"Unexpected video duration: {duration}"
-          print(f"Verified source video with sound: 1920x1080, {fps:.2f} FPS, {duration:.1f}s, AAC stereo.")
-          PY
+          test -s BL-CLIENT-ANDROID/assets/user_background_primary.webp.b64
+          test -s BL-CLIENT-ANDROID/assets/user_background_secondary.webp.b64
+          echo "Using the two supplied static wallpapers. No old video is bundled."
 
       - name: Validate BOUNTY Launcher 1.2.0 redesign patch syntax
         run: python3 -m py_compile tools/patch_bl_client_160.py
@@ -401,14 +368,8 @@ jobs:
           python3 tools/verify_bounty_icon_apk.py arm64 "$APK" "$AAPT"
           APK_SIZE="$(stat -c%s "$APK")"
           echo "Feature-test APK size: $APK_SIZE bytes"
-          VIDEO_BYTES="$(unzip -l "$APK" | awk '/assets\\/bounty_background_loop.mp4$/ {print $1}')"
-          [[ "$VIDEO_BYTES" == "53757646" ]]
-          unzip -p "$APK" assets/bounty_background_loop.mp4 > /tmp/bounty-apk-video.mp4
-          echo "60a8705b55c04984ba5daf19d1bd74a77b4396ed6b69fe15c967236048c30193  /tmp/bounty-apk-video.mp4" | sha256sum --check
-          echo "Verified original video and AAC audio are bundled unchanged in the APK."
-          APK_SIZE="$(stat -c%s "$APK")"
-          [[ "$APK_SIZE" -ge 150000000 ]]
-          echo "APK size including original video: $APK_SIZE bytes"
+          echo "Static wallpaper build: no video asset is expected."
+          unzip -tq "$APK"
           unzip -tq "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           BADGING="$("$AAPT" dump badging "$APK")"

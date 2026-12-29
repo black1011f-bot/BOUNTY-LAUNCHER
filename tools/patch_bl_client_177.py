@@ -524,21 +524,26 @@ dialogs = once(
                             )""",
     "NuxDialog softer frosted scrim"
 )
-dialog_card_fill = """backgroundColor = if (accountDarkGlass || liquidGlassBackdrop) {
-                        BLAccountColors.Card.copy(alpha = 0.82f)
-                    } else containerColor,"""
-legacy_dialog_card_fill = "backgroundColor = if (accountDarkGlass) BLAccountColors.Card else NuxColors.Panel,"
-current_dialog_card_fill = "backgroundColor = containerColor,"
-if current_dialog_card_fill in dialogs:
-    dialogs = dialogs.replace(current_dialog_card_fill, dialog_card_fill, 1)
-elif legacy_dialog_card_fill in dialogs:
-    dialogs = dialogs.replace(
-        legacy_dialog_card_fill,
-        dialog_card_fill.replace("else containerColor", "else NuxColors.Panel"),
-        1
-    )
-elif dialog_card_fill not in dialogs:
-    raise SystemExit("Cannot locate the NuxDialog card fill parameter.")
+# Preserve the dialog's existing container color for non-account dialogs, while
+# using the shared translucent glass palette for account-scoped surfaces.
+nux_card_start = dialogs.find("NuxCard(")
+if nux_card_start < 0:
+    raise SystemExit("Cannot locate the NuxDialog card composable.")
+background_match = re.search(
+    r"(?m)^([ \\t]*backgroundColor\\s*=\\s*)([^,\\n]+),",
+    dialogs[nux_card_start:]
+)
+if background_match is None:
+    raise SystemExit("Cannot locate the NuxDialog card backgroundColor parameter.")
+old_card_color = background_match.group(2).strip()
+new_card_color = (
+    "if (accountDarkGlass || liquidGlassBackdrop) "
+    "BLAccountColors.Card.copy(alpha = 0.82f) else " + old_card_color
+)
+absolute_start = nux_card_start + background_match.start()
+absolute_end = nux_card_start + background_match.end()
+dialogs = dialogs[:absolute_start] + background_match.group(1) + new_card_color + "," + dialogs[absolute_end:]
+
 dialogs = once(
     dialogs,
     """                val shownModifier = if (cardAlpha != null) {

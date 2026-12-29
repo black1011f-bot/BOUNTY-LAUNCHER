@@ -287,6 +287,16 @@ checks = {
     "Macro builder": (macro, ("MbStepCard(", "MbRunCard(", "MbExampleCard(", ".blScrollReveal()")),
     "Desktop lists": (desktop, ("MenuRow(", "StartRow(", ".blScrollReveal()")),
     "Renderer picker": (settings, ("rendererList", ".blScrollReveal()")),
+    "Home scroll page": (home, (
+        ".blLiquidGlass(heroShape, selected = true)\\n                    .blScrollReveal()",
+        ".blLiquidGlass(versionsShape, selected = false)\\n                    .blScrollReveal()",
+        '.capture("play", it.boundsInRoot())',
+    )),
+    "Versions scroll page": (versions, (
+        "private fun BLVSelectedVersionCard(",
+        "private fun BLVSearchField(",
+        ".blScrollReveal()",
+    )),
 }
 for name, (path, tokens) in checks.items():
     source = require(path)
@@ -302,5 +312,5 @@ if editor.is_file() and "blScrollReveal" in editor.read_text(encoding="utf-8"):
 print(
     "BOUNTY CLIENT 1.2.0: viewport reveal extended to BL-Menu, control presets, gamepad rows, "
     "instance settings, streamer overlays, installed-mod grid, macro builder, desktop menus, "
-    "and the renderer picker. Existing screens keep their prior reveal; Control Editor is untouched."
+    "the renderer picker, and Home / Versions section cards. Existing screens keep their prior reveal; Control Editor is untouched."
 )

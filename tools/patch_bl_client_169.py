@@ -77,7 +77,7 @@ def matching_call_end(source: str, opening: int) -> int:
         i += 1
     raise SystemExit("Could not match the root HomeBackground() call.")
 
-if 'currentTab != "home" && currentTab != "gui_editor"' not in d:
+if 'currentTab != "home"' not in d:
     import re
     matches = list(re.finditer(r"\bHomeBackground\s*\(", d))
     if len(matches) != 1:
@@ -85,7 +85,7 @@ if 'currentTab != "home" && currentTab != "gui_editor"' not in d:
     open_paren = d.find("(", matches[0].start())
     call_end = matching_call_end(d, open_paren)
     secondary_section = """
-                if (currentTab != "home" && currentTab != "gui_editor") {
+                if (currentTab != "home") {
                     Image(
                         painter = painterResource(id = R.drawable.bounty_background_secondary),
                         contentDescription = null,
@@ -94,8 +94,8 @@ if 'currentTab != "home" && currentTab != "gui_editor"' not in d:
                     )
                 }"""
     d = d[:call_end] + secondary_section + d[call_end:]
-if 'currentTab != "home" && currentTab != "gui_editor"' not in d:
-    raise SystemExit("The second user wallpaper is not mapped to separate non-home sections.")
+if 'currentTab != "home"' not in d:
+    raise SystemExit("The second user wallpaper is not mapped to every non-home section.")
 for required_import in (
     "import androidx.compose.foundation.Image",
     "import androidx.compose.ui.layout.ContentScale",

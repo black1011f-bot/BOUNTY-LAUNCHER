@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BOUNTY CLIENT 1.2.0: FPS Liquid Glass section and reliable cross-process settings sync."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "third_party/AmberLauncher/app/src/main/java/com/israadev/nuxlauncher"
@@ -398,14 +399,18 @@ manager_path.write_text(m, encoding="utf-8")
 #    potentially stale Compose snapshot captured by the menu composition.
 game_path = JAVA / "GameActivity.kt"
 g = require(game_path)
-menu_start = g.find("        GameMenuSheet(")
-if menu_start < 0:
+menu_call = re.search(r"(?m)^[ \t]*GameMenuSheet\s*\(", g)
+if menu_call is None:
     raise SystemExit("Cannot find the in-game settings menu call.")
-menu_end_anchor = "            leftPanel = if (launcherSettings.streamerMode) streamerSidePanel else null"
-menu_end = g.find(menu_end_anchor, menu_start)
-if menu_end < 0:
+menu_start = menu_call.start()
+menu_tail = g[menu_call.end():]
+menu_end_match = re.search(
+    r"(?m)^[ \t]*leftPanel\s*=\s*if\s*\(\s*launcherSettings\.streamerMode\s*\)\s*streamerSidePanel\s*else\s*null",
+    menu_tail
+)
+if menu_end_match is None:
     raise SystemExit("Cannot find the end of the in-game settings menu call.")
-menu_end += len(menu_end_anchor)
+menu_end = menu_call.end() + menu_end_match.end()
 menu_block = g[menu_start:menu_end]
 old_count = menu_block.count("launcherSettings.copy(")
 if old_count < 8:

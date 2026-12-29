@@ -49,21 +49,7 @@ if width_count == 1:
 elif "fillMaxWidth(0.88f)" not in b or "widthIn(min = 300.dp, max = 520.dp)" not in b:
     raise SystemExit("Cannot locate the BL-Menu panel width; refusing an unsafe layout edit.")
 
-for package in (
-    "androidx.compose.animation.core.tween",
-    "androidx.compose.foundation.interaction.MutableInteractionSource",
-    "androidx.compose.foundation.interaction.collectIsPressedAsState",
-    "androidx.compose.foundation.interaction.collectIsHoveredAsState",
-    "androidx.compose.foundation.hoverable",
-    "androidx.compose.ui.draw.scale",
-):
-    add_import(menu, package)
-b = require(menu)
 
-# Existing menu action rows already use the shared glass card style and click callbacks.
-# The restored toggle rows receive press feedback in patch 1.2.0/167; keep action callbacks
-# untouched here so keyboard shortcuts and all legacy actions retain their exact behavior.
-menu.write_text(b, encoding="utf-8")
 
 # Fail closed if any of the important 1.0.53 controls were lost from the modern menu.
 for required in (

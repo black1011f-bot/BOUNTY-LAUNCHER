@@ -227,8 +227,8 @@ replace_in_function(
     features,
     "private fun GlassCard(",
     "@Composable\nprivate fun FeatureToggleCard",
-    ".border(1.dp, BLFeatureColors.Border.copy(alpha = 0.22f), shape)\n            .padding(13.dp)",
-    ".border(1.dp, BLFeatureColors.Border.copy(alpha = 0.22f), shape)\n            .blScrollReveal()\n            .padding(13.dp)",
+    ".padding(13.dp),",
+    ".blScrollReveal()\n            .padding(13.dp),",
     "feature cards scroll reveal"
 )
 

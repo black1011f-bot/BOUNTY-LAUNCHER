@@ -278,7 +278,7 @@ mods = replace_once(mods, top_row_anchor, top_row_replacement, "animated Liquid 
 # Close the inserted AnimatedVisibility at the same indentation as its Row.
 mods = close_animated_container(
     mods,
-    '        AnimatedVisibility(\\n            visible = compactHeaderVisible',
+    '        AnimatedVisibility(',
     8,
     "close animated Liquid Glass toolbar"
 )
@@ -341,7 +341,7 @@ mods = replace_once(mods, filter_anchor, filter_replacement, "animated Liquid Gl
 # Close the filter AnimatedVisibility after the BoxWithConstraints lambda.
 mods = close_animated_container(
     mods,
-    '                AnimatedVisibility(\\n                    visible = compactHeaderVisible',
+    '        AnimatedVisibility(',
     16,
     "close animated Liquid Glass filter panel"
 )

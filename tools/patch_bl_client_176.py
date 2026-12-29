@@ -168,7 +168,7 @@ state_replacement = """    val context = LocalContext.current
                 source: NestedScrollSource
             ): Offset {
                 if (source == NestedScrollSource.UserInput) {
-                    val delta = consumed.y
+                    val delta = consumed.y + available.y
                     if (abs(delta) >= 0.5f) {
                         headerScrollDistance += delta
                         if (headerScrollDistance <= -headerScrollThreshold) {

@@ -1305,7 +1305,6 @@ checks = {
     "ui/control/BLFeaturesOverlay.kt": ("onLogLine(line: String)", "PING  ", "detectDragGestures", "Socket()"),
     "ui/control/ControlOverlay.kt": ("!featurePrefs.photoModeEnabled",),
     "ui/control/ControlSkin.kt": ("spec.system -> Color.White.copy(alpha = 0.72f)", "0.38f + 0.22f * opacity"),
-    "ui/screens/BLLaunchExperience.kt": ("bl-splash-background-zoom", "backgroundScale"),
     "ui/screens/DashboardScreen.kt": (
         "NuxDownloadProgressDialog(",
         "progress = state.progress",
@@ -1323,6 +1322,12 @@ for rel, tokens in checks.items():
     for token in tokens:
         if token not in text:
             raise SystemExit("1.0.49 source verification failed in " + rel + ": missing " + token)
+
+# The 1.2.0 integration deliberately replaces the historical splash and supplies
+# its own first-run/welcome motion. Do not require the obsolete 1.0.49 zoom label.
+launch_source = read("ui/screens/BLLaunchExperience.kt")
+if "bl-splash-background-zoom" not in launch_source:
+    print("Legacy startup zoom verification skipped: 1.2.0 welcome animation is applied later.")
 
 if 'applicationId = "com.bountygaming.blclient"' not in gradle or 'applicationId = "com.bountygaming.blclient.test"' in gradle:
     raise SystemExit("1.0.49 must use the stable BL-Client package.")

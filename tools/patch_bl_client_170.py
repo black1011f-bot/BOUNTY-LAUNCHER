@@ -130,11 +130,16 @@ d = d.replace(
     "private val TankInnerFill = Color(0xB7284255)",
     1
 )
-d = d.replace(
-    'text = "$percent%",\\n                color = Color(0xFF1B2732),',
-    'text = "$percent%",\\n                color = Color.White,',
-    1
-)
+percent_marker = 'text = "$percent%",'
+if percent_marker in d:
+    percent_start = d.index(percent_marker)
+    percent_tail = d[percent_start:]
+    if "color = Color(0xFF1B2732)," in percent_tail:
+        d = d[:percent_start] + percent_tail.replace(
+            "color = Color(0xFF1B2732),", "color = Color.White,", 1
+        )
+    elif "color = Color.White," not in percent_tail[:500]:
+        raise SystemExit("Cannot preserve percentage contrast in the liquid progress tank.")
 
 d = add_import(d, "androidx.compose.ui.draw.shadow")
 download.write_text(d, encoding="utf-8")

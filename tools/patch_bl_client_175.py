@@ -396,6 +396,7 @@ manager_path.write_text(m, encoding="utf-8")
 
 # ---------------------------------------------------------------------------
 # 3) Make every in-game menu mutation copy the newest StateFlow value, not the
+# Locate the composable call by Kotlin structure rather than formatting/indentation.
 #    potentially stale Compose snapshot captured by the menu composition.
 game_path = JAVA / "GameActivity.kt"
 g = require(game_path)

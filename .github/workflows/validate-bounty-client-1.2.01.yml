@@ -8,6 +8,8 @@ on:
       - "BL_CLIENT_VERSION"
       - "BL-CLIENT-ANDROID/assets/user_launcher_icon.webp.b64"
       - "tools/patch_bl_client_184.py"
+      - "tools/patch_bl_client_133.py"
+      - "tools/finalize_bounty_client_version.py"
       - "tools/prepare_bounty_icon.py"
       - ".github/workflows/build-bounty-client-android-1.2.01.yml"
       - ".github/workflows/publish-bounty-client-1.2.01-test-release.yml"
@@ -38,6 +40,8 @@ jobs:
         run: |
           python -m py_compile \
             tools/patch_bl_client_184.py \
+            tools/patch_bl_client_133.py \
+            tools/finalize_bounty_client_version.py \
             tools/prepare_bounty_icon.py \
             tools/apply_bounty_icon.py \
             tools/verify_bounty_icon_apk.py

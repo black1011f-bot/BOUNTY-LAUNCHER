@@ -27,6 +27,27 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
     return source.replace(old, new, 1)
 
 
+def close_animated_container(source: str, start_marker: str, indent: int, label: str) -> str:
+    start = source.find(start_marker)
+    if start < 0:
+        if label + " wrapper already closed" in source:
+            return source
+        raise SystemExit(label + ": opening container not found.")
+    # The composable call's lambda follows the first ')' after its marker.
+    call_end = source.find(") {", start)
+    if call_end < 0:
+        raise SystemExit(label + ": composable lambda opener not found.")
+    close_pattern = re.compile(r"(?m)^" + (" " * indent) + r"}\s*$")
+    close = close_pattern.search(source, call_end + 3)
+    if close is None:
+        raise SystemExit(label + ": matching composable close brace not found.")
+    line_end = source.find("\n", close.end())
+    if line_end < 0:
+        line_end = len(source)
+    insertion = "\n" + (" " * indent) + "}  // " + label + " wrapper already closed"
+    return source[:line_end] + insertion + source[line_end:]
+
+
 def add_import(source: str, name: str) -> str:
     line = "import " + name
     if line in source:
@@ -254,16 +275,11 @@ top_row_replacement = """        AnimatedVisibility(
             verticalAlignment = Alignment.CenterVertically
         ) {"""
 mods = replace_once(mods, top_row_anchor, top_row_replacement, "animated Liquid Glass toolbar")
-top_row_end = """        }
-
-        if (selectedInstance == null) {"""
-mods = replace_once(
+# Close the inserted AnimatedVisibility at the same indentation as its Row.
+mods = close_animated_container(
     mods,
-    top_row_end,
-    """        }
-        }
-
-        if (selectedInstance == null) {""",
+    '        AnimatedVisibility(\\n            visible = compactHeaderVisible',
+    8,
     "close animated Liquid Glass toolbar"
 )
 
@@ -322,16 +338,11 @@ filter_replacement = """                AnimatedVisibility(
                         .padding(horizontal = 5.dp, vertical = 4.dp)
                 ) {"""
 mods = replace_once(mods, filter_anchor, filter_replacement, "animated Liquid Glass filter panel")
-filter_end = """                }
-
-                if (rustInstance) {"""
-mods = replace_once(
+# Close the filter AnimatedVisibility after the BoxWithConstraints lambda.
+mods = close_animated_container(
     mods,
-    filter_end,
-    """                }
-                }
-
-                if (rustInstance) {""",
+    '                AnimatedVisibility(\\n                    visible = compactHeaderVisible',
+    16,
     "close animated Liquid Glass filter panel"
 )
 

@@ -215,6 +215,20 @@ s = s.replace(
     "if (liquidGlassBackdrop) Color(0x82101A25)",
     "if (useLiquidGlassBackdrop) Color(0x88101A25)"
 )
+
+# Make all explicit text and border tones readable against the dark frosted wallpaper.
+page_color_map = {
+    "AmberUi.TextDim": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.TextDim",
+    "AmberUi.Text": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else AmberUi.Text",
+    "AmberUi.AccentSoft": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.AccentSoft",
+    "AmberUi.AccentEdge": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.42f) else AmberUi.AccentEdge",
+    "AmberUi.OutlineStrong": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else AmberUi.OutlineStrong",
+    "AmberUi.Border": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.22f) else AmberUi.Border",
+    "AmberUi.Danger": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else AmberUi.Danger",
+}
+for old, new in page_color_map.items():
+    s = re.sub(re.escape(old) + r"\\b", lambda _m, value=new: value, s)
+
 # Convert page header and all page controls to the shared glass helper only inside the Settings theme.
 s = s.replace(
     ".amberGlass(CircleShape)",
@@ -255,6 +269,63 @@ for token in (
 ):
     if token not in s:
         raise SystemExit("Settings page dialog Liquid Glass check failed: " + token)
+write(rel, s)
+
+
+
+
+# ---------------------------------------------------------------------------
+# 3b. Amber confirmation / warning windows use the same frosted action language.
+rel = "ui/components/AmberDialogs.kt"
+s = read(rel)
+s = add_import(s, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
+s = add_import(s, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
+s = add_import(s, "com.israadev.nuxlauncher.ui.screens.blAccountGlass")
+s = once(
+    s,
+    """    val ink = when {
+        !enabled -> Amber.TextFaint
+        style == AmberButtonStyle.Ghost -> Amber.Text
+        else -> Amber.Ink
+    }
+    val base = modifier
+        .height(height)
+        .clip(shape)
+        .background(if (enabled) fill else Amber.Fill)""",
+    """    val ink = if (LocalBLAccountDarkGlass.current) {
+        if (enabled) BLAccountColors.Primary else BLAccountColors.Secondary
+    } else when {
+        !enabled -> Amber.TextFaint
+        style == AmberButtonStyle.Ghost -> Amber.Text
+        else -> Amber.Ink
+    }
+    val base = modifier
+        .height(height)
+        .then(
+            if (LocalBLAccountDarkGlass.current) {
+                Modifier.blAccountGlass(shape, nested = style != AmberButtonStyle.Primary)
+                    .background(
+                        if (enabled) BLAccountColors.Button.copy(
+                            alpha = if (style == AmberButtonStyle.Primary) 0.20f else 0.10f
+                        ) else BLAccountColors.Nested,
+                        shape
+                    )
+            } else {
+                Modifier.clip(shape).background(if (enabled) fill else Amber.Fill)
+            }
+        )""",
+    "Amber dialog glass action button"
+)
+s = s.replace(
+    "color = Amber.Text,",
+    "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else Amber.Text,"
+)
+s = s.replace(
+    ".background(Amber.Fill)\\n            .border(1.dp, Amber.Line, shape)",
+    ".then(if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(shape, nested = true) else Modifier.background(Amber.Fill).border(1.dp, Amber.Line, shape))"
+)
+if "Modifier.blAccountGlass" not in s or "LocalBLAccountDarkGlass.current" not in s:
+    raise SystemExit("Amber confirmation dialog glass integration failed.")
 write(rel, s)
 
 
@@ -349,7 +420,14 @@ s = s.replace(
     ".background(Color(0x88101A25))",
     1
 )
-if "BLAccountTheme {" not in s or "Color.Transparent" not in s or "window.setBackgroundBlurRadius(30)" not in s:
+# Keep the Settings page itself transparent so the Dashboard's secondary user wallpaper shows through.
+s = once(
+    s,
+    ".background(BLAccountColors.Background).padding(",
+    ".background(Color.Transparent).padding(",
+    "Settings transparent wallpaper root"
+)
+if "BLAccountTheme {" not in s or ".background(Color.Transparent)" not in s or "window.setBackgroundBlurRadius(30)" not in s:
     raise SystemExit("Settings root or bespoke dialog glass was not applied.")
 write(rel, s)
 

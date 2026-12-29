@@ -125,6 +125,7 @@ for package in (
     "androidx.compose.animation.slideInVertically",
     "androidx.compose.animation.slideOutVertically",
     "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.animateFloat",
     "androidx.compose.animation.core.RepeatMode",
     "androidx.compose.animation.core.infiniteRepeatable",
     "androidx.compose.animation.core.rememberInfiniteTransition",
@@ -183,12 +184,26 @@ state_replacement = """    val context = LocalContext.current
             }
         }
     }
+"""
+mods = replace_once(mods, state_anchor, state_replacement, "scroll-aware Mods header state")
+
+# activeType and mainMode must exist before this reset effect is composed.
+active_type_anchor = """    val activeType = if (rustEngine && !HorizonContent.supports(activeTypeState) && activeTypeState != WorldInstaller.ITEM_TYPE) {
+        HorizonContent.TYPE_SHADERS
+    } else {
+        activeTypeState
+    }"""
+mods = replace_once(
+    mods,
+    active_type_anchor,
+    active_type_anchor + """
 
     LaunchedEffect(activeType, mainMode) {
         headerScrollDistance = 0f
         compactHeaderVisible = true
-    }"""
-mods = replace_once(mods, state_anchor, state_replacement, "scroll-aware Mods header state")
+    }""",
+    "reset collapsing header when Mods category changes"
+)
 
 # The root is transparent so the Dashboard's blurred user wallpaper shows through it.
 root_anchor = """        modifier = modifier

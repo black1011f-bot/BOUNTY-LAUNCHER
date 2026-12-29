@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""BOUNTY CLIENT 1.2.0: Liquid Glass Minecraft download progress screen."""
+"""BOUNTY CLIENT 1.2.01: polish the actual custom Minecraft download glass panel."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "third_party/AmberLauncher/app/src/main/java/com/israadev/nuxlauncher"
 
+
 def require(path: Path) -> str:
     if not path.is_file():
         raise SystemExit(f"Required source is missing: {path}")
     return path.read_text(encoding="utf-8")
+
 
 def add_import(source: str, package: str) -> str:
     line = "import " + package
@@ -19,31 +21,46 @@ def add_import(source: str, package: str) -> str:
         raise SystemExit("Cannot add Kotlin import to malformed download dialog.")
     return source[:first + 1] + "\n" + line + "\n" + source[first + 1:]
 
+
 download = JAVA / "ui/dialogs/NuxDownloadProgressDialog.kt"
 d = require(download)
 
-# This is the progress overlay displayed by the Play action when Minecraft is not installed.
-# It shows only the user's second photo, softly blurred behind the glass panel.
-d = d.replace(
-    "modifier = Modifier.matchParentSize().blur(15.dp).graphicsLayer(alpha = 0.30f)",
-    "modifier = Modifier.matchParentSize().blur(9.dp).graphicsLayer(alpha = 0.76f)",
-    1
-)
-d = d.replace(
-    "listOf(Color(0xB6070A12), Color(0x96101A28))",
-    "listOf(Color(0x52070D15), Color(0x78070D15))",
-    1
-)
-if "bounty_background_secondary" not in d:
-    raise SystemExit("The download screen is missing the user's secondary wallpaper.")
+# This project uses its own full-screen download dialog (BoxWithConstraints,
+# BLDownloadCard and DownloadMiniBar), not AmberLauncher's retired ProgressCard API.
+if "BoxWithConstraints(Modifier.fillMaxSize())" not in d or "private val BLDownloadCard" not in d:
+    raise SystemExit("The current BOUNTY download dialog was not generated.")
 
-# Continuously moving sheen on the glass surface. It does not alter download state.
+for package in (
+    "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.ui.draw.drawBehind",
+    "androidx.compose.ui.draw.shadow",
+    "androidx.compose.ui.geometry.Offset",
+):
+    d = add_import(d, package)
+
+# Use the second supplied wallpaper, softly blurred behind the information card.
+if "R.drawable.bounty_background_secondary" not in d:
+    raise SystemExit("The download screen is missing the user's secondary wallpaper.")
+d = d.replace(
+    ".blur(13.dp).graphicsLayer(alpha = 0.78f)",
+    ".blur(9.dp).graphicsLayer(alpha = 0.82f)",
+    1
+)
+if ".blur(9.dp).graphicsLayer(alpha = 0.82f)" not in d:
+    raise SystemExit("Cannot verify the download wallpaper blur.")
+
+# A continuously moving sheen on the card. It is decorative only and does not
+# modify the real progress, pause/resume, cancel, speed, byte count or ETA state.
 if "download-card-iridescence-position" not in d:
-    anchor = "    val percent = (fraction * 100f).toInt()\n"
-    if d.count(anchor) != 1:
+    percent_anchor = "    val percent = (fraction * 100f).toInt()\n"
+    if d.count(percent_anchor) != 1:
         raise SystemExit("Cannot locate the download percentage state.")
-    state = anchor + """    val glassTransition = rememberInfiniteTransition(label = "download-card-iridescence")
-    val glassSheen by glassTransition.animateFloat(
+    state = percent_anchor + """    val downloadGlassTransition = rememberInfiniteTransition(label = "download-card-iridescence")
+    val downloadGlassSheen by downloadGlassTransition.animateFloat(
         initialValue = -0.35f,
         targetValue = 1.35f,
         animationSpec = infiniteRepeatable(
@@ -52,107 +69,87 @@ if "download-card-iridescence-position" not in d:
         label = "download-card-iridescence-position"
     )
 """
-    d = d.replace(anchor, state, 1)
+    d = d.replace(percent_anchor, state, 1)
 
-# Frosted translucent card, polished rim, depth and a moving reflection.
-card_old = """                    .graphicsLayer {
-                        val e = enter.value
-                        alpha = e
-                        scaleX = 0.94f + 0.06f * e
-                        scaleY = 0.94f + 0.06f * e
-                    }
-                    .clip(ProgressCardShape)
-                    .background(ProgressCardFill, ProgressCardShape)
-                    .border(1.dp, AmberUi.OutlineStrong, ProgressCardShape)
-                    .padding(if (compact) 14.dp else 20.dp)"""
-card_new = """                    .graphicsLayer {
-                        val e = enter.value
-                        alpha = e
-                        scaleX = 0.94f + 0.06f * e
-                        scaleY = 0.94f + 0.06f * e
-                    }
-                    .shadow(26.dp, ProgressCardShape, clip = false)
-                    .clip(ProgressCardShape)
-                    .background(ProgressCardFill, ProgressCardShape)
+old_card = """                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xED08090B))
+                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = if (compact) 15.dp else 22.dp, vertical = if (compact) 12.dp else 18.dp),"""
+new_card = """                    .shadow(26.dp, RoundedCornerShape(20.dp), clip = false)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.16f),
-                                Color(0xFFEAF2F8).copy(alpha = 0.08f),
-                                Color(0xFFB8D0E0).copy(alpha = 0.14f)
+                                Color(0xDDF5F8FB),
+                                Color(0xBFE1ECF3),
+                                Color(0xD2EDF3F7)
                             )
                         ),
-                        ProgressCardShape
-                    )
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.94f),
-                                Color(0xFF9DB6C9).copy(alpha = 0.56f),
-                                Color.White.copy(alpha = 0.82f)
-                            )
-                        ),
-                        ProgressCardShape
+                        RoundedCornerShape(20.dp)
                     )
                     .drawBehind {
-                        val x = size.width * glassSheen
+                        val x = size.width * downloadGlassSheen
                         drawRect(
                             brush = Brush.linearGradient(
                                 colors = listOf(
                                     Color.Transparent,
                                     Color.White.copy(alpha = 0.12f),
-                                    Color(0xFFB8E8F7).copy(alpha = 0.10f),
+                                    Color(0xFF9BDFFF).copy(alpha = 0.13f),
+                                    Color.White.copy(alpha = 0.045f),
                                     Color.Transparent
                                 ),
-                                start = Offset(x - size.width * 0.36f, 0f),
-                                end = Offset(x + size.width * 0.36f, size.height)
+                                start = Offset(x - size.width * 0.34f, 0f),
+                                end = Offset(x + size.width * 0.34f, size.height)
                             )
                         )
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.62f),
+                            start = Offset(15.dp.toPx(), 1.dp.toPx()),
+                            end = Offset((size.width - 15.dp.toPx()).coerceAtLeast(15.dp.toPx()), 1.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
                     }
-                    .padding(if (compact) 14.dp else 20.dp)"""
-if card_old in d:
-    d = d.replace(card_old, card_new, 1)
-elif ".shadow(26.dp, ProgressCardShape" not in d:
-    raise SystemExit("Cannot find the download card modifier; refusing to alter unrelated UI.")
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.92f),
+                                Color(0xFF9DB6C9).copy(alpha = 0.58f),
+                                Color.White.copy(alpha = 0.42f)
+                            )
+                        ),
+                        RoundedCornerShape(20.dp)
+                    )
+                    .padding(horizontal = if (compact) 15.dp else 22.dp, vertical = if (compact) 12.dp else 18.dp),"""
+if old_card in d:
+    d = d.replace(old_card, new_card, 1)
+elif ".shadow(26.dp, RoundedCornerShape(20.dp)" not in d or "downloadGlassSheen" not in d:
+    raise SystemExit("Cannot locate the actual download card; refusing to alter unrelated components.")
 
-# Ice-blue progress fill, with no purple accent.
+# The compact download bar uses the same pale translucent glass material.
 d = d.replace(
-    "    val accent = AmberUi.Accent\n    val accentSoft = AmberUi.AccentSoft\n    val ringTrack = AmberUi.Border",
-    "    val accent = Color(0xFF78B8DE)\n    val accentSoft = Color(0xFFEAF8FF)\n    val ringTrack = Color.White.copy(alpha = 0.30f)",
+    ".background(Color(0xA64A6078), shape)",
+    ".background(Color(0xBCEAF2F8), shape)",
+    1
+)
+d = d.replace(
+    ".border(1.dp, Color.White.copy(alpha = 0.24f), shape)",
+    ".border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.80f), Color(0xFF9DB6C9).copy(alpha = 0.48f))), shape)",
     1
 )
 
-# The percentage sits over a dark glass tank: retain white contrast after the app-wide
-# light palette pass (which otherwise converts every white label to graphite).
-d = d.replace(
-    "private val TankInnerFill = Color(0xFF101014)",
-    "private val TankInnerFill = Color(0xB7284255)",
-    1
-)
-percent_marker = 'text = "$percent%",'
-if percent_marker in d:
-    percent_start = d.index(percent_marker)
-    percent_tail = d[percent_start:]
-    if "color = Color(0xFF1B2732)," in percent_tail:
-        d = d[:percent_start] + percent_tail.replace(
-            "color = Color(0xFF1B2732),", "color = Color.White,", 1
-        )
-    elif "color = Color.White," not in percent_tail[:500]:
-        raise SystemExit("Cannot preserve percentage contrast in the liquid progress tank.")
-
-d = add_import(d, "androidx.compose.ui.draw.shadow")
 download.write_text(d, encoding="utf-8")
 
 for token in (
-    "bounty_background_secondary",
-    ".blur(9.dp)",
+    "R.drawable.bounty_background_secondary",
+    ".blur(9.dp).graphicsLayer(alpha = 0.82f)",
     "download-card-iridescence-position",
-    ".shadow(26.dp, ProgressCardShape",
-    "Brush.linearGradient(",
-    "Color(0xFF78B8DE)",
+    ".shadow(26.dp, RoundedCornerShape(20.dp)",
+    "Color(0xDDF5F8FB)",
+    "Color(0xBCEAF2F8)",
+    "downloadGlassSheen",
 ):
     if token not in d:
         raise SystemExit("Liquid Glass download screen verification failed: " + token)
 
-print("BOUNTY CLIENT 1.2.0: Play download progress overlay uses the user's secondary wallpaper, frosted glass, depth, a moving reflection, and cool blue progress liquid.")
+print("BOUNTY CLIENT 1.2.01: download screen uses the user's secondary wallpaper, soft blur, translucent glass, depth, a moving highlight, and a compact matching glass bar.")

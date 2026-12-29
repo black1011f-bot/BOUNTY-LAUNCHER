@@ -489,6 +489,38 @@ accounts = once(
     ".background(Color.Transparent)",
     "show the user's wallpaper behind Accounts"
 )
+
+accounts = once(
+    accounts,
+    """            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {""",
+    """            modifier = Modifier
+                .fillMaxWidth()
+                .blAccountGlass(RoundedCornerShape(16.dp))
+                .padding(horizontal = 5.dp, vertical = 4.dp)
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {""",
+    "Accounts navigation Liquid Glass toolbar"
+)
+accounts = once(
+    accounts,
+    """            AmberPillButton(
+                text = "Tambah akun",
+                icon = Icons.Outlined.Add,
+                onClick = { showAddAccountDialog = true }
+            )""",
+    """            BLAccountButton(
+                text = "Добавить аккаунт",
+                onClick = { showAddAccountDialog = true },
+                primary = true,
+                icon = Icons.Outlined.Add
+            )""",
+    "Add account glass button"
+)
 accounts = once(
     accounts,
     """        subtitle = "Pilih cara masuk ke Minecraft"

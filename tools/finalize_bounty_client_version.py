@@ -30,7 +30,12 @@ if current_code not in {1_002_000, TARGET_VERSION_CODE}:
 if current_code != TARGET_VERSION_CODE:
     gradle = gradle[:match.start()] + match.group(1) + str(TARGET_VERSION_CODE) + match.group(3) + gradle[match.end():]
 
-version_name_matches = list(re.finditer(r'(?m)^(\s*versionName\s*=.*\?:\s*")([^"]+)("\s*)$', gradle))
+# Gradle's versionName expression spans two lines: the environment-variable
+# expression is on the first line and its 1.2.x fallback is on the next one.
+version_name_matches = list(re.finditer(
+    r'(?ms)^(\s*versionName\s*=.*?^\s*\?:\s*")([^"]+)(".*?$)',
+    gradle
+))
 if len(version_name_matches) != 1:
     raise SystemExit(f"Expected exactly one Gradle versionName fallback, found {len(version_name_matches)}")
 match = version_name_matches[0]

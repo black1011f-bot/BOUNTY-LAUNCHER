@@ -2,6 +2,17 @@ name: BOUNTY CLIENT - Android 1.2.01 Liquid Glass test build
 # Build the unified BOUNTY Launcher Android 1.2.01 test APKs. Stable release branch is never modified.
 
 on:
+  push:
+    branches:
+      - feature/bounty-client-android-1.2.01-keyboard-icon
+    paths:
+      - "BL_CLIENT_VERSION"
+      - "BL-CLIENT-ANDROID/assets/user_launcher_icon.webp.b64"
+      - "tools/patch_bl_client_184.py"
+      - "tools/prepare_bounty_icon.py"
+      - "tools/apply_bounty_icon.py"
+      - "tools/brand_bl_java.py"
+      - ".github/workflows/build-bounty-client-android-1.2.01.yml"
   workflow_dispatch:
 
 permissions:

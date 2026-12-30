@@ -268,7 +268,8 @@ if "modsLiquidGlass(shape)" not in mods:
 message_start = mods.find("private fun ColumnScope.ModsMessage(")
 if message_start < 0:
     raise SystemExit("Cannot locate ModsMessage for Liquid Glass normalization.")
-message_open = mods.find("{", message_start)
+message_signature_end = mods.find(") {", message_start)
+message_open = message_signature_end + 2 if message_signature_end >= 0 else -1
 message_end = matching_brace(mods, message_open) if message_open >= 0 else -1
 if message_open < 0 or message_end < 0:
     raise SystemExit("Cannot isolate ModsMessage safely.")

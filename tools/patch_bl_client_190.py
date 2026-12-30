@@ -64,10 +64,62 @@ shutil.copy2(CUSTOM / "BLStretchPrefs.kt", prefs_target)
 dashboard_path = UI / "DashboardScreen.kt"
 dashboard = require(dashboard_path)
 
-# The menu item is keyed as "stretch". Register that exact key in the main content
-# switch before the generic Settings fallback, otherwise tapping Stretch opens Settings.
-stretch_route = '                            "stretch" -> BLStretchSettingsScreen('
-if stretch_route not in dashboard:
+# The menu item is keyed as "stretch". Normalize legacy duplicate branches and
+# keep exactly one real page route before the generic Settings fallback.
+import re
+
+def matching_call_end(source: str, opening: int) -> int:
+    depth = 0
+    state = "code"
+    escaped = False
+    i = opening
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "line_comment":
+            if ch == "\n":
+                state = "code"
+        elif state == "block_comment":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 1
+        elif state == "string":
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                state = "code"
+        elif state == "char":
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == "'":
+                state = "code"
+        else:
+            if ch == "/" and nxt == "/":
+                state = "line_comment"
+                i += 1
+            elif ch == "/" and nxt == "*":
+                state = "block_comment"
+                i += 1
+            elif ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return i + 1
+        i += 1
+    raise SystemExit("Could not match the Dashboard BLStretchSettingsScreen call.")
+
+route_pattern = re.compile(r'(?m)^(\s*)"stretch"\s*->\s*BLStretchSettingsScreen\s*\(')
+route_matches = list(route_pattern.finditer(dashboard))
+if not route_matches:
     route_anchor = '                            "versions" -> BLVersionsPage('
     if dashboard.count(route_anchor) != 1:
         raise SystemExit("Cannot safely locate the Dashboard content switch to register Stretch.")
@@ -77,9 +129,41 @@ if stretch_route not in dashboard:
                             )
 """
     dashboard = dashboard.replace(route_anchor, route + route_anchor, 1)
+    route_matches = list(route_pattern.finditer(dashboard))
 
-if dashboard.count(stretch_route) != 1:
-    raise SystemExit("Dashboard must have exactly one dedicated Stretch route.")
+if len(route_matches) > 1:
+    candidates = []
+    for index, match in enumerate(route_matches):
+        opening = dashboard.find("(", match.start())
+        call_end = matching_call_end(dashboard, opening)
+        line_start = dashboard.rfind("\n", 0, match.start()) + 1
+        line_end = dashboard.find("\n", call_end)
+        if line_end < 0:
+            line_end = len(dashboard)
+        else:
+            line_end += 1
+        block = dashboard[line_start:line_end]
+        score = sum(token in block for token in (
+            "onNavigateBack =",
+            'onNavigateBack = { currentTab = "home" }',
+            "modifier = Modifier.fillMaxSize()",
+        ))
+        candidates.append((score, len(block), index, line_start, line_end))
+
+    best = max(candidates, key=lambda item: (item[0], item[1], -item[2]))
+    keep_index = best[2]
+    for score, length, index, line_start, line_end in sorted(candidates, key=lambda item: item[3], reverse=True):
+        if index != keep_index:
+            dashboard = dashboard[:line_start] + dashboard[line_end:]
+
+    route_matches = list(route_pattern.finditer(dashboard))
+    print(
+        f"Dashboard Stretch routes normalized: {len(candidates)} historical branches -> "
+        f"{len(route_matches)} active branch (kept candidate {keep_index + 1})."
+    )
+
+if len(route_matches) != 1:
+    raise SystemExit(f"Dashboard must have exactly one dedicated Stretch route; found {len(route_matches)}.")
 if 'LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)' not in dashboard:
     raise SystemExit("Stretch is not hosted by the shared glass backdrop provider.")
 if "R.drawable.bounty_background_secondary" not in dashboard or 'if (currentTab != "home")' not in dashboard:

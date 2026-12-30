@@ -243,7 +243,7 @@ home = home.replace('"BOUNTY CLIENT"', '"BOUNTY LAUNCHER"')
 home = home.replace('"BOUNTY CLIENT  •  ARM64"', '"BOUNTY LAUNCHER  •  ARM64"')
 
 required_home = (
-    "private fun Modifier.blHomeGlass(",
+    "internal fun Modifier.blHomeGlass(",
     "LocalGlassBackdrop.current",
     "drawLayer(backdrop)",
     ".verticalScroll(homeScrollState)",
@@ -284,6 +284,24 @@ chrome = replace_once(
     "apply Home glass to navigation popup"
 )
 chrome = chrome.replace('color = BLNavBlack,', 'color = if (homeGlass) Color.Transparent else BLNavBlack,')
+chrome = replace_once(
+    chrome,
+    '                                    color = BLNavWhite,',
+    '                                    color = if (homeGlass) Color.White else BLNavWhite,',
+    "keep Home navigation title white"
+)
+chrome = replace_once(
+    chrome,
+    '                                    color = BLNavMuted,',
+    '                                    color = if (homeGlass) Color.White.copy(alpha = 0.72f) else BLNavMuted,',
+    "keep Home navigation subtitle white"
+)
+chrome = replace_once(
+    chrome,
+    '                        Box(Modifier.fillMaxWidth().height(1.dp).background(BLNavLine))',
+    '                        Box(Modifier.fillMaxWidth().height(1.dp).background(if (homeGlass) Color.White.copy(alpha = 0.24f) else BLNavLine))',
+    "keep Home navigation divider translucent"
+)
 chrome = replace_once(
     chrome,
     '                                selected = selectedRoute == item.route,',

@@ -271,8 +271,16 @@ if ".blAccountGlass(shape, nested = isCurrent)" not in accounts:
     raise SystemExit("Selected account list card is not using the shared Home Liquid Glass surface.")
 
 # Provider tabs share one neutral palette; provider identity remains clear from names and labels.
-accounts = replace_once(accounts, "val tintMicrosoft = Color(0xFF6CB6FF)", "val tintMicrosoft = Color.White", "neutral Microsoft accent")
-accounts = replace_once(accounts, "val tintElyBy = Color(0xFFB79CFF)", "val tintElyBy = Color.White.copy(alpha = 0.82f)", "neutral Ely.by accent")
+# Upstream migration passes may normalize provider accent literals before this patch.
+# Match the declaration by name so the result is independent of its prior color value.
+for name, expression, label in (
+    ("tintMicrosoft", "Color.White", "neutral Microsoft accent"),
+    ("tintElyBy", "Color.White.copy(alpha = 0.82f)", "neutral Ely.by accent"),
+):
+    pattern = re.compile(r"(?m)^([ \\t]*val\\s+" + re.escape(name) + r"\\s*=\\s*).*$")
+    accounts, count = pattern.subn(lambda match: match.group(1) + expression, accounts, count=1)
+    if count != 1:
+        raise SystemExit(label + ": expected one provider tint declaration, found " + str(count))
 
 
 # 3. Handle thrown errors and cancellation in Ely.by and Microsoft authentication flows.

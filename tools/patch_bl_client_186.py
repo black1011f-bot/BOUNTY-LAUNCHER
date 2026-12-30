@@ -184,12 +184,16 @@ write_kotlin("ui/screens/ControlEditorToolbar.kt", toolbar)
 # The old connection was introduced in a stale local scope by the source migration.
 mods_path = JAVA / "ui/screens/ModsScreen.kt"
 mods = require(mods_path)
-root_marker = """    Column(
-        modifier = modifier
-            .fillMaxSize()"""
-if mods.count(root_marker) != 1:
-    raise SystemExit("Expected one root Mods content Column.")
+mods_path = JAVA / "ui/screens/ModsScreen.kt"
+mods = require(mods_path)
+nested_anchor = ".nestedScroll(headerScrollConnection)"
+if mods.count(nested_anchor) != 1:
+    raise SystemExit("Cannot locate the migrated Mods nested-scroll modifier.")
 if "val bountyHeaderScrollConnection =" not in mods:
+    nested_pos = mods.find(nested_anchor)
+    column_pos = mods.rfind("    Column(", 0, nested_pos)
+    if column_pos < 0:
+        raise SystemExit("Cannot locate the root Mods Column before nestedScroll.")
     connection = """    var bountyHeaderCompactVisible by remember { mutableStateOf(true) }
     var bountyHeaderScrollDistance by remember { mutableFloatStateOf(0f) }
     val bountyHeaderScrollThreshold = with(LocalDensity.current) { 14.dp.toPx() }
@@ -216,7 +220,7 @@ if "val bountyHeaderScrollConnection =" not in mods:
     }
 
 """
-    mods = mods.replace(root_marker, connection + root_marker, 1)
+    mods = mods[:column_pos] + connection + mods[column_pos:]
 mods = mods.replace(
     ".nestedScroll(headerScrollConnection)",
     ".nestedScroll(bountyHeaderScrollConnection)"

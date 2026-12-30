@@ -281,10 +281,10 @@ if "modsLiquidGlass(RoundedCornerShape(16.dp))" not in message_block and "blHome
     if box_at < 0 or column_at < 0 or modifier_at < 0 or alignment_at < 0:
         raise SystemExit("Cannot isolate ModsMessage's inner centered Column surface.")
     normalized = (
-        "modifier = Modifier\\n"
-        "                .widthIn(max = 340.dp)\\n"
-        "                .modsLiquidGlass(RoundedCornerShape(16.dp))\\n"
-        "                .padding(horizontal = 16.dp, vertical = 14.dp),\\n"
+        "modifier = Modifier\n"
+        "                .widthIn(max = 340.dp)\n"
+        "                .modsLiquidGlass(RoundedCornerShape(16.dp))\n"
+        "                .padding(horizontal = 16.dp, vertical = 14.dp),\n"
         "            "
     )
     message_block = message_block[:modifier_at] + normalized + message_block[alignment_at:]

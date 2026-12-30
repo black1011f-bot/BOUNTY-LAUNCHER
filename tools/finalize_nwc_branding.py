@@ -346,6 +346,41 @@ private fun HomeBackground(
 else:
     raise SystemExit("Cannot locate HomeBackground composable boundaries for final repair.")
 
+# 7d) Keep the restored Home-screen recovery action in the final copied composable.
+home_scene = kotlin_read("ui/screens/BLHomeScene.kt")
+home_signature_start = home_scene.find("fun BLHomeScene(")
+home_signature_end = home_scene.find(") {", home_signature_start)
+if home_signature_start < 0 or home_signature_end < 0:
+    raise SystemExit("Cannot locate BLHomeScene signature for the restore action.")
+signature = home_scene[home_signature_start:home_signature_end]
+if "onRestoreGame:" not in signature:
+    play_param = "    onPlay: () -> Unit,"
+    if play_param not in signature:
+        raise SystemExit("Cannot insert restore callback beside the Home Play callback.")
+    signature = signature.replace(play_param, play_param + "\n    onRestoreGame: () -> Unit,", 1)
+    home_scene = home_scene[:home_signature_start] + signature + home_scene[home_signature_end:]
+
+if "onClick = onRestoreGame" not in home_scene:
+    play_label = home_scene.find('label = "Играть"')
+    if play_label < 0:
+        raise SystemExit("Cannot locate the Home Play button for the restore action.")
+    row_start = home_scene.rfind("            Row(", 0, play_label)
+    row_paren = home_scene.find("(", row_start)
+    row_paren_end = kotlin_matching(home_scene, row_paren, "(", ")")
+    row_brace = home_scene.find("{", row_paren_end)
+    row_brace_end = kotlin_matching(home_scene, row_brace)
+    restore_button = """
+            HomeGlassButton(
+                label = "Восстановить игру",
+                modifier = Modifier.fillMaxWidth(),
+                compact = true,
+                enabled = instance != null && !legacyBuild,
+                onClick = onRestoreGame
+            )
+"""
+    home_scene = home_scene[:row_brace_end + 1] + restore_button + home_scene[row_brace_end + 1:]
+kotlin_write("ui/screens/BLHomeScene.kt", home_scene)
+
 # 7d) Repair the Compose-only key picker source after normalizing line-leading escapes.
 key_picker_path = JAVA / "ui/dialogs/NuxKeyPickerDialog.kt"
 if key_picker_path.is_file():
@@ -531,7 +566,8 @@ final_checks = {
     ),
     "ui/screens/BLHomeScene.kt": (
         "fun BLHomeScene(",
-        "onSelectInstance"
+        "onSelectInstance",
+        "onRestoreGame:"
     ),
     "ui/dialogs/NuxKeyPickerDialog.kt": (
         "fun NuxKeyPickerDialog(",

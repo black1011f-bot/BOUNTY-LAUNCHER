@@ -167,7 +167,8 @@ new_switch = """                                SettingSwitchRow(
                                     }
                                 )
 """
-if old_switch in screen:
+legacy_settings_switch_found = old_switch in screen
+if legacy_settings_switch_found:
     screen = screen.replace(old_switch, new_switch, 1)
     print("Added one-tap Android device optimization action to the legacy Settings row.")
 else:
@@ -189,7 +190,7 @@ for token in (
     if token not in game:
         raise SystemExit("Game performance profile validation failed: " + token)
 
-if old_switch in f.result.content:
+if legacy_settings_switch_found:
     for token in (
         'title = "Автоматическая оптимизация Minecraft"',
         'title = "Оптимизировать для этого устройства"',

@@ -117,8 +117,8 @@ source = replace_once(
 # The instance title remains white over the darker wallpaper. Text inside the white card is dark.
 source = replace_once(
     source,
-    'color = Color(0xFF9BE2FF).copy(alpha = statusPulse)',
-    'color = Color(0xFF252B31).copy(alpha = statusPulse)',
+    '.background(Color(0xFF9BE2FF).copy(alpha = statusPulse), CircleShape)',
+    '.background(Color(0xFF252B31).copy(alpha = statusPulse), CircleShape)',
     "neutralize the status indicator"
 )
 source = replace_once(

@@ -312,7 +312,7 @@ imports = (
     "androidx.compose.animation.core.animateFloat",
     "androidx.compose.animation.core.RepeatMode",
     "androidx.compose.animation.core.LinearEasing",
-    "androidx.compose.foundation.nestedScroll",
+    "androidx.compose.ui.input.nestedscroll.nestedScroll",
     "androidx.compose.ui.input.nestedscroll.NestedScrollConnection",
     "androidx.compose.ui.input.nestedscroll.NestedScrollSource",
     "androidx.compose.ui.geometry.Offset",

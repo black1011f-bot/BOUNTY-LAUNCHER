@@ -73,7 +73,7 @@ theme = replace_once(
             .clip(shape).background(fill.copy(alpha = if (enabled) 1f else 0.45f), shape)
             .border(1.dp, BLAccountColors.Border.copy(alpha = if (primary) 0.58f else 0.26f), shape)
             .clickable(enabled = enabled) { onClick() }""",
-    """.modifier = modifier.height(if (compact) 38.dp else 44.dp)
+    """        modifier = modifier.height(if (compact) 38.dp else 44.dp)
             .blHomeGlass(shape, selected = primary)
             .then(if (danger) Modifier.border(1.dp, Color(0x88FF8585), shape) else Modifier)
             .alpha(if (enabled) 1f else 0.48f)
@@ -85,7 +85,7 @@ theme = replace_once(
     """        modifier = modifier.size(42.dp).clip(shape).background(BLAccountColors.Nested)
             .border(1.dp, BLAccountColors.Border.copy(alpha = 0.28f), shape)
             .clickable(onClick = onClick),""",
-    """.modifier = modifier.size(42.dp).blHomeGlass(shape)
+    """        modifier = modifier.size(42.dp).blHomeGlass(shape)
             .clickable(onClick = onClick),""",
     "account icon buttons use Home glass"
 )
@@ -191,7 +191,7 @@ accounts = replace_once(
     """                if (isCurrent) {
                     Modifier
                         .background(BLAccountColors.Card, shape)
-                        .border(1.5.dp, BLAccountColors.OutlineStrong, shape)
+                        .border(1.5.dp, BLAccountColors.Border.copy(alpha = 0.34f), shape)
                 } else {
                     Modifier.blAccountGlass(shape)
                 }""",

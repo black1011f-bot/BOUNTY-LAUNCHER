@@ -318,6 +318,10 @@ def restyle_toolbar(source: str) -> str:
 
     source = source.replace("tint = Color(0xFFB8B3A0)", "tint = Color.White")
     source = source.replace(
+        "BarIcon(Icons.Outlined.Gamepad, Tr.t(\"Tambah joystick\"), ButtonDark, Gold, onClick = onAddJoystick)",
+        "BarIcon(Icons.Outlined.Gamepad, Tr.t(\"Tambah joystick\"), ButtonDark, Color.White, onClick = onAddJoystick)"
+    )
+    source = source.replace(
         "BarIcon(Icons.Outlined.Gamepad, Tr.t(\"Tambah joystick\"), ButtonDark, Color(0xFFDCECF7), onClick = onAddJoystick)",
         "BarIcon(Icons.Outlined.Gamepad, Tr.t(\"Tambah joystick\"), ButtonDark, Color.White, onClick = onAddJoystick)"
     )

@@ -230,20 +230,23 @@ if panel_start < 0:
     raise SystemExit("Cannot locate the in-game BL-Menu composable.")
 panel_block = s[panel_start:]
 if ".blWindowEnter()" not in panel_block:
-    # Earlier migrations changed the width chain; animate the existing aligned
-    # panel container without changing its size, alignment or input hitboxes.
-    align_match = re.search(r"(?m)^(?P<indent>[ \\t]*)\\.align\\(Alignment\\.CenterEnd\\)", panel_block)
-    if align_match:
-        indent = align_match.group("indent")
-        insert_at = align_match.end()
-        panel_block = panel_block[:insert_at] + "\\n" + indent + ".blWindowEnter()" + panel_block[insert_at:]
+    # Attach entrance motion directly after the existing end-alignment modifier.
+    # String matching avoids fragile regex escaping across generated Kotlin.
+    align_token = ".align(Alignment.CenterEnd)"
+    align_pos = panel_block.find(align_token)
+    if align_pos >= 0:
+        line_start = panel_block.rfind(chr(10), 0, align_pos) + 1
+        indent = panel_block[line_start:align_pos]
+        insert_at = align_pos + len(align_token)
+        panel_block = panel_block[:insert_at] + chr(10) + indent + ".blWindowEnter()" + panel_block[insert_at:]
     else:
-        height_match = re.search(r"(?m)^(?P<indent>[ \\t]*)\\.fillMaxHeight\\(0\\.92f\\)", panel_block)
-        if height_match:
-            indent = height_match.group("indent")
-            panel_block = panel_block[:height_match.start()] + indent + ".blWindowEnter()" + "\\n" + panel_block[height_match.start():]
-        else:
-            raise SystemExit("Cannot identify the aligned BL-Menu panel container.")
+        height_token = ".fillMaxHeight(0.92f)"
+        height_pos = panel_block.find(height_token)
+        if height_pos < 0:
+            raise SystemExit("Cannot identify the BL-Menu panel container.")
+        line_start = panel_block.rfind(chr(10), 0, height_pos) + 1
+        indent = panel_block[line_start:height_pos]
+        panel_block = panel_block[:height_pos] + indent + ".blWindowEnter()" + chr(10) + panel_block[height_pos:]
     s = s[:panel_start] + panel_block
 write(menu, s)
 

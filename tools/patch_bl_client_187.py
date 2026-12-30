@@ -391,7 +391,19 @@ chrome, row_count = row_color.subn(
 )
 if row_count != 1:
     raise SystemExit(f"Could not scope Home navigation text colors; found {row_count} matching rows.")
-tint = re.compile(r'(?m)^(\s*)tint = Color\(0xFF263440\),
+tint = re.compile(r'(?m)^(\s*)tint = Color\(0xFF263440\),$')
+tint_target = "tint = if (homeGlass) Color.White else Color(0xFF263440),"
+if tint.search(chrome):
+    chrome, tint_count = tint.subn(
+        r'\1' + tint_target,
+        chrome,
+        count=1
+    )
+    if tint_count != 1:
+        raise SystemExit(f"Could not scope Home navigation icon tint; found {tint_count} legacy icons.")
+elif tint_target not in chrome and "tint = Color.White," not in chrome:
+    raise SystemExit("Home navigation icon tint is neither the legacy blue nor the current neutral white.")
+# The current NWC navigation already uses a white menu icon; do not rewrite it unnecessarily.
 chrome_path.write_text(chrome, encoding="utf-8")
 
 # Confirm both user-provided backgrounds have been decoded into Android resources.

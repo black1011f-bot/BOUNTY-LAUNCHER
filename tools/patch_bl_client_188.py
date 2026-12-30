@@ -190,7 +190,7 @@ else:
     retained_match = route_pattern.search(dashboard)
     retained_opening = dashboard.find("(", retained_match.start())
     retained_end = matching_call_end(dashboard, retained_opening)
-    retained_line_start = dashboard.rfind("\\n", 0, retained_match.start()) + 1
+    retained_line_start = dashboard.rfind("\n", 0, retained_match.start()) + 1
     retained_call = dashboard[retained_line_start:retained_end]
     if "onNavigateBack =" not in retained_call:
         back_anchor = "modifier = Modifier.fillMaxSize()"
@@ -198,7 +198,7 @@ else:
             raise SystemExit("The retained Versions route has no unique modifier anchor for its Back action.")
         retained_call = retained_call.replace(
             back_anchor,
-            'onNavigateBack = { currentTab = "home" },\\n' + back_anchor,
+            'onNavigateBack = { currentTab = "home" },\n' + back_anchor,
             1
         )
         dashboard = dashboard[:retained_line_start] + retained_call + dashboard[retained_end:]

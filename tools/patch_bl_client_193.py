@@ -184,30 +184,22 @@ if source_chip_open < 0 or source_chip_end < 0:
 source_chip = mods[source_chip_start:source_chip_end + 1]
 modifier_start = source_chip.find("modifier = Modifier")
 click_start = source_chip.find(".clickable", modifier_start)
-padding_start = source_chip.find(".padding(horizontal = 14.dp)", click_start)
-if modifier_start < 0 or click_start < 0 or padding_start < 0:
-    # A previous patch may already have a different padding amount; keep the callback
-    # untouched and recognize an already normalized helper call before failing.
+if modifier_start < 0 or click_start < 0:
     if "modsLiquidGlass(CircleShape, selected = selected)" not in source_chip and "blHomeGlass(CircleShape, selected = selected)" not in source_chip:
         raise SystemExit("Cannot isolate the ModsSourceChip surface without changing its click callback.")
 else:
-    click_end = source_chip.find("\n", click_start)
-    if click_end < 0:
-        click_end = len(source_chip)
-    click_call = source_chip[click_start:click_end].strip()
-    if not click_call.startswith(".clickable"):
-        raise SystemExit("ModsSourceChip click callback could not be preserved.")
+    # Preserve the exact existing .clickable(...) call and all modifiers after it.
+    # Only replace the visual/layout chain that precedes the click callback.
     modifier_prefix = (
         "modifier = Modifier\n"
         "            .height(40.dp)\n"
         "            .modsLiquidGlass(CircleShape, selected = selected)\n"
-        "            " + click_call + "\n"
-        "            .padding(horizontal = 14.dp)"
+        "            "
     )
     source_chip = (
         source_chip[:modifier_start]
         + modifier_prefix
-        + source_chip[padding_start + len(".padding(horizontal = 14.dp)"):]
+        + source_chip[click_start:]
     )
     mods = mods[:source_chip_start] + source_chip + mods[source_chip_end + 1:]
 if "modsLiquidGlass(CircleShape, selected = selected)" not in mods:

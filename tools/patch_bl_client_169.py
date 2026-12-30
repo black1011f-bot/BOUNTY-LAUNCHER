@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BOUNTY CLIENT 1.2.0: distribute the user's two wallpapers and finish the Home screen."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"

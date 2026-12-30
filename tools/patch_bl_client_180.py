@@ -48,9 +48,9 @@ PRIMARY_IMAGE = """        Image(
 
 # ---------------------------------------------------------------------------
 # 1. Keep the primary user wallpaper as the only welcome image.
-# patch168 expects this exact image block, then temporarily adds the secondary
-# photo; patch169 removes that cross-fade. Do not blur it here in the source:
-# the final generated screen receives the blur below, after patch169.
+# patch168 temporarily adds a secondary-photo cross-fade to the source file;
+# patch169 used to remove it only from the generated copy. Clean both copies
+# here before validating so repeated migration runs remain deterministic.
 source = require(SOURCE)
 if "R.drawable.bounty_background_primary" not in source:
     source = once(
@@ -61,8 +61,40 @@ if "R.drawable.bounty_background_primary" not in source:
 """ + PRIMARY_IMAGE + """        // Основные обои BOUNTY остаются единственным фоном приветствия.""",
         "install the user's primary welcome wallpaper"
     )
-if "R.drawable.bounty_background_secondary" in source:
-    raise SystemExit("The welcome source must not combine the two user wallpapers.")
+
+secondary_state = """    var secondaryWallpaperVisible by remember { mutableStateOf(false) }
+    val secondaryWallpaperAlpha by animateFloatAsState(
+        targetValue = if (secondaryWallpaperVisible) 0.34f else 0.12f,
+        animationSpec = tween(4200, easing = FastOutSlowInEasing),
+        label = "bounty-secondary-wallpaper-crossfade"
+    )
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(4200)
+            secondaryWallpaperVisible = !secondaryWallpaperVisible
+        }
+    }
+"""
+secondary_image = """        Image(
+            painter = painterResource(com.israadev.nuxlauncher.R.drawable.bounty_background_secondary),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+                .graphicsLayer(alpha = secondaryWallpaperAlpha)
+                .blur(18.dp)
+        )
+"""
+if "secondaryWallpaperAlpha" in source:
+    source = once(source, secondary_state, "", "remove welcome source cross-fade state")
+    source = once(source, secondary_image, "", "remove welcome source second-photo overlay")
+elif "R.drawable.bounty_background_secondary" in source:
+    raise SystemExit("Welcome source contains an unrecognized second-photo overlay.")
+source = source.replace("import androidx.compose.ui.draw.blur\\n", "")
+source = source.replace("import androidx.compose.ui.graphics.graphicsLayer\\n", "")
+if "R.drawable.bounty_background_primary" not in source:
+    raise SystemExit("The primary user wallpaper is missing from the welcome source.")
+if "secondaryWallpaperAlpha" in source or "R.drawable.bounty_background_secondary" in source:
+    raise SystemExit("The welcome source must use only the primary wallpaper.")
 write(SOURCE, source)
 
 # ---------------------------------------------------------------------------

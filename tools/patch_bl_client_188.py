@@ -63,6 +63,39 @@ for filename in ("bounty_background_primary.webp", "bounty_background_secondary.
     if not path.is_file() or path.stat().st_size <= 0:
         raise SystemExit(f"The user's wallpaper asset is missing: {path}")
 
+# Connect the existing "Версии" navigation item to the actual Versions page.
+# This route was missing from the upstream Dashboard switch, so the menu item could
+# otherwise fall through to SettingsScreen instead of showing the designed workspace.
+dashboard_path = UI / "DashboardScreen.kt"
+dashboard = require(dashboard_path)
+if '"versions" -> BLVersionsPage(' not in dashboard:
+    route = """                            "versions" -> BLVersionsPage(
+                                instances = instances,
+                                selectedId = selectedInstance?.id,
+                                onSelect = { version -> InstanceManager.selectInstance(version) },
+                                onCreate = { currentTab = "create_instance" },
+                                onEdit = { version ->
+                                    InstanceManager.selectInstance(version)
+                                    showEditInstanceDialog = true
+                                },
+                                onPlay = { version -> startInstance(version) },
+                                onDelete = { version -> instanceToDelete = version },
+                                onNavigateBack = { currentTab = "home" },
+                                modifier = Modifier.fillMaxSize()
+                            )
+"""
+    route_anchor = '                            "mods" -> ModsScreen('
+    if dashboard.count(route_anchor) != 1:
+        raise SystemExit("Could not locate the Dashboard route insertion point for Versions.")
+    if "showEditInstanceDialog" not in dashboard or "instanceToDelete" not in dashboard or "startInstance" not in dashboard:
+        raise SystemExit("Dashboard is missing an existing version edit, delete, or launch callback.")
+    dashboard = dashboard.replace(route_anchor, route + route_anchor, 1)
+elif dashboard.count('"versions" -> BLVersionsPage(') != 1:
+    raise SystemExit("Dashboard contains more than one Versions route.")
+if 'onNavigateBack = { currentTab = "home" }' not in dashboard:
+    raise SystemExit("Versions route does not return to Home.")
+dashboard_path.write_text(dashboard, encoding="utf-8")
+
 target_path.parent.mkdir(parents=True, exist_ok=True)
 target_path.write_text(source, encoding="utf-8")
 

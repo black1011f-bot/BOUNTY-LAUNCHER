@@ -444,13 +444,23 @@ new_controls = """                            SettingsGroup("Подключён�
                             }
 
                             if (physicalInputs.keyboardConnected || physicalInputs.mouseConnected) {
-                                SettingsGroup("Клавиши и макросы") {
-                                    SettingActionRow(
-                                        title = "Назначения клавиш и кнопок мыши",
-                                        desc = "Создавай действия для физических клавиш, левой/правой кнопки мыши и прокрутки. Этот пункт доступен только при подключённом устройстве.",
-                                        actionLabel = "Настроить",
-                                        onClick = { showPhysicalMacros = true }
-                                    )
+                                SettingsGroup("Назначения физических кнопок") {
+                                    if (physicalInputs.keyboardConnected) {
+                                        SettingActionRow(
+                                            title = "Клавиатура",
+                                            desc = "Назначь макросы на подключённые физические клавиши и сочетания.",
+                                            actionLabel = "Настроить",
+                                            onClick = { showPhysicalMacros = true }
+                                        )
+                                    }
+                                    if (physicalInputs.mouseConnected) {
+                                        SettingActionRow(
+                                            title = "Мышь",
+                                            desc = "Назначь действия на левую, правую и среднюю кнопки подключённой мыши.",
+                                            actionLabel = "Настроить",
+                                            onClick = { showPhysicalMacros = true }
+                                        )
+                                    }
                                 }
                             }"""
 settings = replace_once(settings, old_controls, new_controls, "device-aware keyboard and mouse settings")

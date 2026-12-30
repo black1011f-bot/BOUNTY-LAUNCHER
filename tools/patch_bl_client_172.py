@@ -91,12 +91,7 @@ private fun CrashHeader("""
 }
 
 @Composable
-private fun CrashHeader("""""
-    end_replacement = """    }
-    }
-}
-
-/** Kolom kiri: penjelasan crash (tab Penjelasan) atau isi log (tab Log). */"""
+private fun CrashHeader("""
     if s.count(end_anchor) != 1:
         raise SystemExit("Cannot close the new recovery wallpaper layer safely.")
     s = s.replace(end_anchor, end_replacement, 1)

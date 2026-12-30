@@ -524,6 +524,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.01 Home Liquid Glass Settings and keyboard/mouse controls
         run: python3 tools/patch_bl_client_196.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 Liquid Glass download and game restore windows
+        run: python3 -m py_compile tools/patch_bl_client_197.py
+
+      - name: Apply BOUNTY CLIENT 1.2.01 Home-style download and restore progress windows
+        run: python3 tools/patch_bl_client_197.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

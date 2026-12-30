@@ -223,7 +223,14 @@ new_dimensions = """        val baseSize = if (settings.customResolution) {
 if old_dimensions in game:
     game = game.replace(old_dimensions, new_dimensions, 1)
 elif "val stretch = BLStretchPrefs.load(this)" not in game:
-    raise SystemExit("Cannot locate GameActivity display-size calculation to connect Stretch.")
+    # Upstream has explanatory comments inside this executable sizing block.
+    dimensions_pattern = re.compile(
+        r"(?ms)^        if \\(settings\\.customResolution\\) return CustomResolution\\.gameSize\\(settings, screenW, screenH\\)$"
+        r".*?^        return Pair\\(width, height\\)$"
+    )
+    game, count = dimensions_pattern.subn(new_dimensions, game, count=1)
+    if count != 1:
+        raise SystemExit("Cannot locate GameActivity display-size calculation to connect Stretch.")
 for token in (
     "val stretch = BLStretchPrefs.load(this)",
     "stretch.widthPercent",

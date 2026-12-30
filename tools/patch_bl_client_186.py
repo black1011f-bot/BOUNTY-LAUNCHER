@@ -148,7 +148,17 @@ nux = re.sub(
     "",
     nux
 )
-nux = re.sub(r"\baccountDarkGlass\b", "LocalBLAccountDarkGlass.current", nux)
+# Capture the composition local once inside NuxDialog. Its value is then safe to
+# read from nested drawBehind lambdas, which are not composable scopes.
+nux = re.sub(r"\bLocalBLAccountDarkGlass\.current\b", "accountDarkGlass", nux)
+nux_anchor = "    val defaultWidthFraction = if (isTablet) 0.82f else 0.96f"
+if nux.count(nux_anchor) != 1:
+    raise SystemExit("Cannot locate NuxDialog account glass scope.")
+nux = nux.replace(
+    nux_anchor,
+    "    val accountDarkGlass = LocalBLAccountDarkGlass.current\n" + nux_anchor,
+    1
+)
 nux = add_kotlin_import(nux, "androidx.compose.animation.core.animateFloat")
 write_kotlin("ui/components/NuxComponents.kt", nux)
 
@@ -180,75 +190,50 @@ toolbar = (
 )
 write_kotlin("ui/screens/ControlEditorToolbar.kt", toolbar)
 
-# Mods: define a fresh NestedScrollConnection beside the root Column that uses it.
-# The old connection was introduced in a stale local scope by the source migration.
+# Mods already owns one headerScrollConnection from patch 176. Do not insert a
+# second scroll listener or rename its state: the old duplicate escaped the screen
+# scope and left the collapsing header referencing undefined variables.
 mods_path = JAVA / "ui/screens/ModsScreen.kt"
 mods = require(mods_path)
-mods_path = JAVA / "ui/screens/ModsScreen.kt"
-mods = require(mods_path)
-nested_anchor = ".nestedScroll(headerScrollConnection)"
-if mods.count(nested_anchor) != 1:
-    raise SystemExit("Cannot locate the migrated Mods nested-scroll modifier.")
-if "val bountyHeaderScrollConnection =" not in mods:
-    nested_pos = mods.find(nested_anchor)
-    column_pos = mods.rfind("    Column(", 0, nested_pos)
-    if column_pos < 0:
-        raise SystemExit("Cannot locate the root Mods Column before nestedScroll.")
-    connection = """    var bountyHeaderCompactVisible by remember { mutableStateOf(true) }
-    var bountyHeaderScrollDistance by remember { mutableFloatStateOf(0f) }
-    val bountyHeaderScrollThreshold = with(LocalDensity.current) { 14.dp.toPx() }
-    val bountyHeaderScrollConnection = remember(bountyHeaderScrollThreshold) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (source == NestedScrollSource.UserInput) {
-                    bountyHeaderScrollDistance += consumed.y + available.y
-                    if (bountyHeaderScrollDistance <= -bountyHeaderScrollThreshold) {
-                        bountyHeaderCompactVisible = false
-                        bountyHeaderScrollDistance = 0f
-                    } else if (bountyHeaderScrollDistance >= bountyHeaderScrollThreshold) {
-                        bountyHeaderCompactVisible = true
-                        bountyHeaderScrollDistance = 0f
-                    }
-                }
-                return Offset.Zero
-            }
-        }
-    }
-
-"""
-    mods = mods[:column_pos] + connection + mods[column_pos:]
-mods = mods.replace(
-    ".nestedScroll(headerScrollConnection)",
-    ".nestedScroll(bountyHeaderScrollConnection)"
-)
-mods = mods.replace(
-    "visible = compactHeaderVisible,",
-    "visible = bountyHeaderCompactVisible,"
-)
-mods = mods.replace(
-    """LaunchedEffect(activeType, mainMode) {
-        headerScrollDistance = 0f
-        compactHeaderVisible = true
-    }""",
-    """LaunchedEffect(activeType, mainMode) {
-        headerScrollDistance = 0f
-        compactHeaderVisible = true
-        bountyHeaderCompactVisible = true
-        bountyHeaderScrollDistance = 0f
-    }"""
-)
-for token in (
-    "val bountyHeaderScrollConnection =",
-    ".nestedScroll(bountyHeaderScrollConnection)",
-    "visible = bountyHeaderCompactVisible,",
+for package in (
+    "androidx.compose.animation.AnimatedVisibility",
+    "androidx.compose.animation.fadeIn",
+    "androidx.compose.animation.fadeOut",
+    "androidx.compose.animation.slideInVertically",
+    "androidx.compose.animation.slideOutVertically",
+    "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.RepeatMode",
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.ui.draw.drawBehind",
+    "androidx.compose.ui.draw.shadow",
+    "androidx.compose.ui.geometry.Offset",
+    "androidx.compose.ui.input.nestedscroll.NestedScrollConnection",
+    "androidx.compose.ui.input.nestedscroll.NestedScrollSource",
+    "androidx.compose.ui.input.nestedscroll.nestedScroll",
+    "androidx.compose.ui.platform.LocalDensity",
+    "kotlin.math.abs",
 ):
-    if token not in mods:
-        raise SystemExit("Mods scroll compile repair failed: " + token)
+    mods = add_kotlin_import(mods, package)
 write_kotlin("ui/screens/ModsScreen.kt", mods)
+
+# patch 176's optional blur rewrite targeted a stale HomeBackground call. The
+# dashboard already provides the shared blurred wallpaper in the 1.2.01 source.
+dashboard_path = JAVA / "ui/screens/DashboardScreen.kt"
+dashboard = require(dashboard_path)
+dashboard, dashboard_blur_count = re.subn(
+    r'modifier\s*=\s*if\s*\(currentTab\s*==\s*"mods"\)\s*\{\s*'
+    r'Modifier\.fillMaxSize\(\)\.blur\(9\.dp\)\s*\}\s*else\s*\{\s*'
+    r'Modifier\.fillMaxSize\(\)\s*\}',
+    "modifier = Modifier.fillMaxSize()",
+    dashboard,
+    count=1
+)
+if dashboard_blur_count > 1:
+    raise SystemExit("Unexpected duplicate legacy Mods wallpaper blur switches.")
+write_kotlin("ui/screens/DashboardScreen.kt", dashboard)
 
 # Correct the stretch helper call and stale BL-Menu toggle names.
 settings_path = JAVA / "ui/screens/SettingsScreen.kt"
@@ -274,10 +259,11 @@ if crash.count(crash_header) != 1:
     raise SystemExit("Cannot locate CrashHeader.")
 if "}\n\n@Composable\nprivate fun CrashHeader(" not in crash:
     crash = crash.replace(crash_header, "}\n\n" + crash_header, 1)
-wrong_tail = "\n    }\n    }\n}\n\n/** Kolom kiri: penjelasan crash"
-right_tail = "\n    }\n}\n\n/** Kolom kiri: penjelasan crash"
-if wrong_tail in crash:
-    crash = crash.replace(wrong_tail, right_tail, 1)
+# patch 172 adds an outer wallpaper Box around the recovery Column. Keep all
+# three closing braces (Column, Box, AmberCrashPanel) so following helpers remain
+# top-level composables and local functions are not accidentally created.
+if "\\n    }\\n    }\\n}\\n\\n/** Kolom kiri: penjelasan crash" not in crash:
+    raise SystemExit("Recovery wallpaper root is missing one of its closing braces.")
 write_kotlin("ui/components/AmberCrashPanel.kt", crash)
 
 presets_path = JAVA / "ui/dialogs/NuxControlPresetsDialog.kt"
@@ -302,7 +288,8 @@ for rel, required in (
     ("ui/components/NuxComponents.kt", ("import androidx.compose.animation.core.animateFloat", "LocalBLAccountDarkGlass.current")),
     ("ui/dialogs/NuxDownloadProgressDialog.kt", ("import androidx.compose.animation.core.animateFloat",)),
     ("ui/screens/ControlEditorToolbar.kt", ("private val Gold = Color(0xFFBDE8FF)", "private val BarLine = Color(0x88D5F0FF)")),
-    ("ui/screens/ModsScreen.kt", ("bountyHeaderScrollConnection", "bountyHeaderCompactVisible")),
+    ("ui/screens/ModsScreen.kt", ("headerScrollConnection", "compactHeaderVisible", "import androidx.compose.ui.input.nestedscroll.NestedScrollConnection")),
+    ("ui/screens/DashboardScreen.kt", ("LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)",)),
     ("ui/screens/SettingsScreen.kt", ("StretchLiquidGlassSettingsGroup {", "private fun StretchLiquidGlassSettingsGroup(")),
     ("BLClientBMenu.kt", ("BMenuSettingToggle(", "private fun BMenuSettingToggle(")),
     ("ui/components/AmberCrashPanel.kt", ("private fun CrashHeader(", "private fun CrashGlassSurface(")),

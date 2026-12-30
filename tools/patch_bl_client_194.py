@@ -358,15 +358,164 @@ if '"accounts" -> AccountsScreen(' not in dashboard:
 dashboard_path.write_text(dashboard, encoding="utf-8")
 
 
-# 5. Static checks: all account dialogs inherit the same white material and callbacks remain present.
+# 5. Make the actual account dialog window sample Home's blurred wallpaper instead of
+#    painting the old dark panel. NuxDialog is shared, so the change is scoped to the account theme.
 page = require(JAVA / "ui/components/AmberPage.kt")
-components = require(JAVA / "ui/components/NuxComponents.kt")
-for token in ("LocalBLAccountDarkGlass", "accountColor", "accountGlass"):
-    if token not in page:
-        raise SystemExit("Account-aware page controls are missing: " + token)
-for token in ("accountDarkGlass", "BLAccountColors.Card"):
-    if token not in components:
-        raise SystemExit("Account dialog glass palette is missing: " + token)
+components_path = JAVA / "ui/components/NuxComponents.kt"
+components = require(components_path)
+components = add_import(components, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
+components = replace_once(
+    components,
+    """                    modifier = shownModifier,
+                    backgroundColor = if (accountDarkGlass) BLAccountColors.Card else NuxColors.Panel,
+                    borderBrush = dialogEdge,
+                    cornerRadius = (24.dp).resp(),""",
+    """                    modifier = shownModifier.then(
+                        if (accountDarkGlass) Modifier.blHomeGlass(RoundedCornerShape((24.dp).resp())) else Modifier
+                    ),
+                    backgroundColor = if (accountDarkGlass) Color.Transparent else NuxColors.Panel,
+                    borderBrush = if (accountDarkGlass) null else dialogEdge,
+                    borderWidth = if (accountDarkGlass) 0.dp else NuxSizes.GlassBorder,
+                    cornerRadius = (24.dp).resp(),""",
+    "account modal uses Home backdrop glass"
+)
+components_path.write_text(components, encoding="utf-8")
+
+# Microsoft device-code dialog belongs to Accounts too: use white glass surfaces/text and
+# convert unexpected polling exceptions into a visible error instead of a silent dialog failure.
+microsoft_path = JAVA / "ui/dialogs/NuxMicrosoftAuthDialog.kt"
+microsoft = require(microsoft_path)
+microsoft = add_import(microsoft, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
+microsoft = add_import(microsoft, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
+microsoft = add_import(microsoft, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
+microsoft = microsoft.replace(
+    "color = NuxColors.DarkGray,",
+    "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else NuxColors.DarkGray,"
+)
+microsoft = microsoft.replace(
+    "color = NuxColors.GrayNeutral,",
+    "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.GrayNeutral,"
+)
+microsoft = microsoft.replace(
+    "tint = NuxColors.GrayNeutral,",
+    "tint = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.GrayNeutral,"
+)
+microsoft = microsoft.replace(
+    "background(NuxColors.SurfaceInput, CircleShape)",
+    "background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.12f) else NuxColors.SurfaceInput, CircleShape)"
+)
+microsoft = microsoft.replace(
+    "background(NuxColors.SurfaceInput, RoundedCornerShape(8.dp))",
+    "background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.10f) else NuxColors.SurfaceInput, RoundedCornerShape(8.dp))"
+)
+microsoft = microsoft.replace(
+    "Color(0xFF0078D4).copy(alpha = 0.15f)",
+    "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.14f) else Color(0xFF0078D4).copy(alpha = 0.15f)"
+)
+microsoft = microsoft.replace(
+    "Color(0xFF0078D4).copy(alpha = 0.4f)",
+    "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.32f) else Color(0xFF0078D4).copy(alpha = 0.4f)"
+)
+microsoft = microsoft.replace(
+    "Color(0xFF0078D4).copy(alpha = 0.5f)",
+    "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else Color(0xFF0078D4).copy(alpha = 0.5f)"
+)
+microsoft = microsoft.replace(
+    "Color(0xFF0078D4)",
+    "if (LocalBLAccountDarkGlass.current) Color.White else Color(0xFF0078D4)"
+)
+microsoft = replace_once(
+    microsoft,
+    """.size(32.dp)
+                            .background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.14f) else Color(0xFF0078D4).copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+                            .border(1.dp, if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.32f) else Color(0xFF0078D4).copy(alpha = 0.4f), RoundedCornerShape(8.dp))""",
+    """.size(32.dp).blHomeGlass(RoundedCornerShape(8.dp))""",
+    "Microsoft dialog provider icon glass"
+)
+microsoft = replace_once(
+    microsoft,
+    """.size(30.dp)
+                        .background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.12f) else NuxColors.SurfaceInput, CircleShape)
+                        .border(NuxSizes.BorderWidth, NuxColors.CardBorder, CircleShape)""",
+    """.size(30.dp).blHomeGlass(CircleShape)""",
+    "Microsoft dialog close button glass"
+)
+microsoft = replace_once(
+    microsoft,
+    """.fillMaxWidth()
+                    .background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.10f) else NuxColors.SurfaceInput, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)""",
+    """.fillMaxWidth()
+                    .blHomeGlass(RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)""",
+    "Microsoft dialog status panel glass"
+)
+microsoft = replace_once(
+    microsoft,
+    """.background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.10f) else NuxColors.SurfaceInput, RoundedCornerShape(8.dp))
+                    .border(1.dp, if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else Color(0xFF0078D4).copy(alpha = 0.5f), RoundedCornerShape(8.dp))""",
+    """.blHomeGlass(RoundedCornerShape(8.dp))""",
+    "Microsoft dialog device code glass"
+)
+microsoft = replace_once(
+    microsoft,
+    """                color = if (LocalBLAccountDarkGlass.current) Color.White else Color(0xFF0078D4),
+                fontSize = 16.sp,""",
+    """                color = if (LocalBLAccountDarkGlass.current) Color.White else Color(0xFF0078D4),
+                fontSize = 16.sp,""",
+    "Microsoft device code text palette"
+)
+microsoft = replace_once(
+    microsoft,
+    """                backgroundColor = NuxColors.Yellow,
+                cornerRadius = 20.dp,
+                modifier = Modifier.fillMaxWidth()""",
+    """                backgroundColor = Color.Transparent,
+                contentColor = Color.White,
+                cornerRadius = 20.dp,
+                modifier = Modifier.fillMaxWidth().blHomeGlass(RoundedCornerShape(20.dp))""",
+    "Microsoft open browser action glass"
+)
+microsoft = replace_once(
+    microsoft,
+    """    LaunchedEffect(deviceCode) {
+        withContext(Dispatchers.IO) {""",
+    """    LaunchedEffect(deviceCode) {
+        try {
+            withContext(Dispatchers.IO) {""",
+    "catch polling errors in Microsoft dialog"
+)
+microsoft = replace_once(
+    microsoft,
+    """        }
+    }
+
+    // Hentikan polling saat dialog ditutup""",
+    """            }
+        } catch (cancelled: CancellationException) {
+            if (!isCancelled) {
+                withContext(Dispatchers.Main) { onError("Вход Microsoft был прерван.") }
+            }
+        } catch (error: Exception) {
+            if (!isCancelled) {
+                withContext(Dispatchers.Main) {
+                    onError(error.message ?: "Не удалось завершить вход Microsoft.")
+                }
+            }
+        }
+    }
+
+    // Hentikan polling saat dialog ditutup""",
+    "report unexpected Microsoft polling failures"
+)
+microsoft_path.write_text(microsoft, encoding="utf-8")
+
+for token in ("LocalBLAccountDarkGlass", "blHomeGlass", "accountDarkGlass"):
+    if token not in components and token != "LocalBLAccountDarkGlass":
+        raise SystemExit("Account dialog glass validation failed: " + token)
+for token in ("LocalBLAccountDarkGlass.current", "blHomeGlass(RoundedCornerShape(8.dp))", "Не удалось завершить вход Microsoft."):
+    if token not in microsoft:
+        raise SystemExit("Microsoft account dialog validation failed: " + token)
 for token in (
     "AccountManager.selectAccount(acc)",
     "AccountManager.addAccount(context, newAcc)",

@@ -692,12 +692,12 @@ if "if (tabTitles.isNotEmpty()) Row" not in key_picker:
     if row_count != 1:
         raise SystemExit("Cannot safely hide empty key-picker tab rows.")
 
-const oldPageSwitch = """                when (tab) {
+old_page_switch = """                when (tab) {
                     0 -> KeyboardPage(KeyboardLayout.MAIN, isCurrent, onPick)
                     1 -> KeyboardPage(KeyboardLayout.NAV, isCurrent, onPick)
                     else -> MousePage(mouseKeys, isCurrent, onPick)
                 }"""
-const newPageSwitch = """                when {
+new_page_switch = """                when {
                     keyboardAvailable && tab == 0 -> KeyboardPage(KeyboardLayout.MAIN, isCurrent, onPick)
                     keyboardAvailable && tab == 1 -> KeyboardPage(KeyboardLayout.NAV, isCurrent, onPick)
                     !comboMode && mouseAvailable && tab == mouseTabIndex -> MousePage(mouseKeys, isCurrent, onPick)
@@ -709,11 +709,11 @@ const newPageSwitch = """                when {
                         modifier = Modifier.fillMaxWidth().padding(20.dp)
                     )
                 }"""
-if newPageSwitch not in key_picker:
+if new_page_switch not in key_picker:
     key_picker = replace_once(
         key_picker,
-        oldPageSwitch,
-        newPageSwitch,
+        old_page_switch,
+        new_page_switch,
         "Show key picker page only for connected devices"
     )
 

@@ -191,17 +191,17 @@ if modifier_start < 0 or click_start < 0 or padding_start < 0:
     if "modsLiquidGlass(CircleShape, selected = selected)" not in source_chip and "blHomeGlass(CircleShape, selected = selected)" not in source_chip:
         raise SystemExit("Cannot isolate the ModsSourceChip surface without changing its click callback.")
 else:
-    click_end = source_chip.find("\\n", click_start)
+    click_end = source_chip.find("\n", click_start)
     if click_end < 0:
         click_end = len(source_chip)
     click_call = source_chip[click_start:click_end].strip()
     if not click_call.startswith(".clickable"):
         raise SystemExit("ModsSourceChip click callback could not be preserved.")
     modifier_prefix = (
-        "modifier = Modifier\\n"
-        "            .height(40.dp)\\n"
-        "            .modsLiquidGlass(CircleShape, selected = selected)\\n"
-        "            " + click_call + "\\n"
+        "modifier = Modifier\n"
+        "            .height(40.dp)\n"
+        "            .modsLiquidGlass(CircleShape, selected = selected)\n"
+        "            " + click_call + "\n"
         "            .padding(horizontal = 14.dp)"
     )
     source_chip = (

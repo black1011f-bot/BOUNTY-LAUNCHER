@@ -298,36 +298,40 @@ update_checker_path.write_text(update_checker, encoding="utf-8")
 # while "stretch" is the route used by DashboardScreen.
 chrome_path = UI / "BLLauncherChrome.kt"
 chrome = require(chrome_path)
-item_pattern = re.compile(r'(?m)^([ \\t]*)BLQuickNavItem\\([^\\n]*,\\s*"stretch"\\s*\\),?[ \\t]*$')
-matches = list(item_pattern.finditer(chrome))
-if matches:
-    first = matches[0]
-    indent = first.group(1)
-    replacement = indent + 'BLQuickNavItem("Растяг", "stretch"),'
-    chrome = chrome[:first.start()] + replacement + chrome[first.end():]
-    for duplicate in reversed(matches[1:]):
-        chrome = chrome[:duplicate.start()] + chrome[duplicate.end():]
+lines = chrome.splitlines()
+stretch_lines = [
+    i for i, line in enumerate(lines)
+    if "BLQuickNavItem(" in line and '"stretch"' in line
+]
+if stretch_lines:
+    first = stretch_lines[0]
+    indent = lines[first][:len(lines[first]) - len(lines[first].lstrip())]
+    lines[first] = indent + 'BLQuickNavItem("Растяг", "stretch"),'
+    for i in reversed(stretch_lines[1:]):
+        del lines[i]
 else:
-    fps_anchor = re.search(
-        r'(?m)^([ \\t]*)BLQuickNavItem\\("FPS",\\s*"fps"\\),?[ \\t]*$',
-        chrome
+    fps_index = next(
+        (i for i, line in enumerate(lines)
+         if 'BLQuickNavItem("FPS", "fps")' in line),
+        None
     )
-    management_anchor = re.search(
-        r'(?m)^([ \\t]*)BLQuickNavItem\\("Управление",\\s*"gui_editor"\\),?[ \\t]*$',
-        chrome
+    management_index = next(
+        (i for i, line in enumerate(lines)
+         if 'BLQuickNavItem("Управление", "gui_editor")' in line),
+        None
     )
-    anchor = fps_anchor or management_anchor
+    anchor = fps_index if fps_index is not None else management_index
     if anchor is None:
         raise SystemExit("Cannot find a stable position in BLQuickNavItems to add the Stretch route.")
-    indent = anchor.group(1)
-    insert_at = anchor.start() if fps_anchor else anchor.end()
-    item = indent + 'BLQuickNavItem("Растяг", "stretch"),\\n'
-    if not fps_anchor:
-        item = "\\n" + item
-    chrome = chrome[:insert_at] + item + chrome[insert_at:]
+    indent = lines[anchor][:len(lines[anchor]) - len(lines[anchor].lstrip())]
+    item = indent + 'BLQuickNavItem("Растяг", "stretch"),'
+    lines.insert(anchor if fps_index is not None else anchor + 1, item)
 
-if 'BLQuickNavItem("Растяг", "stretch")' not in chrome or chrome.count('"stretch"') != 1:
+chrome = "\\n".join(lines) + "\\n"
+if sum("BLQuickNavItem(" in line and '"stretch"' in line for line in lines) != 1:
     raise SystemExit("The Stretch navigation item could not be normalized to exactly one Russian-labeled route.")
+if 'BLQuickNavItem("Растяг", "stretch")' not in chrome:
+    raise SystemExit("The Stretch navigation item has lost its Russian label.")
 chrome_path.write_text(chrome, encoding="utf-8")
 
 print(

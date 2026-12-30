@@ -681,3 +681,5 @@ jobs:
 # Legacy migration temporarily uses the guide source; patch_bl_client_200 removes it before compilation.
 
 # FPS migration verification accepts the current neutral BLFpsGlass material.
+
+# Temporary source-token diagnosis for patch142.

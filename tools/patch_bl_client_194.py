@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BOUNTY Launcher 1.2.01: Home-matched Accounts Liquid Glass and resilient auth flows."""
+"""New World Craft 1.2.02: Home-matched Accounts Liquid Glass and resilient auth flows."""
 
 from pathlib import Path
 import re
@@ -38,19 +38,26 @@ def add_import(source: str, name: str) -> str:
 # 1. Convert the account-scoped theme to the same sampled white glass material as Home.
 theme_path = UI / "BLAccountDarkGlass.kt"
 theme = require(theme_path)
-theme = replace_once(theme, "val Background = Color(0xFF050505)", "val Background = Color.Transparent", "transparent account root")
-theme = replace_once(theme, "val Card = Color(0xFF141414)", "val Card = Color.White.copy(alpha = 0.095f)", "translucent account card")
-theme = replace_once(theme, "val Nested = Color(0xFF292929)", "val Nested = Color.White.copy(alpha = 0.075f)", "translucent nested card")
-theme = replace_once(theme, "val Border = Color(0xFFBDBDBD)", "val Border = Color.White", "white glass border")
-theme = replace_once(theme, "val Secondary = Color(0xFFBDBDBD)", "val Secondary = Color.White.copy(alpha = 0.76f)", "secondary account text")
-theme = replace_once(theme, "val Button = Color(0xFFFFFFFF)", "val Button = Color.White.copy(alpha = 0.14f)", "translucent account button")
-theme = replace_once(theme, "val ButtonText = Color(0xFF050505)", "val ButtonText = Color.White", "white account button text")
-theme = replace_once(
-    theme,
-    "val ButtonBrush = Brush.verticalGradient(listOf(Color.White, Color(0xFFF4F4F4)))",
-    "val ButtonBrush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.07f)))",
-    "translucent provider selection brush"
-)
+def set_theme_value(source: str, name: str, expression: str, label: str) -> str:
+    pattern = re.compile(r"(?m)^(\\s*val\\s+" + re.escape(name) + r"\\s*=\\s*).*$")
+    updated, count = pattern.subn(lambda match: match.group(1) + expression, source, count=1)
+    if count != 1:
+        raise SystemExit(label + ": expected one BLAccountColors." + name + " declaration, found " + str(count))
+    return updated
+
+# The global 1.0.41 theme migration rewrites color literals before the NWC migration.
+# Normalize by constant name rather than depending on those pre-migration literal values.
+for name, expression, label in (
+    ("Background", "Color.Transparent", "transparent account root"),
+    ("Card", "Color.White.copy(alpha = 0.095f)", "translucent account card"),
+    ("Nested", "Color.White.copy(alpha = 0.075f)", "translucent nested card"),
+    ("Border", "Color.White", "white glass border"),
+    ("Secondary", "Color.White.copy(alpha = 0.76f)", "secondary account text"),
+    ("Button", "Color.White.copy(alpha = 0.14f)", "translucent account button"),
+    ("ButtonText", "Color.White", "white account button text"),
+    ("ButtonBrush", "Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.07f)))", "translucent provider selection brush"),
+):
+    theme = set_theme_value(theme, name, expression, label)
 old_glass = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = false): Modifier {
     val fill = if (nested) BLAccountColors.Nested else BLAccountColors.Card
     return clip(shape)

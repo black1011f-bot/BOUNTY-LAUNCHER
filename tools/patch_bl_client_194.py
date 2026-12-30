@@ -694,7 +694,7 @@ microsoft_path.write_text(microsoft, encoding="utf-8")
 for token in ("LocalBLAccountDarkGlass", "blHomeGlass", "accountDarkGlass"):
     if token not in components and token != "LocalBLAccountDarkGlass":
         raise SystemExit("Account dialog glass validation failed: " + token)
-for token in ("LocalBLAccountDarkGlass.current", "blHomeGlass(RoundedCornerShape(8.dp))", "Не удалось завершить вход Microsoft."):
+for token in ("LocalBLAccountDarkGlass.current", "BLAccountColors.Primary", "Не удалось завершить вход Microsoft."):
     if token not in microsoft:
         raise SystemExit("Microsoft account dialog validation failed: " + token)
 for token in (

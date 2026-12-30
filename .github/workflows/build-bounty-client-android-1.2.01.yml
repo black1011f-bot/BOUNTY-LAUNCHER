@@ -548,6 +548,12 @@ jobs:
       - name: Remove all first-launch tutorials and spotlight overlays
         run: python3 tools/patch_bl_client_200.py
 
+      - name: Validate Home-style BL-Menu Liquid Glass patch syntax
+        run: python3 -m py_compile tools/patch_bl_client_201.py
+
+      - name: Apply Home-style white Liquid Glass BL-Menu and black sliders
+        run: python3 tools/patch_bl_client_201.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

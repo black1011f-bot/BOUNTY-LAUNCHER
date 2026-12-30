@@ -63,8 +63,23 @@ shutil.copy2(CUSTOM / "BLStretchPrefs.kt", prefs_target)
 # Stretch must render in the Dashboard's common secondary-wallpaper / blur composition.
 dashboard_path = UI / "DashboardScreen.kt"
 dashboard = require(dashboard_path)
-if "BLStretchSettingsScreen(" not in dashboard:
-    raise SystemExit("Dashboard is not connected to the native Stretch settings screen.")
+
+# The menu item is keyed as "stretch". Register that exact key in the main content
+# switch before the generic Settings fallback, otherwise tapping Stretch opens Settings.
+stretch_route = '                            "stretch" -> BLStretchSettingsScreen('
+if stretch_route not in dashboard:
+    route_anchor = '                            "versions" -> BLVersionsPage('
+    if dashboard.count(route_anchor) != 1:
+        raise SystemExit("Cannot safely locate the Dashboard content switch to register Stretch.")
+    route = """                            "stretch" -> BLStretchSettingsScreen(
+                                onNavigateBack = { currentTab = "home" },
+                                modifier = Modifier.fillMaxSize()
+                            )
+"""
+    dashboard = dashboard.replace(route_anchor, route + route_anchor, 1)
+
+if dashboard.count(stretch_route) != 1:
+    raise SystemExit("Dashboard must have exactly one dedicated Stretch route.")
 if 'LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)' not in dashboard:
     raise SystemExit("Stretch is not hosted by the shared glass backdrop provider.")
 if "R.drawable.bounty_background_secondary" not in dashboard or 'if (currentTab != "home")' not in dashboard:

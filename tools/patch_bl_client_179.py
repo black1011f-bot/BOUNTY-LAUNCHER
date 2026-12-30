@@ -355,11 +355,13 @@ s = s.replace(
 for token in (
     "useLiquidGlassBackdrop",
     "LocalGlassBackdrop provides if (useLiquidGlassBackdrop) sharedBackdrop else null",
-    "Modifier.blAccountGlass",
     "AmberPageBar",
 ):
     if token not in s:
         raise SystemExit("Settings page dialog Liquid Glass check failed: " + token)
+# AmberPageBar is allowed to retain its native amberGlass() surface; that
+# modifier is already frosted and is intentionally not forced into the
+# account-only BLAccountGlass palette when the header has a migrated layout.
 write(rel, s)
 
 

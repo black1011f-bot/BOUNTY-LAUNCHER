@@ -269,6 +269,64 @@ if "val headerScrollConnection = remember(" not in mods_scope:
     raise SystemExit("ModsScreen header scroll connection is not in composable scope.")
 if ".nestedScroll(headerScrollConnection)" not in mods:
     raise SystemExit("ModsScreen root no longer attaches its original header scroll listener.")
+
+# Keep the collapsing-header state and its listener immediately beside the
+# root ModsScreen Column. This prevents a legacy patch from leaving the listener
+# in a nested lambda while the root modifier is compiled in the outer scope.
+root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
+if root_column_at < 0:
+    raise SystemExit("Cannot relocate the ModsScreen header listener to its root scope.")
+root_header_state = """    var bountyHeaderVisible by remember { mutableStateOf(true) }
+    var bountyHeaderScrollDistance by remember { mutableFloatStateOf(0f) }
+    val bountyHeaderScrollThreshold = with(LocalDensity.current) { 14.dp.toPx() }
+    LaunchedEffect(activeType, mainMode) {
+        bountyHeaderScrollDistance = 0f
+        bountyHeaderVisible = true
+    }
+    val bountyHeaderScrollConnection = remember(bountyHeaderScrollThreshold) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    val delta = consumed.y + available.y
+                    if (abs(delta) >= 0.5f) {
+                        bountyHeaderScrollDistance += delta
+                        if (bountyHeaderScrollDistance <= -bountyHeaderScrollThreshold) {
+                            bountyHeaderVisible = false
+                            bountyHeaderScrollDistance = 0f
+                        } else if (bountyHeaderScrollDistance >= bountyHeaderScrollThreshold) {
+                            bountyHeaderVisible = true
+                            bountyHeaderScrollDistance = 0f
+                        }
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+"""
+if "val bountyHeaderScrollConnection = remember(" not in mods:
+    mods = mods[:root_column_at] + root_header_state + mods[root_column_at:]
+root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
+if root_column_at < 0:
+    raise SystemExit("Cannot relocate the ModsScreen header visibility references.")
+mods_prefix = mods[:root_column_at]
+mods_tail = mods[root_column_at:]
+mods_tail = mods_tail.replace("compactHeaderVisible", "bountyHeaderVisible")
+mods_tail, nested_count = re.subn(
+    r"\.nestedScroll\(headerScrollConnection\)",
+    ".nestedScroll(bountyHeaderScrollConnection)",
+    mods_tail
+)
+if nested_count != 1:
+    raise SystemExit("Expected one root ModsScreen nestedScroll attachment, found " + str(nested_count))
+mods = mods_prefix + mods_tail
+if ".nestedScroll(bountyHeaderScrollConnection)" not in mods:
+    raise SystemExit("Root ModsScreen listener relocation did not complete.")
 write_kotlin("ui/screens/ModsScreen.kt", mods)
 
 # patch 176's optional blur rewrite targeted a stale HomeBackground call. The
@@ -311,7 +369,7 @@ if crash.count(crash_header) != 1:
     raise SystemExit("Cannot locate CrashHeader.")
 # patch172 already adds exactly one closing brace for the inner Column and one
 # for the outer wallpaper Box before the composable's own closing brace.
-expected_tail = "\n    }\n    }\n}\n\n/** Kolom kiri: penjelasan crash"
+expected_tail = "\n    }\n    }\n}\n\n@Composable\nprivate fun CrashHeader("
 if expected_tail not in crash:
     raise SystemExit("Recovery Box/Column closing braces differ from patch172 output.")
 write_kotlin("ui/components/AmberCrashPanel.kt", crash)

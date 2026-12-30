@@ -365,22 +365,66 @@ def restyle_editor(source: str) -> str:
         "color = Color.White,"
     )
 
-    # Preview return pill and in-game status badge.
-    source = replace_once(
-        source,
-        """.background(Color(0xE6111111), RoundedCornerShape(20.dp))
-                    .border(1.2.dp, Color(0xFFFFD60A), RoundedCornerShape(20.dp))""",
-        """.blHomeGlass(RoundedCornerShape(20.dp), selected = true)""",
-        "replace preview return pill with Home glass"
+    # Preview return pill and in-game status badge. Find each by its stable visible
+    # label and replace only the surface modifiers before its click/content section.
+    def normalize_labeled_surface(marker: str, container: str, click_marker: str | None, label: str) -> None:
+        nonlocal source
+        marker_at = source.find(marker)
+        if marker_at < 0:
+            raise SystemExit(f"Cannot locate Management {label} label.")
+        container_at = source.rfind(container + "(", 0, marker_at)
+        modifier_at = source.find("modifier = Modifier", container_at, marker_at)
+        if container_at < 0 or modifier_at < 0:
+            raise SystemExit(f"Cannot isolate Management {label} container modifier.")
+        boundary = source.find(click_marker, modifier_at, marker_at) if click_marker else marker_at
+        if boundary < 0:
+            boundary = marker_at
+        segment = source[modifier_at:boundary]
+        glass = ".blHomeGlass(RoundedCornerShape(20.dp), selected = true)"
+        if glass in segment:
+            return
+        surface_tokens = (".background(", ".border(", ".clip(", ".shadow(", ".drawBehind")
+        starts = [segment.find(token) for token in surface_tokens if segment.find(token) >= 0]
+        if not starts:
+            # There is no old surface left. Add the common glass before the existing
+            # content/click modifiers; retain alignment, padding and callbacks.
+            insert_at = boundary
+            source = source[:insert_at] + glass + "\n                    " + source[insert_at:]
+            return
+        surface_start = modifier_at + min(starts)
+        # Consume contiguous background/border/clip/shadow/drawBehind calls only.
+        cursor = surface_start
+        while cursor < boundary:
+            next_calls = [
+                source.find(token, cursor, boundary)
+                for token in surface_tokens
+                if source.find(token, cursor, boundary) >= 0
+            ]
+            if not next_calls:
+                break
+            call_start = min(next_calls)
+            if source[cursor:call_start].strip():
+                break
+            opening = source.find("(", call_start)
+            call_end = matching_parenthesis_end(source, opening)
+            cursor = call_end
+            while cursor < boundary and source[cursor].isspace():
+                cursor += 1
+        source = source[:surface_start] + glass + "\n                    " + source[cursor:]
+
+    normalize_labeled_surface(
+        'text = "Kembali ke pengaturan"',
+        "Row",
+        ".clickable {",
+        "preview return pill",
     )
     source = source.replace("tint = Color(0xFFFFE566),", "tint = Color.White,")
     source = source.replace("color = Color(0xFFFFE566),", "color = Color.White,")
-    source = replace_once(
-        source,
-        """.background(Color(0xCC111111), RoundedCornerShape(20.dp))
-                    .border(1.dp, Color(0x66FFD60A), RoundedCornerShape(20.dp))""",
-        """.blHomeGlass(RoundedCornerShape(20.dp), selected = true)""",
-        "replace in-game management status badge with Home glass"
+    normalize_labeled_surface(
+        'text = "MODE IN-GAME · Geser tombol sesuai HUD game lalu klik SELESAI"',
+        "Box",
+        None,
+        "in-game status badge",
     )
     source = source.replace(
         ".background(Color(0xFFFFD60A), CircleShape)",

@@ -245,7 +245,7 @@ stretch_function = """    private fun getScaledDisplayDimensions(): Pair<Int, In
         }
         val stretchedWidth = (baseSize.first * (stretch.widthPercent / 100f)).roundToInt().coerceAtLeast(1)
         val stretchedHeight = (baseSize.second * (heightPercent / 100f)).roundToInt().coerceAtLeast(1)
-        LoggerBridge.append("▷ [Stretch] enabled: \${stretch.widthPercent}% x \${heightPercent}% (\${stretch.mode}), buffer=\${stretchedWidth}x\${stretchedHeight}")
+        LoggerBridge.append("▷ [Stretch] enabled: " + stretch.widthPercent + "% x " + heightPercent + "% (" + stretch.mode + "), buffer=" + stretchedWidth + "x" + stretchedHeight)
         return Pair(stretchedWidth, stretchedHeight)
     }
 

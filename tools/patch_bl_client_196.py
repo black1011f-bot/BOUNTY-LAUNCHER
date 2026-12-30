@@ -217,16 +217,20 @@ settings = replace_once(
             resolutionRatio = resolutionRatio,""",
     "persist input visibility preferences"
 )
-settings = replace_once(
-    settings,
-    """                        physicalCameraSpeed = reset.physicalMouseCameraSpeed
-                        resolutionRatio = reset.resolutionRatio""",
-    """                        physicalCameraSpeed = reset.physicalMouseCameraSpeed
-                        hideTouchKeyboard = reset.hideTouchControlsOnPhysicalKeyboard
-                        hideTouchMouse = reset.hideTouchControlsOnPhysicalMouse
-                        resolutionRatio = reset.resolutionRatio""",
-    "reset input visibility preferences"
-)
+if "hideTouchKeyboard = reset.hideTouchControlsOnPhysicalKeyboard" not in settings:
+    reset_camera_match = re.search(
+        r"(?m)^([ \t]*)physicalCameraSpeed\s*=\s*reset\.physicalMouseCameraSpeed\s*$",
+        settings
+    )
+    if reset_camera_match is None:
+        raise SystemExit("Cannot locate the mouse camera reset assignment for input visibility preferences.")
+    indent = reset_camera_match.group(1)
+    insert_at = reset_camera_match.end()
+    reset_lines = (
+        "\n" + indent + "hideTouchKeyboard = reset.hideTouchControlsOnPhysicalKeyboard"
+        + "\n" + indent + "hideTouchMouse = reset.hideTouchControlsOnPhysicalMouse"
+    )
+    settings = settings[:insert_at] + reset_lines + settings[insert_at:]
 
 
 # Replace the old always-visible physical mouse controls with device-aware Client/Game sections.

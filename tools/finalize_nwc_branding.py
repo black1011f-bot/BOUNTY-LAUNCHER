@@ -119,3 +119,459 @@ print("New World Craft branding applied: full name 'New World Craft', short name
 print("Launcher display name, app shortcuts and in-app visible brand strings verified.")
 print("Android applicationId/internal package names preserved for update compatibility.")
 print(f"Updated {len(set(changed_files))} source/resource files.")
+
+
+# 7) Final Kotlin source repair after every legacy/theme migration and before Gradle.
+# These fixes are deliberately applied at the end of the patch chain so later
+# migrations cannot reintroduce the old malformed anchors.
+def kotlin_read(relative: str) -> str:
+    path = JAVA / relative
+    if not path.is_file():
+        raise SystemExit("Final NWC repair is missing Kotlin source: " + relative)
+    return path.read_text(encoding="utf-8")
+
+
+def kotlin_write(relative: str, source: str) -> None:
+    path = JAVA / relative
+    path.write_text(source, encoding="utf-8")
+
+
+def kotlin_add_import(source: str, package: str) -> str:
+    line = "import " + package
+    if line in source:
+        return source
+    package_match = re.search(r"(?m)^package [^\n]+\n", source)
+    if package_match is None:
+        raise SystemExit("Cannot add Kotlin import without package declaration: " + package)
+    return source[:package_match.end()] + "\n" + line + source[package_match.end():]
+
+
+def kotlin_matching(source: str, opening: int, left: str = "{", right: str = "}") -> int:
+    if opening < 0 or opening >= len(source) or source[opening] != left:
+        raise SystemExit("Invalid Kotlin delimiter start.")
+    depth = 0
+    state = "code"
+    i = opening
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "code":
+            if source.startswith('"""', i):
+                state = "raw"
+                i += 2
+            elif ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "/" and nxt == "/":
+                state = "line"
+                i += 1
+            elif ch == "/" and nxt == "*":
+                state = "block"
+                i += 1
+            elif ch == left:
+                depth += 1
+            elif ch == right:
+                depth -= 1
+                if depth == 0:
+                    return i
+        elif state == "raw":
+            if source.startswith('"""', i):
+                state = "code"
+                i += 2
+        elif state == "string":
+            if ch == "\\":
+                i += 1
+            elif ch == '"':
+                state = "code"
+        elif state == "char":
+            if ch == "\\":
+                i += 1
+            elif ch == "'":
+                state = "code"
+        elif state == "line":
+            if ch == "\n":
+                state = "code"
+        elif state == "block":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 1
+        i += 1
+    raise SystemExit("Unclosed Kotlin delimiter in final repair.")
+
+
+def normalize_literal_line_breaks(source: str) -> str:
+    # A previous Python patch wrote the two characters backslash+n at the start
+    # of Kotlin lines. Convert only those line-leading escapes, never string contents.
+    source = re.sub(
+        r"(?m)^([ \t]*)\\n([ \t]*)(?=\S)",
+        lambda match: match.group(1) + "\n" + match.group(2),
+        source
+    )
+    source = re.sub(r"(?m)^([ \t]*)\\n[ \t]*$", r"\1", source)
+    return source
+
+
+# 7a) Repair line-leading escaped newlines in generated shared UI files.
+for relative in (
+    "ui/screens/BLAccountDarkGlass.kt",
+    "ui/screens/BLHomeScene.kt",
+    "ui/dialogs/NuxKeyPickerDialog.kt",
+    "GameActivity.kt",
+):
+    path = JAVA / relative
+    if path.is_file():
+        before = path.read_text(encoding="utf-8")
+        after = normalize_literal_line_breaks(before)
+        if after != before:
+            path.write_text(after, encoding="utf-8")
+
+# 7b) Dashboard: keep one named argument per Home composable parameter.
+dashboard_path = JAVA / "ui/screens/DashboardScreen.kt"
+dashboard = kotlin_read("ui/screens/DashboardScreen.kt")
+home_call = dashboard.find("BLHomeScene(")
+if home_call >= 0:
+    open_args = dashboard.find("(", home_call)
+    close_args = kotlin_matching(dashboard, open_args, "(", ")")
+    raw_args = dashboard[open_args + 1:close_args]
+    segments = []
+    start = 0
+    paren = brace = bracket = 0
+    state = "code"
+    i = 0
+    while i < len(raw_args):
+        ch = raw_args[i]
+        nxt = raw_args[i + 1] if i + 1 < len(raw_args) else ""
+        if state == "code":
+            if raw_args.startswith('"""', i):
+                state = "raw"
+                i += 2
+            elif ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "/" and nxt == "/":
+                state = "line"
+                i += 1
+            elif ch == "/" and nxt == "*":
+                state = "block"
+                i += 1
+            elif ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren -= 1
+            elif ch == "{":
+                brace += 1
+            elif ch == "}":
+                brace -= 1
+            elif ch == "[":
+                bracket += 1
+            elif ch == "]":
+                bracket -= 1
+            elif ch == "," and paren == 0 and brace == 0 and bracket == 0:
+                segments.append(raw_args[start:i])
+                start = i + 1
+        elif state == "raw":
+            if raw_args.startswith('"""', i):
+                state = "code"
+                i += 2
+        elif state == "string":
+            if ch == "\\":
+                i += 1
+            elif ch == '"':
+                state = "code"
+        elif state == "char":
+            if ch == "\\":
+                i += 1
+            elif ch == "'":
+                state = "code"
+        elif state == "line":
+            if ch == "\n":
+                state = "code"
+        elif state == "block":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 1
+        i += 1
+    if raw_args[start:].strip():
+        segments.append(raw_args[start:])
+    last_index = {}
+    for index, segment in enumerate(segments):
+        match = re.match(r"(?s)^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=", segment)
+        if match:
+            last_index[match.group(1)] = index
+    filtered = []
+    for index, segment in enumerate(segments):
+        match = re.match(r"(?s)^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=", segment)
+        if match and last_index.get(match.group(1)) != index:
+            continue
+        value = segment.strip().rstrip(",").strip()
+        if value:
+            filtered.append(value)
+    normalized_args = "\n" + ",\n".join("            " + item for item in filtered) + "\n        "
+    if normalized_args.strip() != raw_args.strip():
+        dashboard = dashboard[:open_args + 1] + normalized_args + dashboard[close_args:]
+        dashboard_path.write_text(dashboard, encoding="utf-8")
+
+# 7c) Restore the complete HomeBackground helper. The two user wallpapers are static
+# assets in this build, so this helper no longer needs the abandoned video path.
+dashboard = kotlin_read("ui/screens/DashboardScreen.kt")
+home_start = dashboard.find("@Composable\nprivate fun HomeBackground(")
+home_end = dashboard.find("/** Gambar bawaan", home_start)
+if home_start >= 0 and home_end > home_start:
+    home_helper = """@Composable
+private fun HomeBackground(
+    customFile: File?,
+    version: Int,
+    videoFile: File?,
+    animate: Boolean,
+    videoVolume: Float,
+    ambient: AmbientState?,
+    modifier: Modifier = Modifier
+) {
+    Image(
+        painter = painterResource(id = R.drawable.bounty_background_primary),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+"""
+    dashboard = dashboard[:home_start] + home_helper + dashboard[home_end:]
+    dashboard = kotlin_add_import(dashboard, "androidx.compose.foundation.Image")
+    dashboard = kotlin_add_import(dashboard, "androidx.compose.ui.res.painterResource")
+    dashboard = kotlin_add_import(dashboard, "androidx.compose.ui.layout.ContentScale")
+    kotlin_write("ui/screens/DashboardScreen.kt", dashboard)
+else:
+    raise SystemExit("Cannot locate HomeBackground composable boundaries for final repair.")
+
+# 7d) Repair the Compose-only key picker source after normalizing line-leading escapes.
+key_picker_path = JAVA / "ui/dialogs/NuxKeyPickerDialog.kt"
+if key_picker_path.is_file():
+    key_picker = normalize_literal_line_breaks(key_picker_path.read_text(encoding="utf-8"))
+    key_picker_path.write_text(key_picker, encoding="utf-8")
+
+# 7e) Restore the missing animateFloat import required by the launch-screen shimmer.
+launch = kotlin_read("ui/screens/BLLaunchExperience.kt")
+launch = kotlin_add_import(launch, "androidx.compose.animation.core.animateFloat")
+kotlin_write("ui/screens/BLLaunchExperience.kt", launch)
+
+# 7f) Ensure Minecraft network HUD telemetry is declared inside its owning object.
+overlay = kotlin_read("ui/control/BLFeaturesOverlay.kt")
+overlay = kotlin_add_import(overlay, "kotlinx.coroutines.flow.MutableStateFlow")
+overlay = kotlin_add_import(overlay, "kotlinx.coroutines.flow.asStateFlow")
+object_start = overlay.find("object BLFeaturesTelemetry")
+if object_start < 0:
+    raise SystemExit("BLFeaturesTelemetry object is missing from the game HUD source.")
+object_open = overlay.find("{", object_start)
+object_close = kotlin_matching(overlay, object_open)
+telemetry_parts = []
+if "data class ServerEndpoint(" not in overlay[object_open:object_close]:
+    telemetry_parts.append("    data class ServerEndpoint(val host: String, val port: Int)")
+if "private val mutableServer =" not in overlay[object_open:object_close]:
+    telemetry_parts.append("    private val mutableServer = MutableStateFlow<ServerEndpoint?>(null)")
+if re.search(r"(?m)^\s*val server\s*=", overlay[object_open:object_close]) is None:
+    telemetry_parts.append("    val server = mutableServer.asStateFlow()")
+if "private val mutablePing =" not in overlay[object_open:object_close]:
+    telemetry_parts.append("    private val mutablePing = MutableStateFlow<Int?>(null)")
+if re.search(r"(?m)^\s*val pingMs\s*=", overlay[object_open:object_close]) is None:
+    telemetry_parts.append("    val pingMs = mutablePing.asStateFlow()")
+if "private val connecting =" not in overlay[object_open:object_close]:
+    telemetry_parts.append('    private val connecting = Regex("""(?i)Connecting to (?:server )?(\\[[^]]+\\]|[^,\\s]+)[,\\s]+(\\d{1,5})""")')
+if "fun onLogLine(line: String)" not in overlay[object_open:object_close]:
+    telemetry_parts.append("""    fun onLogLine(line: String) {
+        val match = connecting.find(line)
+        if (match != null) {
+            val host = match.groupValues[1].trim().removePrefix("[").removeSuffix("]").substringAfterLast("/")
+            val port = match.groupValues[2].toIntOrNull()?.takeIf { it in 1..65535 }
+            if (!host.isNullOrBlank() && port != null) {
+                mutableServer.value = ServerEndpoint(host, port)
+                mutablePing.value = null
+            }
+        } else if (line.contains("Disconnected from server", true) ||
+            line.contains("Stopping!", true) || line.contains("Connection closed", true)
+        ) {
+            mutableServer.value = null
+            mutablePing.value = null
+        }
+    }""")
+if "fun setPing(value: Int?)" not in overlay[object_open:object_close]:
+    telemetry_parts.append("""    fun setPing(value: Int?) {
+        mutablePing.value = value?.coerceIn(1, 60000)
+    }""")
+if telemetry_parts:
+    overlay = overlay[:object_close] + "\n\n" + "\n\n".join(telemetry_parts) + "\n" + overlay[object_close:]
+kotlin_write("ui/control/BLFeaturesOverlay.kt", overlay)
+
+# 7g) The old in-game menu still reads the exact framebuffer dimensions. Persist them
+# in BLStretchConfig as well as the newer Stretch screen so the legacy source compiles.
+stretch_path = JAVA / "core/settings/BLStretchPrefs.kt"
+stretch = kotlin_read("core/settings/BLStretchPrefs.kt")
+if "customWidthPx" not in stretch:
+    stretch, count = re.subn(
+        r'(?m)^(    val mode: String = "free")\n(\))',
+        r'\1,\n    val customWidthPx: Int? = null,\n    val customHeightPx: Int? = null\n\2',
+        stretch,
+        count=1
+    )
+    if count != 1:
+        raise SystemExit("Cannot add custom framebuffer dimensions to BLStretchConfig.")
+if "custom_width_px" not in stretch:
+    mode_line = re.search(r'(?m)^(            mode = mode)\s*
+, stretch)
+    if mode_line is None:
+        raise SystemExit("Cannot locate BLStretchPrefs.load() model constructor.")
+    stretch = stretch[:mode_line.start()] + (
+        '            mode = mode,\n'
+        '            customWidthPx = p.getInt("custom_width_px", -1).takeIf { it in 64..8192 },\n'
+        '            customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }\n'
+    ) + stretch[mode_line.end():]
+if '.putInt("custom_width_px"' not in stretch:
+    save_anchor = '.putString("mode", mode)'
+    if save_anchor not in stretch:
+        raise SystemExit("Cannot locate BLStretchPrefs.save() mode persistence.")
+    stretch = stretch.replace(
+        save_anchor,
+        save_anchor + '\n'
+        '            .putInt("custom_width_px", config.customWidthPx?.coerceIn(64, 8192) ?: -1)\n'
+        '            .putInt("custom_height_px", config.customHeightPx?.coerceIn(64, 8192) ?: -1)',
+        1
+    )
+kotlin_write("core/settings/BLStretchPrefs.kt", stretch)
+
+# 7h) Repair GameActivity callback scopes. Activity-private auto-hide state must not
+# be referenced from the separate Compose overlay callback; the Activity observer owns it.
+game = kotlin_read("GameActivity.kt")
+game = re.sub(
+    r'(?m)^[ \t]*hideControlsFor\("mouse fisik \(lapisan sentuh\)"\)\s*\n',
+    "",
+    game
+)
+game = re.sub(
+    r'(?m)^(\s*onToggleControls\s*=\s*)\{[^}\n]*(?:controlsHiddenByPhysicalDevice|controlsHiddenByPhysicalKeyboard|controlsHiddenByPhysicalMouse)[^}\n]*isControlVisible\s*=\s*!isControlVisible[^}\n]*\},
+,
+    r'\1{ isControlVisible = !isControlVisible },',
+    game,
+    count=1
+)
+kotlin_write("GameActivity.kt", game)
+
+# 7i) Replace the Settings physical-device content with a compact, balanced Compose
+# block. This retains live connection state and the keyboard/mouse auto-hide controls.
+settings = kotlin_read("ui/screens/SettingsScreen.kt")
+settings_label = settings.find("Подключённые устройства")
+if settings_label < 0:
+    settings_label = settings.find("physicalInputs.keyboardConnected")
+if settings_label >= 0:
+    page_start = settings.rfind("SettingsPage(", 0, settings_label)
+    if page_start < 0:
+        raise SystemExit("Cannot locate the physical-input SettingsPage.")
+    page_open = settings.find("(", page_start)
+    page_paren_close = kotlin_matching(settings, page_open, "(", ")")
+    page_brace = settings.find("{", page_paren_close)
+    page_brace_close = kotlin_matching(settings, page_brace)
+    group_start = settings.rfind("SettingsGroup(", page_start, settings_label + 1)
+    if group_start < 0 or group_start >= page_brace_close:
+        raise SystemExit("Cannot locate the malformed physical-device SettingsGroup.")
+    physical_settings = """                            SettingsGroup("Подключённые устройства") {
+                                SettingFrame(
+                                    "Клавиатура",
+                                    if (physicalInputs.keyboardConnected) "Подключена" else "Не подключена"
+                                ) {}
+                                SettingFrame(
+                                    "Мышь",
+                                    if (physicalInputs.mouseConnected) "Подключена" else "Не подключена"
+                                ) {}
+                            }
+                            SettingsGroup("Управление в игре") {
+                                if (physicalInputs.keyboardConnected) {
+                                    SettingSwitchRow(
+                                        title = "Скрывать сенсорные кнопки при работе клавиатуры",
+                                        desc = "Кнопки Minecraft возвращаются после отключения клавиатуры.",
+                                        checked = hideTouchKeyboard,
+                                        onCheckedChange = {
+                                            hideTouchKeyboard = it
+                                            commitSettings()
+                                        }
+                                    )
+                                }
+                                if (physicalInputs.mouseConnected) {
+                                    SettingSwitchRow(
+                                        title = "Скрывать сенсорные кнопки при работе мыши",
+                                        desc = "Кнопки Minecraft возвращаются после отключения мыши.",
+                                        checked = hideTouchMouse,
+                                        onCheckedChange = {
+                                            hideTouchMouse = it
+                                            commitSettings()
+                                        }
+                                    )
+                                }
+                                SettingActionRow(
+                                    title = "Экранные кнопки Minecraft",
+                                    desc = "Настроить назначение, размер, прозрачность и положение кнопок.",
+                                    actionLabel = "Настроить",
+                                    onClick = onOpenGuiEditor
+                                )
+                            }
+"""
+    settings = settings[:group_start] + physical_settings + settings[page_brace_close:]
+    kotlin_write("ui/screens/SettingsScreen.kt", settings)
+
+# 7j) Verify all corrected integration points are present before APK compilation.
+final_checks = {
+    "ui/screens/DashboardScreen.kt": (
+        "private fun HomeBackground(",
+        "R.drawable.bounty_background_primary",
+        "onRestoreGame"
+    ),
+    "ui/screens/BLAccountDarkGlass.kt": (
+        "fun Modifier.blAccountGlass(",
+        "BLAccountColors"
+    ),
+    "ui/screens/BLHomeScene.kt": (
+        "fun BLHomeScene(",
+        "onSelectInstance"
+    ),
+    "ui/dialogs/NuxKeyPickerDialog.kt": (
+        "fun NuxKeyPickerDialog(",
+        "NuxDialog("
+    ),
+    "ui/control/BLFeaturesOverlay.kt": (
+        "fun onLogLine(line: String)",
+        "data class ServerEndpoint(",
+        "fun setPing(value: Int?)"
+    ),
+    "core/settings/BLStretchPrefs.kt": (
+        "customWidthPx",
+        "customHeightPx",
+        "custom_width_px",
+        "custom_height_px"
+    ),
+    "ui/screens/BLLaunchExperience.kt": (
+        "import androidx.compose.animation.core.animateFloat"
+    ),
+    "ui/screens/SettingsScreen.kt": (
+        "Подключённые устройства",
+        "onOpenGuiEditor"
+    ),
+}
+for relative, tokens in final_checks.items():
+    source = kotlin_read(relative)
+    for token in tokens:
+        if token not in source:
+            raise SystemExit("Final Kotlin repair validation failed in " + relative + ": " + token)
+
+# Do not leave escaped-newline tokens at the start of generated Kotlin lines.
+for relative in (
+    "ui/screens/BLAccountDarkGlass.kt",
+    "ui/screens/BLHomeScene.kt",
+    "ui/dialogs/NuxKeyPickerDialog.kt",
+    "GameActivity.kt",
+):
+    source = kotlin_read(relative)
+    if re.search(r"(?m)^[ \t]*\\n", source):
+        raise SystemExit("A literal backslash-n remains at the start of Kotlin source: " + relative)
+
+print("NWC 1.2.02 final Kotlin repair passed: Home arguments/background, account glass, input dialog, launch animation, telemetry, Stretch dimensions, device settings and Activity callback scopes.")
+

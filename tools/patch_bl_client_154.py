@@ -637,7 +637,7 @@ cpu_card = '''            FeatureToggleCard(
 if "title = \"CPU Monitor\"" not in featuresScreen:
     featuresScreen = once(
         featuresScreen,
-        '            FeatureSectionHeader("HUD & CONTROLS", "Настройка положения и внешнего вида игровых индикаторов.")',
+        '            FeatureSectionHeader("HUD И УПРАВЛЕНИЕ", "Настройка положения и внешнего вида игровых индикаторов.")',
         cpu_card + '            FeatureSectionHeader("HUD & CONTROLS", "Настройка положения и размера каждого игрового индикатора.")',
         "CPU Monitor toggle in HUD settings"
     )

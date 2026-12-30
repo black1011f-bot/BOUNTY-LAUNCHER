@@ -442,21 +442,100 @@ page = require(JAVA / "ui/components/AmberPage.kt")
 components_path = JAVA / "ui/components/NuxComponents.kt"
 components = require(components_path)
 components = add_import(components, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
-components = replace_once(
-    components,
-    """                    modifier = shownModifier,
-                    backgroundColor = if (accountDarkGlass) BLAccountColors.Card else NuxColors.Panel,
-                    borderBrush = dialogEdge,
-                    cornerRadius = (24.dp).resp(),""",
-    """                    modifier = shownModifier.then(
-                        if (accountDarkGlass) Modifier.blHomeGlass(RoundedCornerShape((24.dp).resp())) else Modifier
-                    ),
-                    backgroundColor = if (accountDarkGlass) Color.Transparent else NuxColors.Panel,
-                    borderBrush = if (accountDarkGlass) null else dialogEdge,
-                    borderWidth = if (accountDarkGlass) 0.dp else NuxSizes.GlassBorder,
-                    cornerRadius = (24.dp).resp(),""",
-    "account modal uses Home backdrop glass"
-)
+# patch177 already adds an account-scoped animated NuxDialog reflection and
+# rewrites the card arguments. Extend that existing modifier instead of matching
+# the pre-1.2.0 NuxCard snapshot.
+nux_start = components.find("fun NuxDialog(")
+nux_end = components.find("fun NuxWindowDialog(", nux_start) if nux_start >= 0 else -1
+if nux_start < 0:
+    raise SystemExit("Cannot locate NuxDialog for the shared Home backdrop glass.")
+if nux_end < 0:
+    nux_end = len(components)
+nux_source = components[nux_start:nux_end]
+card_call = nux_source.find("NuxCard(")
+if card_call < 0:
+    raise SystemExit("Cannot locate NuxDialog card composable for Home glass.")
+if "accountDarkGlass" not in nux_source:
+    raise SystemExit("NuxDialog account theme scope is missing.")
+# Make the account modal body transparent so its backdrop-sampling material is visible.
+background_pos = nux_source.find("backgroundColor =", card_call)
+if background_pos < 0:
+    raise SystemExit("Cannot locate NuxDialog backgroundColor argument.")
+background_end = nux_source.find("\n", background_pos)
+if background_end < 0:
+    raise SystemExit("Cannot locate end of NuxDialog backgroundColor argument.")
+background_line = nux_source[background_pos:background_end]
+background_indent = background_line[:len(background_line) - len(background_line.lstrip())]
+if "accountDarkGlass" not in background_line or "Color.Transparent" not in background_line:
+    nux_source = (
+        nux_source[:background_pos]
+        + background_indent
+        + "backgroundColor = if (accountDarkGlass) Color.Transparent else if (liquidGlassBackdrop) BLAccountColors.Card.copy(alpha = 0.82f) else NuxColors.Panel,"
+        + nux_source[background_end:]
+    )
+# Keep patch177's reflection modifier and append the shared Home backdrop only
+# for account-themed dialogs; non-account NuxDialog callers remain unchanged.
+modifier_pos = nux_source.find("modifier", card_call)
+while modifier_pos >= 0:
+    before = nux_source[modifier_pos - 1] if modifier_pos > 0 else " "
+    after = nux_source[modifier_pos + len("modifier")] if modifier_pos + len("modifier") < len(nux_source) else " "
+    if not (before.isalnum() or before == "_") and after.isspace():
+        break
+    modifier_pos = nux_source.find("modifier", modifier_pos + len("modifier"))
+if modifier_pos < 0:
+    raise SystemExit("Cannot locate NuxDialog card modifier argument.")
+equals_pos = nux_source.find("=", modifier_pos + len("modifier"))
+if equals_pos < 0:
+    raise SystemExit("NuxDialog card modifier argument is malformed.")
+expr_start = equals_pos + 1
+while expr_start < len(nux_source) and nux_source[expr_start].isspace():
+    expr_start += 1
+depth_paren = depth_brace = depth_bracket = 0
+in_string = False
+escaped = False
+expr_end = -1
+for idx in range(expr_start, len(nux_source)):
+    ch = nux_source[idx]
+    if in_string:
+        if escaped:
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == '"':
+            in_string = False
+        continue
+    if ch == '"':
+        in_string = True
+    elif ch == "(":
+        depth_paren += 1
+    elif ch == ")":
+        if depth_paren == 0 and depth_brace == 0 and depth_bracket == 0:
+            expr_end = idx
+            break
+        depth_paren = max(0, depth_paren - 1)
+    elif ch == "{":
+        depth_brace += 1
+    elif ch == "}":
+        depth_brace = max(0, depth_brace - 1)
+    elif ch == "[":
+        depth_bracket += 1
+    elif ch == "]":
+        depth_bracket = max(0, depth_bracket - 1)
+    elif ch == "," and depth_paren == 0 and depth_brace == 0 and depth_bracket == 0:
+        expr_end = idx
+        break
+if expr_end < 0:
+    raise SystemExit("Cannot find the end of NuxDialog card modifier expression.")
+old_card_modifier = nux_source[expr_start:expr_end].strip()
+if "blHomeGlass" not in old_card_modifier:
+    new_card_modifier = "(" + old_card_modifier + """).then(
+                        if (accountDarkGlass) Modifier.blHomeGlass(RoundedCornerShape((24.dp).resp()))
+                        else Modifier
+                    )"""
+    nux_source = nux_source[:expr_start] + new_card_modifier + nux_source[expr_end:]
+components = components[:nux_start] + nux_source + components[nux_end:]
+if "backgroundColor = if (accountDarkGlass) Color.Transparent" not in nux_source or "blHomeGlass(RoundedCornerShape((24.dp).resp()))" not in nux_source:
+    raise SystemExit("Account NuxDialog did not receive the shared Home backdrop glass.")
 components_path.write_text(components, encoding="utf-8")
 
 # Microsoft device-code dialog belongs to Accounts too: use white glass surfaces/text and

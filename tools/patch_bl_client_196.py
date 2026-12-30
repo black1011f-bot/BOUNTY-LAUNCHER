@@ -1006,12 +1006,12 @@ def normalize_setting_chip(
         raise SystemExit("Cannot preserve the " + label + " click handler.")
     indent = "            "
     glass = (
-        "\\n" + indent + ".then(\\n"
-        + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected)\\n"
-        + indent + "    else Modifier.clip(shape)\\n"
-        + indent + "        .background(Color.White.copy(alpha = 0.08f), shape)\\n"
-        + indent + "        .border(1.dp, Color.White.copy(alpha = 0.28f), shape)\\n"
-        + indent + ")\\n" + indent
+        "\n" + indent + ".then(\n"
+        + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected)\n"
+        + indent + "    else Modifier.clip(shape)\n"
+        + indent + "        .background(Color.White.copy(alpha = 0.08f), shape)\n"
+        + indent + "        .border(1.dp, Color.White.copy(alpha = 0.28f), shape)\n"
+        + indent + ")\n" + indent
     )
     updated = block[:height_end] + glass + block[click_at:]
     return source[:start] + updated + source[end:]
@@ -1020,19 +1020,19 @@ def normalize_setting_chip(
 setting_parts = normalize_setting_chip(
     setting_parts,
     "fun SettingChip(",
-    "\\n@Composable\\nfun SettingTabBar(",
+    "\n@Composable\nfun SettingTabBar(",
     "Settings selector chip"
 )
 setting_parts = normalize_setting_chip(
     setting_parts,
     "private fun SettingTabButton(",
-    "\\n@Composable\\nfun SettingSwitchRow(",
+    "\n@Composable\nfun SettingSwitchRow(",
     "Settings tab button"
 )
 # Switch and slider palette arguments are normalized by name so previous global
 # palette changes cannot invalidate an otherwise healthy Settings source file.
 def set_named_color_arg(source: str, name: str, value: str, label: str) -> str:
-    pattern = re.compile(r"(?m)^(\\s*" + re.escape(name) + r"\\s*=\\s*)(.*?)(,?)$")
+    pattern = re.compile(r"(?m)^(\s*" + re.escape(name) + r"\s*=\s*)(.*?)(,?)$")
     match = pattern.search(source)
     if match is None:
         if value in source:

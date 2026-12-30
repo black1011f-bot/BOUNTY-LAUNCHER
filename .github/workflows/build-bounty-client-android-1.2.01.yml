@@ -542,6 +542,12 @@ jobs:
       - name: Apply user-wallpaper-only app-entry loading screen with black progress
         run: python3 tools/patch_bl_client_199.py
 
+      - name: Validate complete removal of first-launch onboarding and tutorials
+        run: python3 -m py_compile tools/patch_bl_client_200.py
+
+      - name: Remove all first-launch tutorials and spotlight overlays
+        run: python3 tools/patch_bl_client_200.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

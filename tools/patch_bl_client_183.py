@@ -224,12 +224,26 @@ write(settings, s)
 # 3. Animate the actual in-game BL-Menu panel without moving its live Minecraft backdrop.
 menu = JAVA / "BLClientBMenu.kt"
 s = add_import(menu, "com.israadev.nuxlauncher.ui.components.blWindowEnter")
-s = replace_once(
-    s,
-    ".align(Alignment.CenterEnd)\n                    .fillMaxHeight(0.92f)",
-    ".align(Alignment.CenterEnd)\n                    .blWindowEnter()\n                    .fillMaxHeight(0.92f)",
-    "in-game BL-Menu panel entrance"
-)
+panel_start = s.find("fun BLClientBMenu(")
+if panel_start < 0:
+    raise SystemExit("Cannot locate the in-game BL-Menu composable.")
+panel_block = s[panel_start:]
+if ".blWindowEnter()" not in panel_block:
+    # Earlier migrations changed the width chain; animate the existing aligned
+    # panel container without changing its size, alignment or input hitboxes.
+    align_match = re.search(r"(?m)^(?P<indent>[ \\t]*)\\.align\\(Alignment\\.CenterEnd\\)", panel_block)
+    if align_match:
+        indent = align_match.group("indent")
+        insert_at = align_match.end()
+        panel_block = panel_block[:insert_at] + "\\n" + indent + ".blWindowEnter()" + panel_block[insert_at:]
+    else:
+        height_match = re.search(r"(?m)^(?P<indent>[ \\t]*)\\.fillMaxHeight\\(0\\.92f\\)", panel_block)
+        if height_match:
+            indent = height_match.group("indent")
+            panel_block = panel_block[:height_match.start()] + indent + ".blWindowEnter()" + "\\n" + panel_block[height_match.start():]
+        else:
+            raise SystemExit("Cannot identify the aligned BL-Menu panel container.")
+    s = s[:panel_start] + panel_block
 write(menu, s)
 
 # 4. Animate the first-run guide content inside its existing transparent Dialog.

@@ -732,7 +732,7 @@ for old, new in (
 def normalize_picker_surface(
     source: str,
     function_marker: str,
-    next_marker: str,
+    next_marker: str | None,
     base_modifier: str,
     size_modifier: str | None,
     label: str
@@ -757,19 +757,19 @@ def normalize_picker_surface(
         insert_at = size_at + len(size_modifier)
         indent = "            "
         material = (
-            "\\n" + indent + ".then(\\n"
-            + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current)\\n"
-            + indent + "    else Modifier.clip(KEY_SHAPE).background(Color.White.copy(alpha = 0.10f))\\n"
-            + indent + ")\\n" + indent
+            "\n" + indent + ".then(\n"
+            + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current)\n"
+            + indent + "    else Modifier.clip(KEY_SHAPE).background(Color.White.copy(alpha = 0.10f))\n"
+            + indent + ")\n" + indent
         )
     else:
         insert_at = modifier_at + len(base_modifier)
         indent = "            "
         material = (
-            "\\n" + indent + ".then(\\n"
-            + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current)\\n"
-            + indent + "    else Modifier.clip(KEY_SHAPE).background(Color.White.copy(alpha = 0.10f))\\n"
-            + indent + ")\\n" + indent
+            "\n" + indent + ".then(\n"
+            + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current)\n"
+            + indent + "    else Modifier.clip(KEY_SHAPE).background(Color.White.copy(alpha = 0.10f))\n"
+            + indent + ")\n" + indent
         )
     click_at = block.find(".clickable(onClick = onClick)", insert_at)
     if click_at < 0:
@@ -781,7 +781,7 @@ def normalize_picker_surface(
 key_picker = normalize_picker_surface(
     key_picker,
     "private fun KeyCapTile(",
-    "\\n@Composable\\nprivate fun MousePage(",
+    "\n@Composable\nprivate fun MousePage(",
     "modifier = Modifier",
     ".fillMaxSize()",
     "keyboard key tile"

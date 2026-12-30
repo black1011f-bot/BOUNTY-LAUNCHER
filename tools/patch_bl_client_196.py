@@ -1212,6 +1212,25 @@ for token in (
     if token not in setting_parts:
         raise SystemExit("Settings row glass validation failed: " + token)
 for token in (
+    "val availableList = list?.filter { entry ->",
+    "PhysicalTrigger.isMouse(entry.trigger)",
+    "list = availableList.orEmpty()",
+    "keyboardAvailable = keyboardAvailable",
+    "mouseAvailable = mouseAvailable",
+):
+    if token not in macro:
+        raise SystemExit("Physical macro device filtering validation failed: " + token)
+for token in (
+    "keyboardAvailable: Boolean = true",
+    "mouseAvailable: Boolean = true",
+    "buildList {",
+    "if (keyboardAvailable)",
+    "if (!comboMode && mouseAvailable)",
+    "MousePage(mouseKeys, isCurrent, onPick)",
+):
+    if token not in key_picker:
+        raise SystemExit("Physical key picker filtering validation failed: " + token)
+for token in (
     "settings.hideTouchControlsOnPhysicalKeyboard",
     "settings.hideTouchControlsOnPhysicalMouse",
     "controlsHiddenByPhysicalDevice",

@@ -187,7 +187,7 @@ def apply_black_slider_colors(source: str, path: Path) -> tuple[str, int]:
         color_segments = []
         for start, end in segments:
             trimmed = source[start:end].strip()
-            if re.match(r"^colors\\s*=", trimmed):
+            if trimmed.startswith("colors") and re.match("^colors", trimmed):
                 color_segments.append((start, end, trimmed))
         if len(color_segments) > 1:
             raise SystemExit(f"Multiple top-level colors arguments in slider call in {path}.")
@@ -202,24 +202,24 @@ def apply_black_slider_colors(source: str, path: Path) -> tuple[str, int]:
             trimmed_body = body.rstrip()
             has_args = bool(trimmed_body)
             needs_comma = has_args and not trimmed_body.endswith(",")
-            if "\\n" in body:
-                line_start = source.rfind("\\n", 0, opening) + 1
+            if chr(10) in body:
+                line_start = source.rfind(chr(10), 0, opening) + 1
                 call_indent = source[line_start:opening]
                 call_indent = call_indent[:len(call_indent) - len(call_indent.lstrip())]
                 param_indent = call_indent + "    "
-                insert = ("," if needs_comma else "") + "\\n" + param_indent + "colors = " + BLACK_SLIDER_COLORS.replace("\\n", "\\n" + param_indent) + ","
+                insert = ("," if needs_comma else "") + chr(10) + param_indent + "colors = " + BLACK_SLIDER_COLORS.replace(chr(10), chr(10) + param_indent) + ","
             else:
-                insert = (", " if needs_comma else " ") + "colors = " + BLACK_SLIDER_COLORS.replace("\\n", " ")
+                insert = (", " if needs_comma else " ") + "colors = " + BLACK_SLIDER_COLORS.replace(chr(10), " ")
             source = source[:closing] + insert + source[closing:]
         changed += 1
 
     if changed:
-        import_line = "import androidx.compose.material3.SliderDefaults"
-        if import_line not in source:
-            first = source.find("\\n")
-            if first < 0:
-                raise SystemExit("Cannot add SliderDefaults import to " + str(path))
-            source = source[:first + 1] + "\\n" + import_line + "\\n" + source[first + 1:]
+        for import_line in ("import androidx.compose.material3.SliderDefaults", "import androidx.compose.ui.graphics.Color"):
+            if import_line not in source:
+                first = source.find(chr(10))
+                if first < 0:
+                    raise SystemExit("Cannot add slider color imports to " + str(path))
+                source = source[:first + 1] + chr(10) + import_line + chr(10) + source[first + 1:]
     return source, changed
 
 
@@ -230,7 +230,7 @@ def verify(source: str, path: Path) -> int:
         colors = [
             source[start:end].strip()
             for start, end in segments
-            if re.match(r"^colors\\s*=", source[start:end].strip())
+            if source[start:end].strip().startswith("colors"):
         ]
         if len(colors) != 1 or "SliderDefaults.colors(" not in colors[0]:
             raise SystemExit(f"{name} in {path} does not use the shared black slider palette.")

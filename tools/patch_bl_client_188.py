@@ -91,7 +91,15 @@ if '"versions" -> BLVersionsPage(' not in dashboard:
         raise SystemExit("Dashboard is missing an existing version edit, delete, or launch callback.")
     dashboard = dashboard.replace(route_anchor, route + route_anchor, 1)
 elif dashboard.count('"versions" -> BLVersionsPage(') != 1:
-    raise SystemExit("Dashboard contains more than one Versions route.")
+    import re
+    occurrences = list(re.finditer(r'"versions"\s*->\s*BLVersionsPage\s*\(', dashboard))
+    for occurrence_index, occurrence in enumerate(occurrences, 1):
+        line_no = dashboard.count("\n", 0, occurrence.start()) + 1
+        context_start = max(0, dashboard.rfind("\n", 0, occurrence.start() - 240))
+        context_end = dashboard.find("\n", occurrence.start() + 500)
+        print(f"Versions route occurrence {occurrence_index} at line {line_no}:")
+        print(dashboard[context_start:context_end if context_end >= 0 else occurrence.start() + 900])
+    raise SystemExit(f"Dashboard contains {len(occurrences)} Versions routes; see generated source contexts above.")
 if 'onNavigateBack = { currentTab = "home" }' not in dashboard:
     raise SystemExit("Versions route does not return to Home.")
 dashboard_path.write_text(dashboard, encoding="utf-8")

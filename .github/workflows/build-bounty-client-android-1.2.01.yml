@@ -457,6 +457,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.01 Android performance optimization
         run: python3 tools/patch_bl_client_185.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 renderer-aware performance patch
+        run: python3 -m py_compile tools/patch_bl_client_186.py
+
+      - name: Apply BOUNTY CLIENT 1.2.01 renderer-aware Minecraft optimization
+        run: python3 tools/patch_bl_client_186.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

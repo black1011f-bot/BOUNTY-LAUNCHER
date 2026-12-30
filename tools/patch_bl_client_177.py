@@ -959,19 +959,15 @@ write(ms_rel, ms)
 
 
 # ---------------------------------------------------------------------------
-# 7. Use the same secondary wallpaper already drawn by DashboardScreen and blur
-# it only for the Accounts tab. Do not duplicate the image in AccountsScreen.
+# 7. DashboardScreen already records and blurs the wallpaper once for every
+# main tab, then provides LocalGlassBackdrop to the full tab tree. Accounts
+# inherits that shared layer through its own Liquid Glass theme. Do not add a
+# second per-tab blur switch: the upstream screen no longer has that legacy
+# currentTab conditional, and duplicating the blur would cost GPU time.
 dashboard_rel = "ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
-dashboard = once(
-    dashboard,
-    'currentTab == "features" || currentTab == "mods"',
-    'currentTab == "features" || currentTab == "mods" || currentTab == "accounts"',
-    "blur the shared wallpaper behind Accounts"
-)
-if 'currentTab == "accounts"' not in dashboard or ".blur(9.dp)" not in dashboard:
-    raise SystemExit("Shared account wallpaper blur was not applied.")
-write(dashboard_rel, dashboard)
+if "LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)" not in dashboard:
+    raise SystemExit("Shared wallpaper backdrop provider is missing from DashboardScreen.")
 
 
 # ---------------------------------------------------------------------------

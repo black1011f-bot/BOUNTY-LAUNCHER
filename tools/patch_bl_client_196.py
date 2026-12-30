@@ -1103,61 +1103,59 @@ if "BLAccountColors.Primary" not in setting_parts or "Modifier.blHomeGlass(shape
 write(setting_parts_path, setting_parts)
 
 
-# 7. Make NuxButton follow Home's white translucent material inside Settings.
+# 7. Make NuxButton follow the same white Home Liquid Glass material inside Settings.
 nux_path = COMP / "NuxComponents.kt"
 nux = require(nux_path)
-# Patch 194 already imported account colors/local for NuxDialog. Require them here.
 if "import com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass" not in nux:
     nux = add_import(nux, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
 if "import com.israadev.nuxlauncher.ui.screens.blHomeGlass" not in nux:
     nux = add_import(nux, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
-nux = replace_once(
-    nux,
-    """    val shape = RoundedCornerShape(cornerRadius)
-    val pressTint = if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
-    val edge = if (filled && enabled) Modifier else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
 
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(if (enabled) backgroundColor else NuxColors.SurfaceWhite, shape)
-            .then(edge)""",
-    """    val shape = RoundedCornerShape(cornerRadius)
-    val settingsGlass = LocalBLAccountDarkGlass.current
-    val pressTint = if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
-    val edge = if (filled && enabled) Modifier else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
+# NuxButton was already converted to an account-scoped glassOrFill block by patch141
+# and its fill colors were normalized by patch155. Do not expect the pre-migration
+# background/textColor snapshot here; edit only its scoped surface and label color.
+button_start = nux.find("fun NuxButton(")
+button_end = nux.find("\\n}\\n", button_start)
+if button_start < 0 or button_end < 0:
+    raise SystemExit("Cannot locate the migrated NuxButton composable.")
+button = nux[button_start:button_end]
+glass_start = button.find("    val glassOrFill =")
+if glass_start < 0:
+    raise SystemExit("Migrated NuxButton glassOrFill surface is missing.")
+glass_token = "Modifier.blHomeGlass(shape, selected = filled)"
+if glass_token not in button[glass_start:]:
+    glass_end_match = re.search(r"(?m)^    \\}$", button[glass_start:])
+    if glass_end_match is None:
+        raise SystemExit("Cannot isolate the migrated NuxButton glassOrFill expression.")
+    glass_end = glass_start + glass_end_match.end()
+    glass_replacement = """    val glassOrFill = if (accountDarkGlass) {
+        Modifier.blHomeGlass(shape, selected = filled)
+    } else if (filled && enabled) {
+        Modifier.background(Color(0xFF353D47), shape)
+    } else {
+        Modifier.amberGlass(shape)
+    }"""
+    button = button[:glass_start] + glass_replacement + button[glass_end:]
 
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .then(
-                if (settingsGlass) Modifier.blHomeGlass(shape, selected = filled)
-                else Modifier.background(if (enabled) backgroundColor else NuxColors.SurfaceWhite, shape).then(edge)
-            )""",
-    "Settings dialog buttons use Home glass"
-)
-nux = replace_once(
-    nux,
-    """    val textColor = when {
-        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
-        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
-        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
-            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
-        contentColor == Color.Unspecified -> NuxColors.DarkGray
-        else -> contentColor
-    }""",
-    """    val textColor = if (LocalBLAccountDarkGlass.current) {
-        Color.White.copy(alpha = if (enabled) 1f else 0.58f)
-    } else when {
-        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
-        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
-        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
-            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
-        contentColor == Color.Unspecified -> NuxColors.DarkGray
-        else -> contentColor
-    }""",
-    "Settings dialog button label color"
-)
+# The previous account theme used ButtonText for filled controls. Home Liquid Glass is
+# translucent white, so use the same primary readable text as Settings rows and cards.
+resolved_start = button.find("    val resolvedTextColor =")
+if resolved_start < 0:
+    raise SystemExit("Migrated NuxButton resolvedTextColor expression is missing.")
+resolved_end_match = re.search(r"(?m)^    } else textColor$", button[resolved_start:])
+if resolved_end_match is not None:
+    resolved_end = resolved_start + resolved_end_match.end()
+    resolved_replacement = """    val resolvedTextColor = if (accountDarkGlass) {
+        if (!enabled) BLAccountColors.Secondary.copy(alpha = 0.6f)
+        else BLAccountColors.Primary
+    } else textColor"""
+    button = button[:resolved_start] + resolved_replacement + button[resolved_end:]
+
+if "LocalContentColor provides resolvedTextColor" not in button:
+    raise SystemExit("NuxButton no longer provides its resolved content color.")
+if glass_token not in button:
+    raise SystemExit("NuxButton did not receive the Home Liquid Glass surface.")
+nux = nux[:button_start] + button + nux[button_end:]
 write(nux_path, nux)
 
 

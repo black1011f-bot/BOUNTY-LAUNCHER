@@ -79,7 +79,7 @@ def matching_call_end(source: str, opening: int) -> int:
 
 # Re-copy the exact 1.2.0 Home and navigation source after the legacy global color pass.
 # This keeps the original Home layout and its light text instead of inheriting opaque/dark colors.
-for name in ("BLHomeScene.kt", "BLLauncherChrome.kt"):
+for name in ("BLHomeScene.kt",):
     source = CUSTOM / name
     if not source.is_file():
         raise SystemExit(f"Required 1.2.0 Home source is missing: {source}")
@@ -122,6 +122,12 @@ if re.search(r"(?m)^\s*HomeScene\s*\(", dashboard):
     raise SystemExit("An upstream HomeScene call remains active after migration.")
 if "onSelectInstance = { selectedForHome -> InstanceManager.selectInstance(selectedForHome) }" not in dashboard:
     raise SystemExit("Restored Home is missing its installed-version selection callback.")
+dashboard = replace_once(
+    dashboard,
+    "val liquid = AmberUi.style == AmberStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S",
+    'val liquid = (currentTab == "home" || AmberUi.style == AmberStyle.LIQUID) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S',
+    "enable Liquid Glass backdrop for Home independently of other sections"
+)
 dashboard_path.write_text(dashboard, encoding="utf-8")
 
 # Use the user's primary image as the existing full-screen Dashboard wallpaper.
@@ -170,7 +176,7 @@ glass_helper = """/**
  * Neutral iOS-like white glass used only on the Home screen.
  * It samples the already blurred user wallpaper instead of painting a dark or blue card.
  */
-private fun Modifier.blHomeGlass(shape: Shape, selected: Boolean = false): Modifier = composed {
+internal fun Modifier.blHomeGlass(shape: Shape, selected: Boolean = false): Modifier = composed {
     val backdrop = LocalGlassBackdrop.current
     var glassOrigin by remember { mutableStateOf(Offset.Zero) }
     this
@@ -259,22 +265,59 @@ home_path.write_text(home, encoding="utf-8")
 # any non-Home settings, feature or management screens.
 chrome_path = UI / "BLLauncherChrome.kt"
 chrome = require(chrome_path)
-chrome_replacements = {
-    "private val BLNavBlack = Color(0xA64A6078)": "private val BLNavBlack = Color.White.copy(alpha = 0.14f)",
-    "private val BLNavSurface = Color(0x6B6A88A8)": "private val BLNavSurface = Color.White.copy(alpha = 0.24f)",
-    "private val BLNavLine = Color(0x66D5E4F4)": "private val BLNavLine = Color.White.copy(alpha = 0.30f)",
-    "private val BLNavWhite = Color(0xFFF4F6F8)": "private val BLNavWhite = Color.White",
-    "private val BLNavMuted = Color(0xFF9AA4B0)": "private val BLNavMuted = Color.White.copy(alpha = 0.72f)",
-    'color = if (selected) Color.White else Color(0xFFE0E4E9),': 'color = Color.White.copy(alpha = if (selected) 0.98f else 0.78f),',
-}
-for old, new in chrome_replacements.items():
-    chrome = replace_once(chrome, old, new, "Home navigation glass palette")
-
-chrome = chrome.replace('tint = Color(0xFF263440)', 'tint = Color.White')
-chrome = chrome.replace('"BL-CLIENT"', '"BOUNTY LAUNCHER"')
-chrome = chrome.replace('"РАЗДЕЛЫ КЛИЕНТА"', '"РАЗДЕЛЫ ЛАУНЧЕРА"')
-if "0xA64A6078" in chrome or "0x6B6A88A8" in chrome:
-    raise SystemExit("The Home navigation still contains its blue-tinted palette.")
+chrome = replace_once(
+    chrome,
+    '    var expanded by rememberSaveable { mutableStateOf(false) }',
+    '    val homeGlass = currentTab == "home"\n    var expanded by rememberSaveable { mutableStateOf(false) }',
+    "detect Home navigation glass mode"
+)
+chrome = replace_once(
+    chrome,
+    '                    ) { expanded = !expanded },',
+    '                    ) { expanded = !expanded }\n                    .then(if (homeGlass) Modifier.blHomeGlass(RoundedCornerShape(13.dp)) else Modifier),',
+    "apply Home glass to hamburger control"
+)
+chrome = replace_once(
+    chrome,
+    '                    .heightIn(max = menuMaxHeight),',
+    '                    .heightIn(max = menuMaxHeight)\n                        .then(if (homeGlass) Modifier.blHomeGlass(RoundedCornerShape(18.dp)) else Modifier),',
+    "apply Home glass to navigation popup"
+)
+chrome = chrome.replace('color = BLNavBlack,', 'color = if (homeGlass) Color.Transparent else BLNavBlack,')
+chrome = replace_once(
+    chrome,
+    '                                selected = selectedRoute == item.route,',
+    '                                selected = selectedRoute == item.route,\n                                homeStyle = homeGlass,',
+    "pass Home style to navigation rows"
+)
+chrome = replace_once(
+    chrome,
+    '    selected: Boolean,\n    delayMillis: Int,',
+    '    selected: Boolean,\n    homeStyle: Boolean,\n    delayMillis: Int,',
+    "add Home-only navigation row style"
+)
+chrome = replace_once(
+    chrome,
+    '            color = if (selected) BLNavSurface else Color.Transparent,',
+    '            color = if (homeStyle) {\n                if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent\n            } else if (selected) BLNavSurface else Color.Transparent,',
+    "use transparent white selection on Home"
+)
+row_color = re.compile(r'(?m)^(\s*)color = if \(selected\) Color\.White else Color\(0xFF35414D\),$')
+chrome, row_count = row_color.subn(
+    r'\1color = if (homeStyle) Color.White.copy(alpha = if (selected) 0.98f else 0.78f) else if (selected) Color.White else Color(0xFF35414D),',
+    chrome,
+    count=1
+)
+if row_count != 1:
+    raise SystemExit(f"Could not scope Home navigation text colors; found {row_count} matching rows.")
+tint = re.compile(r'(?m)^(\s*)tint = Color\(0xFF263440\),$')
+chrome, tint_count = tint.subn(
+    r'\1tint = if (homeGlass) Color.White else Color(0xFF263440),',
+    chrome,
+    count=1
+)
+if tint_count != 1:
+    raise SystemExit(f"Could not scope Home navigation icon tint; found {tint_count} matching icons.")
 chrome_path.write_text(chrome, encoding="utf-8")
 
 # Confirm both user-provided backgrounds have been decoded into Android resources.
@@ -292,5 +335,9 @@ for filename in (
 # keeps the secondary wallpaper for non-Home sections.
 if "HomeBackground(" not in dashboard or 'if (currentTab != "home")' not in dashboard:
     raise SystemExit("Dashboard no longer has the shared wallpaper layer and separate section background route.")
+if 'val liquid = (currentTab == "home" || AmberUi.style == AmberStyle.LIQUID)' not in dashboard:
+    raise SystemExit("Home does not enable its own blurred Liquid Glass backdrop.")
+if "homeStyle = homeGlass" not in chrome or ".blHomeGlass(RoundedCornerShape(18.dp))" not in chrome:
+    raise SystemExit("The Home hamburger popup did not receive the translucent glass material.")
 
 print("BOUNTY Launcher 1.2.01: restored the 1.2.0 Home route, connected instance selection and actions, removed the dark-blue Home overlay, applied transparent white backdrop glass, and verified both user wallpaper resources. No APK was built.")

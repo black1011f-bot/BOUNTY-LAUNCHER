@@ -454,9 +454,11 @@ def restyle_editor(source: str) -> str:
     # upstream layout changes while preserving the Cancel/Reset buttons and callbacks.
     reset_gate = source.find("if (showResetConfirmDialog)")
     reset_dialog = source.find("Dialog(", reset_gate) if reset_gate >= 0 else -1
-    reset_open = source.find("{", reset_dialog) if reset_dialog >= 0 else -1
+    reset_dialog_open = source.find("(", reset_dialog) if reset_dialog >= 0 else -1
+    reset_dialog_end = matching_parenthesis_end(source, reset_dialog_open) if reset_dialog_open >= 0 else -1
+    reset_open = source.find("{", reset_dialog_end) if reset_dialog_end >= 0 else -1
     if reset_open < 0:
-        raise SystemExit("Cannot locate the Control Editor reset confirmation Dialog.")
+        raise SystemExit("Cannot locate the Control Editor reset confirmation Dialog content block.")
     reset_close = matching_brace(source, reset_open)
     reset_card = source.find("NuxCard(", reset_open, reset_close)
     if reset_card < 0:

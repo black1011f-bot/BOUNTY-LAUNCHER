@@ -84,7 +84,14 @@ if "R.drawable.bounty_background_primary" not in s:
     end_anchor = """    }
 }
 
-/** Kolom kiri: penjelasan crash (tab Penjelasan) atau isi log (tab Log). */"""
+@Composable
+private fun CrashHeader("""
+    end_replacement = """    }
+    }
+}
+
+@Composable
+private fun CrashHeader("""""
     end_replacement = """    }
     }
 }

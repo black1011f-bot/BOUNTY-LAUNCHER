@@ -8,14 +8,14 @@ JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
 
 
 def read(rel: str) -> str:
-    path = APP / rel
+    path = JAVA / rel
     if not path.is_file():
         raise SystemExit("Required Android source missing: " + rel)
     return path.read_text(encoding="utf-8")
 
 
 def write(rel: str, source: str) -> None:
-    path = APP / rel
+    path = JAVA / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source, encoding="utf-8")
 
@@ -51,7 +51,7 @@ if not crosshair_target.is_file():
     saved_version = version_file.read_text(encoding="utf-8")
     saved_gradle = gradle_file.read_text(encoding="utf-8")
     try:
-        version_file.write_text("1.0.38\\n", encoding="utf-8")
+        version_file.write_text("1.0.38\n", encoding="utf-8")
         runpy.run_path(str(ROOT / "tools/patch_bl_client_140.py"), run_name="__main__")
     finally:
         version_file.write_text(saved_version, encoding="utf-8")

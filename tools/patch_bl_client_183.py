@@ -286,7 +286,7 @@ page = JAVA / "ui/components/AmberPage.kt"
 page_source = require(page)
 if ".amberPop()" not in page_source:
     raise SystemExit("AmberPage lost its existing full-screen window entrance.")
-if "Dialog(onDismissRequest = onDismiss" not in page_source:
+if "Dialog(" not in page_source or "onDismissRequest = onDismiss" not in page_source:
     raise SystemExit("AmberPage dialog host is missing.")
 
 # Structural checks: common windows, bespoke windows and the in-game menu all use

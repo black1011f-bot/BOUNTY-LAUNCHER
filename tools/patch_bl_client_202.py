@@ -239,7 +239,7 @@ def verify(source: str, path: Path) -> int:
         colors = [
             source[start:end].strip()
             for start, end in segments
-            if source[start:end].strip().startswith("colors"):
+            if source[start:end].strip().startswith("colors")
         ]
         if len(colors) != 1 or "SliderDefaults.colors(" not in colors[0]:
             raise SystemExit(f"{name} in {path} does not use the shared black slider palette.")

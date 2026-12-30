@@ -522,6 +522,19 @@ macro = replace_once(
 )
 macro = replace_once(
     macro,
+    "    val current = list?.firstOrNull { it.macro.id == editingId }",
+    """    val availableList = list?.filter { entry ->
+        when {
+            entry.trigger == PhysicalTrigger.NONE -> keyboardAvailable || mouseAvailable
+            PhysicalTrigger.isMouse(entry.trigger) -> mouseAvailable
+            else -> keyboardAvailable
+        }
+    }
+    val current = availableList?.firstOrNull { it.macro.id == editingId }""",
+    "hide macros triggered by disconnected device types"
+)
+macro = replace_once(
+    macro,
     "                if (current == null && list != null) {",
     "                if (current == null && list != null && (keyboardAvailable || mouseAvailable)) {",
     "hide macro add action without physical input"
@@ -532,7 +545,7 @@ macro = replace_once(
                     // Daftar sedang dibaca dari berkas (sekejap).
                 } else if (current == null) {
                     MacroListPage(
-                        list = list,
+                        list = availableList.orEmpty(),
                         onOpen = { editingId = it },
                         onToggle = { id, on -> change(id) { it.copy(enabled = on) } },
                         onDelete = { id -> edits.update(list.filter { it.macro.id != id }) }

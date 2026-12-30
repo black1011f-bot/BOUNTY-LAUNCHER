@@ -1157,8 +1157,14 @@ for token in (
     "hideTouchControlsOnPhysicalMouse = hideTouchMouse",
     "physicalInputs.keyboardConnected",
     "physicalInputs.mouseConnected",
+    'SettingsGroup("Указатель курсора в клиенте")',
+    'SettingsGroup("Управление мышью в клиенте")',
+    'SettingsGroup("Управление в игре")',
+    'SettingsGroup("Назначения физических кнопок")',
     "SettingActionRow(",
     "onClick = onOpenGuiEditor",
+    "keyboardAvailable = physicalInputs.keyboardConnected",
+    "mouseAvailable = physicalInputs.mouseConnected",
     'title = "Настроить прицел"',
 ):
     if token not in settings:

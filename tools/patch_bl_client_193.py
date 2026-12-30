@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BOUNTY Launcher 1.2.01: Home-matched white Liquid Glass Mods workspace and safe list loading."""
+"""New World Craft 1.2.02: Home-matched white Liquid Glass Mods workspace and safe list loading."""
 
 from pathlib import Path
 import re
@@ -164,7 +164,12 @@ new_icon_surface = """            .then(
                 if (ring) Modifier.blHomeGlass(CircleShape)
                 else Modifier
             )"""
-mods = replace_once(mods, old_icon_surface, new_icon_surface, "Mods icon buttons")
+if old_icon_surface in mods:
+    mods = replace_once(mods, old_icon_surface, new_icon_surface, "Mods icon buttons")
+else:
+    # The pinned AmberLauncher revision has no separate ring=true icon-button branch;
+    # its icon/source chips are styled by the selected-source and shared helper rules below.
+    print("Pinned ModsScreen has no ring icon-button branch; shared glass chip styling will be used.")
 
 # Selected source tabs use white glass rather than the old blue raised fill.
 old_source_selected = """            .then(

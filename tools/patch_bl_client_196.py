@@ -347,22 +347,25 @@ new_controls = """                            SettingsGroup("Подключён�
                                 }
                             }
 
-                            SettingsGroup("Управление в клиенте") {
+                            SettingsGroup("Указатель курсора в клиенте") {
+                                SettingFrame(
+                                    "Курсор меню",
+                                    "Изображение и точки привязки используются сенсорным управлением, контроллером и физической мышью."
+                                ) {
+                                    PointerSettingsCards(
+                                        hotspots = currentSettings.pointerHotspots,
+                                        onHotspotsChange = { map ->
+                                            SettingsManager.updateSettings(
+                                                context,
+                                                SettingsManager.settings.value.copy(pointerHotspots = map)
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+
+                            SettingsGroup("Управление мышью в клиенте") {
                                 if (physicalInputs.mouseConnected) {
-                                    SettingFrame(
-                                        "Указатель мыши",
-                                        "Эти параметры относятся к меню лаунчера. Без подключённой мыши соответствующие настройки скрыты."
-                                    ) {
-                                        PointerSettingsCards(
-                                            hotspots = currentSettings.pointerHotspots,
-                                            onHotspotsChange = { map ->
-                                                SettingsManager.updateSettings(
-                                                    context,
-                                                    SettingsManager.settings.value.copy(pointerHotspots = map)
-                                                )
-                                            }
-                                        )
-                                    }
                                     SettingSwitchRow(
                                         title = "Использовать системный курсор Android",
                                         desc = "Включает обычный указатель Android вместо курсора внутри лаунчера.",
@@ -385,7 +388,7 @@ new_controls = """                            SettingsGroup("Подключён�
                                 } else {
                                     SettingFrame(
                                         "Мышь не подключена",
-                                        "Настройки курсора и кнопок мыши появятся автоматически после подключения мыши."
+                                        "Физические настройки мыши появятся автоматически после её подключения."
                                     ) {}
                                 }
                             }

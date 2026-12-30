@@ -44,6 +44,8 @@ required_prefs = (
     'val mode = p.getString("mode", "free")',
     'heightPercent = if (mode == "proportional") width else storedHeight',
     'val height = if (mode == "proportional") width',
+    "ACTION_STRETCH_CHANGED",
+    "sendBroadcast",
 )
 for token in required_prefs:
     if token not in prefs_source:

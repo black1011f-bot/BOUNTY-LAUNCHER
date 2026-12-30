@@ -413,6 +413,8 @@ def restyle_presets_dialog(source: str) -> str:
     banner_marker = "if (editingPreset != null)"
     banner_section = source.find(banner_marker)
     banner_style = source.find(".shadow(12.dp, bannerShape, clip = false)", banner_section)
+    if banner_style < 0:
+        banner_style = source.find(".background(Amber.Yellow.copy(alpha = 0.10f), bannerShape)", banner_section)
     banner_end_anchor = ".padding(12.dp)"
     banner_end = source.find(banner_end_anchor, banner_style)
     if banner_section >= 0 and banner_style >= 0 and banner_end >= 0:
@@ -428,6 +430,8 @@ def restyle_presets_dialog(source: str) -> str:
     # Individual preset cards.
     preset_row_start = source.find("private fun PresetRow(")
     card_style = source.find(".shadow(16.dp, shape, clip = false)", preset_row_start)
+    if card_style < 0:
+        card_style = source.find(".background(Amber.Fill, shape)", preset_row_start)
     card_end = source.find(".padding(12.dp)", card_style)
     if preset_row_start >= 0 and card_style >= 0 and card_end >= 0:
         source = (
@@ -439,7 +443,7 @@ def restyle_presets_dialog(source: str) -> str:
     elif ".blHomeGlass(shape, selected = active)" not in source[preset_row_start:preset_row_start + 1800]:
         raise SystemExit("Cannot locate the control preset card surface.")
 
-    if "ControlPresetManager.saveJson" not in source or "ControlPresetManager.import" not in source or "onApply = { askApply(preset) }" not in source:
+    if "ControlPresetManager.saveJson" not in source or "ControlLayoutManager.readImport" not in source or "onApply = { askApply(preset) }" not in source:
         raise SystemExit("Control preset actions were altered unexpectedly.")
     return source
 

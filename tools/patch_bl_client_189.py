@@ -322,20 +322,40 @@ def restyle_editor(source: str) -> str:
     if required_rail_glass not in selector_chain:
         raise SystemExit("Home glass surface was not applied to the editor view-selector rail.")
 
-    # Selected and unselected view chips use the same frosted white glass; the text remains white.
+    # Selected/unselected view chip: normalize the visual modifier chain without changing its click action.
     chip_section = source.find("val chosen = viewMode == viewKey")
-    chip_start = source.find(".clip(RoundedCornerShape(8.dp))", chip_section)
-    click_start = source.find(".clickable {", chip_start)
     if chip_section < 0:
         raise SystemExit("Cannot locate the editor view selector chips.")
-    if chip_start >= 0 and click_start > chip_start:
-        source = (
-            source[:chip_start]
-            + ".blHomeGlass(RoundedCornerShape(8.dp), selected = chosen)\n                            "
-            + source[click_start:]
-        )
-    elif ".blHomeGlass(RoundedCornerShape(8.dp), selected = chosen)" not in source[chip_section:chip_section + 1200]:
-        raise SystemExit("Cannot identify the old view selector chip styling.")
+    click_start = source.find(".clickable", chip_section)
+    if click_start < 0 or click_start - chip_section > 2200:
+        raise SystemExit("Cannot locate the view-selector chip click action.")
+    chip_before_click = source[chip_section:click_start]
+    chip_glass = ".blHomeGlass(RoundedCornerShape(8.dp), selected = chosen)"
+    if chip_glass not in chip_before_click:
+        surface_tokens = (".clip(", ".shadow(", ".background(", ".drawBehind", ".border(")
+        surface_positions = [
+            source.find(token, chip_section, click_start)
+            for token in surface_tokens
+        ]
+        surface_positions = [position for position in surface_positions if position >= 0]
+        if surface_positions:
+            surface_start = min(surface_positions)
+            source = (
+                source[:surface_start]
+                + chip_glass + "\n                            "
+                + source[click_start:]
+            )
+        else:
+            source = (
+                source[:click_start]
+                + chip_glass + "\n                            "
+                + source[click_start:]
+            )
+    # Verify the selector keeps its original click handler and now has the Home glass surface.
+    chip_section = source.find("val chosen = viewMode == viewKey")
+    click_start = source.find(".clickable", chip_section)
+    if chip_glass not in source[chip_section:click_start] or click_start < 0:
+        raise SystemExit("Home glass surface was not applied to the view-selector chip.")
     source = source.replace(
         "color = if (chosen) Color(0xFF10202D) else Color(0xFFEAF5FC),",
         "color = Color.White,"

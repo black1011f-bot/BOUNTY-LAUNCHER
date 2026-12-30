@@ -108,16 +108,16 @@ if "BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN" not in accounts:
         # Patch 139 already places this theme around the whole function, including all dialogs.
         accounts = accounts.replace(
             "    BLAccountTheme {",
-            "    // BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN: dialogs inherit the account glass theme.\\n    BLAccountTheme {",
+            "    // BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN: dialogs inherit the account glass theme.\n    BLAccountTheme {",
             1
         )
     else:
-        body += len("\\n) {")
+        body += len("\n) {")
         accounts = accounts[:body] + """
     // BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN: include every account modal in the same glass theme.
     BLAccountTheme {
 """ + accounts[body:]
-        accounts = accounts.replace(end_marker, "\\n    }\\n}\\n\\n/** Kartu satu akun", 1)
+        accounts = accounts.replace(end_marker, "\n    }\n}\n\n/** Kartu satu akun", 1)
 
 # Retry/refresh must always release its busy state, including thrown network/client exceptions.
 old_refresh = """                            coroutineScope.launch {

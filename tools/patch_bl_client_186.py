@@ -262,7 +262,7 @@ if "}\n\n@Composable\nprivate fun CrashHeader(" not in crash:
 # patch 172 adds an outer wallpaper Box around the recovery Column. Keep all
 # three closing braces (Column, Box, AmberCrashPanel) so following helpers remain
 # top-level composables and local functions are not accidentally created.
-if "\\n    }\\n    }\\n}\\n\\n/** Kolom kiri: penjelasan crash" not in crash:
+if "\n    }\n    }\n}\n\n/** Kolom kiri: penjelasan crash" not in crash:
     raise SystemExit("Recovery wallpaper root is missing one of its closing braces.")
 write_kotlin("ui/components/AmberCrashPanel.kt", crash)
 

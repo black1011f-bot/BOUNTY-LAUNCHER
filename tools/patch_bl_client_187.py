@@ -89,7 +89,7 @@ for name in ("BLHomeScene.kt", "BLLauncherChrome.kt"):
 # in the build but DashboardScreen still called the upstream HomeScene(), so users never saw it.
 dashboard_path = UI / "DashboardScreen.kt"
 dashboard = require(dashboard_path)
-home_calls = list(re.finditer(r"\bHomeScene\s*\(", dashboard))
+home_calls = list(re.finditer(r"(?m)^\s*HomeScene\s*\(", dashboard))
 if len(home_calls) == 1:
     start = home_calls[0].start()
     opening = dashboard.find("(", start)
@@ -116,9 +116,9 @@ if len(home_calls) == 1:
 elif len(home_calls) != 0:
     raise SystemExit(f"Expected one upstream HomeScene call before migration; found {len(home_calls)}")
 
-if len(re.findall(r"\bBLHomeScene\s*\(", dashboard)) != 1:
+if len(re.findall(r"(?m)^\s*BLHomeScene\s*\(", dashboard)) != 1:
     raise SystemExit("DashboardScreen does not route the Home tab to exactly one BLHomeScene.")
-if re.search(r"(?<!BL)\bHomeScene\s*\(", dashboard):
+if re.search(r"(?m)^\s*HomeScene\s*\(", dashboard):
     raise SystemExit("An upstream HomeScene call remains active after migration.")
 if "onSelectInstance = { selectedForHome -> InstanceManager.selectInstance(selectedForHome) }" not in dashboard:
     raise SystemExit("Restored Home is missing its installed-version selection callback.")

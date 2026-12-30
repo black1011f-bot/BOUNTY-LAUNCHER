@@ -302,12 +302,7 @@ if "onOpenCrosshair:" not in signature:
             + settings[signature_end:]
         )
 
-settings = replace_once(
-    settings,
-    """                        SettingsPage("Kontrol › Keyboard & mouse", searching || (section == 1 && controlTab == 1)) {
-                            SettingsGroup("Mouse dan keyboard") {""",
-    """                        SettingsPage("Kontrol › Keyboard & mouse", searching || (section == 1 && controlTab == 1)) {
-                            SettingsGroup("Прицел") {
+crosshair_entry = """                            SettingsGroup("Прицел") {
                                 SettingActionRow(
                                     title = "Настроить прицел",
                                     desc = "Тип, размер, толщина, зазор, цвет, прозрачность и собственный PNG поверх Minecraft.",
@@ -316,9 +311,17 @@ settings = replace_once(
                                 )
                             }
 
-                            SettingsGroup("Mouse dan keyboard") {""",
-    "Add Crosshair settings entry"
-)
+"""
+if "onClick = onOpenCrosshair" not in settings:
+    page_match = re.search(
+        r"SettingsPage\((?:(?!SettingsPage\().)*?section\s*==\s*1\s*&&\s*controlTab\s*==\s*1(?:(?!SettingsPage\().)*?\)\s*\{",
+        settings,
+        re.S
+    )
+    if page_match is None:
+        raise SystemExit("Cannot locate the Keyboard & mouse SettingsPage by its controlTab route.")
+    settings = settings[:page_match.end()] + "\n" + crosshair_entry + settings[page_match.end():]
+
 settings_path.write_text(settings, encoding="utf-8")
 
 

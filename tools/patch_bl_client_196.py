@@ -726,24 +726,78 @@ for old, new in (
     ("NuxColors.Ink", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Ink"),
 ):
     key_picker = re.sub(re.escape(old) + r"(?![A-Za-z0-9_])", lambda _: new, key_picker)
-key_picker = replace_once(
+# Normalize both key-tile composables by their function boundaries and preserve
+# their existing click handlers. Earlier global theme migrations may rewrite colors
+# and modifier chains, so do not depend on historical color expressions here.
+def normalize_picker_surface(
+    source: str,
+    function_marker: str,
+    next_marker: str,
+    base_modifier: str,
+    size_modifier: str | None,
+    label: str
+) -> str:
+    start = source.find(function_marker)
+    if start < 0:
+        raise SystemExit("Cannot locate " + label + ".")
+    end = source.find(next_marker, start + len(function_marker)) if next_marker else len(source)
+    if end < 0:
+        raise SystemExit("Cannot isolate " + label + ".")
+    block = source[start:end]
+    token = "Modifier.blHomeGlass(KEY_SHAPE, selected = current)"
+    if token in block:
+        return source
+    modifier_at = block.find(base_modifier)
+    if modifier_at < 0:
+        raise SystemExit("Cannot locate the " + label + " modifier.")
+    if size_modifier:
+        size_at = block.find(size_modifier, modifier_at)
+        if size_at < 0:
+            raise SystemExit("Cannot locate the " + label + " size modifier.")
+        insert_at = size_at + len(size_modifier)
+        indent = "            "
+        material = (
+            "\\n" + indent + ".then(\\n"
+            + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current)\\n"
+            + indent + "    else Modifier.clip(KEY_SHAPE).background(Color.White.copy(alpha = 0.10f))\\n"
+            + indent + ")\\n" + indent
+        )
+    else:
+        insert_at = modifier_at + len(base_modifier)
+        indent = "            "
+        material = (
+            "\\n" + indent + ".then(\\n"
+            + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current)\\n"
+            + indent + "    else Modifier.clip(KEY_SHAPE).background(Color.White.copy(alpha = 0.10f))\\n"
+            + indent + ")\\n" + indent
+        )
+    click_at = block.find(".clickable(onClick = onClick)", insert_at)
+    if click_at < 0:
+        raise SystemExit("Cannot preserve the " + label + " click callback.")
+    updated = block[:insert_at] + material + block[click_at:]
+    return source[:start] + updated + source[end:]
+
+
+key_picker = normalize_picker_surface(
     key_picker,
-    """.clip(KEY_SHAPE)
-                .background(if (current) if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Yellow else if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else NuxColors.SurfaceElevated)
-                .clickable(onClick = onClick)""",
-    """.then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current) else Modifier.clip(KEY_SHAPE).background(if (current) NuxColors.Yellow else NuxColors.SurfaceElevated))
-                .clickable(onClick = onClick)""",
-    "keyboard keys use Home glass material"
+    "private fun KeyCapTile(",
+    "\\n@Composable\\nprivate fun MousePage(",
+    "modifier = Modifier",
+    ".fillMaxSize()",
+    "keyboard key tile"
 )
-key_picker = replace_once(
+key_picker = normalize_picker_surface(
     key_picker,
-    """.clip(KEY_SHAPE)
-            .background(if (current) if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Yellow else if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else NuxColors.SurfaceElevated)
-            .clickable(onClick = onClick)""",
-    """.then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current) else Modifier.clip(KEY_SHAPE).background(if (current) NuxColors.Yellow else NuxColors.SurfaceElevated))
-            .clickable(onClick = onClick)""",
-    "mouse keys use Home glass material"
+    "private fun MouseTile(",
+    None,
+    "modifier = modifier",
+    None,
+    "mouse key tile"
 )
+if "Modifier.blHomeGlass(KEY_SHAPE, selected = current)" not in key_picker:
+    raise SystemExit("Keyboard and mouse key tiles were not normalized to Home glass.")
+key_picker_path.write_text(key_picker, encoding="utf-8")
+
 key_picker_path.write_text(key_picker, encoding="utf-8")
 
 # Match the physical macro editor's cards, text, buttons and switches to the active Settings glass theme.

@@ -277,7 +277,7 @@ for name, expression, label in (
     ("tintMicrosoft", "Color.White", "neutral Microsoft accent"),
     ("tintElyBy", "Color.White.copy(alpha = 0.82f)", "neutral Ely.by accent"),
 ):
-    pattern = re.compile(r"(?m)^([ \\t]*val\\s+" + re.escape(name) + r"\\s*=\\s*).*$")
+    pattern = re.compile(r"(?m)^([ \t]*val\s+" + re.escape(name) + r"\s*=\s*).*$")
     accounts, count = pattern.subn(lambda match: match.group(1) + expression, accounts, count=1)
     if count != 1:
         raise SystemExit(label + ": expected one provider tint declaration, found " + str(count))

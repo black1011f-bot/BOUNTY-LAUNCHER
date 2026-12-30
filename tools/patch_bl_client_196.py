@@ -607,7 +607,7 @@ key_picker = replace_once(
                     !comboMode && mouseAvailable && tab == mouseTabIndex -> MousePage(mouseKeys, isCurrent, onPick)
                     else -> Text(
                         text = "Подключи физическую клавиатуру или мышь, чтобы выбрать их кнопки.",
-                        color = NuxColors.GrayNeutral,
+                        color = BLAccountColors.Secondary,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(20.dp)

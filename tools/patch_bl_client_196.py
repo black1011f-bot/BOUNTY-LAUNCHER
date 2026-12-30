@@ -461,7 +461,31 @@ new_controls = """                            SettingsGroup("Подключён�
                                     }
                                 }
                             }"""
-settings = replace_once(settings, old_controls, new_controls, "device-aware keyboard and mouse settings")
+# Replace the current Keyboard & mouse page contents structurally. Earlier
+# localization/layout migrations have changed the legacy Indonesian group labels.
+settings_page_match = re.search(
+    r"SettingsPage\((?:(?!SettingsPage\().)*?section\s*==\s*1\s*&&\s*controlTab\s*==\s*1(?:(?!SettingsPage\().)*?\)\s*\{",
+    settings,
+    re.S
+)
+if settings_page_match is None:
+    raise SystemExit("Cannot locate the current Keyboard & mouse SettingsPage.")
+page_content_start = settings_page_match.end()
+page_next = settings.find("\n                        SettingsPage(", page_content_start)
+if page_next < 0:
+    raise SystemExit("Cannot locate the end of the Keyboard & mouse SettingsPage.")
+first_group = settings.find("SettingsGroup(", page_content_start, page_next)
+if first_group < 0:
+    raise SystemExit("Keyboard & mouse SettingsPage has no SettingsGroup.")
+if "onClick = onOpenCrosshair" not in settings[page_content_start:first_group + 900]:
+    raise SystemExit("Crosshair entry is missing before the physical input groups.")
+controls_start = settings.find("SettingsGroup(", first_group + len("SettingsGroup("), page_next)
+if controls_start < 0:
+    raise SystemExit("Cannot locate the existing physical keyboard/mouse groups.")
+page_close = settings.rfind("\n                        }", controls_start, page_next)
+if page_close < 0:
+    raise SystemExit("Cannot locate the Keyboard & mouse SettingsPage closing brace.")
+settings = settings[:controls_start] + new_controls + "\n" + settings[page_close:]
 settings = replace_once(
     settings,
     "        PhysicalMacroDialog(onDismiss = { showPhysicalMacros = false })",

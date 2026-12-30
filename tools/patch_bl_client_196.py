@@ -975,74 +975,88 @@ setting_parts = setting_parts.replace(
     ".background(if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.20f) else AmberUi.Border)"
 )
 
-# Setting chip.
-setting_parts = replace_once(
+# Normalize selector and tab controls by composable boundaries. Earlier palette
+# migrations can change their legacy colors/borders while leaving state and click logic intact.
+def normalize_setting_chip(
+    source: str,
+    function_marker: str,
+    next_marker: str,
+    label: str
+) -> str:
+    start = source.find(function_marker)
+    if start < 0:
+        raise SystemExit("Cannot locate " + label + ".")
+    end = source.find(next_marker, start + len(function_marker))
+    if end < 0:
+        raise SystemExit("Cannot isolate " + label + ".")
+    block = source[start:end]
+    token = "Modifier.blHomeGlass(shape, selected)"
+    if token in block:
+        return source
+    modifier_at = block.find("modifier = modifier")
+    height_at = block.find(".height(", modifier_at)
+    if modifier_at < 0 or height_at < 0:
+        raise SystemExit("Cannot locate the " + label + " size/modifier.")
+    height_end = block.find(")", height_at)
+    if height_end < 0:
+        raise SystemExit("Cannot locate the " + label + " height value.")
+    height_end += 1
+    click_at = block.find(".clickable", height_end)
+    if click_at < 0:
+        raise SystemExit("Cannot preserve the " + label + " click handler.")
+    indent = "            "
+    glass = (
+        "\\n" + indent + ".then(\\n"
+        + indent + "    if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected)\\n"
+        + indent + "    else Modifier.clip(shape)\\n"
+        + indent + "        .background(Color.White.copy(alpha = 0.08f), shape)\\n"
+        + indent + "        .border(1.dp, Color.White.copy(alpha = 0.28f), shape)\\n"
+        + indent + ")\\n" + indent
+    )
+    updated = block[:height_end] + glass + block[click_at:]
+    return source[:start] + updated + source[end:]
+
+
+setting_parts = normalize_setting_chip(
     setting_parts,
-    """.height(34.dp)
-            .clip(shape)
-            .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
-            .border(
-                1.dp,
-                if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong,
-                shape
-            )""",
-    """.height(34.dp)
-            .then(
-                if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected)
-                else Modifier.clip(shape)
-                    .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
-                    .border(1.dp, if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong, shape)
-            )""",
-    "Settings selector chip Home glass"
+    "fun SettingChip(",
+    "\\n@Composable\\nfun SettingTabBar(",
+    "Settings selector chip"
 )
-# Tab bar.
-setting_parts = replace_once(
+setting_parts = normalize_setting_chip(
     setting_parts,
-    """.height(42.dp)
-            .clip(shape)
-            .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
-            .border(
-                1.dp,
-                if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong,
-                shape
-            )""",
-    """.height(42.dp)
-            .then(
-                if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected)
-                else Modifier.clip(shape)
-                    .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
-                    .border(1.dp, if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong, shape)
-            )""",
-    "Settings tab bar Home glass"
+    "private fun SettingTabButton(",
+    "\\n@Composable\\nfun SettingSwitchRow(",
+    "Settings tab button"
 )
-# Switch colors.
-setting_parts = replace_once(
-    setting_parts,
-    """                    checkedThumbColor = Color.White,
-                    checkedTrackColor = AmberUi.Accent,
-                    checkedBorderColor = AmberUi.AccentEdge,
-                    uncheckedThumbColor = AmberUi.TextDim,
-                    uncheckedTrackColor = AmberUi.SurfaceRaised,
-                    uncheckedBorderColor = AmberUi.BorderStrong""",
-    """                    checkedThumbColor = Color.White,
-                    checkedTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else AmberUi.Accent,
-                    checkedBorderColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.68f) else AmberUi.AccentEdge,
-                    uncheckedThumbColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.88f) else AmberUi.TextDim,
-                    uncheckedTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.13f) else AmberUi.SurfaceRaised,
-                    uncheckedBorderColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.30f) else AmberUi.BorderStrong""",
-    "Settings switch white glass colors"
-)
-# Slider colors.
-setting_parts = replace_once(
-    setting_parts,
-    """                    thumbColor = Color.White,
-                    activeTrackColor = AmberUi.AccentSoft,
-                    inactiveTrackColor = AmberUi.BorderStrong,""",
-    """                    thumbColor = Color.White,
-                    activeTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.92f) else AmberUi.AccentSoft,
-                    inactiveTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.24f) else AmberUi.BorderStrong,""",
-    "Settings slider white glass colors"
-)
+# Switch and slider palette arguments are normalized by name so previous global
+# palette changes cannot invalidate an otherwise healthy Settings source file.
+def set_named_color_arg(source: str, name: str, value: str, label: str) -> str:
+    pattern = re.compile(r"(?m)^(\\s*" + re.escape(name) + r"\\s*=\\s*)(.*?)(,?)$")
+    match = pattern.search(source)
+    if match is None:
+        if value in source:
+            return source
+        raise SystemExit("Cannot locate " + label + " color argument.")
+    current = match.group(2).strip()
+    if current == value:
+        return source
+    replacement = match.group(1) + value + match.group(3)
+    return source[:match.start()] + replacement + source[match.end():]
+
+
+for name, value, label in (
+    ("checkedThumbColor", "Color.White", "checked switch thumb"),
+    ("checkedTrackColor", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else AmberUi.Accent", "checked switch track"),
+    ("checkedBorderColor", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.68f) else AmberUi.AccentEdge", "checked switch border"),
+    ("uncheckedThumbColor", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.88f) else AmberUi.TextDim", "unchecked switch thumb"),
+    ("uncheckedTrackColor", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.13f) else AmberUi.SurfaceRaised", "unchecked switch track"),
+    ("uncheckedBorderColor", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.30f) else AmberUi.BorderStrong", "unchecked switch border"),
+    ("thumbColor", "Color.White", "Settings slider thumb"),
+    ("activeTrackColor", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.92f) else AmberUi.AccentSoft", "Settings slider active track"),
+    ("inactiveTrackColor", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.24f) else AmberUi.BorderStrong", "Settings slider inactive track"),
+):
+    setting_parts = set_named_color_arg(setting_parts, name, value, label)
 
 # Legacy side tabs, icon buttons and picker rows are also used by Settings dialogs.
 setting_parts = setting_parts.replace(
@@ -1078,11 +1092,11 @@ setting_parts = setting_parts.replace(
     "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
     "color = if (LocalBLAccountDarkGlass.current) Color.White else if (selected) NuxColors.Yellow else NuxColors.DarkGray,"
 )
-setting_parts = replace_once(
+setting_parts = re.sub(
+    r"(?m)^(\\s*tint\\s*=\\s*)tint,\\s*$",
+    r"\\1if (LocalBLAccountDarkGlass.current) Color.White else tint,",
     setting_parts,
-    "tint = tint,",
-    "tint = if (LocalBLAccountDarkGlass.current) Color.White else tint,",
-    "white Settings dialog icon buttons"
+    count=1
 )
 if "BLAccountColors.Primary" not in setting_parts or "Modifier.blHomeGlass(shape, selected)" not in setting_parts:
     raise SystemExit("NuxSettingParts Home glass validation failed.")

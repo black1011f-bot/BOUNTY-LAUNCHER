@@ -264,29 +264,59 @@ if "modsLiquidGlass(shape)" not in mods:
     raise SystemExit("Rust engine notice was not normalized to the shared white Liquid Glass material.")
 
 # Empty/error states become compact glass panels without changing their actions.
-mods = replace_once(
-    mods,
-    """.widthIn(max = 340.dp)
-                .padding(horizontal = 16.dp),""",
-    """.widthIn(max = 340.dp)
-                .blHomeGlass(RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp, vertical = 14.dp),""",
-    "Mods empty/error message panel"
-)
+# Normalize the empty/error panel inside ModsMessage by composable identity.
+message_start = mods.find("private fun ColumnScope.ModsMessage(")
+if message_start < 0:
+    raise SystemExit("Cannot locate ModsMessage for Liquid Glass normalization.")
+message_open = mods.find("{", message_start)
+message_end = matching_brace(mods, message_open) if message_open >= 0 else -1
+if message_open < 0 or message_end < 0:
+    raise SystemExit("Cannot isolate ModsMessage safely.")
+message_block = mods[message_start:message_end + 1]
+if "modsLiquidGlass(RoundedCornerShape(16.dp))" not in message_block and "blHomeGlass(RoundedCornerShape(16.dp))" not in message_block:
+    width_at = message_block.find(".widthIn(max = 340.dp)")
+    modifier_at = message_block.rfind("modifier = Modifier", 0, width_at)
+    padding_marker = ".padding(horizontal = 16.dp)"
+    padding_at = message_block.find(padding_marker, width_at)
+    if width_at < 0 or modifier_at < 0 or padding_at < 0:
+        raise SystemExit("Cannot isolate ModsMessage's centered panel surface.")
+    normalized = (
+        "modifier = Modifier\\n"
+        "                .widthIn(max = 340.dp)\\n"
+        "                .modsLiquidGlass(RoundedCornerShape(16.dp))\\n"
+        "                .padding(horizontal = 16.dp, vertical = 14.dp)"
+    )
+    message_block = message_block[:modifier_at] + normalized + message_block[padding_at + len(padding_marker):]
+    mods = mods[:message_start] + message_block + mods[message_end + 1:]
+if "modsLiquidGlass(RoundedCornerShape(16.dp))" not in mods:
+    raise SystemExit("Mods empty/error state panel was not normalized to Liquid Glass.")
 
 # Installed rows need a selected state to distinguish enabled files without a dark fill.
-mods = replace_once(
-    mods,
-    """.fillMaxWidth()
-            .clip(shape)
-            .background(if (item.isEnabled) AmberUi.Surface else AmberUi.Surface.copy(alpha = 0.3f), shape)
-            .border(1.dp, AmberUi.Outline, shape)
-            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)""",
-    """.fillMaxWidth()
-            .blHomeGlass(shape, selected = item.isEnabled)
-            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)""",
-    "installed mod/resource rows"
-)
+# Normalize installed rows by their composable name and preserve all row actions.
+installed_start = mods.find("private fun InstalledItemRow(")
+if installed_start < 0:
+    raise SystemExit("Cannot locate InstalledItemRow for Liquid Glass normalization.")
+installed_open = mods.find("{", installed_start)
+installed_end = matching_brace(mods, installed_open) if installed_open >= 0 else -1
+if installed_open < 0 or installed_end < 0:
+    raise SystemExit("Cannot isolate InstalledItemRow safely.")
+installed_block = mods[installed_start:installed_end + 1]
+if "modsLiquidGlass(shape, selected = item.isEnabled)" not in installed_block and "blHomeGlass(shape, selected = item.isEnabled)" not in installed_block:
+    modifier_at = installed_block.find("modifier = Modifier")
+    align_at = installed_block.find("verticalAlignment = Alignment.CenterVertically", modifier_at)
+    if modifier_at < 0 or align_at < 0:
+        raise SystemExit("Cannot isolate InstalledItemRow's surface without touching row actions.")
+    normalized = (
+        "modifier = Modifier\\n"
+        "            .fillMaxWidth()\\n"
+        "            .modsLiquidGlass(shape, selected = item.isEnabled)\\n"
+        "            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),\\n"
+        "        "
+    )
+    installed_block = installed_block[:modifier_at] + normalized + installed_block[align_at:]
+    mods = mods[:installed_start] + installed_block + mods[installed_end + 1:]
+if "modsLiquidGlass(shape, selected = item.isEnabled)" not in mods:
+    raise SystemExit("Installed Mods/resource rows were not normalized to Liquid Glass.")
 
 # Switches use neutral white tracks/thumbs to match Home.
 mods = mods.replace(
@@ -459,9 +489,9 @@ mods = replace_once(mods, old_world_reload, new_world_reload, "background instal
 
 # 8. Validate the existing file-key collision fix and preserved install/import handlers.
 for token in (
-    ".nestedScroll(headerScrollConnection)",
-    "compactHeaderVisible",
-    "headerScrollConnection",
+    ".nestedScroll(bountyHeaderScrollConnection)",
+    "bountyHeaderVisible",
+    "bountyHeaderScrollConnection",
     "modsGlassReflection",
     ".blHomeGlass(RoundedCornerShape(15.dp))",
     "this.blHomeGlass(shape, selected)",

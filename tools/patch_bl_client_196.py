@@ -635,25 +635,24 @@ key_picker = replace_once(
 ) {""",
     "NuxKeyPickerDialog input availability parameters"
 )
-key_picker = replace_once(
-    key_picker,
-    """    val mouseKeys = remember(comboMode, mouseOptions) {
-        if (comboMode) emptyList()
-        else mouseOptions ?: KeycodeCatalog.ALL_KEYS.filter { it.isMouseButton || it.isScroll }
-    }
-    val tabTitles = remember(comboMode) {
-        if (comboMode) listOf("Utama", "Navigasi & Numpad") else listOf("Utama", "Navigasi & Numpad", "Mouse")
-    }
-    var tab by remember {
-        mutableIntStateOf(
-            when {
-                mouseKeys.any(isCurrent) -> 2
-                KeyboardLayout.NAV.hasCurrent(isCurrent) -> 1
-                else -> 0
-            }
-        )
-    }""",
-    """    val mouseKeys = remember(comboMode, mouseOptions, mouseAvailable) {
+# Normalize the key-picker state by structural boundaries. The upstream dialog has
+# been through several localization/theme migrations, so exact multiline snapshots are
+# not a reliable anchor. Preserve the surrounding dialog and all callbacks.
+key_picker_state_start = key_picker.find("    val mouseKeys = remember(")
+if key_picker_state_start < 0:
+    picker_signature = key_picker.find("fun NuxKeyPickerDialog(")
+    picker_signature_end = key_picker.find(") {", picker_signature)
+    if picker_signature < 0 or picker_signature_end < 0:
+        raise SystemExit("Cannot locate the NuxKeyPickerDialog state boundary.")
+    key_picker_state_start = picker_signature_end + len(") {")
+    if key_picker[key_picker_state_start:key_picker_state_start + 1] == "\\n":
+        key_picker_state_start += 1
+key_picker_dialog_start = key_picker.find("\\n    NuxDialog(", key_picker_state_start)
+if key_picker_dialog_start < 0:
+    raise SystemExit("Cannot locate the NuxKeyPickerDialog surface after its state.")
+if key_picker_state_start > key_picker_dialog_start:
+    raise SystemExit("NuxKeyPickerDialog state boundaries are reversed.")
+new_key_picker_state = """    val mouseKeys = remember(comboMode, mouseOptions, mouseAvailable) {
         if (comboMode || !mouseAvailable) emptyList()
         else mouseOptions ?: KeycodeCatalog.ALL_KEYS.filter { it.isMouseButton || it.isScroll }
     }
@@ -675,25 +674,30 @@ key_picker = replace_once(
                 else -> 0
             }
         )
-    }""",
-    "Build only available physical input tabs"
+    }
+"""
+key_picker = (
+    key_picker[:key_picker_state_start]
+    + "\\n"
+    + new_key_picker_state
+    + key_picker[key_picker_dialog_start:]
 )
-key_picker = replace_once(
-    key_picker,
-    """            Row(modifier = Modifier.fillMaxWidth()) {
-                tabTitles.forEachIndexed { index, title ->""",
-    """            if (tabTitles.isNotEmpty()) Row(modifier = Modifier.fillMaxWidth()) {
-                tabTitles.forEachIndexed { index, title ->""",
-    "Hide unavailable key picker tabs"
-)
-key_picker = replace_once(
-    key_picker,
-    """                when (tab) {
+if "if (tabTitles.isNotEmpty()) Row" not in key_picker:
+    row_pattern = re.compile(r"(?m)^([ \\t]*)Row\\(modifier = Modifier\\.fillMaxWidth\\(\\)\\) \\{\\n\\1    tabTitles\\.forEachIndexed")
+    key_picker, row_count = row_pattern.subn(
+        lambda m: m.group(1) + "if (tabTitles.isNotEmpty()) Row(modifier = Modifier.fillMaxWidth()) {\\n" + m.group(1) + "    tabTitles.forEachIndexed",
+        key_picker,
+        count=1
+    )
+    if row_count != 1:
+        raise SystemExit("Cannot safely hide empty key-picker tab rows.")
+
+const oldPageSwitch = """                when (tab) {
                     0 -> KeyboardPage(KeyboardLayout.MAIN, isCurrent, onPick)
                     1 -> KeyboardPage(KeyboardLayout.NAV, isCurrent, onPick)
                     else -> MousePage(mouseKeys, isCurrent, onPick)
-                }""",
-    """                when {
+                }"""
+const newPageSwitch = """                when {
                     keyboardAvailable && tab == 0 -> KeyboardPage(KeyboardLayout.MAIN, isCurrent, onPick)
                     keyboardAvailable && tab == 1 -> KeyboardPage(KeyboardLayout.NAV, isCurrent, onPick)
                     !comboMode && mouseAvailable && tab == mouseTabIndex -> MousePage(mouseKeys, isCurrent, onPick)
@@ -704,9 +708,15 @@ key_picker = replace_once(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(20.dp)
                     )
-                }""",
-    "Show key picker page only for connected devices"
-)
+                }"""
+if newPageSwitch not in key_picker:
+    key_picker = replace_once(
+        key_picker,
+        oldPageSwitch,
+        newPageSwitch,
+        "Show key picker page only for connected devices"
+    )
+
 write(key_picker_path, key_picker)
 
 # The physical key chooser is a real Settings dialog: its keycaps, tabs and text also use Home glass.
@@ -1093,6 +1103,8 @@ write(nux_path, nux)
 game_path = JAVA / "GameActivity.kt"
 game = require(game_path)
 game = add_import(game, "com.israadev.nuxlauncher.core.device.PhysicalInputDeviceChecker")
+game = add_import(game, "androidx.lifecycle.compose.collectAsStateWithLifecycle")
+game = add_import(game, "androidx.compose.runtime.LaunchedEffect")
 game = replace_once(
     game,
     "    private val isControlVisibleState = mutableStateOf(true)\n",
@@ -1256,7 +1268,7 @@ if "amberGlass(" in screen_parts and "LocalBLAccountDarkGlass.current" not in sc
     raise SystemExit("Settings shell fell back to the old opaque theme.")
 
 print(
-    "BOUNTY Launcher 1.2.01: Settings now samples the same blurred user wallpaper as Home. "
+    "New World Craft 1.2.02: Settings now samples the same blurred user wallpaper as Home. "
     "Cards, section labels, tabs, switches, sliders, search, buttons and dialogs use white translucent glass. "
     "Added live USB/Bluetooth keyboard/mouse detection, separate Launcher and Minecraft control groups, "
     "per-device auto-hide switches, and shortcuts to the existing screen-button editor and physical macro editor. "

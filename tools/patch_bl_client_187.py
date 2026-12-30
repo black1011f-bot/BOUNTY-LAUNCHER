@@ -427,39 +427,3 @@ if "homeStyle = homeGlass" not in chrome or ".blHomeGlass(RoundedCornerShape(18.
     raise SystemExit("The Home hamburger popup did not receive the translucent glass material.")
 
 print("BOUNTY Launcher 1.2.01: restored the 1.2.0 Home route, connected instance selection and actions, removed the dark-blue Home overlay, applied transparent white backdrop glass, and verified both user wallpaper resources. No APK was built.")
-)
-tint_target = "tint = if (homeGlass) Color.White else Color(0xFF263440),"
-if tint.search(chrome):
-    chrome, tint_count = tint.subn(
-        r'\1' + tint_target,
-        chrome,
-        count=1
-    )
-    if tint_count != 1:
-        raise SystemExit(f"Could not scope Home navigation icon tint; found {tint_count} legacy icons.")
-elif tint_target not in chrome and "tint = Color.White," not in chrome:
-    raise SystemExit("Home navigation icon tint is neither the legacy blue nor the current neutral white.")
-# The current NWC navigation already uses a white menu icon; do not rewrite it unnecessarily.
-chrome_path.write_text(chrome, encoding="utf-8")
-
-# Confirm both user-provided backgrounds have been decoded into Android resources.
-resources = APP / "src/main/res/drawable-nodpi"
-for filename in (
-    "bl_home_background.webp",
-    "bounty_background_primary.webp",
-    "bounty_background_secondary.webp",
-):
-    path = resources / filename
-    if not path.is_file() or path.stat().st_size <= 0:
-        raise SystemExit(f"User wallpaper resource is missing: {path}")
-
-# The Home screen uses the primary wallpaper under the UI; the existing Dashboard route
-# keeps the secondary wallpaper for non-Home sections.
-if "HomeBackground(" not in dashboard or 'if (currentTab != "home")' not in dashboard:
-    raise SystemExit("Dashboard no longer has the shared wallpaper layer and separate section background route.")
-if 'val liquid = (currentTab == "home" || currentTab == "versions" || AmberUi.style == AmberStyle.LIQUID)' not in dashboard:
-    raise SystemExit("Home does not enable its own blurred Liquid Glass backdrop.")
-if "homeStyle = homeGlass" not in chrome or ".blHomeGlass(RoundedCornerShape(18.dp))" not in chrome:
-    raise SystemExit("The Home hamburger popup did not receive the translucent glass material.")
-
-print("BOUNTY Launcher 1.2.01: restored the 1.2.0 Home route, connected instance selection and actions, removed the dark-blue Home overlay, applied transparent white backdrop glass, and verified both user wallpaper resources. No APK was built.")

@@ -213,83 +213,18 @@ for package in (
     mods = add_kotlin_import(mods, package)
 
 mods_function_start = mods.find("fun ModsScreen(")
-root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
-if mods_function_start < 0 or root_column_at < 0:
-    raise SystemExit("Cannot locate the root ModsScreen layout.")
-mods_scope = mods[mods_function_start:root_column_at]
-if "val headerScrollConnection = remember(" not in mods_scope:
-    state_anchor = "    val context = LocalContext.current\n    val scope = rememberCoroutineScope()"
-    state_block = """    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+if mods_function_start < 0:
+    raise SystemExit("Cannot locate ModsScreen composable.")
 
-    var compactHeaderVisible by remember { mutableStateOf(true) }
-    var headerScrollDistance by remember { mutableFloatStateOf(0f) }
-    val headerScrollThreshold = with(LocalDensity.current) { 14.dp.toPx() }
-    val modsGlassTransition = rememberInfiniteTransition(label = "mods-liquid-glass")
-    val modsGlassReflection by modsGlassTransition.animateFloat(
-        initialValue = -0.45f,
-        targetValue = 1.45f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(6200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "mods-liquid-glass-reflection"
-    )
-    val headerScrollConnection = remember(headerScrollThreshold) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (source == NestedScrollSource.UserInput) {
-                    val delta = consumed.y + available.y
-                    if (abs(delta) >= 0.5f) {
-                        headerScrollDistance += delta
-                        if (headerScrollDistance <= -headerScrollThreshold) {
-                            compactHeaderVisible = false
-                            headerScrollDistance = 0f
-                        } else if (headerScrollDistance >= headerScrollThreshold) {
-                            compactHeaderVisible = true
-                            headerScrollDistance = 0f
-                        }
-                    }
-                }
-                return Offset.Zero
-            }
-        }
-    }"""
-    if state_anchor not in mods_scope:
-        raise SystemExit("Cannot restore ModsScreen scroll state at a stable composable scope.")
-    mods = mods.replace(state_anchor, state_block, 1)
-    mods_function_start = mods.find("fun ModsScreen(")
-    root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
-    mods_scope = mods[mods_function_start:root_column_at]
-if "val headerScrollConnection = remember(" not in mods_scope:
-    raise SystemExit("ModsScreen header scroll connection is not in composable scope.")
-# Attach the new listener at the root Column even when an earlier UI patch
-# removed the old nestedScroll modifier. The state lives immediately above this
-# same Column, so both declaration and use share the ModsScreen composable scope.
-# Declare the final scroll listener before the later import/detail lambdas
-# that reference it. Kotlin local vals are not visible before their declaration.
-active_type_anchor = """    val activeType = if (rustEngine && !HorizonContent.supports(activeTypeState) && activeTypeState != WorldInstaller.ITEM_TYPE) {
-        HorizonContent.TYPE_SHADERS
-    } else {
-        activeTypeState
-    }"""
-active_type_end = mods.find(active_type_anchor, mods_function_start)
-if active_type_end < 0:
-    raise SystemExit("Cannot locate activeType before placing the Mods header listener.")
-insert_at = active_type_end + len(active_type_anchor)
-root_header_state = """ 
-
-    var bountyHeaderVisible by remember { mutableStateOf(true) }
+# Declare the final scroll state immediately after the composable's context/scope.
+# This is before all local callbacks and all modifier expressions that use it.
+scope_anchor = """    val context = LocalContext.current
+    val scope = rememberCoroutineScope()"""
+if mods.count(scope_anchor) != 1:
+    raise SystemExit("Cannot locate one stable ModsScreen context/scope anchor.")
+bounty_header_state = """    var bountyHeaderVisible by remember { mutableStateOf(true) }
     var bountyHeaderScrollDistance by remember { mutableFloatStateOf(0f) }
     val bountyHeaderScrollThreshold = with(LocalDensity.current) { 14.dp.toPx() }
-    LaunchedEffect(activeType, mainMode) {
-        bountyHeaderScrollDistance = 0f
-        bountyHeaderVisible = true
-    }
     val bountyHeaderScrollConnection = remember(bountyHeaderScrollThreshold) {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -313,43 +248,70 @@ root_header_state = """
                 return Offset.Zero
             }
         }
-    }
-
-"""
+    }"""
 if "val bountyHeaderScrollConnection = remember(" not in mods:
-    mods = mods[:insert_at] + root_header_state + mods[insert_at:]
-root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
+    mods = mods.replace(
+        scope_anchor,
+        scope_anchor + "\\n\\n" + bounty_header_state,
+        1
+    )
+
+# Rename patch176's older listener declaration, then redirect every remaining
+# reference to the single, earlier declaration above. This catches references
+# in modifier chains as well as references inside callbacks/lambdas.
+mods, legacy_declarations = re.subn(
+    r"(?m)^(\\s*)val\\s+headerScrollConnection\\s*=\\s*remember\\(",
+    r"\\1val legacyHeaderScrollConnection = remember(",
+    mods,
+    count=1
+)
+if legacy_declarations > 1:
+    raise SystemExit("Unexpected duplicate legacy Mods scroll declarations.")
+mods = mods.replace("headerScrollConnection", "bountyHeaderScrollConnection")
+if "headerScrollConnection" in mods:
+    raise SystemExit("An old headerScrollConnection reference remains in ModsScreen.")
+
+# Reset the new state when the active category or screen mode changes.
+active_type_anchor = """    val activeType = if (rustEngine && !HorizonContent.supports(activeTypeState) && activeTypeState != WorldInstaller.ITEM_TYPE) {
+        HorizonContent.TYPE_SHADERS
+    } else {
+        activeTypeState
+    }"""
+active_type_end = mods.find(active_type_anchor, mods_function_start)
+if active_type_end < 0:
+    raise SystemExit("Cannot locate activeType for the Mods header reset.")
+reset_anchor = "LaunchedEffect(activeType, mainMode) {\\n        bountyHeaderScrollDistance = 0f"
+if reset_anchor not in mods:
+    insert_at = active_type_end + len(active_type_anchor)
+    reset_state = """
+    LaunchedEffect(activeType, mainMode) {
+        bountyHeaderScrollDistance = 0f
+        bountyHeaderVisible = true
+    }"""
+    mods = mods[:insert_at] + reset_state + mods[insert_at:]
+
+root_column_at = mods.find("    Column(\\n        modifier = modifier\\n", mods_function_start)
 if root_column_at < 0:
-    raise SystemExit("Cannot locate the root ModsScreen Column after relocating the header listener.")
+    raise SystemExit("Cannot locate the root ModsScreen Column.")
 mods_prefix = mods[:root_column_at]
 mods_tail = mods[root_column_at:]
 mods_tail = mods_tail.replace("compactHeaderVisible", "bountyHeaderVisible")
-legacy_nested = len(re.findall(r"\.nestedScroll\(headerScrollConnection\)", mods_tail))
-if legacy_nested > 1:
-    raise SystemExit("Unexpected duplicate legacy ModsScreen nestedScroll attachments: " + str(legacy_nested))
-if legacy_nested == 1:
-    mods_tail = re.sub(
-        r"\.nestedScroll\(headerScrollConnection\)",
-        ".nestedScroll(bountyHeaderScrollConnection)",
-        mods_tail,
-        count=1
-    )
-    mods = mods_prefix + mods_tail
-else:
-    # Insert into the root modifier chain after fillMaxSize, before padding.
-    root_pad = mods_tail.find(".padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)")
-    root_fill = mods_tail.find(".fillMaxSize()", 0, root_pad if root_pad >= 0 else None)
-    if root_pad < 0 or root_fill < 0:
-        raise SystemExit("Cannot locate the root ModsScreen modifier chain for nestedScroll.")
+root_pad = mods_tail.find(".padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)")
+root_fill = mods_tail.find(".fillMaxSize()", 0, root_pad if root_pad >= 0 else None)
+if root_pad < 0 or root_fill < 0:
+    raise SystemExit("Cannot locate the root ModsScreen modifier chain.")
+if ".nestedScroll(bountyHeaderScrollConnection)" not in mods_tail[:root_pad]:
     fill_end = root_fill + len(".fillMaxSize()")
     mods_tail = (
         mods_tail[:fill_end]
-        + "\n            .nestedScroll(bountyHeaderScrollConnection)"
+        + "\\n            .nestedScroll(bountyHeaderScrollConnection)"
         + mods_tail[fill_end:]
     )
-    mods = mods_prefix + mods_tail
-if ".nestedScroll(bountyHeaderScrollConnection)" not in mods:
-    raise SystemExit("Root ModsScreen listener relocation did not complete.")
+mods = mods_prefix + mods_tail
+if mods.count(".nestedScroll(bountyHeaderScrollConnection)") != 1:
+    raise SystemExit("Expected exactly one root ModsScreen nestedScroll attachment.")
+if mods.count("val bountyHeaderScrollConnection = remember(") != 1:
+    raise SystemExit("Expected exactly one ModsScreen scroll listener declaration.")
 write_kotlin("ui/screens/ModsScreen.kt", mods)
 
 # patch 176's optional blur rewrite targeted a stale HomeBackground call. The
@@ -419,7 +381,7 @@ for rel, required in (
     ("ui/components/NuxComponents.kt", ("import androidx.compose.animation.core.animateFloat", "LocalBLAccountDarkGlass.current")),
     ("ui/dialogs/NuxDownloadProgressDialog.kt", ("import androidx.compose.animation.core.animateFloat",)),
     ("ui/screens/ControlEditorToolbar.kt", ("private val Gold = Color(0xFFBDE8FF)", "private val BarLine = Color(0x88D5F0FF)")),
-    ("ui/screens/ModsScreen.kt", ("headerScrollConnection", "compactHeaderVisible", "import androidx.compose.ui.input.nestedscroll.NestedScrollConnection")),
+    ("ui/screens/ModsScreen.kt", ("bountyHeaderScrollConnection", "compactHeaderVisible", "import androidx.compose.ui.input.nestedscroll.NestedScrollConnection")),
     ("ui/screens/DashboardScreen.kt", ("LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)",)),
     ("ui/screens/SettingsScreen.kt", ("StretchLiquidGlassSettingsGroup {", "private fun StretchLiquidGlassSettingsGroup(")),
     ("BLClientBMenu.kt", ("BMenuSettingToggle(", "private fun BMenuSettingToggle(")),

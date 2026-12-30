@@ -488,6 +488,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.01 Home-style Liquid Glass Stretch and preference bug fixes
         run: python3 tools/patch_bl_client_190.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 Home-style Liquid Glass FPS and routing patch
+        run: python3 -m py_compile tools/patch_bl_client_191.py
+
+      - name: Apply Home-style Liquid Glass FPS and correct Dashboard routing
+        run: python3 tools/patch_bl_client_191.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

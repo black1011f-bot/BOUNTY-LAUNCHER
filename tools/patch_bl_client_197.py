@@ -42,7 +42,7 @@ for token in (
 restore_anchor = "    val percent = (fraction * 100f).toInt()\n"
 restore_state = restore_anchor + """    val isRestoreOperation = versionLabel.contains("ВОССТАНОВЛЕНИЕ", ignoreCase = true)
 """
-if "val isRestoreOperation = versionLabel.contains("ВОССТАНОВЛЕНИЕ\"" not in source:
+if 'val isRestoreOperation = versionLabel.contains("ВОССТАНОВЛЕНИЕ"' not in source:
     source = replace_once(source, restore_anchor, restore_state, "identify the real Minecraft restore session")
 
 # Tone the full-screen backdrop so the user's blurred wallpaper remains visible behind the glass.

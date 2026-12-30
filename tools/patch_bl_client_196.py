@@ -617,6 +617,64 @@ key_picker = replace_once(
 )
 write(key_picker_path, key_picker)
 
+# The physical key chooser is a real Settings dialog: its keycaps, tabs and text also use Home glass.
+key_picker = add_import(key_picker, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
+key_picker = add_import(key_picker, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
+key_picker = add_import(key_picker, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
+for old, new in (
+    ("NuxColors.DarkGray", "if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else NuxColors.DarkGray"),
+    ("NuxColors.GrayNeutral", "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.GrayNeutral"),
+    ("NuxColors.CardBorder", "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.24f) else NuxColors.CardBorder"),
+    ("NuxColors.Yellow", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Yellow"),
+    ("NuxColors.SurfaceElevated", "if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else NuxColors.SurfaceElevated"),
+    ("NuxColors.Ink", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Ink"),
+):
+    key_picker = re.sub(re.escape(old) + r"(?![A-Za-z0-9_])", lambda _: new, key_picker)
+key_picker = replace_once(
+    key_picker,
+    """.clip(KEY_SHAPE)
+                .background(if (current) if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Yellow else if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else NuxColors.SurfaceElevated)
+                .clickable(onClick = onClick)""",
+    """.then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current) else Modifier.clip(KEY_SHAPE).background(if (current) NuxColors.Yellow else NuxColors.SurfaceElevated))
+                .clickable(onClick = onClick)""",
+    "keyboard keys use Home glass material"
+)
+key_picker = replace_once(
+    key_picker,
+    """.clip(KEY_SHAPE)
+            .background(if (current) if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Yellow else if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else NuxColors.SurfaceElevated)
+            .clickable(onClick = onClick)""",
+    """.then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(KEY_SHAPE, selected = current) else Modifier.clip(KEY_SHAPE).background(if (current) NuxColors.Yellow else NuxColors.SurfaceElevated))
+            .clickable(onClick = onClick)""",
+    "mouse keys use Home glass material"
+)
+key_picker_path.write_text(key_picker, encoding="utf-8")
+
+# Match the physical macro editor's cards, text, buttons and switches to the active Settings glass theme.
+macro = require(macro_path)
+macro = add_import(macro, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
+macro = add_import(macro, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
+macro = add_import(macro, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
+macro = macro.replace(".background(CardDark, CardShape)", ".background(if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else CardDark, CardShape)")
+macro = macro.replace(".border(1.dp, LineDark, CardShape)", ".border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.25f) else LineDark, CardShape)")
+macro = macro.replace(".background(FieldDark, FieldShape)", ".background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.08f) else FieldDark, FieldShape)")
+macro = macro.replace(".border(1.dp, LineDark, FieldShape)", ".border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else LineDark, FieldShape)")
+macro = macro.replace("color = if (noTrigger) WarnText else Color.White,", "color = if (noTrigger) (if (LocalBLAccountDarkGlass.current) Color(0xFFFF8585) else WarnText) else Color.White,")
+macro = macro.replace("color = if (triggerName == null) WarnText else Color.White,", "color = if (triggerName == null) (if (LocalBLAccountDarkGlass.current) Color(0xFFFF8585) else WarnText) else Color.White,")
+macro = macro.replace("color = NoteColor,", "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NoteColor,")
+macro = macro.replace("color = NoteColor\n", "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NoteColor\n")
+macro = macro.replace("color = GoldSoft,", "color = if (LocalBLAccountDarkGlass.current) Color.White else GoldSoft,")
+macro = macro.replace("checkedThumbColor = Ink,", "checkedThumbColor = if (LocalBLAccountDarkGlass.current) Color.White else Ink,")
+macro = macro.replace("checkedTrackColor = Gold,", "checkedTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else Gold,")
+macro = replace_once(
+    macro,
+    """.background(CardDark, CardShape)
+            .border(1.dp, LineDark, CardShape)""",
+    """.then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(CardShape) else Modifier.background(CardDark, CardShape).border(1.dp, LineDark, CardShape))""",
+    "macro info card Home glass"
+)
+write(macro_path, macro)
+
 
 # 4. Put the new Settings route into Dashboard's shared blurred wallpaper capture.
 dashboard_path = UI / "DashboardScreen.kt"

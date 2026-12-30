@@ -201,7 +201,7 @@ source = replace_once(
 )
 source = replace_once(
     source,
-    ".background(Color(0xFF303741))\n        ) {\n            Box(\n                Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))\n                    .fillMaxHeight()\n                    .background(Color.White)",
+    ".background(Color(0x665D6B7A))\n        ) {\n            Box(\n                Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))\n                    .fillMaxHeight()\n                    .background(Color.White)",
     ".background(Color(0x28000000))\n        ) {\n            Box(\n                Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))\n                    .fillMaxHeight()\n                    .background(Color(0xFF101214))",
     "make the compact progress slider black"
 )

@@ -159,6 +159,7 @@ nux = nux.replace(
     "    val accountDarkGlass = LocalBLAccountDarkGlass.current\n" + nux_anchor,
     1
 )
+nux = add_kotlin_import(nux, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
 nux = add_kotlin_import(nux, "androidx.compose.animation.core.animateFloat")
 write_kotlin("ui/components/NuxComponents.kt", nux)
 

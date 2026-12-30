@@ -272,8 +272,8 @@ settings_path = UI / "SettingsScreen.kt"
 settings = require(settings_path)
 settings = replace_once(
     settings,
-    "    onOpenGuiEditor: () -> Unit = {},\n    onChangeBackground: () -> Unit = {},",
-    "    onOpenGuiEditor: () -> Unit = {},\n    onOpenCrosshair: () -> Unit = {},\n    onChangeBackground: () -> Unit = {},",
+    "    compactNav: Boolean = false,\n    modifier: Modifier = Modifier",
+    "    compactNav: Boolean = false,\n    modifier: Modifier = Modifier,\n    onOpenCrosshair: () -> Unit = {}",
     "SettingsScreen Crosshair navigation callback"
 )
 settings = replace_once(

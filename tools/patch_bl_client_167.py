@@ -320,9 +320,12 @@ background_replacement = """        Image(
         )"""
 if "R.drawable.bounty_background_secondary" not in v:
     found = [marker for marker in background_markers if marker in v]
-    if len(found) != 1:
-        raise SystemExit("Cannot locate the Versions screen background marker after the 1.1.0 patch.")
-    v = v.replace(found[0], background_replacement, 1)
+    if len(found) == 1:
+        v = v.replace(found[0], background_replacement, 1)
+    else:
+        # Current BOUNTY Versions has a direct root Box rather than the old winter
+        # placeholder. Let the stable root-container fallback below install the image.
+        print("Versions backdrop: legacy 1.1.0 marker absent; using root Box fallback.")
 
 if "R.drawable.bounty_background_secondary" not in v:
     # patch_bl_client_160 variants may have changed the placeholder text. As a final

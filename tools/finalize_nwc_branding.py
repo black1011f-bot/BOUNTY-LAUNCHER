@@ -225,8 +225,27 @@ for relative in (
     if path.is_file():
         before = path.read_text(encoding="utf-8")
         after = normalize_literal_line_breaks(before)
+        if relative == "ui/screens/BLAccountDarkGlass.kt":
+            after = after.replace("\\\\n", "\n").replace("\\n", "\n")
         if after != before:
             path.write_text(after, encoding="utf-8")
+
+# Rebuild BLHomeScene from its checked-in template; all its compile-time imports
+# must be physical import lines, not strings introduced by a previous code generator.
+home_template_path = ROOT / "BL-CLIENT-ANDROID/BLHomeScene.kt"
+if not home_template_path.is_file():
+    raise SystemExit("Checked-in BLHomeScene source template is missing.")
+home_scene = home_template_path.read_text(encoding="utf-8")
+home_scene = home_scene.replace(
+    "    BoxWithConstraints(modifier.fillMaxSize()) {",
+    "    BoxWithConstraints(modifier.fillMaxSize()) {\n        val homeAvailableHeight = this.maxHeight",
+    1
+)
+home_scene = home_scene.replace(
+    "max = (maxHeight * 0.34f).coerceIn(110.dp, 174.dp)",
+    "max = (homeAvailableHeight * 0.34f).coerceIn(110.dp, 174.dp)"
+)
+kotlin_write("ui/screens/BLHomeScene.kt", home_scene)
 
 # 7b) Dashboard: keep one named argument per Home composable parameter.
 dashboard_path = PACKAGE_ROOT / "ui/screens/DashboardScreen.kt"
@@ -394,9 +413,12 @@ if key_picker_path.is_file():
     key_picker = normalize_literal_line_breaks(key_picker_path.read_text(encoding="utf-8"))
     key_picker_path.write_text(key_picker, encoding="utf-8")
 
-# 7e) Restore the missing animateFloat import required by the launch-screen shimmer.
-launch = kotlin_read("ui/screens/BLLaunchExperience.kt")
-launch = kotlin_add_import(launch, "androidx.compose.animation.core.animateFloat")
+# 7e) Restore the checked-in launch-screen implementation and its real animation API.
+launch_template_path = ROOT / "BL-CLIENT-ANDROID/BLLaunchExperience.kt"
+if not launch_template_path.is_file():
+    raise SystemExit("Checked-in BLLaunchExperience source template is missing.")
+launch = launch_template_path.read_text(encoding="utf-8")
+launch = launch.replace("Bounty Launcher", "New World Craft").replace("BOUNTY CLIENT", "New World Craft")
 kotlin_write("ui/screens/BLLaunchExperience.kt", launch)
 
 # 7f) Ensure Minecraft network HUD telemetry is declared inside its owning object.
@@ -516,66 +538,7 @@ for line_index, line in enumerate(game_lines):
 game = "\n".join(game_lines) + "\n"
 kotlin_write("GameActivity.kt", game)
 
-# 7i) Replace the Settings physical-device content with a compact, balanced Compose
-# block. This retains live connection state and the keyboard/mouse auto-hide controls.
-settings = kotlin_read("ui/screens/SettingsScreen.kt")
-settings_label = settings.find("Подключённые устройства")
-if settings_label < 0:
-    settings_label = settings.find("physicalInputs.keyboardConnected")
-if settings_label >= 0:
-    page_start = settings.rfind("SettingsPage(", 0, settings_label)
-    if page_start < 0:
-        raise SystemExit("Cannot locate the physical-input SettingsPage.")
-    page_open = settings.find("(", page_start)
-    page_paren_close = kotlin_matching(settings, page_open, "(", ")")
-    page_brace = settings.find("{", page_paren_close)
-    page_brace_close = kotlin_matching(settings, page_brace)
-    group_start = settings.rfind("SettingsGroup(", page_start, settings_label + 1)
-    if group_start < 0 or group_start >= page_brace_close:
-        raise SystemExit("Cannot locate the malformed physical-device SettingsGroup.")
-    physical_settings = """                            SettingsGroup("Подключённые устройства") {
-                                SettingFrame(
-                                    "Клавиатура",
-                                    if (physicalInputs.keyboardConnected) "Подключена" else "Не подключена"
-                                ) {}
-                                SettingFrame(
-                                    "Мышь",
-                                    if (physicalInputs.mouseConnected) "Подключена" else "Не подключена"
-                                ) {}
-                            }
-                            SettingsGroup("Управление в игре") {
-                                if (physicalInputs.keyboardConnected) {
-                                    SettingSwitchRow(
-                                        title = "Скрывать сенсорные кнопки при работе клавиатуры",
-                                        desc = "Кнопки Minecraft возвращаются после отключения клавиатуры.",
-                                        checked = hideTouchKeyboard,
-                                        onCheckedChange = {
-                                            hideTouchKeyboard = it
-                                            commitSettings()
-                                        }
-                                    )
-                                }
-                                if (physicalInputs.mouseConnected) {
-                                    SettingSwitchRow(
-                                        title = "Скрывать сенсорные кнопки при работе мыши",
-                                        desc = "Кнопки Minecraft возвращаются после отключения мыши.",
-                                        checked = hideTouchMouse,
-                                        onCheckedChange = {
-                                            hideTouchMouse = it
-                                            commitSettings()
-                                        }
-                                    )
-                                }
-                                SettingActionRow(
-                                    title = "Экранные кнопки Minecraft",
-                                    desc = "Настроить назначение, размер, прозрачность и положение кнопок.",
-                                    actionLabel = "Настроить",
-                                    onClick = onOpenGuiEditor
-                                )
-                            }
-"""
-    settings = settings[:group_start] + physical_settings + settings[page_brace_close:]
-    kotlin_write("ui/screens/SettingsScreen.kt", settings)
+# 7i) Keep the complete keyboard/mouse Settings page built by patch196 unchanged.
 
 # 7j) Verify all corrected integration points are present before APK compilation.
 final_checks = {
@@ -609,7 +572,8 @@ final_checks = {
         "custom_height_px"
     ),
     "ui/screens/BLLaunchExperience.kt": (
-        "import androidx.compose.animation.core.animateFloat"
+        "import androidx.compose.animation.core.animateFloatAsState",
+        "animateFloatAsState("
     ),
     "ui/screens/SettingsScreen.kt": (
         "Подключённые устройства",
@@ -621,6 +585,23 @@ for relative, tokens in final_checks.items():
     for token in tokens:
         if token not in source:
             raise SystemExit("Final Kotlin repair validation failed in " + relative + ": " + token)
+for relative in ("ui/screens/BLHomeScene.kt", "ui/screens/BLAccountDarkGlass.kt"):
+    source = kotlin_read(relative)
+    if "\\n" in source or "\\\\n" in source:
+        raise SystemExit("Literal escaped newline remains in generated Kotlin source: " + relative)
+launch = kotlin_read("ui/screens/BLLaunchExperience.kt")
+if "animateFloatAsState(" not in launch or "import androidx.compose.animation.core.animateFloatAsState" not in launch:
+    raise SystemExit("BLLaunchExperience animation API is incomplete.")
+settings = kotlin_read("ui/screens/SettingsScreen.kt")
+for token in (
+    'SettingsGroup("Подключённые устройства")',
+    "onOpenGuiEditor",
+    "hideTouchControlsOnPhysicalKeyboard",
+    "hideTouchControlsOnPhysicalMouse",
+    "SettingSwitchRow("
+):
+    if token not in settings:
+        raise SystemExit("Full keyboard/mouse Settings page was lost: " + token)
 
 # Do not leave escaped-newline tokens at the start of generated Kotlin lines.
 for relative in (

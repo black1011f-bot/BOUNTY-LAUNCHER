@@ -392,7 +392,7 @@ accounts = replace_once(accounts, old_ms, new_ms, "Microsoft auth exception safe
 for token in (
     "BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN",
     "try {",
-    "finally {\n                                    refreshing = false",
+
     "withContext(Dispatchers.IO)",
     "finally {\n                isElyLoading = false",
     "finally {\n                                    isMsLoading = false",

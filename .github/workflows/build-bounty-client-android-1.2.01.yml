@@ -500,6 +500,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.01 Home Liquid Glass to BL-Features
         run: python3 tools/patch_bl_client_192.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 Home Liquid Glass Mods workspace
+        run: python3 -m py_compile tools/patch_bl_client_193.py
+
+      - name: Apply BOUNTY CLIENT 1.2.01 Home Liquid Glass to Mods and resource packs
+        run: python3 tools/patch_bl_client_193.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

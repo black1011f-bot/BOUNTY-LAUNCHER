@@ -482,6 +482,12 @@ jobs:
       - name: Apply Home-style Liquid Glass to Management and fix editor routing/drag coordinates
         run: python3 tools/patch_bl_client_189.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 Home-style Liquid Glass Stretch
+        run: python3 -m py_compile tools/patch_bl_client_190.py
+
+      - name: Apply BOUNTY CLIENT 1.2.01 Home-style Liquid Glass Stretch and preference bug fixes
+        run: python3 tools/patch_bl_client_190.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

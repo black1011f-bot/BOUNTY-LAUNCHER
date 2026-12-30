@@ -121,175 +121,167 @@ if __name__ == "__main__":
     main()
 
 
-# 2. Kotlin compile repairs discovered by the first real release compilation.
-# These run after all earlier UI migrations so imports/declarations are normalized
-# against the final generated source, not an intermediate source snapshot.
+# 2. Compiler fixes from the actual Kotlin release compilations.
+# Run after all UI patches so imports and declarations match the final generated sources.
 import re
 
 def add_kotlin_import(source: str, package: str) -> str:
     line = "import " + package
-    if line in source:
-        return source
-    first = source.find("\n")
-    if first < 0:
-        raise SystemExit("Cannot add Kotlin import to malformed source: " + package)
-    return source[:first + 1] + "\n" + line + "\n" + source[first + 1:]
-
-def patch_kotlin(rel: str, transform):
-    path = JAVA / rel
-    source = require(path)
-    updated = transform(source)
-    if updated != source:
-        path.write_text(updated, encoding="utf-8")
-    return updated
-
-# Mods screen: patch176 introduced nested-scroll and reflection APIs but missed
-# their imports. Add the exact Compose APIs used by the final screen.
-def repair_mods(source: str) -> str:
-    packages = (
-        "androidx.compose.animation.AnimatedVisibility",
-        "androidx.compose.animation.fadeIn",
-        "androidx.compose.animation.fadeOut",
-        "androidx.compose.animation.slideInVertically",
-        "androidx.compose.animation.slideOutVertically",
-        "androidx.compose.animation.core.LinearEasing",
-        "androidx.compose.animation.core.RepeatMode",
-        "androidx.compose.animation.core.animateFloat",
-        "androidx.compose.animation.core.infiniteRepeatable",
-        "androidx.compose.animation.core.rememberInfiniteTransition",
-        "androidx.compose.animation.core.tween",
-        "androidx.compose.ui.draw.drawBehind",
-        "androidx.compose.ui.draw.shadow",
-        "androidx.compose.ui.geometry.Offset",
-        "androidx.compose.ui.input.nestedscroll.NestedScrollConnection",
-        "androidx.compose.ui.input.nestedscroll.NestedScrollSource",
-        "androidx.compose.ui.input.nestedscroll.nestedScroll",
-        "androidx.compose.ui.platform.LocalDensity",
-        "kotlin.math.abs",
-    )
-    for package in packages:
-        source = add_kotlin_import(source, package)
+    # Compare complete import lines; a substring test mistakes animateFloatAsState
+    # for animateFloat and silently misses the required extension.
+    if line not in {item.strip() for item in source.splitlines()}:
+        first = source.find("\n")
+        if first < 0:
+            raise SystemExit("Cannot add Kotlin import to malformed source: " + package)
+        source = source[:first + 1] + "\n" + line + "\n" + source[first + 1:]
     return source
 
-mods = patch_kotlin("ui/screens/ModsScreen.kt", repair_mods)
+def write_kotlin(rel: str, source: str) -> None:
+    (JAVA / rel).write_text(source, encoding="utf-8")
 
-# Dashboard's shared wallpaper is hosted in a helper that does not capture
-# DashboardScreen.currentTab. Keep the subtle blur unconditional instead of
-# referencing an out-of-scope state variable.
-dashboard_path = JAVA / "ui/screens/DashboardScreen.kt"
-dashboard = require(dashboard_path)
-bad_backdrop = '''modifier = if (currentTab == "mods") {
-                        Modifier.fillMaxSize().blur(9.dp)
-                    } else {
-                        Modifier.fillMaxSize()
-                    }'''
-if bad_backdrop in dashboard:
-    dashboard = dashboard.replace(
-        bad_backdrop,
-        'modifier = Modifier.fillMaxSize().blur(9.dp)',
-        1
-    )
-elif 'modifier = if (currentTab == "mods")' in dashboard:
-    dashboard = re.sub(
-        r'modifier = if \(currentTab == "mods"\) \{.*?\n\s*\}',
-        'modifier = Modifier.fillMaxSize().blur(9.dp)',
-        dashboard,
-        count=1,
-        flags=re.S
-    )
-if 'modifier = if (currentTab == "mods")' in dashboard:
-    raise SystemExit("Dashboard backdrop still references out-of-scope currentTab.")
-dashboard_path.write_text(dashboard, encoding="utf-8")
+# Nux dialog: use the composition local directly throughout. This avoids
+# duplicate local vals and also fixes references which escaped the NuxDialog scope.
+nux_path = JAVA / "ui/components/NuxComponents.kt"
+nux = require(nux_path)
+nux = re.sub(
+    r"(?m)^\s*val\s+accountDarkGlass\s*=\s*LocalBLAccountDarkGlass\.current\s*\n",
+    "",
+    nux
+)
+nux = re.sub(r"\baccountDarkGlass\b", "LocalBLAccountDarkGlass.current", nux)
+nux = add_kotlin_import(nux, "androidx.compose.animation.core.animateFloat")
+write_kotlin("ui/components/NuxComponents.kt", nux)
 
-# The stretch group helper is named StretchLiquidGlassSettingsGroup in patch174.
-# A later screen migration prefixed only its call site with BL.
+# Download progress uses animateFloat extension itself.
+download = add_kotlin_import(
+    require(JAVA / "ui/dialogs/NuxDownloadProgressDialog.kt"),
+    "androidx.compose.animation.core.animateFloat"
+)
+write_kotlin("ui/dialogs/NuxDownloadProgressDialog.kt", download)
+
+# Replace all existing Gold / BarLine declarations by a single canonical pair.
+toolbar_path = JAVA / "ui/screens/ControlEditorToolbar.kt"
+toolbar = require(toolbar_path)
+kept = []
+for line in toolbar.splitlines(keepends=True):
+    if re.match(r"^\s*(?:private\s+)?val\s+(?:Gold|BarLine)\s*(?::\s*Color)?\s*=", line):
+        continue
+    kept.append(line)
+toolbar = "".join(kept)
+imports = list(re.finditer(r"(?m)^import [^\n]+$", toolbar))
+if not imports:
+    raise SystemExit("Cannot locate imports in ControlEditorToolbar.")
+insert_at = imports[-1].end()
+toolbar = (
+    toolbar[:insert_at]
+    + "\n\nprivate val Gold = Color(0xFFBDE8FF)\n"
+      "private val BarLine = Color(0x88D5F0FF)\n"
+    + toolbar[insert_at:]
+)
+write_kotlin("ui/screens/ControlEditorToolbar.kt", toolbar)
+
+# Mods: define a fresh NestedScrollConnection beside the root Column that uses it.
+# The old connection was introduced in a stale local scope by the source migration.
+mods_path = JAVA / "ui/screens/ModsScreen.kt"
+mods = require(mods_path)
+root_marker = """    Column(
+        modifier = modifier
+            .fillMaxSize()"""
+if mods.count(root_marker) != 1:
+    raise SystemExit("Expected one root Mods content Column.")
+if "val bountyHeaderScrollConnection =" not in mods:
+    connection = """    var bountyHeaderCompactVisible by remember { mutableStateOf(true) }
+    var bountyHeaderScrollDistance by remember { mutableFloatStateOf(0f) }
+    val bountyHeaderScrollThreshold = with(LocalDensity.current) { 14.dp.toPx() }
+    val bountyHeaderScrollConnection = remember(bountyHeaderScrollThreshold) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    bountyHeaderScrollDistance += consumed.y + available.y
+                    if (bountyHeaderScrollDistance <= -bountyHeaderScrollThreshold) {
+                        bountyHeaderCompactVisible = false
+                        bountyHeaderScrollDistance = 0f
+                    } else if (bountyHeaderScrollDistance >= bountyHeaderScrollThreshold) {
+                        bountyHeaderCompactVisible = true
+                        bountyHeaderScrollDistance = 0f
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+"""
+    mods = mods.replace(root_marker, connection + root_marker, 1)
+mods = mods.replace(
+    ".nestedScroll(headerScrollConnection)",
+    ".nestedScroll(bountyHeaderScrollConnection)"
+)
+mods = mods.replace(
+    "visible = compactHeaderVisible,",
+    "visible = bountyHeaderCompactVisible,"
+)
+mods = mods.replace(
+    """LaunchedEffect(activeType, mainMode) {
+        headerScrollDistance = 0f
+        compactHeaderVisible = true
+    }""",
+    """LaunchedEffect(activeType, mainMode) {
+        headerScrollDistance = 0f
+        compactHeaderVisible = true
+        bountyHeaderCompactVisible = true
+        bountyHeaderScrollDistance = 0f
+    }"""
+)
+for token in (
+    "val bountyHeaderScrollConnection =",
+    ".nestedScroll(bountyHeaderScrollConnection)",
+    "visible = bountyHeaderCompactVisible,",
+):
+    if token not in mods:
+        raise SystemExit("Mods scroll compile repair failed: " + token)
+write_kotlin("ui/screens/ModsScreen.kt", mods)
+
+# Correct the stretch helper call and stale BL-Menu toggle names.
 settings_path = JAVA / "ui/screens/SettingsScreen.kt"
-settings = require(settings_path)
-settings = settings.replace(
+settings = require(settings_path).replace(
     "BLStretchLiquidGlassSettingsGroup {",
     "StretchLiquidGlassSettingsGroup {"
 )
-if "BLStretchLiquidGlassSettingsGroup" in settings:
-    raise SystemExit("Settings screen still references the nonexistent BLStretch helper.")
-if "private fun StretchLiquidGlassSettingsGroup(" not in settings:
-    raise SystemExit("The Stretch Liquid Glass helper is missing from SettingsScreen.")
-settings_path.write_text(settings, encoding="utf-8")
+if "BLStretchLiquidGlassSettingsGroup" in settings or "private fun StretchLiquidGlassSettingsGroup(" not in settings:
+    raise SystemExit("Settings screen points to an unavailable stretch group.")
+write_kotlin("ui/screens/SettingsScreen.kt", settings)
 
-# The BL-Menu migration renamed the toggle composable to BMenuSettingToggle,
-# while four older call sites still use its former BMenuToggle name.
 menu_path = JAVA / "BLClientBMenu.kt"
-menu = require(menu_path)
-menu = menu.replace("BMenuToggle(", "BMenuSettingToggle(")
-if "BMenuToggle(" in menu:
-    raise SystemExit("BL-Menu still calls the removed BMenuToggle composable.")
-if "private fun BMenuSettingToggle(" not in menu:
-    raise SystemExit("The replacement BL-Menu toggle composable is missing.")
-menu_path.write_text(menu, encoding="utf-8")
+menu = require(menu_path).replace("BMenuToggle(", "BMenuSettingToggle(")
+if "BMenuToggle(" in menu or "private fun BMenuSettingToggle(" not in menu:
+    raise SystemExit("BL-Menu toggle repair failed.")
+write_kotlin("BLClientBMenu.kt", menu)
 
-# The recovery page gained a new outer Box around the content, but its matching
-# close was inserted after CrashHeader. Close the Box before CrashHeader so that
-# CrashHeader and the helper composables remain top-level declarations.
+# Recovery screen: close its outer Box before top-level helper functions.
 crash_path = JAVA / "ui/components/AmberCrashPanel.kt"
 crash = require(crash_path)
 crash_header = "@Composable\nprivate fun CrashHeader("
 if crash.count(crash_header) != 1:
-    raise SystemExit("Cannot locate the single CrashHeader declaration.")
-crash = crash.replace(crash_header, "}\n\n" + crash_header, 1)
+    raise SystemExit("Cannot locate CrashHeader.")
+if "}\n\n@Composable\nprivate fun CrashHeader(" not in crash:
+    crash = crash.replace(crash_header, "}\n\n" + crash_header, 1)
 wrong_tail = "\n    }\n    }\n}\n\n/** Kolom kiri: penjelasan crash"
 right_tail = "\n    }\n}\n\n/** Kolom kiri: penjelasan crash"
 if wrong_tail in crash:
     crash = crash.replace(wrong_tail, right_tail, 1)
-elif right_tail not in crash:
-    raise SystemExit("Cannot normalize the recovery panel wrapper braces.")
-crash_path.write_text(crash, encoding="utf-8")
+write_kotlin("ui/components/AmberCrashPanel.kt", crash)
 
-# Control editor palette: patch173's pre-migration regex can add a second
-# declaration when an earlier source uses ': Color'. Keep the first definition.
-toolbar_path = JAVA / "ui/screens/ControlEditorToolbar.kt"
-toolbar = require(toolbar_path)
-seen_palette = set()
-kept_lines = []
-for line in toolbar.splitlines(keepends=True):
-    match = re.match(
-        r"^private val (Gold|BarLine)\s*(?::\s*Color)?\s*=\s*Color\(.*\)\s*$",
-        line.rstrip("\r\n")
-    )
-    if match:
-        name = match.group(1)
-        if name in seen_palette:
-            continue
-        seen_palette.add(name)
-    kept_lines.append(line)
-toolbar = "".join(kept_lines)
-for name in ("Gold", "BarLine"):
-    if name not in seen_palette:
-        raise SystemExit("Control editor palette declaration is missing: " + name)
-toolbar_path.write_text(toolbar, encoding="utf-8")
-
-# Account dialogs accidentally receive the same local flag twice when the
-# account theme migration has already added it. Keep one declaration.
-def dedupe_account_flag(source: str) -> str:
-    needle = "val accountDarkGlass = LocalBLAccountDarkGlass.current"
-    first = source.find(needle)
-    if first < 0:
-        raise SystemExit("NuxDialog account glass flag is missing.")
-    tail = source[first + len(needle):].replace(needle, "", 1)
-    return source[:first + len(needle)] + tail
-
-nux_path = JAVA / "ui/components/NuxComponents.kt"
-nux = dedupe_account_flag(require(nux_path))
-nux = add_kotlin_import(nux, "androidx.compose.animation.core.animateFloat")
-nux_path.write_text(nux, encoding="utf-8")
-
-# These screens use animateFloat/width/size/widthIn and Color in their
-# Liquid Glass drawing code. Normalize imports after the preceding patches.
-download_path = JAVA / "ui/dialogs/NuxDownloadProgressDialog.kt"
-download = add_kotlin_import(require(download_path), "androidx.compose.animation.core.animateFloat")
-download_path.write_text(download, encoding="utf-8")
-
-preset_path = JAVA / "ui/dialogs/NuxControlPresetsDialog.kt"
-presets = add_kotlin_import(require(preset_path), "androidx.compose.ui.graphics.Color")
-preset_path.write_text(presets, encoding="utf-8")
+presets_path = JAVA / "ui/dialogs/NuxControlPresetsDialog.kt"
+presets = add_kotlin_import(
+    require(presets_path),
+    "androidx.compose.ui.graphics.Color"
+)
+write_kotlin("ui/dialogs/NuxControlPresetsDialog.kt", presets)
 
 loading_path = JAVA / "ui/components/GameLoadingOverlay.kt"
 loading = require(loading_path)
@@ -299,19 +291,18 @@ for package in (
     "androidx.compose.foundation.layout.widthIn",
 ):
     loading = add_kotlin_import(loading, package)
-loading_path.write_text(loading, encoding="utf-8")
+write_kotlin("ui/components/GameLoadingOverlay.kt", loading)
 
-# Compile-oriented assertions: fail the patch itself if any known root cause
-# reappears before Gradle has to spend time compiling.
+# Validate exact import lines and repaired symbols before Gradle compilation.
 for rel, required in (
-    ("ui/screens/ModsScreen.kt", ("NestedScrollConnection", "rememberInfiniteTransition", "drawBehind")),
-    ("ui/screens/DashboardScreen.kt", (".blur(9.dp)",)),
+    ("ui/components/NuxComponents.kt", ("import androidx.compose.animation.core.animateFloat", "LocalBLAccountDarkGlass.current")),
+    ("ui/dialogs/NuxDownloadProgressDialog.kt", ("import androidx.compose.animation.core.animateFloat",)),
+    ("ui/screens/ControlEditorToolbar.kt", ("private val Gold = Color(0xFFBDE8FF)", "private val BarLine = Color(0x88D5F0FF)")),
+    ("ui/screens/ModsScreen.kt", ("bountyHeaderScrollConnection", "bountyHeaderCompactVisible")),
     ("ui/screens/SettingsScreen.kt", ("StretchLiquidGlassSettingsGroup {", "private fun StretchLiquidGlassSettingsGroup(")),
     ("BLClientBMenu.kt", ("BMenuSettingToggle(", "private fun BMenuSettingToggle(")),
     ("ui/components/AmberCrashPanel.kt", ("private fun CrashHeader(", "private fun CrashGlassSurface(")),
-    ("ui/components/NuxComponents.kt", ("animateFloat", "accountDarkGlass")),
     ("ui/dialogs/NuxControlPresetsDialog.kt", ("import androidx.compose.ui.graphics.Color",)),
-    ("ui/dialogs/NuxDownloadProgressDialog.kt", ("import androidx.compose.animation.core.animateFloat",)),
     ("ui/components/GameLoadingOverlay.kt", ("import androidx.compose.foundation.layout.widthIn",)),
 ):
     content = require(JAVA / rel)
@@ -319,4 +310,4 @@ for rel, required in (
         if token not in content:
             raise SystemExit("Post-migration Kotlin validation failed in " + rel + ": " + token)
 
-print("BOUNTY CLIENT 1.2.01: repaired the compiler issues in BL-Menu, Mods, Settings, recovery, loading, presets, account dialogs and control editor.")
+print("BOUNTY CLIENT 1.2.01: fixed remaining Kotlin compile failures in account dialogs, animations, control-editor palette, and Mods scroll scope.")

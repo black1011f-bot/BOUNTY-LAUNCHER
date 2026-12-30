@@ -1159,69 +1159,100 @@ nux = nux[:button_start] + button + nux[button_end:]
 write(nux_path, nux)
 
 
-# 8. Settings route and the in-game overlay honor the saved, independent auto-hide preferences.
+# 8. Settings route and the in-game overlay honor independent keyboard/mouse auto-hide preferences.
 game_path = JAVA / "GameActivity.kt"
 game = require(game_path)
 game = add_import(game, "com.israadev.nuxlauncher.core.device.PhysicalInputDeviceChecker")
 game = add_import(game, "androidx.lifecycle.compose.collectAsStateWithLifecycle")
 game = add_import(game, "androidx.compose.runtime.LaunchedEffect")
-game = replace_once(
-    game,
-    "    private val isControlVisibleState = mutableStateOf(true)\n",
-    "    private val isControlVisibleState = mutableStateOf(true)\n    // Track the last physical device that actually hid the touch layer.\n    private var controlsHiddenByPhysicalDevice = false\n    private var lastPhysicalHideSource: String? = null\n",
-    "track why touch controls were hidden"
-)
-game = replace_once(
-    game,
-    """    private fun hideControlsFor(reason: String) {
-        if (!isControlVisibleState.value) return
-        isControlVisibleState.value = false
-        noteControlsHidden(reason)
-    }""",
-    """    private fun hideControlsFor(reason: String) {
+
+# Track both physical devices independently. If a keyboard and mouse are connected
+# together, unplugging one must not restore touch controls while the other still requires hiding.
+if "private var controlsHiddenByPhysicalKeyboard = false" not in game:
+    state_anchor = re.search(
+        r"(?m)^(    private val isControlVisibleState = mutableStateOf\\(true\\))$",
+        game
+    )
+    if state_anchor is None:
+        raise SystemExit("Cannot locate GameActivity touch-control visibility state.")
+    state_fields = """    private var controlsHiddenByPhysicalDevice = false
+    private var controlsHiddenByPhysicalKeyboard = false
+    private var controlsHiddenByPhysicalMouse = false
+"""
+    game = game[:state_anchor.end()] + "\\n" + state_fields.rstrip() + game[state_anchor.end():]
+
+# Apply the configured policy only to real physical keyboard/mouse events.
+hide_start = game.find("    private fun hideControlsFor(reason: String) {")
+if hide_start < 0:
+    raise SystemExit("Cannot locate GameActivity hideControlsFor function.")
+hide_end_match = re.search(r"(?m)^    }\\s*$", game[hide_start:])
+if hide_end_match is None:
+    raise SystemExit("Cannot isolate GameActivity hideControlsFor function.")
+hide_end = hide_start + hide_end_match.end()
+hide_function = """    private fun hideControlsFor(reason: String) {
         val settings = SettingsManager.settings.value
         val keyboardInput = reason.startsWith("keyboard fisik")
         val mouseInput = reason.startsWith("mouse fisik")
         if (keyboardInput && !settings.hideTouchControlsOnPhysicalKeyboard) return
         if (mouseInput && !settings.hideTouchControlsOnPhysicalMouse) return
-        if (keyboardInput) lastPhysicalHideSource = "keyboard"
-        if (mouseInput) lastPhysicalHideSource = "mouse"
+
+        // Do not turn a manually hidden touch layer into an auto-restored one.
+        if (!isControlVisibleState.value && !controlsHiddenByPhysicalDevice) return
+        if (keyboardInput) controlsHiddenByPhysicalKeyboard = true
+        if (mouseInput) controlsHiddenByPhysicalMouse = true
         if (!isControlVisibleState.value) return
+
+        controlsHiddenByPhysicalDevice = keyboardInput || mouseInput
         isControlVisibleState.value = false
-        if (keyboardInput || mouseInput) controlsHiddenByPhysicalDevice = true
         noteControlsHidden(reason)
-    }""",
-    "respect independent physical keyboard/mouse auto-hide settings"
-)
-game = replace_once(
-    game,
-    "        PhysicalMouseChecker.initChecker(this)\n",
-    "        PhysicalMouseChecker.initChecker(this)\n        PhysicalInputDeviceChecker.initialize(this)\n",
-    "initialize live keyboard/mouse device detection in game"
-)
-# Watch disconnect/settings changes and restore only controls that were hidden automatically by a physical device.
-game = replace_once(
-    game,
-    """        val composeView = ComposeView(this).apply {
-            setContent {
-              GamepadFocusProvider {""",
-    """        val composeView = ComposeView(this).apply {
-            setContent {
-              val physicalInputs by PhysicalInputDeviceChecker.devices.collectAsStateWithLifecycle()
+    }"""
+game = game[:hide_start] + hide_function + game[hide_end:]
+
+# Initialize live device detection once per GameActivity.
+if "PhysicalInputDeviceChecker.initialize(this)" not in game:
+    checker_match = re.search(r"(?m)^(\\s*)PhysicalMouseChecker\\.initChecker\\(this\\)\\s*$", game)
+    if checker_match is None:
+        raise SystemExit("Cannot locate physical mouse detector initialization.")
+    indent = checker_match.group(1)
+    game = (
+        game[:checker_match.end()]
+        + "\\n"
+        + indent
+        + "PhysicalInputDeviceChecker.initialize(this)"
+        + game[checker_match.end():]
+    )
+
+# Observe hot-plug and preference changes inside the existing Compose root.
+if "PhysicalInputDeviceChecker.devices.collectAsStateWithLifecycle()" not in game:
+    compose_start = game.find("val composeView = ComposeView(this).apply {")
+    if compose_start < 0:
+        raise SystemExit("Cannot locate GameActivity ComposeView root.")
+    set_content = game.find("setContent {", compose_start)
+    focus_provider = game.find("GamepadFocusProvider {", set_content)
+    if set_content < 0 or focus_provider < 0:
+        raise SystemExit("Cannot locate GameActivity Compose content boundary.")
+    device_observer = """              val physicalInputs by PhysicalInputDeviceChecker.devices.collectAsStateWithLifecycle()
               val inputSettings by SettingsManager.settings.collectAsStateWithLifecycle()
               LaunchedEffect(
                   physicalInputs,
                   inputSettings.hideTouchControlsOnPhysicalKeyboard,
                   inputSettings.hideTouchControlsOnPhysicalMouse
               ) {
-                  val physicalInputStillWarrantsHiddenControls = when (lastPhysicalHideSource) {
-                      "keyboard" -> physicalInputs.keyboardConnected && inputSettings.hideTouchControlsOnPhysicalKeyboard
-                      "mouse" -> physicalInputs.mouseConnected && inputSettings.hideTouchControlsOnPhysicalMouse
-                      else -> false
-                  }
-                  if (!physicalInputStillWarrantsHiddenControls && controlsHiddenByPhysicalDevice) {
+                  val keyboardStillRequiresHiddenControls =
+                      controlsHiddenByPhysicalKeyboard &&
+                          physicalInputs.keyboardConnected &&
+                          inputSettings.hideTouchControlsOnPhysicalKeyboard
+                  val mouseStillRequiresHiddenControls =
+                      controlsHiddenByPhysicalMouse &&
+                          physicalInputs.mouseConnected &&
+                          inputSettings.hideTouchControlsOnPhysicalMouse
+                  if (!keyboardStillRequiresHiddenControls &&
+                      !mouseStillRequiresHiddenControls &&
+                      controlsHiddenByPhysicalDevice
+                  ) {
                       controlsHiddenByPhysicalDevice = false
-                      lastPhysicalHideSource = null
+                      controlsHiddenByPhysicalKeyboard = false
+                      controlsHiddenByPhysicalMouse = false
                       isControlVisibleState.value = true
                       try {
                           LoggerBridge.append("▷ [Контрол] Сенсорные кнопки возвращены: физическая клавиатура/мышь отключена или авто-скрытие выключено")
@@ -1229,33 +1260,34 @@ game = replace_once(
                       }
                   }
               }
-              GamepadFocusProvider {""",
-    "restore touch controls after physical input is disconnected"
-)
-game = replace_once(
-    game,
-    """            onMouse = {
-                isPhysicalMouseMode = true
-                if (isControlVisible) {
-                    isControlVisible = false
-                    try {
-                        LoggerBridge.append("▷ [Контрол] Tombol layar disembunyikan otomatis: mouse terdeteksi di lapisan sentuh")
-                    } catch (_: Throwable) {
-                    }
-                }
-            },""",
-    """            onMouse = {
+"""
+    game = game[:focus_provider] + device_observer + game[focus_provider:]
+
+# Route the touch-overlay mouse detector through the same independent auto-hide policy.
+on_mouse_start = game.find("            onMouse = {")
+if on_mouse_start < 0:
+    raise SystemExit("Cannot locate SwitchableMouseLayout onMouse callback.")
+on_mouse_end = game.find("            onTouch = {", on_mouse_start)
+if on_mouse_end < 0:
+    raise SystemExit("Cannot locate SwitchableMouseLayout onTouch callback boundary.")
+mouse_block = game[on_mouse_start:on_mouse_end]
+if 'hideControlsFor("mouse fisik (lapisan sentuh)")' not in mouse_block:
+    game = (
+        game[:on_mouse_start]
+        + """            onMouse = {
                 isPhysicalMouseMode = true
                 hideControlsFor("mouse fisik (lapisan sentuh)")
-            },""",
-    "route mouse UI events through the configurable auto-hide policy"
-)
-game = replace_once(
-    game,
-    "                    onToggleControls = { isControlVisible = !isControlVisible },",
-    "                    onToggleControls = { controlsHiddenByPhysicalDevice = false; lastPhysicalHideSource = null; isControlVisible = !isControlVisible },",
-    "manual control visibility overrides auto restore"
-)
+            },
+"""
+        + game[on_mouse_end:]
+    )
+
+# A manual visibility toggle cancels the automatic restore obligation.
+toggle_pattern = re.compile(r"(?m)^(\\s*)onToggleControls = \\{ isControlVisible = !isControlVisible \\},$")
+toggle_replacement = r"\\1onToggleControls = { controlsHiddenByPhysicalDevice = false; controlsHiddenByPhysicalKeyboard = false; controlsHiddenByPhysicalMouse = false; isControlVisible = !isControlVisible },"
+game, toggle_count = toggle_pattern.subn(toggle_replacement, game, count=1)
+if toggle_count == 0 and "controlsHiddenByPhysicalKeyboard = false; controlsHiddenByPhysicalMouse = false; isControlVisible = !isControlVisible" not in game:
+    raise SystemExit("Cannot locate manual touch-control visibility toggle.")
 write(game_path, game)
 
 

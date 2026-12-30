@@ -157,7 +157,6 @@ else:
         "onEdit =",
         "onPlay =",
         "onDelete =",
-        "onNavigateBack = { currentTab = \"home\" }",
     )
     for index, match in enumerate(route_matches):
         opening = dashboard.find("(", match.start())
@@ -188,6 +187,21 @@ else:
 
     if len(route_pattern.findall(dashboard)) != 1:
         raise SystemExit("Dashboard still contains duplicate Versions branches after migration cleanup.")
+    retained_match = route_pattern.search(dashboard)
+    retained_opening = dashboard.find("(", retained_match.start())
+    retained_end = matching_call_end(dashboard, retained_opening)
+    retained_line_start = dashboard.rfind("\\n", 0, retained_match.start()) + 1
+    retained_call = dashboard[retained_line_start:retained_end]
+    if "onNavigateBack =" not in retained_call:
+        back_anchor = "modifier = Modifier.fillMaxSize()"
+        if retained_call.count(back_anchor) != 1:
+            raise SystemExit("The retained Versions route has no unique modifier anchor for its Back action.")
+        retained_call = retained_call.replace(
+            back_anchor,
+            'onNavigateBack = { currentTab = "home" },\\n' + back_anchor,
+            1
+        )
+        dashboard = dashboard[:retained_line_start] + retained_call + dashboard[retained_end:]
     print(
         f"Dashboard Versions routes normalized: {len(route_matches)} historical branches -> 1 complete active route "
         f"(kept candidate {keep_index + 1}, callback score {best[0]}/{len(required_callbacks)})."

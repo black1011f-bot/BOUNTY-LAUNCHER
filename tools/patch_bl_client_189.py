@@ -449,19 +449,38 @@ def restyle_editor(source: str) -> str:
         "color = Color.White,"
     )
 
-    # Reset confirmation: neutral translucent glass instead of the opaque black/red dialog.
-    reset_replacement = """modifier = Modifier
+    # Reset confirmation: locate the real NuxCard inside the reset Dialog,
+    # then replace only its shell modifiers and background parameter. This survives
+    # upstream layout changes while preserving the Cancel/Reset buttons and callbacks.
+    reset_gate = source.find("if (showResetConfirmDialog)")
+    reset_dialog = source.find("Dialog(", reset_gate) if reset_gate >= 0 else -1
+    reset_open = source.find("{", reset_dialog) if reset_dialog >= 0 else -1
+    if reset_open < 0:
+        raise SystemExit("Cannot locate the Control Editor reset confirmation Dialog.")
+    reset_close = matching_brace(source, reset_open)
+    reset_card = source.find("NuxCard(", reset_open, reset_close)
+    if reset_card < 0:
+        raise SystemExit("The reset confirmation Dialog no longer contains its NuxCard shell.")
+    reset_card_open = source.find("(", reset_card)
+    reset_card_end = matching_parenthesis_end(source, reset_card_open)
+    modifier_start = source.find("modifier =", reset_card_open, reset_card_end)
+    background_start = source.find("backgroundColor =", modifier_start, reset_card_end)
+    if modifier_start < 0 or background_start < 0:
+        raise SystemExit("Cannot isolate the reset NuxCard surface modifier and background.")
+    background_line_end = source.find("\n", background_start, reset_card_end)
+    if background_line_end < 0:
+        background_line_end = reset_card_end
+    else:
+        background_line_end += 1
+    reset_surface = """modifier = Modifier
                     .width(320.dp)
                     .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.38f), RoundedCornerShape(16.dp)),
-                backgroundColor = Color.Transparent,"""
-    if reset_replacement not in source:
-        reset_pattern = re.compile(
-            r'modifier = Modifier\.width\(320\.dp\),\s*backgroundColor = Color\([^\n]+\),'
-        )
-        source, reset_count = reset_pattern.subn(reset_replacement, source, count=1)
-        if reset_count != 1:
-            raise SystemExit("Cannot safely restyle the Management reset confirmation dialog.")
+                backgroundColor = Color.Transparent,
+"""
+    if "Color.White.copy(alpha = 0.10f)" not in source[modifier_start:background_line_end]:
+        source = source[:modifier_start] + reset_surface + source[background_line_end:]
+    print("Management reset confirmation uses the neutral white-glass NuxCard shell.")
     source = source.replace(
         "Color(0xFFE9E4CC)",
         "Color.White.copy(alpha = 0.82f)"

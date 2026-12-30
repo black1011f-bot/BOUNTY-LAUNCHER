@@ -186,9 +186,9 @@ if 'currentTab == "stretch"' not in line:
     dashboard = dashboard[:liquid_line.start()] + updated + dashboard[liquid_line.end():]
     dashboard_path.write_text(dashboard, encoding="utf-8")
 
-# Connect Stretch to the real Minecraft surface-size calculation. Apply independent
-# width/height percentages after the normal or custom-resolution size is resolved, so
-# disabling Stretch preserves the previous behavior exactly.
+# Connect Stretch to the actual Minecraft surface-size calculation. Replace the
+# whole small method by stable function markers instead of matching whitespace-sensitive
+# inner lines from one upstream revision.
 game_path = JAVA / "GameActivity.kt"
 game = require(game_path)
 stretch_import = "import com.israadev.nuxlauncher.core.settings.BLStretchPrefs"
@@ -198,17 +198,44 @@ if stretch_import not in game:
         raise SystemExit("Cannot locate GameActivity's CustomResolution import for Stretch.")
     game = game.replace(import_anchor, import_anchor + "\n" + stretch_import, 1)
 
-old_dimensions = """        if (settings.customResolution) return CustomResolution.gameSize(settings, screenW, screenH)
-        val width = (screenW * ratio).roundToInt()
-        val height = (screenH * ratio).roundToInt()
-        return Pair(width, height)"""
-new_dimensions = """        val baseSize = if (settings.customResolution) {
+function_start_marker = "    private fun getScaledDisplayDimensions(): Pair<Int, Int> {"
+next_function_marker = "    private fun reapplyTextureBufferSize("
+function_start = game.find(function_start_marker)
+function_end = game.find(next_function_marker, function_start + len(function_start_marker)) if function_start >= 0 else -1
+if function_start < 0 or function_end < 0:
+    diagnostic = "\n".join(
+        line for line in game.splitlines()
+        if "ScaledDisplay" in line or "reapplyTextureBufferSize" in line or "CustomResolution.gameSize" in line
+    )
+    raise SystemExit("Cannot isolate GameActivity display-size function for Stretch:\n" + diagnostic)
+
+stretch_function = """    private fun getScaledDisplayDimensions(): Pair<Int, Int> {
+        val settings = SettingsManager.settings.value
+        val ratio = (settings.resolutionRatio / 100f).coerceIn(0.35f, 1.5f)
+        val (rawW, rawH) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            Pair(bounds.width(), bounds.height())
+        } else {
+            val dm = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(dm)
+            Pair(dm.widthPixels, dm.heightPixels)
+        }
+        // The game runs in sensorLandscape; always calculate a landscape buffer first.
+        val screenW = maxOf(rawW, rawH)
+        val screenH = minOf(rawW, rawH)
+        // Keep the existing standard-resolution and Custom Resolution paths unchanged.
+        val baseSize = if (settings.customResolution) {
             CustomResolution.gameSize(settings, screenW, screenH)
         } else {
             val width = (screenW * ratio).roundToInt()
             val height = (screenH * ratio).roundToInt()
             Pair(width, height)
         }
+
+        // Built-in New World Craft Stretch: apply independent width and height scaling
+        // to the actual native Surface/Texture buffer. Disabled mode is byte-for-byte
+        // equivalent in dimensions to the old launcher calculation.
         val stretch = BLStretchPrefs.load(this)
         if (!stretch.enabled) return baseSize
         val heightPercent = if (stretch.mode == "proportional") {
@@ -219,30 +246,23 @@ new_dimensions = """        val baseSize = if (settings.customResolution) {
         val stretchedWidth = (baseSize.first * (stretch.widthPercent / 100f)).roundToInt().coerceAtLeast(1)
         val stretchedHeight = (baseSize.second * (heightPercent / 100f)).roundToInt().coerceAtLeast(1)
         LoggerBridge.append("▷ [Stretch] enabled: \${stretch.widthPercent}% x \${heightPercent}% (\${stretch.mode}), buffer=\${stretchedWidth}x\${stretchedHeight}")
-        Pair(stretchedWidth, stretchedHeight)"""
-if old_dimensions in game:
-    game = game.replace(old_dimensions, new_dimensions, 1)
-elif "val stretch = BLStretchPrefs.load(this)" not in game:
-    # Upstream has explanatory comments inside this executable sizing block.
-    dimensions_pattern = re.compile(
-        r"(?ms)^        if \\(settings\\.customResolution\\) return CustomResolution\\.gameSize\\(settings, screenW, screenH\\)$"
-        r".*?^        return Pair\\(width, height\\)$"
-    )
-    game, count = dimensions_pattern.subn(new_dimensions, game, count=1)
-    if count != 1:
-        raise SystemExit("Cannot locate GameActivity display-size calculation to connect Stretch.")
+        return Pair(stretchedWidth, stretchedHeight)
+    }
+
+"""
+game = game[:function_start] + stretch_function + game[function_end:]
 for token in (
+    "private fun getScaledDisplayDimensions(): Pair<Int, Int>",
     "val stretch = BLStretchPrefs.load(this)",
     "stretch.widthPercent",
     "stretch.heightPercent",
     'stretch.mode == "proportional"',
     "return baseSize",
-    "Pair(stretchedWidth, stretchedHeight)",
+    "return Pair(stretchedWidth, stretchedHeight)",
 ):
     if token not in game:
         raise SystemExit("Native Minecraft Stretch integration is missing: " + token)
 game_path.write_text(game, encoding="utf-8")
-
 # Confirm that the launcher menu and dashboard still point to the same page key.
 chrome = require(UI / "BLLauncherChrome.kt")
 if '"stretch"' not in chrome or "Настройка растяга" not in chrome:

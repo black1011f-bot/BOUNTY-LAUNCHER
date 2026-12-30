@@ -453,15 +453,17 @@ if "customWidthPx" not in stretch:
     if count != 1:
         raise SystemExit("Cannot add custom framebuffer dimensions to BLStretchConfig.")
 if "custom_width_px" not in stretch:
-    mode_line = re.search(r'(?m)^(            mode = mode)\s*
-, stretch)
-    if mode_line is None:
+    mode_at = stretch.find("            mode = mode")
+    if mode_at < 0:
         raise SystemExit("Cannot locate BLStretchPrefs.load() model constructor.")
-    stretch = stretch[:mode_line.start()] + (
+    mode_end = stretch.find("\n", mode_at)
+    if mode_end < 0:
+        mode_end = len(stretch)
+    stretch = stretch[:mode_at] + (
         '            mode = mode,\n'
         '            customWidthPx = p.getInt("custom_width_px", -1).takeIf { it in 64..8192 },\n'
-        '            customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }\n'
-    ) + stretch[mode_line.end():]
+        '            customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }'
+    ) + stretch[mode_end:]
 if '.putInt("custom_width_px"' not in stretch:
     save_anchor = '.putString("mode", mode)'
     if save_anchor not in stretch:
@@ -483,13 +485,13 @@ game = re.sub(
     "",
     game
 )
-game = re.sub(
-    r'(?m)^(\s*onToggleControls\s*=\s*)\{[^}\n]*(?:controlsHiddenByPhysicalDevice|controlsHiddenByPhysicalKeyboard|controlsHiddenByPhysicalMouse)[^}\n]*isControlVisible\s*=\s*!isControlVisible[^}\n]*\},
-,
-    r'\1{ isControlVisible = !isControlVisible },',
-    game,
-    count=1
-)
+game_lines = game.splitlines()
+for line_index, line in enumerate(game_lines):
+    if "onToggleControls =" in line and "controlsHiddenByPhysical" in line:
+        indent = line[:len(line) - len(line.lstrip())]
+        game_lines[line_index] = indent + "onToggleControls = { isControlVisible = !isControlVisible },"
+        break
+game = "\n".join(game_lines) + "\n"
 kotlin_write("GameActivity.kt", game)
 
 # 7i) Replace the Settings physical-device content with a compact, balanced Compose

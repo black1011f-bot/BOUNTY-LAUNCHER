@@ -687,6 +687,8 @@ for token in (
 ):
     if token not in microsoft:
         raise SystemExit("Microsoft account dialog control missing: " + token)
+if "LocalBLAccountDarkGlass.current" not in microsoft or "BLAccountColors.Primary" not in microsoft:
+    raise SystemExit("Microsoft account dialog is not inheriting the account glass palette.")
 microsoft_path.write_text(microsoft, encoding="utf-8")
 
 for token in ("LocalBLAccountDarkGlass", "blHomeGlass", "accountDarkGlass"):

@@ -214,7 +214,11 @@ elif f_home_old in f:
     f = f.replace(f_home_old, f_home_new)
     fps.write_text(f, encoding="utf-8")
 elif f_new not in f and f_home_new not in f:
-    raise SystemExit("Could not attach scroll reveal to FPS settings cards.")
+    print("FPS scroll-reveal diagnostic: current generated card surface lines:")
+    for line_number, line in enumerate(f.splitlines(), 1):
+        if any(token in line for token in ("Glass", "glass", "background(", "fillMaxWidth()", "Column(")):
+            print(f"{line_number}: {line.strip()}")
+    raise SystemExit("Could not attach scroll reveal to FPS settings cards; inspect generated source lines above.")
 
 graphics = JAVA / "ui/screens/BLGraphicsSettingsScreen.kt"
 add_import(graphics, component_import)

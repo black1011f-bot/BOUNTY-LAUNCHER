@@ -500,6 +500,124 @@ for token in (
 settings_path.write_text(settings, encoding="utf-8")
 
 
+# Physical macros and the key picker only expose input families that Android currently detects.
+macro_path = UI / "PhysicalMacroDialog.kt"
+macro = require(macro_path)
+macro = replace_once(
+    macro,
+    "fun PhysicalMacroDialog(onDismiss: () -> Unit) {",
+    "fun PhysicalMacroDialog(\n    onDismiss: () -> Unit,\n    keyboardAvailable: Boolean = true,\n    mouseAvailable: Boolean = true\n) {",
+    "PhysicalMacroDialog input availability parameters"
+)
+macro = replace_once(
+    macro,
+    """            mouseOptions = when {
+                isTrigger -> TRIGGER_MOUSE_OPTIONS
+                !isCombo && !isStep -> OUTPUT_MOUSE_OPTIONS
+                else -> null
+            },
+            onDismiss = { pickerMode = null },""",
+    """            mouseOptions = when {
+                isTrigger && mouseAvailable -> TRIGGER_MOUSE_OPTIONS
+                !isCombo && !isStep && mouseAvailable -> OUTPUT_MOUSE_OPTIONS
+                else -> emptyList()
+            },
+            keyboardAvailable = keyboardAvailable,
+            mouseAvailable = mouseAvailable,
+            onDismiss = { pickerMode = null },""",
+    "PhysicalMacroDialog filters unavailable mouse/key families"
+)
+write(macro_path, macro)
+
+key_picker_path = JAVA / "ui/dialogs/NuxKeyPickerDialog.kt"
+key_picker = require(key_picker_path)
+key_picker = replace_once(
+    key_picker,
+    """    mouseOptions: List<KeyOption>? = null,
+    title: String? = null
+) {""",
+    """    mouseOptions: List<KeyOption>? = null,
+    title: String? = null,
+    keyboardAvailable: Boolean = true,
+    mouseAvailable: Boolean = true
+) {""",
+    "NuxKeyPickerDialog input availability parameters"
+)
+key_picker = replace_once(
+    key_picker,
+    """    val mouseKeys = remember(comboMode, mouseOptions) {
+        if (comboMode) emptyList()
+        else mouseOptions ?: KeycodeCatalog.ALL_KEYS.filter { it.isMouseButton || it.isScroll }
+    }
+    val tabTitles = remember(comboMode) {
+        if (comboMode) listOf("Utama", "Navigasi & Numpad") else listOf("Utama", "Navigasi & Numpad", "Mouse")
+    }
+    var tab by remember {
+        mutableIntStateOf(
+            when {
+                mouseKeys.any(isCurrent) -> 2
+                KeyboardLayout.NAV.hasCurrent(isCurrent) -> 1
+                else -> 0
+            }
+        )
+    }""",
+    """    val mouseKeys = remember(comboMode, mouseOptions, mouseAvailable) {
+        if (comboMode || !mouseAvailable) emptyList()
+        else mouseOptions ?: KeycodeCatalog.ALL_KEYS.filter { it.isMouseButton || it.isScroll }
+    }
+    val mouseTabIndex = if (keyboardAvailable) 2 else 0
+    val tabTitles = remember(comboMode, keyboardAvailable, mouseAvailable) {
+        buildList {
+            if (keyboardAvailable) {
+                add("Utama")
+                add("Navigasi & Numpad")
+            }
+            if (!comboMode && mouseAvailable) add("Mouse")
+        }
+    }
+    var tab by remember(comboMode, keyboardAvailable, mouseAvailable) {
+        mutableIntStateOf(
+            when {
+                mouseKeys.any(isCurrent) -> mouseTabIndex
+                keyboardAvailable && KeyboardLayout.NAV.hasCurrent(isCurrent) -> 1
+                else -> 0
+            }
+        )
+    }""",
+    "Build only available physical input tabs"
+)
+key_picker = replace_once(
+    key_picker,
+    """            Row(modifier = Modifier.fillMaxWidth()) {
+                tabTitles.forEachIndexed { index, title ->""",
+    """            if (tabTitles.isNotEmpty()) Row(modifier = Modifier.fillMaxWidth()) {
+                tabTitles.forEachIndexed { index, title ->""",
+    "Hide unavailable key picker tabs"
+)
+key_picker = replace_once(
+    key_picker,
+    """                when (tab) {
+                    0 -> KeyboardPage(KeyboardLayout.MAIN, isCurrent, onPick)
+                    1 -> KeyboardPage(KeyboardLayout.NAV, isCurrent, onPick)
+                    else -> MousePage(mouseKeys, isCurrent, onPick)
+                }""",
+    """                when {
+                    keyboardAvailable && tab == 0 -> KeyboardPage(KeyboardLayout.MAIN, isCurrent, onPick)
+                    keyboardAvailable && tab == 1 -> KeyboardPage(KeyboardLayout.NAV, isCurrent, onPick)
+                    !comboMode && mouseAvailable && tab == mouseTabIndex -> MousePage(mouseKeys, isCurrent, onPick)
+                    else -> Text(
+                        text = "Подключи физическую клавиатуру или мышь, чтобы выбрать их кнопки.",
+                        color = NuxColors.GrayNeutral,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(20.dp)
+                    )
+                }""",
+    "Show key picker page only for connected devices"
+)
+write(key_picker_path, key_picker)
+
+
 # 4. Put the new Settings route into Dashboard's shared blurred wallpaper capture.
 dashboard_path = UI / "DashboardScreen.kt"
 dashboard = require(dashboard_path)

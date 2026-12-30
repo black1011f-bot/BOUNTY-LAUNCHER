@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
@@ -104,6 +105,7 @@ fun BLVersionsPage(
     onEdit: (Instance) -> Unit,
     onPlay: (Instance) -> Unit,
     onDelete: (Instance) -> Unit,
+    onNavigateBack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var search by remember { mutableStateOf("") }
@@ -153,6 +155,17 @@ fun BLVersionsPage(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Surface(
+                    modifier = Modifier.size(42.dp).clickable(onClick = onNavigateBack)
+                        .blHomeGlass(RoundedCornerShape(12.dp)),
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, BLVBorder)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Назад", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         "BOUNTY LAUNCHER  /  MINECRAFT JAVA",

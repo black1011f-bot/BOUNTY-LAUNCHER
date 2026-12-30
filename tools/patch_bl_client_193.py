@@ -264,7 +264,7 @@ if "modsLiquidGlass(shape)" not in mods:
     raise SystemExit("Rust engine notice was not normalized to the shared white Liquid Glass material.")
 
 # Empty/error states become compact glass panels without changing their actions.
-# Normalize the empty/error panel inside ModsMessage by composable identity.
+# Normalize the empty/error panel inside ModsMessage by the inner Column structure.
 message_start = mods.find("private fun ColumnScope.ModsMessage(")
 if message_start < 0:
     raise SystemExit("Cannot locate ModsMessage for Liquid Glass normalization.")
@@ -274,24 +274,24 @@ if message_open < 0 or message_end < 0:
     raise SystemExit("Cannot isolate ModsMessage safely.")
 message_block = mods[message_start:message_end + 1]
 if "modsLiquidGlass(RoundedCornerShape(16.dp))" not in message_block and "blHomeGlass(RoundedCornerShape(16.dp))" not in message_block:
-    width_at = message_block.find(".widthIn(max = 340.dp)")
-    modifier_at = message_block.rfind("modifier = Modifier", 0, width_at)
-    padding_marker = ".padding(horizontal = 16.dp)"
-    padding_at = message_block.find(padding_marker, width_at)
-    if width_at < 0 or modifier_at < 0 or padding_at < 0:
-        raise SystemExit("Cannot isolate ModsMessage's centered panel surface.")
+    box_at = message_block.find("Box(")
+    column_at = message_block.find("Column(", box_at)
+    modifier_at = message_block.find("modifier = Modifier", column_at)
+    alignment_at = message_block.find("horizontalAlignment = Alignment.CenterHorizontally", modifier_at)
+    if box_at < 0 or column_at < 0 or modifier_at < 0 or alignment_at < 0:
+        raise SystemExit("Cannot isolate ModsMessage's inner centered Column surface.")
     normalized = (
-        "modifier = Modifier\n"
-        "                .widthIn(max = 340.dp)\n"
-        "                .modsLiquidGlass(RoundedCornerShape(16.dp))\n"
-        "                .padding(horizontal = 16.dp, vertical = 14.dp)"
+        "modifier = Modifier\\n"
+        "                .widthIn(max = 340.dp)\\n"
+        "                .modsLiquidGlass(RoundedCornerShape(16.dp))\\n"
+        "                .padding(horizontal = 16.dp, vertical = 14.dp),\\n"
+        "            "
     )
-    message_block = message_block[:modifier_at] + normalized + message_block[padding_at + len(padding_marker):]
+    message_block = message_block[:modifier_at] + normalized + message_block[alignment_at:]
     mods = mods[:message_start] + message_block + mods[message_end + 1:]
 if "modsLiquidGlass(RoundedCornerShape(16.dp))" not in mods:
     raise SystemExit("Mods empty/error state panel was not normalized to Liquid Glass.")
 
-# Installed rows need a selected state to distinguish enabled files without a dark fill.
 # Normalize installed rows by their composable name and preserve all row actions.
 installed_start = mods.find("private fun InstalledItemRow(")
 if installed_start < 0:

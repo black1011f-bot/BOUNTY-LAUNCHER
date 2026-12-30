@@ -261,9 +261,9 @@ if list_card_start < 0 or list_card_modifier < 0 or list_card_click < 0:
         raise SystemExit("Cannot safely locate AccountListCard's visual chain while preserving its select callback.")
 else:
     normalized_list_modifier = (
-        "modifier = Modifier\\n"
-        "            .fillMaxWidth()\\n"
-        "            .blAccountGlass(shape, nested = isCurrent)\\n"
+        "modifier = Modifier\n"
+        "            .fillMaxWidth()\n"
+        "            .blAccountGlass(shape, nested = isCurrent)\n"
         "            "
     )
     accounts = accounts[:list_card_modifier] + normalized_list_modifier + accounts[list_card_click:]

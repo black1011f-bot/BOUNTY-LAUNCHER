@@ -119,46 +119,36 @@ s = replace_all_required(
 
 # The on/off panel and every existing action remain wired to the same config.
 # Replace the type-selector option cards with the shared glass action button.
-shape_option = """                    Box(
-                        Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(if (active) Color.White else Color.Black.copy(alpha = 0.35f))
-                            .border(1.dp, Color.White.copy(alpha = if (active) 1f else 0.25f), RoundedCornerShape(10.dp))
-                            .clickable { update(cfg.copy(shape = id)) }
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
-                    ) {
-                        Text(label, color = if (active) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }"""
-s = once(
+# Shape and color controls already have working callbacks. Style only their
+# visual primitives so this remains compatible with both migrated and legacy
+# selector layouts (some earlier revisions changed the surrounding Box shape).
+s = replace_all_required(
     s,
-    shape_option,
-    """                    BLAccountButton(
-                        text = label,
-                        onClick = { update(cfg.copy(shape = id)) },
-                        primary = active,
-                        compact = true
-                    )""",
-    "Crosshair shape selector glass buttons"
+    ".background(if (active) Color.White else Color.Black.copy(alpha = 0.35f))",
+    ".background(if (active) Color(0x885D8BA6) else Color(0x33233748))",
+    "Crosshair shape/color selector glass fills",
+    minimum=2
 )
-
-color_option = """                    Box(
-                        Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(if (active) Color.White else Color.Black.copy(alpha = 0.35f))
-                            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                            .clickable { update(cfg.copy(colorId = id)) }
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
-                    ) {
-                        Text(label, color = if (active) Color.Black else Color.White, fontSize = 12.sp)
-                    }"""
-s = once(
+s = replace_all_required(
     s,
-    color_option,
-    """                    BLAccountButton(
-                        text = label,
-                        onClick = { update(cfg.copy(colorId = id)) },
-                        primary = active,
-                        compact = true
-                    )""",
-    "Crosshair color selector glass buttons"
+    ".border(1.dp, Color.White.copy(alpha = if (active) 1f else 0.25f), RoundedCornerShape(10.dp))",
+    ".border(1.dp, BLAccountColors.Border.copy(alpha = if (active) 0.72f else 0.28f), RoundedCornerShape(10.dp))",
+    "Crosshair shape/color selector glass borders",
+    minimum=2
+)
+s = replace_all_required(
+    s,
+    "Text(label, color = if (active) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)",
+    "Text(label, color = BLAccountColors.Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)",
+    "Crosshair shape selector glass text",
+    minimum=1
+)
+s = replace_all_required(
+    s,
+    "Text(label, color = if (active) Color.Black else Color.White, fontSize = 12.sp)",
+    "Text(label, color = BLAccountColors.Primary, fontSize = 12.sp)",
+    "Crosshair color selector glass text",
+    minimum=1
 )
 
 # File controls: use glass buttons without changing PNG validation or deletion behavior.

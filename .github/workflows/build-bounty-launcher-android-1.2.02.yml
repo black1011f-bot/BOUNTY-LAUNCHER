@@ -654,3 +654,5 @@ jobs:
           path: dist/BOUNTY-LAUNCHER-Android-1.2.02-TEST-arm64.apk
           if-no-files-found: error
           retention-days: 30
+
+# Onboarding UI is intentionally removed by tools/patch_bl_client_200.py before compilation.

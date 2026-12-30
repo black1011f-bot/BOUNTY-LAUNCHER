@@ -467,23 +467,23 @@ if "custom_width_px" not in stretch:
     mode_fallback = stretch.find('?: "free"', mode_at)
     if mode_fallback < 0:
         raise SystemExit("Cannot locate BLStretchPrefs.load() mode fallback.")
-    mode_end = stretch.find("\\n", mode_fallback)
+    mode_end = stretch.find("\n", mode_fallback)
     if mode_end < 0:
         raise SystemExit("Cannot locate end of BLStretchPrefs.load() mode expression.")
     load_fields = (
-        '\\n        val customWidthPx = p.getInt("custom_width_px", -1).takeIf { it in 64..8192 }'
-        '\\n        val customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }'
+        '\n        val customWidthPx = p.getInt("custom_width_px", -1).takeIf { it in 64..8192 }'
+        '\n        val customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }'
     )
     stretch = stretch[:mode_end] + load_fields + stretch[mode_end:]
-    model_anchor = "            mode = mode\\n"
+    model_anchor = "            mode = mode\n"
     if model_anchor not in stretch:
-        model_anchor = "            mode = mode,\\n"
+        model_anchor = "            mode = mode,\n"
     if model_anchor not in stretch:
         raise SystemExit("Cannot locate BLStretchConfig load constructor.")
     model_fields = (
-        "            mode = mode,\\n"
-        "            customWidthPx = customWidthPx,\\n"
-        "            customHeightPx = customHeightPx\\n"
+        "            mode = mode,\n"
+        "            customWidthPx = customWidthPx,\n"
+        "            customHeightPx = customHeightPx\n"
     )
     stretch = stretch.replace(model_anchor, model_fields, 1)
 if '.putInt("custom_width_px"' not in stretch:

@@ -376,6 +376,7 @@ if depth > 0:
     closing = ("    }\\n" * depth)
     crash = crash[:crash_header_at] + closing + crash[crash_header_at:]
     crash_header_at += len(closing)
+    depth = 0
 if depth != 0:
     raise SystemExit("Could not close the recovery screen before CrashHeader.")
 

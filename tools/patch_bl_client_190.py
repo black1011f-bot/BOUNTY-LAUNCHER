@@ -184,16 +184,55 @@ if 'currentTab == "stretch"' not in line:
     dashboard = dashboard[:liquid_line.start()] + updated + dashboard[liquid_line.end():]
     dashboard_path.write_text(dashboard, encoding="utf-8")
 
-# Retain the native resolution scaling path: this is a built-in client feature, not a mod.
-game = require(JAVA / "GameActivity.kt")
+# Connect Stretch to the real Minecraft surface-size calculation. Apply independent
+# width/height percentages after the normal or custom-resolution size is resolved, so
+# disabling Stretch preserves the previous behavior exactly.
+game_path = JAVA / "GameActivity.kt"
+game = require(game_path)
+stretch_import = "import com.israadev.nuxlauncher.core.settings.BLStretchPrefs"
+if stretch_import not in game:
+    import_anchor = "import com.israadev.nuxlauncher.core.settings.CustomResolution"
+    if import_anchor not in game:
+        raise SystemExit("Cannot locate GameActivity's CustomResolution import for Stretch.")
+    game = game.replace(import_anchor, import_anchor + "\n" + stretch_import, 1)
+
+old_dimensions = """        if (settings.customResolution) return CustomResolution.gameSize(settings, screenW, screenH)
+        val width = (screenW * ratio).roundToInt()
+        val height = (screenH * ratio).roundToInt()
+        return Pair(width, height)"""
+new_dimensions = """        val baseSize = if (settings.customResolution) {
+            CustomResolution.gameSize(settings, screenW, screenH)
+        } else {
+            val width = (screenW * ratio).roundToInt()
+            val height = (screenH * ratio).roundToInt()
+            Pair(width, height)
+        }
+        val stretch = BLStretchPrefs.load(this)
+        if (!stretch.enabled) return baseSize
+        val heightPercent = if (stretch.mode == "proportional") {
+            stretch.widthPercent
+        } else {
+            stretch.heightPercent
+        }
+        val stretchedWidth = (baseSize.first * (stretch.widthPercent / 100f)).roundToInt().coerceAtLeast(1)
+        val stretchedHeight = (baseSize.second * (heightPercent / 100f)).roundToInt().coerceAtLeast(1)
+        LoggerBridge.append("▷ [Stretch] enabled: \${stretch.widthPercent}% x \${heightPercent}% (\${stretch.mode}), buffer=\${stretchedWidth}x\${stretchedHeight}")
+        Pair(stretchedWidth, stretchedHeight)"""
+if old_dimensions in game:
+    game = game.replace(old_dimensions, new_dimensions, 1)
+elif "val stretch = BLStretchPrefs.load(this)" not in game:
+    raise SystemExit("Cannot locate GameActivity display-size calculation to connect Stretch.")
 for token in (
     "val stretch = BLStretchPrefs.load(this)",
     "stretch.widthPercent",
     "stretch.heightPercent",
     'stretch.mode == "proportional"',
+    "return baseSize",
+    "Pair(stretchedWidth, stretchedHeight)",
 ):
     if token not in game:
         raise SystemExit("Native Minecraft Stretch integration is missing: " + token)
+game_path.write_text(game, encoding="utf-8")
 
 # Confirm that the launcher menu and dashboard still point to the same page key.
 chrome = require(UI / "BLLauncherChrome.kt")

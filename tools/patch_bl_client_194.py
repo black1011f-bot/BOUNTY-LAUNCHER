@@ -184,63 +184,56 @@ if "BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN" not in accounts:
 """ + accounts[body:]
         accounts = accounts.replace(end_marker, "\n    }\n}\n\n/** Kartu satu akun", 1)
 
-# Retry/refresh must always release its busy state, including thrown network/client exceptions.
-old_refresh = """                            coroutineScope.launch {
-                                refreshing = true
-                                val refreshResult = if (accType == "elyby") {
-                                    ElyByAuthService.refreshElyByAccount(acc)
-                                } else {
-                                    MicrosoftAuthService.refreshMicrosoftAccount(acc)
-                                }
-                                refreshResult
-                                    .onSuccess { fresh ->
-                                        AccountManager.updateAccount(context, fresh)
-                                        if (accType == "microsoft") SkinUtils.refreshMojangTextures(fresh.uuid)
-                                        Toast.makeText(context, "Login berhasil disegarkan", Toast.LENGTH_SHORT).show()
-                                    }
-                                    .onFailure { e ->
+# Refresh must always clear its busy state, even when either provider throws.
+# Normalize the complete onRefresh callback by its stable neighboring onDelete action;
+# this avoids depending on historical indentation or localized toast wording.
+refresh_start = accounts.find("onRefresh = {")
+refresh_delete_anchor = "onDelete = { accountToDelete = acc }"
+refresh_end = accounts.find(refresh_delete_anchor, refresh_start + len("onRefresh = {")) if refresh_start >= 0 else -1
+if refresh_start < 0 or refresh_end < 0:
+    raise SystemExit("Cannot locate the selected AccountDetailCard refresh callback.")
+refresh_callback = """onRefresh = {
+                            val accType = acc.safeAccountType
+                            if (accType == "microsoft" || accType == "elyby") {
+                                coroutineScope.launch {
+                                    refreshing = true
+                                    try {
+                                        val refreshResult = if (accType == "elyby") {
+                                            ElyByAuthService.refreshElyByAccount(acc)
+                                        } else {
+                                            MicrosoftAuthService.refreshMicrosoftAccount(acc)
+                                        }
+                                        refreshResult
+                                            .onSuccess { fresh ->
+                                                AccountManager.updateAccount(context, fresh)
+                                                if (accType == "microsoft") SkinUtils.refreshMojangTextures(fresh.uuid)
+                                                Toast.makeText(context, "Сеанс успешно обновлён", Toast.LENGTH_SHORT).show()
+                                            }
+                                            .onFailure { error ->
+                                                Toast.makeText(
+                                                    context,
+                                                    error.message ?: "Не удалось обновить вход",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
                                         Toast.makeText(
                                             context,
-                                            e.message ?: "Gagal menyegarkan login",
+                                            error.message ?: "Не удалось обновить вход",
                                             Toast.LENGTH_LONG
                                         ).show()
+                                    } finally {
+                                        refreshing = false
                                     }
-                                refreshing = false
-                            }"""
-new_refresh = """                            coroutineScope.launch {
-                                refreshing = true
-                                try {
-                                    val refreshResult = if (accType == "elyby") {
-                                        ElyByAuthService.refreshElyByAccount(acc)
-                                    } else {
-                                        MicrosoftAuthService.refreshMicrosoftAccount(acc)
-                                    }
-                                    refreshResult
-                                        .onSuccess { fresh ->
-                                            AccountManager.updateAccount(context, fresh)
-                                            if (accType == "microsoft") SkinUtils.refreshMojangTextures(fresh.uuid)
-                                            Toast.makeText(context, "Сеанс успешно обновлён", Toast.LENGTH_SHORT).show()
-                                        }
-                                        .onFailure { error ->
-                                            Toast.makeText(
-                                                context,
-                                                error.message ?: "Не удалось обновить вход",
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                    throw cancelled
-                                } catch (error: Exception) {
-                                    Toast.makeText(
-                                        context,
-                                        error.message ?: "Не удалось обновить вход",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                } finally {
-                                    refreshing = false
                                 }
-                            }"""
-accounts = replace_once(accounts, old_refresh, new_refresh, "refresh token exception safety")
+                            }
+                        },
+                        """
+accounts = accounts[:refresh_start] + refresh_callback + accounts[refresh_end:]
+if "finally {\\n                                        refreshing = false" not in accounts:
+    raise SystemExit("The selected-account refresh callback is missing its guaranteed loading-state reset.")
 
 # Keep the preview responsive: avatar image decoding/file reads run on IO and failures fall back to initials.
 accounts = replace_once(

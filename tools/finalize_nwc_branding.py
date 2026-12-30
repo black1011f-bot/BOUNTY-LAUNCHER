@@ -124,7 +124,7 @@ print(f"Updated {len(set(changed_files))} source/resource files.")
 # 7) Final Kotlin source repair after every legacy/theme migration and before Gradle.
 # These fixes are deliberately applied at the end of the patch chain so later
 # migrations cannot reintroduce the old malformed anchors.
-PACKAGE_ROOT = PACKAGE_ROOT / "com/israadev/nuxlauncher"
+PACKAGE_ROOT = JAVA / "com/israadev/nuxlauncher"
 
 def kotlin_read(relative: str) -> str:
     path = PACKAGE_ROOT / relative

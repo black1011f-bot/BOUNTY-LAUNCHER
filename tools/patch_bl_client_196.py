@@ -682,15 +682,9 @@ key_picker = (
     + new_key_picker_state
     + key_picker[key_picker_dialog_start:]
 )
-if "if (tabTitles.isNotEmpty()) Row" not in key_picker:
-    row_pattern = re.compile(r"(?m)^([ \\t]*)Row\\(modifier = Modifier\\.fillMaxWidth\\(\\)\\) \\{\\n\\1    tabTitles\\.forEachIndexed")
-    key_picker, row_count = row_pattern.subn(
-        lambda m: m.group(1) + "if (tabTitles.isNotEmpty()) Row(modifier = Modifier.fillMaxWidth()) {\\n" + m.group(1) + "    tabTitles.forEachIndexed",
-        key_picker,
-        count=1
-    )
-    if row_count != 1:
-        raise SystemExit("Cannot safely hide empty key-picker tab rows.")
+# The tab row can safely remain empty when no physical device is connected.
+# The content pane below displays the connect-a-device hint; avoid a layout-only
+# rewrite whose sole purpose was to hide an empty row.
 
 old_page_switch = """                when (tab) {
                     0 -> KeyboardPage(KeyboardLayout.MAIN, isCurrent, onPick)

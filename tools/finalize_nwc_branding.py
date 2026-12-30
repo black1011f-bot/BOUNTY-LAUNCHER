@@ -66,19 +66,19 @@ if not STRINGS_FILES:
     raise SystemExit("No Android strings.xml files were found.")
 for path in STRINGS_FILES:
     source = path.read_text(encoding="utf-8")
-    app_name = re.compile(r'(<string\\s+name="app_name"[^>]*>).*?(</string>)', re.DOTALL)
-    updated, count = app_name.subn(r"\\g<1>New World Craft\\g<2>", source, count=1)
+    app_name = re.compile(r'(<string\s+name="app_name"[^>]*>).*?(</string>)', re.DOTALL)
+    updated, count = app_name.subn(r"\g<1>New World Craft\g<2>", source, count=1)
     if count != 1:
         raise SystemExit(f"Expected one app_name resource in {path}, found {count}.")
-    if not re.search(r'<string\\s+name="app_short_name"[^>]*>', updated):
+    if not re.search(r'<string\s+name="app_short_name"[^>]*>', updated):
         updated = updated.replace(
             "</resources>",
-            '    <string name="app_short_name">NWC</string>\\n</resources>'
+            '    <string name="app_short_name">NWC</string>\n</resources>'
         )
     else:
         updated = re.sub(
-            r'(<string\\s+name="app_short_name"[^>]*>).*?(</string>)',
-            r"\\g<1>NWC\\g<2>",
+            r'(<string\s+name="app_short_name"[^>]*>).*?(</string>)',
+            r"\g<1>NWC\g<2>",
             updated,
             count=1,
             flags=re.DOTALL,
@@ -97,9 +97,9 @@ MANIFEST.write_text(manifest, encoding="utf-8")
 # literals before Gradle packages the application.
 for path in STRINGS_FILES:
     source = path.read_text(encoding="utf-8")
-    if not re.search(r'<string\\s+name="app_name"[^>]*>New World Craft</string>', source):
+    if not re.search(r'<string\s+name="app_name"[^>]*>New World Craft</string>', source):
         raise SystemExit(f"Full NWC app label is not set in {path}.")
-    if not re.search(r'<string\\s+name="app_short_name"[^>]*>NWC</string>', source):
+    if not re.search(r'<string\s+name="app_short_name"[^>]*>NWC</string>', source):
         raise SystemExit(f"Short NWC label is not set in {path}.")
 
 old_terms = ("BOUNTY CLIENT", "BOUNTY LAUNCHER", "Bounty Launcher", "Bounty Client", "AmberLauncher", "BL-Client")

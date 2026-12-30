@@ -238,11 +238,15 @@ legacy_blue_palette = (
 dark_button_palette = (
     "    val Button = Color(0xFF353D47)\n    val ButtonText = Color(0xFFFFFFFF)"
 )
+neutral_glass_palette = (
+    "    val Button = Color.White.copy(alpha = 0.17f)\n    val ButtonText = Color.White"
+)
 if old_button_palette in features:
     features = features.replace(old_button_palette, dark_button_palette, 1)
 elif legacy_blue_palette in features:
     features = features.replace(legacy_blue_palette, dark_button_palette, 1)
-elif dark_button_palette in features:
+elif dark_button_palette in features or neutral_glass_palette in features:
+    # Preserve the already-correct current neutral white Liquid Glass button palette.
     pass
 else:
     raise SystemExit("BL-Features save button palette is unknown; refusing to alter its action.")

@@ -233,14 +233,46 @@ def restyle_editor(source: str) -> str:
         "clamp vertical editor coordinates"
     )
 
-    # Back / Done button.
-    source = replace_once(
-        source,
-        """.background(if (isIngame) Color(0xFFFFD60A) else Color(0xFF171717), RoundedCornerShape(8.dp))
-                    .border(1.2.dp, if (isIngame) Color(0xFFE9E4CC) else Color(0xFF2E2E2E), RoundedCornerShape(8.dp))""",
-        """.blHomeGlass(RoundedCornerShape(10.dp), selected = isIngame)""",
-        "replace opaque editor Back/Done button with Home glass"
-    )
+    # Back / Done button: change only its surface modifier. Keep its click/save action intact.
+    back_label = 'contentDescription = if (isIngame) "Selesai" else "Kembali"'
+    back_glass = ".blHomeGlass(RoundedCornerShape(10.dp), selected = isIngame)"
+    old_back_surface = """.background(if (isIngame) Color(0xFFFFD60A) else Color(0xFF171717), RoundedCornerShape(8.dp))
+                    .border(1.2.dp, if (isIngame) Color(0xFFE9E4CC) else Color(0xFF2E2E2E), RoundedCornerShape(8.dp))"""
+    if back_glass not in source:
+        if old_back_surface in source:
+            source = replace_once(
+                source,
+                old_back_surface,
+                back_glass,
+                "replace opaque editor Back/Done button with Home glass"
+            )
+        else:
+            label_at = source.find(back_label)
+            if label_at < 0:
+                raise SystemExit("Cannot locate the Control Editor Back/Done button content description.")
+            box_start = source.rfind("Box(", 0, label_at)
+            modifier_start = source.find("modifier = Modifier", box_start, label_at)
+            click_at = source.find(".clickable {", modifier_start, label_at)
+            if box_start < 0 or modifier_start < 0 or click_at < 0:
+                raise SystemExit("Cannot isolate the Back/Done button modifier without touching its action.")
+            background_start = source.find(".background(", modifier_start, click_at)
+            if background_start >= 0:
+                opening = source.find("(", background_start)
+                end = matching_parenthesis_end(source, opening)
+                source = source[:background_start] + back_glass + source[end:]
+            else:
+                modifier_text = source[modifier_start:click_at]
+                if back_glass not in modifier_text:
+                    raise SystemExit("Back/Done button has no identifiable background or Home glass surface.")
+            # Remove the old extra border only from this button modifier; blHomeGlass draws its own border.
+            click_at = source.find(".clickable {", modifier_start, label_at)
+            border_start = source.find(".border(", modifier_start, click_at)
+            if border_start >= 0:
+                opening = source.find("(", border_start)
+                end = matching_parenthesis_end(source, opening)
+                source = source[:border_start] + source[end:]
+    if back_glass not in source:
+        raise SystemExit("Back/Done button Home glass surface verification failed.")
     source = source.replace(
         "tint = if (isIngame) Color(0xFF111111) else Color.White,",
         "tint = Color.White,"

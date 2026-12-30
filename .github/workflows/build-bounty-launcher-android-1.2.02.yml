@@ -658,3 +658,5 @@ jobs:
 # Onboarding UI is intentionally removed by tools/patch_bl_client_200.py before compilation.
 
 # Legacy migration temporarily uses the guide source; patch_bl_client_200 removes it before compilation.
+
+# FPS migration verification accepts the current neutral BLFpsGlass material.

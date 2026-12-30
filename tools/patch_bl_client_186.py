@@ -252,7 +252,7 @@ bounty_header_state = """    var bountyHeaderVisible by remember { mutableStateO
 if "val bountyHeaderScrollConnection = remember(" not in mods:
     mods = mods.replace(
         scope_anchor,
-        scope_anchor + "\\n\\n" + bounty_header_state,
+        scope_anchor + "\n\n" + bounty_header_state,
         1
     )
 
@@ -260,8 +260,8 @@ if "val bountyHeaderScrollConnection = remember(" not in mods:
 # reference to the single, earlier declaration above. This catches references
 # in modifier chains as well as references inside callbacks/lambdas.
 mods, legacy_declarations = re.subn(
-    r"(?m)^(\\s*)val\\s+headerScrollConnection\\s*=\\s*remember\\(",
-    r"\\1val legacyHeaderScrollConnection = remember(",
+    r"(?m)^(\s*)val\s+headerScrollConnection\s*=\s*remember\\(",
+    r"\1val legacyHeaderScrollConnection = remember(",
     mods,
     count=1
 )
@@ -280,7 +280,7 @@ active_type_anchor = """    val activeType = if (rustEngine && !HorizonContent.s
 active_type_end = mods.find(active_type_anchor, mods_function_start)
 if active_type_end < 0:
     raise SystemExit("Cannot locate activeType for the Mods header reset.")
-reset_anchor = "LaunchedEffect(activeType, mainMode) {\\n        bountyHeaderScrollDistance = 0f"
+reset_anchor = "LaunchedEffect(activeType, mainMode) {\n        bountyHeaderScrollDistance = 0f"
 if reset_anchor not in mods:
     insert_at = active_type_end + len(active_type_anchor)
     reset_state = """
@@ -290,7 +290,7 @@ if reset_anchor not in mods:
     }"""
     mods = mods[:insert_at] + reset_state + mods[insert_at:]
 
-root_column_at = mods.find("    Column(\\n        modifier = modifier\\n", mods_function_start)
+root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
 if root_column_at < 0:
     raise SystemExit("Cannot locate the root ModsScreen Column.")
 mods_prefix = mods[:root_column_at]
@@ -304,7 +304,7 @@ if ".nestedScroll(bountyHeaderScrollConnection)" not in mods_tail[:root_pad]:
     fill_end = root_fill + len(".fillMaxSize()")
     mods_tail = (
         mods_tail[:fill_end]
-        + "\\n            .nestedScroll(bountyHeaderScrollConnection)"
+        + "\n            .nestedScroll(bountyHeaderScrollConnection)"
         + mods_tail[fill_end:]
     )
 mods = mods_prefix + mods_tail

@@ -222,10 +222,10 @@ if "modsLiquidGlass(CircleShape)" not in tag_chip and "blHomeGlass(CircleShape)"
         raise SystemExit("Cannot isolate ModsTagChip's visual modifiers.")
     indent = "            "
     normalized = (
-        "modifier = Modifier\\n"
-        + indent + ".height(22.dp)\\n"
-        + indent + ".modsLiquidGlass(CircleShape)\\n"
-        + indent + ".padding(horizontal = 10.dp),\\n"
+        "modifier = Modifier\n"
+        + indent + ".height(22.dp)\n"
+        + indent + ".modsLiquidGlass(CircleShape)\n"
+        + indent + ".padding(horizontal = 10.dp),\n"
         + "        "
     )
     tag_chip = tag_chip[:modifier_start] + normalized + tag_chip[align_start:]

@@ -251,7 +251,7 @@ if ".blWindowEnter()" not in panel_block:
             insert_at = compact_pos + len("Column(Modifier")
             panel_block = panel_block[:insert_at] + ".blWindowEnter()" + panel_block[insert_at:]
     s = s[:panel_start] + panel_block
-write(menu, s)write(menu, s)
+write(menu, s)
 
 # 4. Animate the first-run guide content inside its existing transparent Dialog.
 launch = JAVA / "ui/screens/BLLaunchExperience.kt"

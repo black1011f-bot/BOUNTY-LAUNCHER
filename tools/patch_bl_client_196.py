@@ -318,7 +318,8 @@ new_controls = """                            SettingsGroup("Подключён�
                                             SettingRowText(
                                                 title = "Клавиатура",
                                                 desc = if (physicalInputs.keyboardConnected) "Подключена · физические клавиши доступны"
-                                                else "Не подключена"
+                                                else "Не подключена",
+                                                modifier = Modifier.weight(1f)
                                             )
                                             Spacer(Modifier.weight(1f))
                                             Text(
@@ -333,7 +334,8 @@ new_controls = """                            SettingsGroup("Подключён�
                                             SettingRowText(
                                                 title = "Мышь",
                                                 desc = if (physicalInputs.mouseConnected) "Подключена · доступны кнопки и прокрутка"
-                                                else "Не подключена"
+                                                else "Не подключена",
+                                                modifier = Modifier.weight(1f)
                                             )
                                             Spacer(Modifier.weight(1f))
                                             Text(

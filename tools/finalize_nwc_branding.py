@@ -124,15 +124,17 @@ print(f"Updated {len(set(changed_files))} source/resource files.")
 # 7) Final Kotlin source repair after every legacy/theme migration and before Gradle.
 # These fixes are deliberately applied at the end of the patch chain so later
 # migrations cannot reintroduce the old malformed anchors.
+PACKAGE_ROOT = JAVA / "com/israadev/nuxlauncher"
+
 def kotlin_read(relative: str) -> str:
-    path = JAVA / relative
+    path = PACKAGE_ROOT / relative
     if not path.is_file():
         raise SystemExit("Final NWC repair is missing Kotlin source: " + relative)
     return path.read_text(encoding="utf-8")
 
 
 def kotlin_write(relative: str, source: str) -> None:
-    path = JAVA / relative
+    path = PACKAGE_ROOT / relative
     path.write_text(source, encoding="utf-8")
 
 

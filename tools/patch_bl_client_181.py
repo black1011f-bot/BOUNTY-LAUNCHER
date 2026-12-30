@@ -602,7 +602,15 @@ menu_state = visible_match.group(1)
 
 old_live_resolution = "onResolutionRatioChange = { ratio -> SettingsManager.updateSettings(context, launcherSettings.copy(resolutionRatio = ratio)) }"
 new_live_resolution = "onResolutionRatioChange = { ratio -> onResolutionChange(ratio) }"
-call_body = replace_once(call_body, old_live_resolution, new_live_resolution, "route resolution slider to live Minecraft surface")
+if "onResolutionChange(ratio)" in call_body:
+    print("BL-Menu resolution callback already uses the live Minecraft resize path.")
+else:
+    # Preserve the live surface resize even when an earlier migration changed
+    # whitespace or the SettingsManager receiver in the old callback.
+    live_callback = re.search(r"onResolutionRatioChange\\s*=\\s*\\{\\s*ratio\\s*->.*?\\}", call_body, re.S)
+    if live_callback is None:
+        raise SystemExit("Cannot locate the BL-Menu resolution callback in GameActivity.")
+    call_body = call_body[:live_callback.start()] + new_live_resolution + call_body[live_callback.end():]
 for field, variable in (
     ("showFpsHud", "on"),
     ("ignoreNotch", "on"),

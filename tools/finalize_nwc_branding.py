@@ -369,7 +369,12 @@ if "onClick = onRestoreGame" not in home_scene:
     row_start = home_scene.rfind("            Row(", 0, play_label)
     row_paren = home_scene.find("(", row_start)
     row_paren_end = kotlin_matching(home_scene, row_paren, "(", ")")
-    row_brace = home_scene.find("{", row_paren_end)
+    # Row modifiers may contain onGloballyPositioned { ... } lambdas inside
+    # their arguments. The Row content lambda is the final ") {" before Play.
+    row_content_marker = home_scene.rfind(") {", row_paren, play_label)
+    if row_paren_end < 0 or row_content_marker < row_paren_end:
+        raise SystemExit("Cannot locate the Home Play Row content lambda.")
+    row_brace = row_content_marker + 2
     row_brace_end = kotlin_matching(home_scene, row_brace)
     restore_button = """
             HomeGlassButton(

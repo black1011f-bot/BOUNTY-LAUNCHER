@@ -1,4 +1,5 @@
 name: BOUNTY CLIENT - Android 1.2.01 Liquid Glass test build
+# Revalidate the latest migration-safe UI patches on every current branch head.
 # Build the unified BOUNTY Launcher Android 1.2.01 test APKs. Stable release branch is never modified.
 
 on:

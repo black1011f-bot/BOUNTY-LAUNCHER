@@ -371,28 +371,21 @@ dashboard = replace_once(
     "Crosshair system Back returns to Settings"
 )
 
-dashboard = replace_once(
-    dashboard,
-    """                            "accounts" -> AccountsScreen(
-                                onNavigateBack = { currentTab = "home" },
-                                onOpenMods = openMods,
-                                onOpenSettings = { currentTab = "settings" },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            else -> SettingsScreen(""",
-    """                            "accounts" -> AccountsScreen(
-                                onNavigateBack = { currentTab = "home" },
-                                onOpenMods = openMods,
-                                onOpenSettings = { currentTab = "settings" },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            "crosshair" -> BLCrosshairSettingsScreen(
-                                onNavigateBack = { currentTab = "settings" },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            else -> SettingsScreen(""",
-    "Dashboard Crosshair screen route"
-)
+# The Dashboard has several legacy account-route layouts. Add Crosshair
+# immediately before the SettingsScreen fallback, preserving all other branches.
+if '"crosshair" -> BLCrosshairSettingsScreen(' not in dashboard:
+    settings_fallback = re.search(r"(?m)^([ \t]*)else\s*->\s*SettingsScreen\(", dashboard)
+    if settings_fallback is None:
+        raise SystemExit("Cannot locate the Dashboard SettingsScreen fallback for Crosshair routing.")
+    indent = settings_fallback.group(1)
+    route = (
+        indent + '"crosshair" -> BLCrosshairSettingsScreen(\n'
+        + indent + '    onNavigateBack = { currentTab = "settings" },\n'
+        + indent + '    modifier = Modifier.fillMaxSize()\n'
+        + indent + ')\n'
+    )
+    dashboard = dashboard[:settings_fallback.start()] + route + dashboard[settings_fallback.start():]
+
 
 dashboard = replace_once(
     dashboard,

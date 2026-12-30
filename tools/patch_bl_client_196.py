@@ -1,0 +1,940 @@
+#!/usr/bin/env python3
+"""BOUNTY Launcher 1.2.01: Settings Liquid Glass + device-aware keyboard/mouse controls."""
+
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "third_party/AmberLauncher/app"
+JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
+UI = JAVA / "ui/screens"
+COMP = JAVA / "ui/components"
+
+
+def require(path: Path) -> str:
+    if not path.is_file():
+        raise SystemExit("Required Settings source is missing: " + str(path))
+    return path.read_text(encoding="utf-8")
+
+
+def write(path: Path, source: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(source, encoding="utf-8")
+
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count == 0 and new in source:
+        return source
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
+    return source.replace(old, new, 1)
+
+
+def add_import(source: str, name: str) -> str:
+    line = "import " + name
+    if line in source:
+        return source
+    first = source.find("\n")
+    if first < 0:
+        raise SystemExit("Package declaration is missing while adding " + line)
+    return source[:first + 1] + "\n" + line + "\n" + source[first + 1:]
+
+
+# 1. Reusable, live input-device detection. Only non-virtual physical keyboards/mice count;
+#    soft IMEs, touchscreen sources, and the phone's own virtual keyboard are excluded.
+device_path = JAVA / "core/device/PhysicalInputDeviceChecker.kt"
+device_source = r'''package com.israadev.nuxlauncher.core.device
+
+import android.content.Context
+import android.hardware.input.InputManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.InputDevice
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class PhysicalInputAvailability(
+    val keyboardConnected: Boolean = false,
+    val mouseConnected: Boolean = false
+)
+
+object PhysicalInputDeviceChecker {
+    private val _devices = MutableStateFlow(detectNow())
+    val devices = _devices.asStateFlow()
+
+    @Volatile private var initialized = false
+    private var inputManager: InputManager? = null
+    private val listener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = refresh()
+        override fun onInputDeviceRemoved(deviceId: Int) = refresh()
+        override fun onInputDeviceChanged(deviceId: Int) = refresh()
+    }
+
+    @Synchronized
+    fun initialize(context: Context) {
+        if (initialized) {
+            refresh()
+            return
+        }
+        val manager = context.applicationContext.getSystemService(Context.INPUT_SERVICE) as? InputManager
+            ?: return
+        inputManager = manager
+        manager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
+        initialized = true
+        refresh()
+    }
+
+    fun refresh() {
+        _devices.value = detectNow()
+    }
+
+    fun isPhysicalKeyboard(device: InputDevice): Boolean {
+        if (device.isVirtual) return false
+        if ((device.sources and InputDevice.SOURCE_KEYBOARD) != InputDevice.SOURCE_KEYBOARD) return false
+        if ((device.sources and InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) return false
+        return device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && device.isExternal)
+    }
+
+    fun isPhysicalMouse(device: InputDevice): Boolean =
+        !device.isVirtual &&
+            (device.sources and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+
+    private fun detectNow(): PhysicalInputAvailability {
+        return try {
+            var keyboard = false
+            var mouse = false
+            for (id in InputDevice.getDeviceIds()) {
+                val device = InputDevice.getDevice(id) ?: continue
+                if (!keyboard && isPhysicalKeyboard(device)) keyboard = true
+                if (!mouse && isPhysicalMouse(device)) mouse = true
+                if (keyboard && mouse) break
+            }
+            PhysicalInputAvailability(keyboardConnected = keyboard, mouseConnected = mouse)
+        } catch (_: Throwable) {
+            PhysicalInputAvailability()
+        }
+    }
+}
+
+@Composable
+fun rememberPhysicalInputAvailability(): PhysicalInputAvailability {
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(context) { PhysicalInputDeviceChecker.initialize(context) }
+    return PhysicalInputDeviceChecker.devices.collectAsStateWithLifecycle().value
+}
+'''
+if device_path.exists():
+    existing = require(device_path)
+    if "PhysicalInputAvailability" not in existing:
+        raise SystemExit("A different PhysicalInputDeviceChecker.kt already exists.")
+else:
+    write(device_path, device_source)
+
+
+# 2. Persist independent auto-hide choices for physical keyboard and mouse.
+model_path = JAVA / "core/models/LauncherSettings.kt"
+model = require(model_path)
+model = replace_once(
+    model,
+    """    val physicalMouseCameraSpeed: Int = 100, // 20 - 300
+    // Hotspot kursor per bentuk""",
+    """    val physicalMouseCameraSpeed: Int = 100, // 20 - 300
+    // Otomatis sembunyikan tombol layar saat perangkat fisik dipakai. Pilihan keyboard dan mouse terpisah.
+    val hideTouchControlsOnPhysicalKeyboard: Boolean = true,
+    val hideTouchControlsOnPhysicalMouse: Boolean = true,
+    // Hotspot kursor per bentuk""",
+    "persist physical keyboard/mouse control visibility preferences"
+)
+write(model_path, model)
+
+
+# 3. Wrap the entire Settings route (including its dialogs) in the shared white-glass theme.
+settings_path = UI / "SettingsScreen.kt"
+settings = require(settings_path)
+settings = add_import(settings, "com.israadev.nuxlauncher.core.device.rememberPhysicalInputAvailability")
+settings = add_import(settings, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
+settings = add_import(settings, "com.israadev.nuxlauncher.ui.screens.BLAccountTheme")
+settings = add_import(settings, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
+settings = add_import(settings, "com.israadev.nuxlauncher.core.device.PhysicalInputDeviceChecker")
+
+signature = settings.find("@Composable\nfun SettingsScreen(")
+body_start = settings.find("\n) {", signature)
+end_marker = "\n}\n\n/** Keterangan baris info mouse dan keyboard fisik."
+if signature < 0 or body_start < 0 or settings.count(end_marker) != 1:
+    raise SystemExit("Cannot safely locate SettingsScreen body boundaries.")
+if "BOUNTY_SETTINGS_LIQUID_SCOPE" not in settings:
+    if "BLAccountTheme {" in settings:
+        settings = settings.replace(
+            "    BLAccountTheme {",
+            "    // BOUNTY_SETTINGS_LIQUID_SCOPE: all Settings controls and dialogs use Home glass.\\n    BLAccountTheme {",
+            1
+        )
+    else:
+        body_start += len("\n) {")
+        settings = settings[:body_start] + """
+    // BOUNTY_SETTINGS_LIQUID_SCOPE: all Settings controls and dialogs use Home glass.
+    BLAccountTheme {
+""" + settings[body_start:]
+        settings = settings.replace(end_marker, "\n    }\n}\n\n/** Keterangan baris info mouse dan keyboard fisik.", 1)
+settings = settings.replace("\\n", "\n") if False else settings
+# The marker may already be inside the Account theme after an earlier partial test.
+if "BLAccountTheme {" not in settings:
+    raise SystemExit("Settings Liquid Glass theme wrapper is missing.")
+
+
+# Device presence is live (InputDeviceListener), while the two auto-hide preferences are persisted.
+settings = replace_once(
+    settings,
+    "    val currentSettings by SettingsManager.settings.collectAsState()\n",
+    "    val currentSettings by SettingsManager.settings.collectAsState()\n    val physicalInputs = rememberPhysicalInputAvailability()\n",
+    "observe connected physical devices in Settings"
+)
+settings = replace_once(
+    settings,
+    """    var physicalCameraSpeed by remember(currentSettings.physicalMouseCameraSpeed) { mutableIntStateOf(currentSettings.physicalMouseCameraSpeed) }
+
+    var resolutionRatio""",
+    """    var physicalCameraSpeed by remember(currentSettings.physicalMouseCameraSpeed) { mutableIntStateOf(currentSettings.physicalMouseCameraSpeed) }
+    var hideTouchKeyboard by remember(currentSettings.hideTouchControlsOnPhysicalKeyboard) {
+        mutableStateOf(currentSettings.hideTouchControlsOnPhysicalKeyboard)
+    }
+    var hideTouchMouse by remember(currentSettings.hideTouchControlsOnPhysicalMouse) {
+        mutableStateOf(currentSettings.hideTouchControlsOnPhysicalMouse)
+    }
+
+    var resolutionRatio""",
+    "add local input visibility preferences"
+)
+settings = replace_once(
+    settings,
+    """            physicalMouseCameraSpeed = physicalCameraSpeed,
+            resolutionRatio = resolutionRatio,""",
+    """            physicalMouseCameraSpeed = physicalCameraSpeed,
+            hideTouchControlsOnPhysicalKeyboard = hideTouchKeyboard,
+            hideTouchControlsOnPhysicalMouse = hideTouchMouse,
+            resolutionRatio = resolutionRatio,""",
+    "persist input visibility preferences"
+)
+settings = replace_once(
+    settings,
+    """                        physicalCameraSpeed = reset.physicalMouseCameraSpeed
+                        resolutionRatio = reset.resolutionRatio""",
+    """                        physicalCameraSpeed = reset.physicalMouseCameraSpeed
+                        hideTouchKeyboard = reset.hideTouchControlsOnPhysicalKeyboard
+                        hideTouchMouse = reset.hideTouchControlsOnPhysicalMouse
+                        resolutionRatio = reset.resolutionRatio""",
+    "reset input visibility preferences"
+)
+
+
+# Replace the old always-visible physical mouse controls with device-aware Client/Game sections.
+old_controls = """                            SettingsGroup("Mouse dan keyboard") {
+                                SettingFrame(
+                                    "Langsung bisa dipakai",
+                                    KEYBOARD_MOUSE_DESC
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 9.dp)
+                                    ) {
+                                        SettingRowText(
+                                            title = "Langsung bisa dipakai",
+                                            desc = KEYBOARD_MOUSE_DESC
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Gambar, hotspot, dan ukuran kursor launcher (dipakai di menu game oleh jari, controller,
+                            // dan mouse fisik). Gambar kustom didecode sekali dan disimpan; slider hanya menulis saat dilepas.
+                            SettingsGroup("Penunjuk kursor") {
+                                PointerSettingsCards(
+                                    hotspots = currentSettings.pointerHotspots,
+                                    onHotspotsChange = { map ->
+                                        SettingsManager.updateSettings(
+                                            context,
+                                            SettingsManager.settings.value.copy(pointerHotspots = map)
+                                        )
+                                    }
+                                )
+                            }
+
+                            SettingsGroup("Mouse fisik") {
+                                SettingSwitchRow(
+                                    title = "Pakai kursor sistem Android",
+                                    desc = "Mati (bawaan): mouse menggerakkan kursor launcher di menu game, jadi gambar, ukuran, dan hotspot " +
+                                        "kursor di atas berlaku. Nyalakan bila mouse lebih nyaman dengan penunjuk bawaan Android.",
+                                    checked = physicalSystemPointer,
+                                    onCheckedChange = {
+                                        physicalSystemPointer = it
+                                        commitSettings()
+                                    }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Kecepatan kursor mouse",
+                                    desc = "Pengali di atas sensitivitas kursor virtual, hanya untuk mouse fisik di menu game. 100% = sama.",
+                                    valueText = "$physicalCursorSpeed%",
+                                    value = physicalCursorSpeed.toFloat(),
+                                    valueRange = 20f..300f,
+                                    steps = 27,
+                                    onValueChange = { physicalCursorSpeed = it.roundToInt() },
+                                    onValueChangeFinished = { commitSettings() }
+                                )
+                                SettingDivider()
+                                SettingSliderRow(
+                                    title = "Kecepatan kamera mouse",
+                                    desc = "Pengali di atas sensitivitas kamera, hanya untuk mouse fisik saat bermain. 100% = sama.",
+                                    valueText = "$physicalCameraSpeed%",
+                                    value = physicalCameraSpeed.toFloat(),
+                                    valueRange = 20f..300f,
+                                    steps = 27,
+                                    onValueChange = { physicalCameraSpeed = it.roundToInt() },
+                                    onValueChangeFinished = { commitSettings() }
+                                )
+                            }
+
+                            SettingsGroup("Makro") {
+                                SettingActionRow(
+                                    title = "Makro mouse dan keyboard",
+                                    desc = "Jalankan makro dari klik mouse atau tombol keyboard fisik, misalnya Klik cepat (CPS booster) yang aktif selama klik kiri ditahan.",
+                                    actionLabel = "Atur",
+                                    onClick = { showPhysicalMacros = true }
+                                )
+                            }"""
+new_controls = """                            SettingsGroup("Подключённые устройства") {
+                                SettingFrame(
+                                    "Состояние подключения",
+                                    "Список обновляется автоматически при подключении и отключении USB/Bluetooth-устройств."
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            SettingRowText(
+                                                title = "Клавиатура",
+                                                desc = if (physicalInputs.keyboardConnected) "Подключена · физические клавиши доступны"
+                                                else "Не подключена"
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            Text(
+                                                if (physicalInputs.keyboardConnected) "Подключена" else "Нет",
+                                                color = BLAccountColors.Secondary,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                        SettingDivider()
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            SettingRowText(
+                                                title = "Мышь",
+                                                desc = if (physicalInputs.mouseConnected) "Подключена · доступны кнопки и прокрутка"
+                                                else "Не подключена"
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            Text(
+                                                if (physicalInputs.mouseConnected) "Подключена" else "Нет",
+                                                color = BLAccountColors.Secondary,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            SettingsGroup("Управление в клиенте") {
+                                if (physicalInputs.mouseConnected) {
+                                    SettingFrame(
+                                        "Указатель мыши",
+                                        "Эти параметры относятся к меню лаунчера. Без подключённой мыши соответствующие настройки скрыты."
+                                    ) {
+                                        PointerSettingsCards(
+                                            hotspots = currentSettings.pointerHotspots,
+                                            onHotspotsChange = { map ->
+                                                SettingsManager.updateSettings(
+                                                    context,
+                                                    SettingsManager.settings.value.copy(pointerHotspots = map)
+                                                )
+                                            }
+                                        )
+                                    }
+                                    SettingSwitchRow(
+                                        title = "Использовать системный курсор Android",
+                                        desc = "Включает обычный указатель Android вместо курсора внутри лаунчера.",
+                                        checked = physicalSystemPointer,
+                                        onCheckedChange = {
+                                            physicalSystemPointer = it
+                                            commitSettings()
+                                        }
+                                    )
+                                    SettingSliderRow(
+                                        title = "Скорость курсора",
+                                        desc = "Чувствительность физической мыши в меню лаунчера.",
+                                        valueText = "$physicalCursorSpeed%",
+                                        value = physicalCursorSpeed.toFloat(),
+                                        valueRange = 20f..300f,
+                                        steps = 27,
+                                        onValueChange = { physicalCursorSpeed = it.roundToInt() },
+                                        onValueChangeFinished = { commitSettings() }
+                                    )
+                                } else {
+                                    SettingFrame(
+                                        "Мышь не подключена",
+                                        "Настройки курсора и кнопок мыши появятся автоматически после подключения мыши."
+                                    ) {}
+                                }
+                            }
+
+                            SettingsGroup("Управление в игре") {
+                                SettingActionRow(
+                                    title = "Экранные кнопки Minecraft",
+                                    desc = "Выбери нужные кнопки, измени клавиши, размер, прозрачность, положение и режим показа (игра или меню).",
+                                    actionLabel = "Настроить",
+                                    filled = true,
+                                    onClick = onOpenGuiEditor
+                                )
+                                if (physicalInputs.keyboardConnected) {
+                                    SettingSwitchRow(
+                                        title = "Скрывать сенсорные кнопки при работе клавиатуры",
+                                        desc = "Когда физическая клавиатура используется, кнопки на экране автоматически скрываются. При отключении устройства они возвращаются.",
+                                        checked = hideTouchKeyboard,
+                                        onCheckedChange = {
+                                            hideTouchKeyboard = it
+                                            commitSettings()
+                                        }
+                                    )
+                                }
+                                if (physicalInputs.mouseConnected) {
+                                    SettingSwitchRow(
+                                        title = "Скрывать сенсорные кнопки при работе мыши",
+                                        desc = "При движении, клике или прокрутке физической мышью сенсорные кнопки скрываются. После отключения мыши они возвращаются.",
+                                        checked = hideTouchMouse,
+                                        onCheckedChange = {
+                                            hideTouchMouse = it
+                                            commitSettings()
+                                        }
+                                    )
+                                    SettingSliderRow(
+                                        title = "Скорость камеры мыши",
+                                        desc = "Чувствительность поворота камеры Minecraft при использовании физической мыши.",
+                                        valueText = "$physicalCameraSpeed%",
+                                        value = physicalCameraSpeed.toFloat(),
+                                        valueRange = 20f..300f,
+                                        steps = 27,
+                                        onValueChange = { physicalCameraSpeed = it.roundToInt() },
+                                        onValueChangeFinished = { commitSettings() }
+                                    )
+                                }
+                                if (!physicalInputs.keyboardConnected && !physicalInputs.mouseConnected) {
+                                    SettingFrame(
+                                        "Внешние устройства не обнаружены",
+                                        "Параметры клавиатуры, мыши и их сочетаний появятся только после подключения соответствующего устройства. Сенсорные кнопки Minecraft доступны и без них."
+                                    ) {}
+                                }
+                            }
+
+                            if (physicalInputs.keyboardConnected || physicalInputs.mouseConnected) {
+                                SettingsGroup("Клавиши и макросы") {
+                                    SettingActionRow(
+                                        title = "Назначения клавиш и кнопок мыши",
+                                        desc = "Создавай действия для физических клавиш, левой/правой кнопки мыши и прокрутки. Этот пункт доступен только при подключённом устройстве.",
+                                        actionLabel = "Настроить",
+                                        onClick = { showPhysicalMacros = true }
+                                    )
+                                }
+                            }"""
+settings = replace_once(settings, old_controls, new_controls, "device-aware keyboard and mouse settings")
+
+
+# All direct palette colors on Settings dialogs follow the account-scoped neutral white glass.
+for old, new in (
+    ("NuxColors.DarkGray", "if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else NuxColors.DarkGray"),
+    ("NuxColors.GrayNeutral", "if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.GrayNeutral"),
+    ("NuxColors.SurfaceInput", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.10f) else NuxColors.SurfaceInput"),
+    ("NuxColors.SurfaceElevated", "if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else NuxColors.SurfaceElevated"),
+    ("NuxColors.CardBorder", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.30f) else NuxColors.CardBorder"),
+    ("NuxColors.SageGreen", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.SageGreen"),
+    ("NuxColors.MintGreen", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.MintGreen"),
+    ("NuxColors.ForestGreen", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.16f) else NuxColors.ForestGreen"),
+    ("NuxColors.YellowPale", "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.16f) else NuxColors.YellowPale"),
+    ("NuxColors.Yellow", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Yellow"),
+    ("NuxColors.AmberDark", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.AmberDark"),
+    ("NuxColors.Amber", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Amber"),
+):
+    settings = settings.replace(old, new)
+
+for token in (
+    "BOUNTY_SETTINGS_LIQUID_SCOPE",
+    "rememberPhysicalInputAvailability()",
+    "hideTouchControlsOnPhysicalKeyboard = hideTouchKeyboard",
+    "hideTouchControlsOnPhysicalMouse = hideTouchMouse",
+    "Управление в клиенте",
+    "Управление в игре",
+    "onClick = onOpenGuiEditor",
+    "physicalInputs.keyboardConnected",
+    "physicalInputs.mouseConnected",
+    "showPhysicalMacros = true",
+):
+    if token not in settings:
+        raise SystemExit("Settings device-aware / Liquid Glass validation failed: " + token)
+settings_path.write_text(settings, encoding="utf-8")
+
+
+# 4. Put the new Settings route into Dashboard's shared blurred wallpaper capture.
+dashboard_path = UI / "DashboardScreen.kt"
+dashboard = require(dashboard_path)
+liquid_match = re.search(r'(?m)^[ \t]*val liquid = .*$', dashboard)
+if liquid_match is None:
+    raise SystemExit("Dashboard shared Liquid Glass condition is missing.")
+liquid_line = liquid_match.group(0)
+if 'currentTab == "settings"' not in liquid_line:
+    if 'currentTab == "crosshair"' in liquid_line:
+        liquid_line = liquid_line.replace(
+            'currentTab == "crosshair" ||',
+            'currentTab == "crosshair" || currentTab == "settings" ||',
+            1
+        )
+    elif 'currentTab == "accounts"' in liquid_line:
+        liquid_line = liquid_line.replace(
+            'currentTab == "accounts" ||',
+            'currentTab == "accounts" || currentTab == "settings" ||',
+            1
+        )
+    elif 'currentTab == "versions" ||' in liquid_line:
+        liquid_line = liquid_line.replace(
+            'currentTab == "versions" ||',
+            'currentTab == "versions" || currentTab == "settings" ||',
+            1
+        )
+    else:
+        raise SystemExit("Cannot safely enable the shared blurred wallpaper for Settings.")
+    dashboard = dashboard[:liquid_match.start()] + liquid_line + dashboard[liquid_match.end():]
+if 'LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)' not in dashboard:
+    raise SystemExit("Settings is not composed inside the shared Home wallpaper backdrop.")
+dashboard_path.write_text(dashboard, encoding="utf-8")
+
+
+# 5. Adapt the common Settings shell/components to Home's backdrop-sampling glass.
+screen_parts_path = UI / "AmberScreenParts.kt"
+screen_parts = require(screen_parts_path)
+screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
+screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
+screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
+screen_parts = add_import(screen_parts, "androidx.compose.ui.graphics.Shape")
+
+helper = r'''
+@Composable
+private fun settingsTextColor(normal: Color): Color =
+    if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else normal
+
+@Composable
+private fun settingsMutedColor(normal: Color): Color =
+    if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else normal
+
+@Composable
+private fun Modifier.settingsGlass(shape: androidx.compose.ui.graphics.Shape, selected: Boolean = false): Modifier =
+    if (LocalBLAccountDarkGlass.current) blHomeGlass(shape, selected) else amberGlass(shape)
+
+@Composable
+private fun settingsAccentBrush(normal: Brush): Brush =
+    if (LocalBLAccountDarkGlass.current) BLAccountColors.ButtonBrush else normal
+
+'''
+if "private fun Modifier.settingsGlass(" not in screen_parts:
+    screen_parts = replace_once(
+        screen_parts,
+        "// =============================================================================\n// KOMPONEN KACA BERSAMA",
+        helper + "// =============================================================================\n// KOMPONEN KACA BERSAMA",
+        "insert Settings Home glass helpers"
+    )
+
+screen_parts = screen_parts.replace(".amberGlass(", ".settingsGlass(")
+color_map = {
+    "AmberUi.TextDim": "settingsMutedColor(AmberUi.TextDim)",
+    "AmberUi.Text": "settingsTextColor(AmberUi.Text)",
+    "AmberUi.SurfaceRaised": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else AmberUi.SurfaceRaised",
+    "AmberUi.OutlineStrong": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.30f) else AmberUi.OutlineStrong",
+    "AmberUi.AccentSoft": "settingsMutedColor(AmberUi.AccentSoft)",
+    "AmberUi.AccentEdge": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.44f) else AmberUi.AccentEdge",
+    "AmberUi.Border": "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.20f) else AmberUi.Border",
+    "AmberUi.Danger": "if (LocalBLAccountDarkGlass.current) Color(0xFFFF8585) else AmberUi.Danger",
+    "AmberUi.GhostFill": "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.055f) else AmberUi.GhostFill",
+    "AmberUi.AccentBrush": "settingsAccentBrush(AmberUi.AccentBrush)",
+}
+for old, new in color_map.items():
+    screen_parts = screen_parts.replace(old, new)
+# Selected surfaces and button fills should be glass, not a solid selected color.
+screen_parts = screen_parts.replace(
+    ".background(AmberUi.SurfaceRaised, CircleShape)\n                        .border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.30f) else AmberUi.OutlineStrong, CircleShape)",
+    ".settingsGlass(CircleShape, selected = true)"
+)
+screen_parts = screen_parts.replace(
+    ".background(settingsAccentBrush(AmberUi.AccentBrush), CircleShape)\n                        .border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.44f) else AmberUi.AccentEdge, CircleShape)",
+    ".settingsGlass(CircleShape, selected = true)"
+)
+screen_parts = screen_parts.replace(
+    ".background(if (filled) settingsAccentBrush(AmberUi.AccentBrush) else SolidColor(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.055f) else AmberUi.GhostFill), CircleShape)\n            .border(1.dp, if (danger) (if (LocalBLAccountDarkGlass.current) Color(0xFFFF8585) else AmberUi.Danger).copy(alpha = 0.6f) else if (filled) (if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.44f) else AmberUi.AccentEdge) else if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.30f) else AmberUi.OutlineStrong, CircleShape)",
+    ".settingsGlass(CircleShape, selected = filled)"
+)
+if "private fun Modifier.settingsGlass(" not in screen_parts or "BLAccountColors.Primary" not in screen_parts:
+    raise SystemExit("AmberScreenParts shared Home glass helper validation failed.")
+write(screen_parts_path, screen_parts)
+
+
+# 6. White glass selection chips, text, switches, sliders, side tabs and input rows.
+setting_parts_path = COMP / "NuxSettingParts.kt"
+setting_parts = require(setting_parts_path)
+setting_parts = add_import(setting_parts, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
+setting_parts = add_import(setting_parts, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
+setting_parts = add_import(setting_parts, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
+setting_parts = add_import(setting_parts, "com.israadev.nuxlauncher.ui.theme.amberGlass")
+
+setting_helpers = r'''
+@Composable
+private fun settingsText(normal: Color): Color =
+    if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else normal
+
+@Composable
+private fun settingsMuted(normal: Color): Color =
+    if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else normal
+
+@Composable
+private fun Modifier.settingsChipSurface(shape: RoundedCornerShape, selected: Boolean): Modifier =
+    if (LocalBLAccountDarkGlass.current) blHomeGlass(shape, selected) else this
+'''
+if "private fun settingsChipSurface(" not in setting_parts:
+    setting_parts = replace_once(
+        setting_parts,
+        "/**\n * Bahan penyusun layar Pengaturan gaya baru:",
+        setting_helpers + "\n/**\n * Bahan penyusun layar Pengaturan gaya baru:",
+        "insert Settings row glass helpers"
+    )
+
+setting_parts = setting_parts.replace("color = AmberUi.TextDim,", "color = settingsMuted(AmberUi.TextDim),")
+setting_parts = setting_parts.replace("color = AmberUi.Text,", "color = settingsText(AmberUi.Text),")
+setting_parts = setting_parts.replace("color = if (warn) AmberUi.Danger else AmberUi.Text,", "color = if (warn) (if (LocalBLAccountDarkGlass.current) Color(0xFFFF8585) else AmberUi.Danger) else settingsText(AmberUi.Text),")
+setting_parts = setting_parts.replace(
+    ".background(AmberUi.Border)",
+    ".background(if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.20f) else AmberUi.Border)"
+)
+
+# Setting chip.
+setting_parts = replace_once(
+    setting_parts,
+    """.height(34.dp)
+            .clip(shape)
+            .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
+            .border(
+                1.dp,
+                if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong,
+                shape
+            )""",
+    """.height(34.dp)
+            .then(
+                if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected)
+                else Modifier.clip(shape)
+                    .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
+                    .border(1.dp, if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong, shape)
+            )""",
+    "Settings selector chip Home glass"
+)
+# Tab bar.
+setting_parts = replace_once(
+    setting_parts,
+    """.height(42.dp)
+            .clip(shape)
+            .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
+            .border(
+                1.dp,
+                if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong,
+                shape
+            )""",
+    """.height(42.dp)
+            .then(
+                if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected)
+                else Modifier.clip(shape)
+                    .background(if (selected) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), shape)
+                    .border(1.dp, if (selected) AmberUi.AccentEdge else AmberUi.OutlineStrong, shape)
+            )""",
+    "Settings tab bar Home glass"
+)
+# Switch colors.
+setting_parts = replace_once(
+    setting_parts,
+    """                    checkedThumbColor = Color.White,
+                    checkedTrackColor = AmberUi.Accent,
+                    checkedBorderColor = AmberUi.AccentEdge,
+                    uncheckedThumbColor = AmberUi.TextDim,
+                    uncheckedTrackColor = AmberUi.SurfaceRaised,
+                    uncheckedBorderColor = AmberUi.BorderStrong""",
+    """                    checkedThumbColor = Color.White,
+                    checkedTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else AmberUi.Accent,
+                    checkedBorderColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.68f) else AmberUi.AccentEdge,
+                    uncheckedThumbColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.88f) else AmberUi.TextDim,
+                    uncheckedTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.13f) else AmberUi.SurfaceRaised,
+                    uncheckedBorderColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.30f) else AmberUi.BorderStrong""",
+    "Settings switch white glass colors"
+)
+# Slider colors.
+setting_parts = replace_once(
+    setting_parts,
+    """                    thumbColor = Color.White,
+                    activeTrackColor = AmberUi.AccentSoft,
+                    inactiveTrackColor = AmberUi.BorderStrong,""",
+    """                    thumbColor = Color.White,
+                    activeTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.92f) else AmberUi.AccentSoft,
+                    inactiveTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.24f) else AmberUi.BorderStrong,""",
+    "Settings slider white glass colors"
+)
+
+# Legacy side tabs, icon buttons and picker rows are also used by Settings dialogs.
+setting_parts = setting_parts.replace(
+    ".background(if (selected) NuxColors.YellowPale else Color.Transparent, shape)",
+    ".then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected) else Modifier.background(if (selected) NuxColors.YellowPale else Color.Transparent, shape))"
+)
+setting_parts = setting_parts.replace(
+    "if (selected) NuxColors.Yellow.copy(alpha = 0.45f) else Color.Transparent,",
+    "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = if (selected) 0.52f else 0.18f) else if (selected) NuxColors.Yellow.copy(alpha = 0.45f) else Color.Transparent,"
+)
+setting_parts = setting_parts.replace(
+    "tint = if (selected) NuxColors.Yellow else NuxColors.GrayNeutral,",
+    "tint = if (LocalBLAccountDarkGlass.current) Color.White else if (selected) NuxColors.Yellow else NuxColors.GrayNeutral,"
+)
+setting_parts = setting_parts.replace(
+    "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
+    "color = if (LocalBLAccountDarkGlass.current) Color.White else if (selected) NuxColors.Yellow else NuxColors.DarkGray,"
+)
+setting_parts = setting_parts.replace(
+    ".background(NuxColors.SurfaceElevated, CircleShape)\n                        .border(NuxSizes.GlassBorder, NuxColors.CardBorder, CircleShape)",
+    ".then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(CircleShape) else Modifier.background(NuxColors.SurfaceElevated, CircleShape).border(NuxSizes.GlassBorder, NuxColors.CardBorder, CircleShape))"
+)
+setting_parts = setting_parts.replace(
+    ".background(if (selected) NuxColors.YellowPale else NuxColors.SurfaceWhite, shape)",
+    ".then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(shape, selected) else Modifier.background(if (selected) NuxColors.YellowPale else NuxColors.SurfaceWhite, shape))"
+)
+setting_parts = setting_parts.replace(
+    "if (selected) NuxColors.Yellow.copy(alpha = 0.55f) else NuxColors.CardBorder,",
+    "if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = if (selected) 0.52f else 0.26f) else if (selected) NuxColors.Yellow.copy(alpha = 0.55f) else NuxColors.CardBorder,"
+)
+# Selected picker text is white in Settings theme.
+setting_parts = setting_parts.replace(
+    "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
+    "color = if (LocalBLAccountDarkGlass.current) Color.White else if (selected) NuxColors.Yellow else NuxColors.DarkGray,"
+)
+if "BLAccountColors.Primary" not in setting_parts or "Modifier.blHomeGlass(shape, selected)" not in setting_parts:
+    raise SystemExit("NuxSettingParts Home glass validation failed.")
+write(setting_parts_path, setting_parts)
+
+
+# 7. Make NuxButton follow Home's white translucent material inside Settings.
+nux_path = COMP / "NuxComponents.kt"
+nux = require(nux_path)
+# Patch 194 already imported account colors/local for NuxDialog. Require them here.
+if "import com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass" not in nux:
+    nux = add_import(nux, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
+if "import com.israadev.nuxlauncher.ui.screens.blHomeGlass" not in nux:
+    nux = add_import(nux, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
+nux = replace_once(
+    nux,
+    """    val shape = RoundedCornerShape(cornerRadius)
+    val pressTint = if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
+    val edge = if (filled && enabled) Modifier else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (enabled) backgroundColor else NuxColors.SurfaceWhite, shape)
+            .then(edge)""",
+    """    val shape = RoundedCornerShape(cornerRadius)
+    val settingsGlass = LocalBLAccountDarkGlass.current
+    val pressTint = if (filled) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.10f)
+    val edge = if (filled && enabled) Modifier else Modifier.border(NuxSizes.GlassBorder, edgeColor, shape)
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .then(
+                if (settingsGlass) Modifier.blHomeGlass(shape, selected = filled)
+                else Modifier.background(if (enabled) backgroundColor else NuxColors.SurfaceWhite, shape).then(edge)
+            )""",
+    "Settings dialog buttons use Home glass"
+)
+nux = replace_once(
+    nux,
+    """    val textColor = when {
+        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
+        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
+        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
+            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
+        contentColor == Color.Unspecified -> NuxColors.DarkGray
+        else -> contentColor
+    }""",
+    """    val textColor = if (LocalBLAccountDarkGlass.current) {
+        Color.White.copy(alpha = if (enabled) 1f else 0.58f)
+    } else when {
+        !enabled -> NuxColors.GrayNeutral.copy(alpha = 0.6f)
+        filled && (contentColor == Color.Unspecified || contentColor.luminance() > 0.6f) -> NuxColors.Ink
+        !filled && backgroundColor.alpha < 0.5f && contentColor != Color.Unspecified &&
+            contentColor.luminance() < 0.05f -> NuxColors.DarkGray
+        contentColor == Color.Unspecified -> NuxColors.DarkGray
+        else -> contentColor
+    }""",
+    "Settings dialog button label color"
+)
+write(nux_path, nux)
+
+
+# 8. Settings route and the in-game overlay honor the saved, independent auto-hide preferences.
+game_path = JAVA / "GameActivity.kt"
+game = require(game_path)
+game = add_import(game, "com.israadev.nuxlauncher.core.device.PhysicalInputDeviceChecker")
+game = replace_once(
+    game,
+    "    private val isControlVisibleState = mutableStateOf(true)\n",
+    "    private val isControlVisibleState = mutableStateOf(true)\n    // True only when a physical keyboard/mouse auto-hid the touch layer; manual hiding is never auto-undone.\n    private var controlsHiddenByPhysicalDevice = false\n",
+    "track why touch controls were hidden"
+)
+game = replace_once(
+    game,
+    """    private fun hideControlsFor(reason: String) {
+        if (!isControlVisibleState.value) return
+        isControlVisibleState.value = false
+        noteControlsHidden(reason)
+    }""",
+    """    private fun hideControlsFor(reason: String) {
+        val settings = SettingsManager.settings.value
+        val keyboardInput = reason.startsWith("keyboard fisik")
+        val mouseInput = reason.startsWith("mouse fisik")
+        if (keyboardInput && !settings.hideTouchControlsOnPhysicalKeyboard) return
+        if (mouseInput && !settings.hideTouchControlsOnPhysicalMouse) return
+        if (!isControlVisibleState.value) return
+        isControlVisibleState.value = false
+        if (keyboardInput || mouseInput) controlsHiddenByPhysicalDevice = true
+        noteControlsHidden(reason)
+    }""",
+    "respect independent physical keyboard/mouse auto-hide settings"
+)
+game = replace_once(
+    game,
+    "        PhysicalMouseChecker.initChecker(this)\n",
+    "        PhysicalMouseChecker.initChecker(this)\n        PhysicalInputDeviceChecker.initialize(this)\n",
+    "initialize live keyboard/mouse device detection in game"
+)
+# Watch disconnect/settings changes and restore only controls that were hidden automatically by a physical device.
+game = replace_once(
+    game,
+    """        val composeView = ComposeView(this).apply {
+            setContent {
+              GamepadFocusProvider {""",
+    """        val composeView = ComposeView(this).apply {
+            setContent {
+              val physicalInputs by PhysicalInputDeviceChecker.devices.collectAsStateWithLifecycle()
+              val inputSettings by SettingsManager.settings.collectAsStateWithLifecycle()
+              LaunchedEffect(
+                  physicalInputs,
+                  inputSettings.hideTouchControlsOnPhysicalKeyboard,
+                  inputSettings.hideTouchControlsOnPhysicalMouse
+              ) {
+                  val physicalInputStillWarrantsHiddenControls =
+                      (physicalInputs.keyboardConnected && inputSettings.hideTouchControlsOnPhysicalKeyboard) ||
+                          (physicalInputs.mouseConnected && inputSettings.hideTouchControlsOnPhysicalMouse)
+                  if (!physicalInputStillWarrantsHiddenControls && controlsHiddenByPhysicalDevice) {
+                      controlsHiddenByPhysicalDevice = false
+                      isControlVisibleState.value = true
+                      try {
+                          LoggerBridge.append("▷ [Контрол] Сенсорные кнопки возвращены: физическая клавиатура/мышь отключена или авто-скрытие выключено")
+                      } catch (_: Throwable) {
+                      }
+                  }
+              }
+              GamepadFocusProvider {""",
+    "restore touch controls after physical input is disconnected"
+)
+game = replace_once(
+    game,
+    """            onMouse = {
+                isPhysicalMouseMode = true
+                if (isControlVisible) {
+                    isControlVisible = false
+                    try {
+                        LoggerBridge.append("▷ [Контрол] Tombol layar disembunyikan otomatis: mouse terdeteksi di lapisan sentuh")
+                    } catch (_: Throwable) {
+                    }
+                }
+            },""",
+    """            onMouse = {
+                isPhysicalMouseMode = true
+                hideControlsFor("mouse fisik (lapisan sentuh)")
+            },""",
+    "route mouse UI events through the configurable auto-hide policy"
+)
+game = replace_once(
+    game,
+    "                    onToggleControls = { isControlVisible = !isControlVisible },",
+    "                    onToggleControls = { controlsHiddenByPhysicalDevice = false; isControlVisible = !isControlVisible },",
+    "manual control visibility overrides auto restore"
+)
+write(game_path, game)
+
+
+# 9. Verify Settings, device-aware UI, GameActivity policy, and shared backdrop.
+screen_parts = require(screen_parts_path)
+setting_parts = require(setting_parts_path)
+dashboard = require(dashboard_path)
+for token in (
+    "hideTouchControlsOnPhysicalKeyboard = hideTouchKeyboard",
+    "hideTouchControlsOnPhysicalMouse = hideTouchMouse",
+    "physicalInputs.keyboardConnected",
+    "physicalInputs.mouseConnected",
+    "SettingActionRow(",
+    "onClick = onOpenGuiEditor",
+    'title = "Настроить прицел"',
+):
+    if token not in settings:
+        raise SystemExit("Settings feature validation failed: " + token)
+for token in (
+    "LocalBLAccountDarkGlass.current",
+    "blHomeGlass",
+    "settingsGlass",
+):
+    if token not in screen_parts:
+        raise SystemExit("Settings shell glass validation failed: " + token)
+for token in (
+    "LocalBLAccountDarkGlass.current",
+    "Modifier.blHomeGlass(shape, selected)",
+    "SwitchDefaults.colors(",
+    "SliderDefaults.colors(",
+):
+    if token not in setting_parts:
+        raise SystemExit("Settings row glass validation failed: " + token)
+for token in (
+    "settings.hideTouchControlsOnPhysicalKeyboard",
+    "settings.hideTouchControlsOnPhysicalMouse",
+    "controlsHiddenByPhysicalDevice",
+    "PhysicalInputDeviceChecker.devices.collectAsStateWithLifecycle()",
+):
+    if token not in game:
+        raise SystemExit("Game input policy validation failed: " + token)
+if 'currentTab == "settings"' not in re.search(r'(?m)^[ \t]*val liquid = .*$', dashboard).group(0):
+    raise SystemExit("Settings shared wallpaper blur condition is missing.")
+if "amberGlass(" in screen_parts and "LocalBLAccountDarkGlass.current" not in screen_parts:
+    raise SystemExit("Settings shell fell back to the old opaque theme.")
+
+print(
+    "BOUNTY Launcher 1.2.01: Settings now samples the same blurred user wallpaper as Home. "
+    "Cards, section labels, tabs, switches, sliders, search, buttons and dialogs use white translucent glass. "
+    "Added live USB/Bluetooth keyboard/mouse detection, separate Launcher and Minecraft control groups, "
+    "per-device auto-hide switches, and shortcuts to the existing screen-button editor and physical macro editor. "
+    "Device-only settings disappear when the device is not connected. GameActivity respects both preferences "
+    "and restores automatically hidden touch controls when the relevant device is disconnected. No APK built."
+)

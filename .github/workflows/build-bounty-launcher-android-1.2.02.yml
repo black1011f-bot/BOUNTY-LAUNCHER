@@ -1,0 +1,656 @@
+name: BOUNTY Launcher - Android 1.2.02 Liquid Glass test build
+# Revalidate the latest migration-safe UI patches on every current branch head.
+# Build the unified BOUNTY Launcher Android 1.2.02 test APKs. Stable release branch is never modified.
+
+on:
+  push:
+    branches:
+      - feature/bounty-launcher-android-1.2.02
+    paths:
+      - "BL_CLIENT_VERSION"
+      - "BL-CLIENT-ANDROID/assets/user_launcher_icon.webp.b64"
+      - "BL-CLIENT-ANDROID/assets/user_background_primary.webp.b64"
+      - "BL-CLIENT-ANDROID/assets/user_background_secondary.webp.b64"
+      - "BL-CLIENT-ANDROID/assets/media_parts/**"
+      - "tools/prepare_bounty_media.py"
+      - "tools/patch_bl_client_*.py"
+      - "tools/finalize_bounty_client_version.py"
+      - "tools/prepare_bounty_icon.py"
+      - "tools/apply_bounty_icon.py"
+      - "tools/brand_bl_java.py"
+      - ".github/workflows/build-bounty-client-android-1.2.02.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bounty-launcher-android-1-2-02
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout exact BL-Client release PR head and pinned Java launcher
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Accept Android SDK licenses and install platform 37
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then
+            SDKM="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -x "$SDKM"
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "platforms;android-37" || echo "Android 37 will be resolved by Gradle if unavailable in the runner cache."
+
+      - name: Set up Python for icon processing
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install icon image conversion dependency
+        run: python -m pip install --disable-pip-version-check Pillow
+
+      - name: Assemble and verify the supplied 1.2.02 wallpaper and app icon
+        run: |
+          python3 -m py_compile tools/prepare_bounty_media.py
+          python3 tools/prepare_bounty_media.py
+
+      - name: Validate and reassemble the exact user-supplied app icon
+        run: |
+          python3 -m py_compile tools/prepare_bounty_icon.py tools/apply_bounty_icon.py
+          python3 tools/prepare_bounty_icon.py
+
+      - name: Apply BOUNTY Launcher branding and stable release patches
+        run: python3 tools/brand_bl_java.py
+
+      - name: Apply BL-Client B-Menu
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_bmenu.py
+
+      - name: Apply BL-Client 0.8.9 fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_087.py
+
+      - name: Apply BL-Client 0.9.0 fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_090.py
+
+      - name: Apply BL-Client 0.9.2 liquid glass interface
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_092.py
+
+      - name: Apply BL-Client 0.9.3 HUD, gallery buttons and tutorial fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_093.py
+
+      - name: Apply BL-Client 0.9.4 full Liquid Glass redesign
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_094.py
+
+      - name: Apply BL-Client 0.9.5 complete landscape redesign
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_095.py
+
+      - name: Apply BL-Client 0.9.6 complete landscape and gameplay redesign
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_096.py
+
+      - name: Apply BL-Client 0.9.7 import, navigation, glass buttons and update fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_097.py
+
+      - name: Apply BL-Client 0.9.8 redesigned home screen and user wallpaper
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_098.py
+
+      - name: Apply BL-Client 0.9.9 Versions redesign and main screen compile fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_099.py
+
+      - name: Apply BL-Client 0.9.10 HUD image management and versions compile fix
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_100.py
+
+      - name: Apply BL-Client 0.9.11 HUD image ownership, replacement and rendering fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_101.py
+
+      - name: Apply BL-Client 1.0.1 controls and two-thumb Java layout redesign
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_102.py
+
+      - name: Apply BL-Client 1.0.2 graphics settings and Java options
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_103.py
+
+      - name: Apply BL-Client 1.0.3 redesigned Mods section and personal content
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_104.py
+
+      - name: Apply BL-Client 1.0.4 CurseForge public metadata fallback
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_105.py
+
+      - name: Apply BL-Client 1.0.5 native Vanilla Stretch
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_106.py
+
+      - name: Apply BL-Client 1.0.6 unified FPS and Graphics section
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_107.py
+
+      - name: Apply BL-Client 1.0.7 Accounts and remove Themes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_108.py
+
+      - name: Apply BL-Client 1.0.8 in-game Crosshair
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_109.py
+
+      - name: Apply BL-Client 1.0.9 settings, sound and localization
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_110.py
+
+      - name: Apply BL-Client 1.0.10 About Client and RU/EN language selector
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_111.py
+
+      - name: Apply BL-Client 1.0.11 native B-Menu and stable RU/EN localization
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_112.py
+
+      - name: Apply BL-Client 1.0.12 unified BL dashboard and fixed BL button
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_113.py
+
+      - name: Apply BL-Client 1.0.13 completion and integration fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_114.py
+
+      - name: Apply BL-Client 1.0.14 hamburger-only animated navigation
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_115.py
+
+      - name: Apply BL-Client 1.0.15 functional UI and gameplay fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_116.py
+
+      - name: Apply BL-Client 1.0.16 interface and loading fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_117.py
+
+      - name: Apply BL-Client 1.0.17 English default and fullscreen download screen
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_118.py
+
+      - name: Apply BL-Client 1.0.18 resumable downloads and Play-only install
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_119.py
+
+      - name: Apply BL-Client 1.0.19 Minecraft Stretch, HUD and menu icon fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_120.py
+
+      - name: Apply BOUNTY Launcher 1.0.21 controls, FPS sync, skin and tutorial fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_121.py
+
+      - name: Apply BOUNTY Launcher 1.0.22 media, navigation, settings and mobile fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_122.py
+      - name: Apply BOUNTY Launcher 1.0.27 backgrounds, navigation and settings integration
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_127.py
+
+      - name: Apply BL-Client 1.0.30 direct touch migration
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_130.py
+
+      - name: Add community sources and local skin library
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_131.py
+
+      - name: Apply BL-Client 1.0.31 Dark Glass home screen
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_132.py
+
+      - name: Set legacy source-migration baseline after final app branding
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '1.0.32\n' > BL_CLIENT_VERSION
+
+      - name: Apply BL-Client 1.0.32 native animated home eyes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_133.py
+
+      - name: Apply BL-Client 1.0.33 Versions redesign
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_134.py
+
+      - name: Apply BL-Client 1.0.34 Dark Glass controls and live CPU monitor
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_135.py
+
+      - name: Apply BL-Client 1.0.35 exact Stretch dimensions and Dark Class B-Menu
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_136.py
+
+      - name: Apply BL-Client 1.0.36 Mods workspace and community catalogs
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_137.py
+
+      - name: Apply BL-Client 1.0.37 FPS screen and Minecraft settings sync
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_138.py
+
+      - name: Apply BL-Client 1.0.38 Accounts and local photo capes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_139.py
+
+      - name: Apply BL-Client 1.0.39 Crosshair and live Minecraft overlay
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_140.py
+
+      - name: Apply BL-Client 1.0.40 Settings Dark Glass redesign
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_141.py
+
+      - name: Decode BL-Client 1.0.41 global theme patch
+        run: python3 -c "import base64,gzip,pathlib; p=pathlib.Path('tools/patch_bl_client_142.py.gz.b64'); pathlib.Path('tools/patch_bl_client_142.py').write_bytes(gzip.decompress(base64.b64decode(p.read_bytes())))"
+
+      - name: Apply BL-Client 1.0.41 global Dark Glass and animated dialogs
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_142.py
+
+      - name: Finalize 1.0.41 Dark Glass update buttons
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_143.py
+
+      - name: Fix root theme and phone/tablet cutout adaptation
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_144.py
+
+      - name: Rebuild BL-Menu after legacy UI patches
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_bmenu.py
+
+      - name: Apply BL-Features 1.0.42 and performance telemetry
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_145.py
+
+      - name: Apply 1.0.43 Keyboard Panning, thermal protection and session history
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_146.py
+
+      - name: Apply 1.0.45 MineUtils section and remove BOUNTY TOOLS
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_147.py
+
+      - name: Apply 1.0.46 persistent download notification progress
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_148.py
+
+      - name: Apply 1.0.47 stable package version metadata
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_149.py
+
+      - name: Apply 1.0.48 HUD, navigation, cape and download fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_150.py
+
+      - name: Fix 1.0.48 Compose compilation errors
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_151.py
+
+      - name: Apply 1.0.49 transfer telemetry, pause, HUD edit and ping
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_152.py
+
+      - name: Remove obsolete community tools and catalogs
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_153.py
+
+      - name: Apply 1.0.50 restore, renderer, audio, HUD and app icon fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_154.py
+
+      - name: Apply 1.0.51 navigation, buttons, ETA, Minecraft ping and HUD editor fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_155.py
+
+      - name: Apply 1.0.52 single live Stretch switch
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_156.py
+
+      - name: Apply BL-Client 1.0.53 cancellation and device compatibility fixes
+        run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_157.py
+
+      - name: Validate BOUNTY Launcher 1.2.02 feature patch syntax
+        run: python3 -m py_compile tools/patch_bl_client_158.py
+
+      - name: Apply BOUNTY Launcher 1.2.02 Gyroscope and Smart Chat
+        run: python3 tools/patch_bl_client_158.py
+
+      - name: Decode BOUNTY Launcher 1.2.02 storage patch
+        run: python3 -c "import base64,gzip,pathlib; p=pathlib.Path('tools/patch_bl_client_159.py.gz.b64'); pathlib.Path('tools/patch_bl_client_159.py').write_bytes(gzip.decompress(base64.b64decode(p.read_bytes())))"
+
+      - name: Validate BOUNTY Launcher 1.2.02 storage patch syntax
+        run: python3 -m py_compile tools/patch_bl_client_159.py
+
+      - name: Apply BOUNTY Launcher 1.2.02 storage, launch and backup fixes
+        run: python3 tools/patch_bl_client_159.py
+
+      - name: Confirm static wallpaper fallback is used until the user supplies a new video
+        run: |
+          test -s BL-CLIENT-ANDROID/assets/user_background_primary.webp.b64
+          test -s BL-CLIENT-ANDROID/assets/user_background_secondary.webp.b64
+          echo "Using the two supplied static wallpapers. No old video is bundled."
+
+      - name: Validate BOUNTY Launcher 1.2.02 redesign patch syntax
+        run: python3 -m py_compile tools/patch_bl_client_160.py
+
+      - name: Apply BOUNTY Launcher 1.2.02 universal video background and glass redesign
+        run: python3 tools/patch_bl_client_160.py
+
+      - name: Validate BOUNTY Launcher 1.2.02 modern in-game menu patch
+        run: python3 -m py_compile tools/patch_bl_client_161.py
+
+      - name: Replace legacy GameMenuSheet with modern BOUNTY BL-Menu settings
+        run: python3 tools/patch_bl_client_161.py
+
+      - name: Validate BOUNTY Launcher 1.2.02 white Liquid Glass patch syntax
+        run: python3 -m py_compile tools/patch_bl_client_162.py
+
+      - name: Apply BOUNTY Launcher 1.2.02 white Liquid Glass to every section and dialog
+        run: python3 tools/patch_bl_client_162.py
+
+
+      - name: Validate BOUNTY CLIENT 1.2.02 integration patch
+        run: python3 -m py_compile tools/patch_bl_client_163.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 settings, audio, HUD and scroll fixes
+        run: python3 tools/patch_bl_client_163.py
+
+      - name: Finalize BOUNTY CLIENT 1.2.02 version metadata after legacy migrations
+        run: python3 tools/finalize_bounty_client_version.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 animation integration patch
+        run: python3 -m py_compile tools/patch_bl_client_164.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 scroll and glass interaction polish
+        run: python3 tools/patch_bl_client_164.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 complete Liquid Glass rebuild
+        run: python3 -m py_compile tools/patch_bl_client_168.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 responsive BL-Menu and Liquid Glass surfaces
+        run: python3 tools/patch_bl_client_168.py
+      - name: Validate BOUNTY CLIENT 1.2.02 Home and distributed wallpaper patch
+        run: python3 -m py_compile tools/patch_bl_client_169.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 distributed wallpapers and redesigned Home screen
+        run: python3 tools/patch_bl_client_169.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass download screen patch
+        run: python3 -m py_compile tools/patch_bl_client_170.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass download screen
+        run: python3 tools/patch_bl_client_170.py
+
+      - name: Verify the BOUNTY custom download dialog and callbacks
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("third_party/AmberLauncher/app/src/main/java/com/israadev/nuxlauncher/ui/dialogs/NuxDownloadProgressDialog.kt")
+          source = p.read_text(encoding="utf-8")
+          required = (
+              "R.drawable.bounty_background_secondary",
+              ".blur(9.dp).graphicsLayer(alpha = 0.82f)",
+              "download-card-iridescence-position",
+              "downloadGlassSheen",
+              ".shadow(26.dp, RoundedCornerShape(20.dp)",
+              "Color(0xDDF5F8FB)",
+              "Color(0xBCEAF2F8)",
+              "onClick = pause",
+              "onClick = cancel",
+              "onTogglePause?.let",
+              "onCancel?.let",
+          )
+          for token in required:
+              if token not in source:
+                  raise SystemExit("Download glass verification failed: " + token)
+          print("Custom download wallpaper, glass card, moving highlight and pause/cancel callbacks verified.")
+          PY
+
+      - name: Validate BOUNTY CLIENT 1.2.02 animated Minecraft startup overlay
+        run: python3 -m py_compile tools/patch_bl_client_171.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass Minecraft startup overlay
+        run: python3 tools/patch_bl_client_171.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass recovery screen patch
+        run: python3 -m py_compile tools/patch_bl_client_172.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass recovery screen
+        run: python3 tools/patch_bl_client_172.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass control-management patch
+        run: python3 -m py_compile tools/patch_bl_client_173.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass control-management surfaces
+        run: python3 tools/patch_bl_client_173.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass display stretch patch
+        run: python3 -m py_compile tools/patch_bl_client_174.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass display stretch settings
+        run: python3 tools/patch_bl_client_174.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 FPS Liquid Glass and settings sync patch
+        run: python3 -m py_compile tools/patch_bl_client_175.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 FPS Liquid Glass and launcher-game sync fixes
+        run: python3 tools/patch_bl_client_175.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass Mods workspace
+        run: python3 -m py_compile tools/patch_bl_client_176.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass Mods workspace and collapsing header
+        run: python3 tools/patch_bl_client_176.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass Accounts patch
+        run: python3 -m py_compile tools/patch_bl_client_177.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass Accounts, authentication and Wardrobe
+        run: python3 tools/patch_bl_client_177.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass Crosshair patch
+        run: python3 -m py_compile tools/patch_bl_client_178.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass Crosshair settings and preview
+        run: python3 tools/patch_bl_client_178.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass Settings patch
+        run: python3 -m py_compile tools/patch_bl_client_179.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass Settings workspace
+        run: python3 tools/patch_bl_client_179.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass Welcome patch
+        run: python3 -m py_compile tools/patch_bl_client_180.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass startup welcome and first-run greeting
+        run: python3 tools/patch_bl_client_180.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 repaired BL-Menu
+        run: python3 -m py_compile tools/patch_bl_client_181.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 repaired legacy-compatible Liquid Glass BL-Menu
+        run: python3 tools/patch_bl_client_181.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 remaining scroll reveal patch
+        run: python3 -m py_compile tools/patch_bl_client_182.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 smooth reveal to all remaining vertical lists
+        run: python3 tools/patch_bl_client_182.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 modal window entrance animation patch
+        run: python3 -m py_compile tools/patch_bl_client_183.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Liquid Glass window entrance animations
+        run: python3 tools/patch_bl_client_183.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 keyboard initialization patch
+        run: python3 -m py_compile tools/patch_bl_client_184.py
+
+      - name: Guard TouchCharInput during Android superclass construction
+        run: python3 tools/patch_bl_client_184.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Android performance profile patch
+        run: python3 -m py_compile tools/patch_bl_client_185.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Android performance optimization
+        run: python3 tools/patch_bl_client_185.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 renderer-aware performance patch
+        run: python3 -m py_compile tools/patch_bl_client_186.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 renderer-aware Minecraft optimization
+        run: python3 tools/patch_bl_client_186.py
+
+      - name: Validate BOUNTY CLIENT restored Home screen patch
+        run: python3 -m py_compile tools/patch_bl_client_187.py
+
+      - name: Restore BOUNTY CLIENT 1.2.0 Home with transparent Liquid Glass
+        run: python3 tools/patch_bl_client_187.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Versions Liquid Glass patch
+        run: python3 -m py_compile tools/patch_bl_client_188.py
+
+      - name: Apply Home-style transparent Liquid Glass to Versions and shared wallpaper
+        run: python3 tools/patch_bl_client_188.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Management Liquid Glass patch
+        run: python3 -m py_compile tools/patch_bl_client_189.py
+
+      - name: Apply Home-style Liquid Glass to Management and fix editor routing/drag coordinates
+        run: python3 tools/patch_bl_client_189.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Home-style Liquid Glass Stretch
+        run: python3 -m py_compile tools/patch_bl_client_190.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Home-style Liquid Glass Stretch and preference bug fixes
+        run: python3 tools/patch_bl_client_190.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Home-style Liquid Glass FPS and routing patch
+        run: python3 -m py_compile tools/patch_bl_client_191.py
+
+      - name: Apply Home-style Liquid Glass FPS and correct Dashboard routing
+        run: python3 tools/patch_bl_client_191.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 BL-Features Liquid Glass and diagnostics patch
+        run: python3 -m py_compile tools/patch_bl_client_192.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Home Liquid Glass to BL-Features
+        run: python3 tools/patch_bl_client_192.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Home Liquid Glass Mods workspace
+        run: python3 -m py_compile tools/patch_bl_client_193.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Home Liquid Glass to Mods and resource packs
+        run: python3 tools/patch_bl_client_193.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Home-style Liquid Glass Accounts patch
+        run: python3 -m py_compile tools/patch_bl_client_194.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Home Liquid Glass to Accounts and harden authentication
+        run: python3 tools/patch_bl_client_194.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Home-style Liquid Glass Crosshair patch
+        run: python3 -m py_compile tools/patch_bl_client_195.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Home Liquid Glass to Crosshair
+        run: python3 tools/patch_bl_client_195.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Home-style Liquid Glass Settings and device-aware controls
+        run: python3 -m py_compile tools/patch_bl_client_196.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Home Liquid Glass Settings and keyboard/mouse controls
+        run: python3 tools/patch_bl_client_196.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Liquid Glass download and game restore windows
+        run: python3 -m py_compile tools/patch_bl_client_197.py
+
+      - name: Apply BOUNTY CLIENT 1.2.02 Home-style download and restore progress windows
+        run: python3 tools/patch_bl_client_197.py
+
+      - name: Validate BOUNTY CLIENT 1.2.02 Minecraft startup Liquid Glass patch
+        run: python3 -m py_compile tools/patch_bl_client_198.py
+
+      - name: Apply Home-style Liquid Glass to the Minecraft startup loading screen
+        run: python3 tools/patch_bl_client_198.py
+
+      - name: Validate minimal BOUNTY app-entry loading screen
+        run: python3 -m py_compile tools/patch_bl_client_199.py
+
+      - name: Apply user-wallpaper-only app-entry loading screen with black progress
+        run: python3 tools/patch_bl_client_199.py
+
+      - name: Validate complete removal of first-launch onboarding and tutorials
+        run: python3 -m py_compile tools/patch_bl_client_200.py
+
+      - name: Remove all first-launch tutorials and spotlight overlays
+        run: python3 tools/patch_bl_client_200.py
+
+      - name: Validate Home-style BL-Menu Liquid Glass patch syntax
+        run: python3 -m py_compile tools/patch_bl_client_201.py
+
+      - name: Apply Home-style white Liquid Glass BL-Menu and black sliders
+        run: python3 tools/patch_bl_client_201.py
+
+      - name: Validate global black slider palette patch syntax
+        run: python3 -m py_compile tools/patch_bl_client_202.py
+
+      - name: Apply black sliders throughout launcher sections and dialogs
+        run: python3 tools/patch_bl_client_202.py
+
+      - name: Verify BOUNTY Launcher feature version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$VERSION" = "1.2.02"
+          echo "Building BOUNTY Launcher Android $VERSION ARM64"
+
+      - name: Apply BOUNTY Launcher ARM64 app icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/apply_bounty_icon.py arm64
+
+      - name: Restore persistent 1.2.02 feature-test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: bounty-client-android-1.2.0-test-signing-v1
+
+      - name: Build isolated BOUNTY Launcher 1.2.02 feature-test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset AMBER_KEYSTORE_FILE AMBER_KEYSTORE_PASSWORD || true
+          # Create a CI-only debug key for the side-by-side .featuretest package.
+          # This key is deliberately not the stable BOUNTY Launcher signing key.
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US" -noprompt
+          fi
+          cd third_party/AmberLauncher
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify isolated feature-test ARM64 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          [[ "$VERSION" = "1.2.02" ]]
+          APK="third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          python3 tools/verify_bounty_icon_apk.py arm64 "$APK" "$AAPT"
+          APK_SIZE="$(stat -c%s "$APK")"
+          echo "Feature-test APK size: $APK_SIZE bytes"
+          echo "Static wallpaper build: no video asset is expected."
+          unzip -tq "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.bountygaming.blclient.featuretest'"
+          IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$VERSION"
+          EXPECTED_VERSION_CODE=$((VERSION_MAJOR * 1000000 + VERSION_MINOR * 1000 + VERSION_PATCH))
+          printf '%s\n' "$BADGING" | grep -F "versionCode='$EXPECTED_VERSION_CODE'"
+          printf '%s\n' "$BADGING" | grep -F "versionName='$VERSION'"
+          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
+          printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
+          printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          echo "Verified isolated feature-test package. It does not replace or update the stable BOUNTY Launcher."
+          sha256sum "$APK"
+
+      - name: Stage isolated ARM64 test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < BL_CLIENT_VERSION)"
+          mkdir -p dist
+          cp third_party/AmberLauncher/app/build/outputs/apk/release/app-release.apk "dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-arm64.apk"
+          test -s "dist/BOUNTY-LAUNCHER-Android-$VERSION-TEST-arm64.apk"
+
+      - name: Upload BOUNTY Launcher 1.2.02 ARM64 test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: BOUNTY-LAUNCHER-Android-1.2.02-TEST
+          path: dist/BOUNTY-LAUNCHER-Android-1.2.02-TEST-arm64.apk
+          if-no-files-found: error
+          retention-days: 30

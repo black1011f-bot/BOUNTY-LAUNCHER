@@ -476,6 +476,12 @@ jobs:
       - name: Apply Home-style transparent Liquid Glass to Versions and shared wallpaper
         run: python3 tools/patch_bl_client_188.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 Management Liquid Glass patch
+        run: python3 -m py_compile tools/patch_bl_client_189.py
+
+      - name: Apply Home-style Liquid Glass to Management and fix editor routing/drag coordinates
+        run: python3 tools/patch_bl_client_189.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

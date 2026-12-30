@@ -572,7 +572,7 @@ macro = replace_once(
                     // Daftar sedang dibaca dari berkas (sekejap).
                 } else if (current == null) {
                     MacroListPage(
-                        list = list,
+                        list = availableList.orEmpty(),
                         onOpen = { editingId = it },
                         onToggle = { id, on -> change(id) { it.copy(enabled = on) } },
                         onDelete = { id -> edits.update(list.filter { it.macro.id != id }) }

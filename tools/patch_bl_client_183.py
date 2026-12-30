@@ -104,35 +104,105 @@ else:
     motion.parent.mkdir(parents=True, exist_ok=True)
     write(motion, motion_source)
 
-# 1. Animate the shared NuxDialog card. The dimmed scrim remains stationary.
+# 1. Animate the shared NuxDialog card. Preserve the existing glass modifier
+# expression (including account reflection, shadows and alpha handling).
 components = JAVA / "ui/components/NuxComponents.kt"
+s = add_import(components, "com.israadev.nuxlauncher.ui.components.blWindowEnter")
 s = require(components)
-s = replace_once(
-    s,
-    "modifier = shownModifier,",
-    "modifier = shownModifier.blWindowEnter(),",
-    "shared NuxDialog card entrance"
-)
+
+def animate_nux_dialog_card(source: str) -> str:
+    start = source.find("fun NuxDialog(")
+    end = source.find("fun NuxWindowDialog(", start)
+    if start < 0:
+        raise SystemExit("Cannot locate NuxDialog for entrance animation.")
+    if end < 0:
+        end = len(source)
+    block = source[start:end]
+    card = block.find("NuxCard(")
+    if card < 0:
+        raise SystemExit("Cannot locate NuxDialog card.")
+    if ".blWindowEnter()" in block:
+        return source
+    label = "modifier"
+    pos = block.find(label, card + len("NuxCard("))
+    while pos >= 0:
+        before = block[pos - 1] if pos > 0 else " "
+        after = block[pos + len(label)] if pos + len(label) < len(block) else " "
+        if not (before.isalnum() or before == "_") and after.isspace():
+            break
+        pos = block.find(label, pos + len(label))
+    if pos < 0:
+        raise SystemExit("Cannot locate the NuxDialog card modifier argument.")
+    eq = block.find("=", pos + len(label))
+    if eq < 0:
+        raise SystemExit("NuxDialog card modifier argument is malformed.")
+    expr_start = eq + 1
+    while expr_start < len(block) and block[expr_start].isspace():
+        expr_start += 1
+    depth_paren = depth_brace = depth_bracket = 0
+    in_string = escaped = False
+    expr_end = -1
+    for idx in range(expr_start, len(block)):
+        ch = block[idx]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == "(":
+            depth_paren += 1
+        elif ch == ")":
+            if depth_paren == 0 and depth_brace == 0 and depth_bracket == 0:
+                expr_end = idx
+                break
+            depth_paren = max(0, depth_paren - 1)
+        elif ch == "{":
+            depth_brace += 1
+        elif ch == "}":
+            depth_brace = max(0, depth_brace - 1)
+        elif ch == "[":
+            depth_bracket += 1
+        elif ch == "]":
+            depth_bracket = max(0, depth_bracket - 1)
+        elif ch == "," and depth_paren == 0 and depth_brace == 0 and depth_bracket == 0:
+            expr_end = idx
+            break
+    if expr_end < 0:
+        raise SystemExit("Cannot locate the end of the NuxDialog card modifier expression.")
+    expression = block[expr_start:expr_end].strip()
+    if "blWindowEnter()" not in expression:
+        expression = "(" + expression + ").then(Modifier.blWindowEnter())"
+    updated = block[:expr_start] + expression + block[expr_end:]
+    return source[:start] + updated + source[end:]
+
+s = animate_nux_dialog_card(s)
 # NuxWindowDialog is the shared path for custom renderer/configuration windows.
-s = replace_once(
-    s,
-    """            androidx.compose.runtime.CompositionLocalProvider(
-                LocalGlassBackdrop provides if (accountGlass) sharedBackdrop else null
+# Its content layout has moved across launcher revisions; wrap the existing content
+# call itself rather than requiring a particular backdrop-provider block.
+window_start = s.find("fun NuxWindowDialog(")
+window_end = s.find("fun NuxDialog(", window_start)
+if window_start < 0:
+    raise SystemExit("Cannot locate NuxWindowDialog.")
+if window_end < 0:
+    window_end = len(s)
+window_block = s[window_start:window_end]
+if "Modifier.blWindowEnter()" not in window_block:
+    content_call = window_block.find("content()")
+    if content_call < 0:
+        raise SystemExit("Cannot locate NuxWindowDialog content.")
+    replacement = """Box(
+                modifier = Modifier.blWindowEnter(),
+                contentAlignment = Alignment.Center
             ) {
                 content()
-            }""",
-    """            androidx.compose.runtime.CompositionLocalProvider(
-                LocalGlassBackdrop provides if (accountGlass) sharedBackdrop else null
-            ) {
-                Box(
-                    modifier = Modifier.blWindowEnter(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    content()
-                }
-            }""",
-    "shared NuxWindowDialog entrance"
-)
+            }"""
+    window_block = window_block[:content_call] + replacement + window_block[content_call + len("content()"):]
+    s = s[:window_start] + window_block + s[window_end:]
 write(components, s)
 
 # 2. Add the same card entrance to the bespoke Adreno warning window.
@@ -185,7 +255,7 @@ if "Dialog(onDismissRequest = onDismiss" not in page_source:
 # the same entrance profile; the existing full-page transition remains intact.
 checks = (
     (motion, ("fun Modifier.blWindowEnter()", "animateFloatAsState", "translationY = offsetY")),
-    (components, ("shownModifier.blWindowEnter()", "Modifier.blWindowEnter()", "fun NuxWindowDialog(", "fun NuxDialog(")),
+    (components, ("fun NuxWindowDialog(", "fun NuxDialog(", ".blWindowEnter()")),
     (settings, ("Adreno GPU Warning Dialog", ".blWindowEnter()")),
     (menu, ("fun BLClientBMenu(", ".blWindowEnter()", "Dialog(")),
     (launch, ("fun BLGuideDialog(", ".blWindowEnter()")),

@@ -460,18 +460,34 @@ if "customWidthPx" not in stretch:
     if count != 1:
         raise SystemExit("Cannot add custom framebuffer dimensions to BLStretchConfig.")
 if "custom_width_px" not in stretch:
-    mode_marker = '            mode = p.getString("mode", "free")?.takeIf { it == "free" || it == "proportional" } ?: "free"'
-    if mode_marker not in stretch:
-        raise SystemExit("Cannot locate BLStretchPrefs.load() mode setting.")
-    stretch = stretch.replace(
-        mode_marker,
-        mode_marker + ',\n'
-        '            customWidthPx = p.getInt("custom_width_px", -1).takeIf { it in 64..8192 },\n'
-        '            customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }',
-        1
+    mode_marker = '        val mode = p.getString("mode", "free")'
+    mode_at = stretch.find(mode_marker)
+    if mode_at < 0:
+        raise SystemExit("Cannot locate BLStretchPrefs.load() mode variable.")
+    mode_fallback = stretch.find('?: "free"', mode_at)
+    if mode_fallback < 0:
+        raise SystemExit("Cannot locate BLStretchPrefs.load() mode fallback.")
+    mode_end = stretch.find("\\n", mode_fallback)
+    if mode_end < 0:
+        raise SystemExit("Cannot locate end of BLStretchPrefs.load() mode expression.")
+    load_fields = (
+        '\\n        val customWidthPx = p.getInt("custom_width_px", -1).takeIf { it in 64..8192 }'
+        '\\n        val customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }'
     )
+    stretch = stretch[:mode_end] + load_fields + stretch[mode_end:]
+    model_anchor = "            mode = mode\\n"
+    if model_anchor not in stretch:
+        model_anchor = "            mode = mode,\\n"
+    if model_anchor not in stretch:
+        raise SystemExit("Cannot locate BLStretchConfig load constructor.")
+    model_fields = (
+        "            mode = mode,\\n"
+        "            customWidthPx = customWidthPx,\\n"
+        "            customHeightPx = customHeightPx\\n"
+    )
+    stretch = stretch.replace(model_anchor, model_fields, 1)
 if '.putInt("custom_width_px"' not in stretch:
-    save_anchor = '.putString("mode", if (config.mode == "proportional") "proportional" else "free")'
+    save_anchor = '.putString("mode", mode)'
     if save_anchor not in stretch:
         raise SystemExit("Cannot locate BLStretchPrefs.save() mode persistence.")
     stretch = stretch.replace(

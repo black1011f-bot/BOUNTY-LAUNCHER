@@ -1,6 +1,7 @@
 package com.israadev.nuxlauncher.core.settings
 
 import android.content.Context
+import android.content.Intent
 
 data class BLStretchConfig(
     val enabled: Boolean = false,
@@ -11,6 +12,7 @@ data class BLStretchConfig(
 
 object BLStretchPrefs {
     private const val PREFS = "bl_client_stretch"
+    const val ACTION_STRETCH_CHANGED = "com.israadev.nuxlauncher.ACTION_STRETCH_CHANGED"
 
     private fun bounded(value: Float, fallback: Float): Float =
         if (value.isFinite()) value.coerceIn(50f, 150f) else fallback
@@ -44,5 +46,10 @@ object BLStretchPrefs {
             .putFloat("height_percent", height)
             .putString("mode", mode)
             .apply()
+
+        // Notify GameActivity so the active Minecraft surface uses the updated size immediately.
+        context.applicationContext.sendBroadcast(
+            Intent(ACTION_STRETCH_CHANGED).setPackage(context.packageName)
+        )
     }
 }

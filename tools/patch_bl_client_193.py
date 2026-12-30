@@ -205,17 +205,33 @@ else:
 if "modsLiquidGlass(CircleShape, selected = selected)" not in mods:
     raise SystemExit("ModsSourceChip was not normalized to the shared white Liquid Glass material.")
 
-# Tag chips and notices.
-mods = replace_once(
-    mods,
-    """.height(22.dp)
-            .border(1.dp, AmberUi.Outline, CircleShape)
-            .padding(horizontal = 10.dp)""",
-    """.height(22.dp)
-            .blHomeGlass(CircleShape)
-            .padding(horizontal = 10.dp)""",
-    "Mods category tag chips"
-)
+# Normalize category tags by composable name so prior theme migrations cannot
+# make this small surface depend on an obsolete color/border expression.
+tag_start = mods.find("private fun ModsTagChip(")
+if tag_start < 0:
+    raise SystemExit("Cannot locate ModsTagChip for Liquid Glass normalization.")
+tag_open = mods.find("{", tag_start)
+tag_end = matching_brace(mods, tag_open) if tag_open >= 0 else -1
+if tag_open < 0 or tag_end < 0:
+    raise SystemExit("Cannot isolate ModsTagChip safely.")
+tag_chip = mods[tag_start:tag_end + 1]
+if "modsLiquidGlass(CircleShape)" not in tag_chip and "blHomeGlass(CircleShape)" not in tag_chip:
+    modifier_start = tag_chip.find("modifier = Modifier")
+    align_start = tag_chip.find("contentAlignment =", modifier_start)
+    if modifier_start < 0 or align_start < 0:
+        raise SystemExit("Cannot isolate ModsTagChip's visual modifiers.")
+    indent = "            "
+    normalized = (
+        "modifier = Modifier\\n"
+        + indent + ".height(22.dp)\\n"
+        + indent + ".modsLiquidGlass(CircleShape)\\n"
+        + indent + ".padding(horizontal = 10.dp),\\n"
+        + "        "
+    )
+    tag_chip = tag_chip[:modifier_start] + normalized + tag_chip[align_start:]
+    mods = mods[:tag_start] + tag_chip + mods[tag_end + 1:]
+if "modsLiquidGlass(CircleShape)" not in mods:
+    raise SystemExit("Mods category tag chips were not normalized to the shared white Liquid Glass material.")
 mods = replace_once(
     mods,
     """.clip(shape)

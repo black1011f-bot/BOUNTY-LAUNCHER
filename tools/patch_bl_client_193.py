@@ -248,10 +248,10 @@ if "modsLiquidGlass(shape)" not in rust_notice and "blHomeGlass(shape)" not in r
     if modifier_start < 0 or padding_end < 0:
         raise SystemExit("Cannot isolate RustNotice's visual modifiers.")
     normalized = (
-        "modifier = Modifier\\n"
-        "            .fillMaxWidth()\\n"
-        "            .padding(bottom = 10.dp)\\n"
-        "            .modsLiquidGlass(shape)\\n"
+        "modifier = Modifier\n"
+        "            .fillMaxWidth()\n"
+        "            .padding(bottom = 10.dp)\n"
+        "            .modsLiquidGlass(shape)\n"
         "            " + padding_marker
     )
     rust_notice = (

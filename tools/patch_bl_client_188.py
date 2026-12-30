@@ -63,16 +63,73 @@ for filename in ("bounty_background_primary.webp", "bounty_background_secondary.
     if not path.is_file() or path.stat().st_size <= 0:
         raise SystemExit(f"The user's wallpaper asset is missing: {path}")
 
-# Connect the existing "Версии" navigation item to the actual Versions page.
-# This route was missing from the upstream Dashboard switch, so the menu item could
-# otherwise fall through to SettingsScreen instead of showing the designed workspace.
+# Connect the existing "Версии" navigation item to exactly one real Versions route.
+# Several historical migrations inserted their own branch; de-duplicate the active
+# Dashboard when-case while keeping the route with the most complete callbacks.
 dashboard_path = UI / "DashboardScreen.kt"
 dashboard = require(dashboard_path)
-if '"versions" -> BLVersionsPage(' not in dashboard:
+
+def matching_call_end(source: str, opening: int) -> int:
+    depth = 0
+    state = "code"
+    escaped = False
+    i = opening
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "line_comment":
+            if ch == "\n":
+                state = "code"
+        elif state == "block_comment":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 1
+        elif state == "string":
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                state = "code"
+        elif state == "char":
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == "'":
+                state = "code"
+        else:
+            if ch == "/" and nxt == "/":
+                state = "line_comment"
+                i += 1
+            elif ch == "/" and nxt == "*":
+                state = "block_comment"
+                i += 1
+            elif ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return i + 1
+        i += 1
+    raise SystemExit("Could not match the Dashboard BLVersionsPage call.")
+
+import re
+route_pattern = re.compile(r'(?m)^(\s*)"versions"\s*->\s*BLVersionsPage\s*\(')
+route_matches = list(route_pattern.finditer(dashboard))
+
+if not route_matches:
     route = """                            "versions" -> BLVersionsPage(
                                 instances = instances,
                                 selectedId = selectedInstance?.id,
-                                onSelect = { version -> InstanceManager.selectInstance(version) },
+                                onSelect = { version ->
+                                    InstanceManager.selectInstance(version)
+                                    currentTab = "home"
+                                },
                                 onCreate = { currentTab = "create_instance" },
                                 onEdit = { version ->
                                     InstanceManager.selectInstance(version)
@@ -90,16 +147,52 @@ if '"versions" -> BLVersionsPage(' not in dashboard:
     if "showEditInstanceDialog" not in dashboard or "instanceToDelete" not in dashboard or "startInstance" not in dashboard:
         raise SystemExit("Dashboard is missing an existing version edit, delete, or launch callback.")
     dashboard = dashboard.replace(route_anchor, route + route_anchor, 1)
-elif dashboard.count('"versions" -> BLVersionsPage(') != 1:
-    import re
-    occurrences = list(re.finditer(r'"versions"\s*->\s*BLVersionsPage\s*\(', dashboard))
-    for occurrence_index, occurrence in enumerate(occurrences, 1):
-        line_no = dashboard.count("\n", 0, occurrence.start()) + 1
-        context_start = max(0, dashboard.rfind("\n", 0, occurrence.start() - 240))
-        context_end = dashboard.find("\n", occurrence.start() + 500)
-        print(f"Versions route occurrence {occurrence_index} at line {line_no}:")
-        print(dashboard[context_start:context_end if context_end >= 0 else occurrence.start() + 900])
-    raise SystemExit(f"Dashboard contains {len(occurrences)} Versions routes; see generated source contexts above.")
+else:
+    candidates = []
+    required_callbacks = (
+        "instances = instances",
+        "selectedId = selectedInstance?.id",
+        "onSelect =",
+        "onCreate =",
+        "onEdit =",
+        "onPlay =",
+        "onDelete =",
+        "onNavigateBack = { currentTab = \"home\" }",
+    )
+    for index, match in enumerate(route_matches):
+        opening = dashboard.find("(", match.start())
+        call_end = matching_call_end(dashboard, opening)
+        line_start = dashboard.rfind("\n", 0, match.start()) + 1
+        line_end = dashboard.find("\n", call_end)
+        if line_end < 0:
+            line_end = len(dashboard)
+        else:
+            line_end += 1
+        block = dashboard[line_start:line_end]
+        score = sum(token in block for token in required_callbacks)
+        candidates.append((score, len(block), index, line_start, line_end, block))
+
+    best = max(candidates, key=lambda item: (item[0], item[1], -item[2]))
+    if best[0] < len(required_callbacks):
+        raise SystemExit(
+            "No complete Versions route found; callback coverage scores were "
+            + repr([item[0] for item in candidates])
+        )
+
+    # Remove duplicate branches from the same Dashboard switch, keeping the
+    # most complete route with selection, create, edit, play, delete and back actions.
+    keep_index = best[2]
+    for score, length, index, line_start, line_end, block in sorted(candidates, key=lambda item: item[3], reverse=True):
+        if index != keep_index:
+            dashboard = dashboard[:line_start] + dashboard[line_end:]
+
+    if len(route_pattern.findall(dashboard)) != 1:
+        raise SystemExit("Dashboard still contains duplicate Versions branches after migration cleanup.")
+    print(
+        f"Dashboard Versions routes normalized: {len(route_matches)} historical branches -> 1 complete active route "
+        f"(kept candidate {keep_index + 1}, callback score {best[0]}/{len(required_callbacks)})."
+    )
+
 if 'onNavigateBack = { currentTab = "home" }' not in dashboard:
     raise SystemExit("Versions route does not return to Home.")
 dashboard_path.write_text(dashboard, encoding="utf-8")

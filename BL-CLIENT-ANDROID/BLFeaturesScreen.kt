@@ -1,5 +1,11 @@
 package com.israadev.nuxlauncher.ui.screens
 
+import androidx.compose.runtime.mutableStateOf
+
+import kotlinx.coroutines.withContext
+
+import kotlinx.coroutines.Dispatchers
+
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
@@ -70,13 +76,13 @@ import java.io.File
 
 private object BLFeatureColors {
     val Background = Color.Transparent
-    val Card = Color(0xA51A2A39)
-    val Nested = Color(0x80516A80)
-    val Border = Color(0xB8D7EEFC)
-    val Primary = Color(0xFFF3F8FC)
-    val Secondary = Color(0xFFC1D0DC)
-    val Button = Color(0xB879B5D6)
-    val ButtonText = Color(0xFF10202D)
+    val Card = Color.White.copy(alpha = 0.10f)
+    val Nested = Color.White.copy(alpha = 0.075f)
+    val Border = Color.White.copy(alpha = 0.42f)
+    val Primary = Color.White
+    val Secondary = Color.White.copy(alpha = 0.76f)
+    val Button = Color.White.copy(alpha = 0.17f)
+    val ButtonText = Color.White
 }
 
 @Composable
@@ -94,19 +100,6 @@ fun BLFeaturesScreen(
 
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = font)) {
         Box(modifier = modifier.fillMaxSize()) {
-            // The shared Dashboard background remains the only photo layer; keep this screen's
-            // own surface clear so it does not draw the same wallpaper a second time.
-            Box(
-                modifier = Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0x160B1722),
-                            Color(0x3009131E),
-                            Color(0x4A070E16)
-                        )
-                    )
-                )
-            )
             Column(
                 modifier = Modifier.fillMaxSize()
                     .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -136,7 +129,7 @@ fun BLFeaturesScreen(
             )
             FeatureToggleCard(
                 title = "Network HUD",
-                description = "Сетевой индикатор и телеметрия соединения. Ping появится при подключении игрового источника данных.",
+                description = "Показывает TCP RTT до сервера после подключения. Это задержка сетевого соединения, а не внутриигровой KeepAlive ping.",
                 icon = Icons.Outlined.NetworkCheck,
                 checked = config.networkHudEnabled,
                 onCheckedChange = { enabled -> BLFeaturePrefs.update(context) { it.copy(networkHudEnabled = enabled) } }
@@ -156,10 +149,10 @@ fun BLFeaturesScreen(
                 onCheckedChange = { enabled -> BLFeaturePrefs.update(context) { it.copy(keystrokesHudEnabled = enabled) } }
             )
 
-            FeatureSectionHeader("HUD & CONTROLS", "Настройка положения и внешнего вида игровых индикаторов.")
+            FeatureSectionHeader("HUD И УПРАВЛЕНИЕ", "Настройка положения и внешнего вида игровых индикаторов.")
             HudEditorCard(config = config, context = context)
 
-            FeatureSectionHeader("PERFORMANCE MONITOR", "Датчики устройства и ограничения Android.")
+            FeatureSectionHeader("МОНИТОРИНГ ПРОИЗВОДИТЕЛЬНОСТИ", "Датчики устройства и ограничения Android.")
             PerformanceAccessCard(context)
 
             FeatureSectionHeader("СИНХРОНИЗАЦИЯ", "Изменения сохраняются в одном профиле BL-Features и доступны из лаунчера и игрового меню.")
@@ -176,101 +169,21 @@ private fun FeatureSectionHeader(title: String, subtitle: String) {
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier.fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0x9A344D62), Color(0x75172737), Color(0x89101B27))
-                ),
-                shape
-            )
-            .drawBehind {
-                drawRect(
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.13f),
-                            Color.Transparent,
-                            Color(0x287FC8E9)
-                        )
-                    )
-                )
-            }
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.38f), Color(0x8C9EDCF6), Color.White.copy(alpha = 0.10f))
-                ),
-                shape
-            )
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .blHomeGlass(shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Text(title, color = BLFeatureColors.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text(subtitle, color = BLFeatureColors.Secondary.copy(alpha = 0.95f), fontSize = 10.sp, lineHeight = 14.sp)
+        Text(title, color = BLFeatureColors.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+        Text(subtitle, color = BLFeatureColors.Secondary, fontSize = 10.sp, lineHeight = 14.sp)
     }
 }
 
 @Composable
 private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(17.dp)
-    val transition = rememberInfiniteTransition(label = "bounty-bl-features-glass")
-    val sheen by transition.animateFloat(
-        initialValue = -0.40f,
-        targetValue = 1.40f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(7600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "bounty-bl-features-glass-reflection"
-    )
     Column(
         modifier = Modifier.fillMaxWidth()
-            .shadow(19.dp, shape, clip = false)
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xB83C566B),
-                        Color(0x8D1C3041),
-                        Color(0xB50A1520)
-                    )
-                ),
-                shape
-            )
-            .drawBehind {
-                val x = size.width * sheen
-                drawRect(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.075f),
-                            Color(0x357BC7E8),
-                            Color.Transparent
-                        ),
-                        start = androidx.compose.ui.geometry.Offset(x - size.width * 0.30f, 0f),
-                        end = androidx.compose.ui.geometry.Offset(x + size.width * 0.20f, size.height)
-                    )
-                )
-                drawLine(
-                    color = Color.White.copy(alpha = 0.22f),
-                    start = androidx.compose.ui.geometry.Offset(14.dp.toPx(), 1.dp.toPx()),
-                    end = androidx.compose.ui.geometry.Offset(
-                        (size.width - 14.dp.toPx()).coerceAtLeast(14.dp.toPx()),
-                        1.dp.toPx()
-                    ),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.54f),
-                        Color(0xB39EDCF6),
-                        Color.White.copy(alpha = 0.12f)
-                    )
-                ),
-                shape
-            )
+            .blHomeGlass(shape)
             .padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
         content = content
@@ -287,20 +200,12 @@ private fun FeatureToggleCard(
 ) {
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val iconShape = RoundedCornerShape(11.dp)
             Box(
-                Modifier.size(38.dp).shadow(8.dp, RoundedCornerShape(11.dp), clip = false)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(
-                        Brush.verticalGradient(listOf(Color(0xA86F8CA5), Color(0x7140576D), Color(0x8D172737))),
-                        RoundedCornerShape(11.dp)
-                    )
-                    .drawBehind {
-                        drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent, Color(0x257CC5E7))))
-                    }
-                    .border(1.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(11.dp)),
+                Modifier.size(38.dp).blHomeGlass(iconShape),
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.material3.Icon(icon, contentDescription = null, tint = BLFeatureColors.Primary, modifier = Modifier.size(19.dp))
+                androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = BLFeatureColors.Primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -310,11 +215,12 @@ private fun FeatureToggleCard(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color(0xFF10202D),
-                    checkedTrackColor = Color(0xB9DDF1FC),
-                    uncheckedThumbColor = BLFeatureColors.Secondary,
-                    uncheckedTrackColor = Color(0x88516A80),
-                    uncheckedBorderColor = Color.White.copy(alpha = 0.34f)
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color.White.copy(alpha = 0.42f),
+                    checkedBorderColor = Color.White.copy(alpha = 0.76f),
+                    uncheckedThumbColor = Color.White.copy(alpha = 0.92f),
+                    uncheckedTrackColor = Color.White.copy(alpha = 0.14f),
+                    uncheckedBorderColor = Color.White.copy(alpha = 0.36f)
                 )
             )
         }
@@ -334,17 +240,9 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
 
     GlassCard {
         Text("Предпросмотр", color = BLFeatureColors.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        val previewShape = RoundedCornerShape(12.dp)
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(132.dp).shadow(10.dp, RoundedCornerShape(12.dp), clip = false)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    Brush.verticalGradient(listOf(Color(0xAA344B60), Color(0x8A142636), Color(0xB20A141E))),
-                    RoundedCornerShape(12.dp)
-                )
-                .drawBehind {
-                    drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.13f), Color.Transparent, Color(0x287FC8E9))))
-                }
-                .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().height(132.dp).blHomeGlass(previewShape)
         ) {
             val previewScale = scale / 100f
             val previewAlpha = opacity / 100f
@@ -352,23 +250,22 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
                 x = (maxWidth * (cpsX / 100f)).coerceAtMost((maxWidth - 80.dp).coerceAtLeast(0.dp)),
                 y = (maxHeight * (cpsY / 100f)).coerceAtMost((maxHeight - 22.dp).coerceAtLeast(0.dp))
             ).graphicsLayer { scaleX = previewScale; scaleY = previewScale; alpha = previewAlpha }
-                .background(Brush.verticalGradient(listOf(Color(0xB76E8AA2), Color(0x88364D62), Color(0xA80D1A25))), RoundedCornerShape(7.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(7.dp)).padding(6.dp)) {
+                .blHomeGlass(RoundedCornerShape(7.dp), selected = true).padding(6.dp)) {
                 Text("CPS  8 | 6", color = Color.White, fontSize = 9.sp)
             }
             Box(Modifier.offset(
                 x = (maxWidth * (keysX / 100f)).coerceAtMost((maxWidth - 128.dp).coerceAtLeast(0.dp)),
                 y = (maxHeight * (keysY / 100f)).coerceAtMost((maxHeight - 35.dp).coerceAtLeast(0.dp))
             ).graphicsLayer { scaleX = previewScale; scaleY = previewScale; alpha = previewAlpha }
-                .background(BLFeatureColors.Nested, RoundedCornerShape(7.dp)).padding(6.dp)) {
+                .blHomeGlass(RoundedCornerShape(7.dp)).padding(6.dp)) {
                 Text("W  A  S  D\nSPACE  SHIFT  CTRL", color = Color.White, fontSize = 8.sp, lineHeight = 10.sp)
             }
             Box(Modifier.offset(
                 x = (maxWidth * (networkX / 100f)).coerceAtMost((maxWidth - 98.dp).coerceAtLeast(0.dp)),
                 y = (maxHeight * (networkY / 100f)).coerceAtMost((maxHeight - 22.dp).coerceAtLeast(0.dp))
             ).graphicsLayer { scaleX = previewScale; scaleY = previewScale; alpha = previewAlpha }
-                .background(BLFeatureColors.Nested, RoundedCornerShape(7.dp)).padding(6.dp)) {
-                Text("NETWORK  PING —", color = Color.White, fontSize = 8.sp)
+                .blHomeGlass(RoundedCornerShape(7.dp)).padding(6.dp)) {
+                Text("NETWORK  RTT —", color = Color.White, fontSize = 8.sp)
             }
         }
 
@@ -398,13 +295,7 @@ private fun HudEditorCard(config: BLFeatureSettings, context: Context) {
                 }
             },
             modifier = Modifier.fillMaxWidth()
-                .shadow(10.dp, RoundedCornerShape(11.dp), clip = false)
-                .clip(RoundedCornerShape(11.dp))
-                .background(
-                    Brush.verticalGradient(listOf(Color(0xB9DDF1FC), Color(0x8A5E87A6), Color(0x9A243D52))),
-                    RoundedCornerShape(11.dp)
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.48f), RoundedCornerShape(11.dp)),
+                .blHomeGlass(RoundedCornerShape(11.dp), selected = true),
             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
             shape = RoundedCornerShape(11.dp)
         ) {
@@ -425,9 +316,9 @@ private fun HudSlider(title: String, value: Int, range: IntRange, onChange: (Int
             onValueChange = { onChange(it.toInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
             colors = SliderDefaults.colors(
-                thumbColor = Color(0xFFDDF2FF),
-                activeTrackColor = Color(0xB9A8DDF5),
-                inactiveTrackColor = Color.White.copy(alpha = 0.24f)
+                thumbColor = Color.White,
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color.White.copy(alpha = 0.28f)
             )
         )
     }
@@ -441,23 +332,31 @@ private data class BLAccessItem(
 
 @Composable
 private fun PerformanceAccessCard(context: Context) {
-    val items = remember(context) { probeBLAccess(context) }
+    var items by remember(context) { mutableStateOf<List<BLAccessItem>?>(null) }
+    LaunchedEffect(context) {
+        items = withContext(Dispatchers.IO) { probeBLAccess(context) }
+    }
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.Icon(Icons.Outlined.Memory, contentDescription = null, tint = BLFeatureColors.Primary, modifier = Modifier.size(18.dp))
             Text("ДОСТУП К ДАННЫМ УСТРОЙСТВА", color = BLFeatureColors.Primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
-        items.forEach { item ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(item.title, color = BLFeatureColors.Primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text(item.detail, color = BLFeatureColors.Secondary, fontSize = 9.sp, lineHeight = 12.sp)
+        val checkedItems = items
+        if (checkedItems == null) {
+            Text("Проверка доступности системных датчиков…", color = BLFeatureColors.Secondary, fontSize = 10.sp)
+        } else {
+            checkedItems.forEach { item ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(item.title, color = BLFeatureColors.Primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(item.detail, color = BLFeatureColors.Secondary, fontSize = 9.sp, lineHeight = 12.sp)
+                    }
+                    Text(if (item.available) "ДОСТУПНО" else "ОГРАНИЧЕНО", color = BLFeatureColors.Primary, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(if (item.available) "ДОСТУПНО" else "ОГРАНИЧЕНО", color = if (item.available) BLFeatureColors.Primary else BLFeatureColors.Secondary, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
         Text(
-            "Для базовой загрузки CPU, RAM и системного thermal-status отдельное разрешение Android не требуется. Если ядро или производитель блокирует датчик в /proc или /sys, кнопка «Разрешить» не сможет открыть его — такой показатель будет отмечен как недоступный.",
+            "Отдельное разрешение Android для CPU, RAM и базового thermal-status не требуется. Доступность частот и GPU-датчиков зависит от прошивки и ядра устройства.",
             color = BLFeatureColors.Secondary, fontSize = 9.sp, lineHeight = 13.sp
         )
     }
@@ -480,10 +379,8 @@ private fun probeBLAccess(context: Context): List<BLAccessItem> {
         File("/sys/class/kgsl/kgsl-3d0/gpubusy").canRead() ||
             File("/sys/class/devfreq").listFiles().orEmpty().any { File(it, "load").canRead() || File(it, "cur_freq").canRead() }
     }.getOrDefault(false)
-    @Suppress("UNUSED_VARIABLE")
-    val api = Build.VERSION.SDK_INT
     return listOf(
-        BLAccessItem("CPU: общая и покорная нагрузка", if (cpu) "Читается из системного счётчика /proc/stat." else "Android или ядро не предоставили счётчик.", cpu),
+        BLAccessItem("CPU: загрузка процессора", if (cpu) "Читается из системного счётчика /proc/stat." else "Android или ядро не предоставили счётчик.", cpu),
         BLAccessItem("Частота CPU", if (frequency) "Найдена доступная частота одного или нескольких ядер." else "Частоты закрыты прошивкой или не опубликованы.", frequency),
         BLAccessItem("Оперативная память", if (ram) "Объём и доступная RAM читаются из /proc/meminfo." else "Системная информация о памяти недоступна.", ram),
         BLAccessItem("Температурные датчики", if (thermal) "Обнаружен хотя бы один системный thermal-zone." else "Датчики закрыты или не экспортируются приложению.", thermal),

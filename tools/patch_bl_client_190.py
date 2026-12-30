@@ -294,10 +294,64 @@ for token in (
         raise SystemExit("The 1.2.02 update eligibility guard is missing: " + token)
 update_checker_path.write_text(update_checker, encoding="utf-8")
 
-# Confirm that the launcher menu and dashboard still point to the same page key.
-chrome = require(UI / "BLLauncherChrome.kt")
-if '"stretch"' not in chrome or not any(label in chrome for label in ("Растяг", "Настройка растяга")):
-    raise SystemExit("The Stretch navigation item is missing or has lost its Russian label.")
+# Confirm the launcher menu points to the same page key. Older menu migrations
+# sometimes replaced the item list, so normalize the route entry by its stable key.
+chrome_path = UI / "BLLauncherChrome.kt"
+chrome = require(chrome_path)
+stretch_item_pattern = re.compile(
+    r'(?m)^(\s*)BLQuickNavItem\(\s*"([^"]*)"\s*,\s*"stretch"\s*\),?\s*
+
+print(
+    "New World Craft 1.2.02: Stretch now uses the Home shared wallpaper and white Liquid Glass "
+    "cards, controls, text and borders. Preferences are normalized on load/save, including "
+    "proportional mode, and slider values are guarded against invalid floats. Native game "
+    "resolution scaling and next-launch application are preserved. No APK was built."
+)
+
+)
+stretch_items = list(stretch_item_pattern.finditer(chrome))
+if stretch_items:
+    first = stretch_items[0]
+    indent = first.group(1)
+    normalized_item = indent + 'BLQuickNavItem("Растяг", "stretch"),'
+    chrome = chrome[:first.start()] + normalized_item + chrome[first.end():]
+    for duplicate in reversed(stretch_items[1:]):
+        chrome = chrome[:duplicate.start()] + chrome[duplicate.end():]
+else:
+    fps_anchor = re.search(r'(?m)^(\s*)BLQuickNavItem\(\s*"FPS"\s*,\s*"fps"\s*\),?\s*
+
+print(
+    "New World Craft 1.2.02: Stretch now uses the Home shared wallpaper and white Liquid Glass "
+    "cards, controls, text and borders. Preferences are normalized on load/save, including "
+    "proportional mode, and slider values are guarded against invalid floats. Native game "
+    "resolution scaling and next-launch application are preserved. No APK was built."
+)
+, chrome)
+    management_anchor = re.search(
+        r'(?m)^(\s*)BLQuickNavItem\(\s*"Управление"\s*,\s*"gui_editor"\s*\),?\s*
+
+print(
+    "New World Craft 1.2.02: Stretch now uses the Home shared wallpaper and white Liquid Glass "
+    "cards, controls, text and borders. Preferences are normalized on load/save, including "
+    "proportional mode, and slider values are guarded against invalid floats. Native game "
+    "resolution scaling and next-launch application are preserved. No APK was built."
+)
+,
+        chrome
+    )
+    anchor = fps_anchor or management_anchor
+    if anchor is None:
+        raise SystemExit("Cannot find a stable position in BLQuickNavItems to add the Stretch route.")
+    indent = anchor.group(1)
+    insert_at = anchor.start() if fps_anchor else anchor.end()
+    item = indent + 'BLQuickNavItem("Растяг", "stretch"),\n'
+    if not fps_anchor:
+        item = "\n" + item
+    chrome = chrome[:insert_at] + item + chrome[insert_at:]
+
+if '"stretch"' not in chrome or 'BLQuickNavItem("Растяг", "stretch")' not in chrome:
+    raise SystemExit("The Stretch navigation item could not be normalized to its Russian label.")
+chrome_path.write_text(chrome, encoding="utf-8")
 
 print(
     "New World Craft 1.2.02: Stretch now uses the Home shared wallpaper and white Liquid Glass "

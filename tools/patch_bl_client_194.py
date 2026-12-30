@@ -232,7 +232,7 @@ refresh_callback = """onRefresh = {
                         },
                         """
 accounts = accounts[:refresh_start] + refresh_callback + accounts[refresh_end:]
-if "finally {\\n                                        refreshing = false" not in accounts:
+if "finally {\n                                        refreshing = false" not in accounts:
     raise SystemExit("The selected-account refresh callback is missing its guaranteed loading-state reset.")
 
 # Keep the preview responsive: avatar image decoding/file reads run on IO and failures fall back to initials.

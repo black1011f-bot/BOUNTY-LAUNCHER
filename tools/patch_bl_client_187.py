@@ -320,7 +320,7 @@ chrome = replace_once(
     '            color = if (homeStyle) {\n                if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent\n            } else if (selected) BLNavSurface else Color.Transparent,',
     "use transparent white selection on Home"
 )
-row_color = re.compile(r'(?m)^(\s*)color = if \(selected\) Color\.White else Color\(0xFF(?:35414D|E0E4E9|263440)\),
+row_color = re.compile(r'(?m)^(\s*)color = if \(selected\) Color\.White else Color\(0xFF(?:35414D|E0E4E9|263440)\),$')
 chrome, row_count = row_color.subn(
     r'\1color = if (homeStyle) Color.White.copy(alpha = if (selected) 0.98f else 0.78f) else if (selected) Color.White else Color(0xFF35414D),',
     chrome,

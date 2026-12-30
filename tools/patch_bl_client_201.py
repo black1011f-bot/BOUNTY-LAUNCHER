@@ -176,7 +176,7 @@ required = (
     "private val BMenuLine = Color(0x77FFFFFF)",
     "private val BMenuSelected = Color(0xA0E9EEF4)",
     "private fun Modifier.bMenuGlassSurface(",
-    "Color.White.copy(alpha = 0.62f)",
+    "Color.White.copy(alpha = if (selected) 0.62f else 0.48f)",
     "Color.White.copy(alpha = 0.32f)",
     "attrs.blurBehindRadius = 38",
     "menuWindow.setBackgroundBlurRadius(32)",

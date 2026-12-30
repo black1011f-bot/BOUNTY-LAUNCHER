@@ -2,13 +2,12 @@
 """Finalize the user-visible New World Craft (NWC) Android branding for 1.2.02."""
 from pathlib import Path
 import re
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
 JAVA = APP / "src/main/java"
 RES = APP / "src/main/res"
-STRINGS_FILES = sorted(RES.rglob("strings.xml"))
+STRINGS_FILES = sorted(p for p in RES.rglob("strings.xml") if re.search(r'<string\s+name="app_name"', p.read_text(encoding="utf-8")))
 MANIFEST = APP / "src/main/AndroidManifest.xml"
 
 if not APP.is_dir() or not JAVA.is_dir() or not RES.is_dir():
@@ -24,6 +23,8 @@ REPLACEMENTS = (
     ("BOUNTY LAUNCHER • ARM64", "NWC • ARM64"),
     ("BOUNTY CLIENT", "NEW WORLD CRAFT"),
     ("BOUNTY LAUNCHER", "NEW WORLD CRAFT"),
+    ("BOUNTY Launcher", "New World Craft"),
+    ("BOUNTY Client", "New World Craft"),
     ("Bounty Client", "New World Craft"),
     ("Bounty Launcher", "New World Craft"),
     ("BOUNTY", "NWC"),
@@ -90,7 +91,6 @@ if not MANIFEST.is_file():
 manifest = MANIFEST.read_text(encoding="utf-8")
 manifest = rewrite_visible_text(manifest)
 # Ensure all secondary launcher shortcuts shown by Android's file picker use NWC.
-manifest = manifest.replace('android:label="New World Craft — Mod"', 'android:label="New World Craft — Mod"')
 MANIFEST.write_text(manifest, encoding="utf-8")
 
 # Verify application label, short form, manifest labels, and user-visible Kotlin

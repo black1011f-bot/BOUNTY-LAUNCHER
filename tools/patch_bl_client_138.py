@@ -27,10 +27,10 @@ if not fps_source.is_file() or fps_source.stat().st_size < 12000:
 source = fps_source.read_text(encoding="utf-8")
 required = (
     "private object BLFpsGlass",
-    "Color(0xFF050505)",
-    "Color(0xFF141414)",
-    "Color(0xFF292929)",
-    "Color(0xFFBDBDBD)",
+    "val Primary = Color.White",
+    "val Secondary = Color.White.copy(alpha = 0.74f)",
+    "thumbColor = BLFpsGlass.Primary",
+    "activeTrackColor = BLFpsGlass.Primary",
     'Typeface.createFromAsset(context.assets, "fonts/Baloo2.ttf")',
     "LaunchedEffect(instance?.id)",
     "SettingsManager.syncFromDisk()",

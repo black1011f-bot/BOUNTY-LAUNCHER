@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BOUNTY Launcher 1.2.01: completely remove all first-launch onboarding/tutorial UI."""
+"""BOUNTY Launcher 1.2.02: completely remove all first-launch onboarding/tutorial UI."""
 
 from pathlib import Path
 import re
@@ -157,6 +157,7 @@ for path in JAVA.rglob("*.kt"):
         "LocalBLGuideController",
         "BLSpotlightGuideOverlay",
         "first_spotlight_guide_091_done",
+        "showBlGuide",
     ):
         if token in source:
             raise SystemExit(f"First-launch tutorial reference remains in {path}: {token}")
@@ -168,7 +169,7 @@ if any(JAVA.rglob("BLSpotlightGuide.kt")):
     raise SystemExit("The spotlight tutorial source file was not removed.")
 
 print(
-    "BOUNTY Launcher 1.2.01: removed the five-page first-visit dialog, the seven-step spotlight guide, "
+    "BOUNTY Launcher 1.2.02: removed the five-page first-visit dialog, the seven-step spotlight guide, "
     "the first-run preference gate, all guide state/target tracking and tutorial source files. "
     "The user's wallpaper splash, black progress indicator, startup sound and 1.5-second timing remain."
 )

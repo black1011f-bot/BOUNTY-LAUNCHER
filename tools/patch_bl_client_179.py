@@ -570,14 +570,10 @@ write(rel, s)
 # 6. Let Settings use the same secondary wallpaper layer as other workspaces.
 dashboard_rel = "ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
-dashboard = once(
-    dashboard,
-    'currentTab == "features" || currentTab == "mods" || currentTab == "accounts" || currentTab == "crosshair"',
-    'currentTab == "features" || currentTab == "mods" || currentTab == "accounts" || currentTab == "crosshair" || currentTab == "settings"',
-    "blur the shared user wallpaper behind Settings"
-)
-if 'currentTab == "settings"' not in dashboard or ".blur(9.dp)" not in dashboard:
-    raise SystemExit("Settings tab is not connected to the shared blurred wallpaper.")
+# DashboardScreen already provides the blurred shared wallpaper to every tab.
+# Verify the common composition local rather than reintroducing a legacy tab filter.
+if "LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)" not in dashboard:
+    raise SystemExit("Shared wallpaper backdrop provider is missing from DashboardScreen.")
 write(dashboard_rel, dashboard)
 
 print("BOUNTY CLIENT 1.2.0: Settings categories, search, tabs, section labels, cards, switches, sliders, buttons and page-style windows use Liquid Glass.")

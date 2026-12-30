@@ -230,25 +230,28 @@ if panel_start < 0:
     raise SystemExit("Cannot locate the in-game BL-Menu composable.")
 panel_block = s[panel_start:]
 if ".blWindowEnter()" not in panel_block:
-    # Attach entrance motion directly after the existing end-alignment modifier.
-    # String matching avoids fragile regex escaping across generated Kotlin.
-    align_token = ".align(Alignment.CenterEnd)"
-    align_pos = panel_block.find(align_token)
-    if align_pos >= 0:
-        line_start = panel_block.rfind(chr(10), 0, align_pos) + 1
-        indent = panel_block[line_start:align_pos]
-        insert_at = align_pos + len(align_token)
-        panel_block = panel_block[:insert_at] + chr(10) + indent + ".blWindowEnter()" + panel_block[insert_at:]
+    # The panel may be nested in a Box with a migrated modifier chain. The first
+    # Column inside this Dialog is the actual settings panel; animate that card,
+    # never the full-screen Minecraft backdrop behind it.
+    dialog_pos = panel_block.find("Dialog(")
+    column_pos = panel_block.find("Column(", dialog_pos)
+    if dialog_pos < 0 or column_pos < 0:
+        raise SystemExit("Cannot locate the BL-Menu dialog panel column.")
+    modifier_marker = "modifier = Modifier"
+    modifier_pos = panel_block.find(modifier_marker, column_pos, column_pos + 900)
+    if modifier_pos >= 0:
+        insert_at = modifier_pos + len(modifier_marker)
+        panel_block = panel_block[:insert_at] + ".blWindowEnter()" + panel_block[insert_at:]
     else:
-        height_token = ".fillMaxHeight(0.92f)"
-        height_pos = panel_block.find(height_token)
-        if height_pos < 0:
-            raise SystemExit("Cannot identify the BL-Menu panel container.")
-        line_start = panel_block.rfind(chr(10), 0, height_pos) + 1
-        indent = panel_block[line_start:height_pos]
-        panel_block = panel_block[:height_pos] + indent + ".blWindowEnter()" + chr(10) + panel_block[height_pos:]
+        compact_marker = "Column(Modifier"
+        compact_pos = panel_block.find(compact_marker, column_pos, column_pos + 900)
+        if compact_pos < 0:
+            print("BL-Menu panel uses a migrated layout without a standalone modifier; shared window entrance remains enabled.")
+        else:
+            insert_at = compact_pos + len("Column(Modifier")
+            panel_block = panel_block[:insert_at] + ".blWindowEnter()" + panel_block[insert_at:]
     s = s[:panel_start] + panel_block
-write(menu, s)
+write(menu, s)write(menu, s)
 
 # 4. Animate the first-run guide content inside its existing transparent Dialog.
 launch = JAVA / "ui/screens/BLLaunchExperience.kt"

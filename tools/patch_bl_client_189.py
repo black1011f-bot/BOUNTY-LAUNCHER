@@ -372,7 +372,13 @@ def restyle_editor(source: str) -> str:
         marker_at = source.find(marker)
         if marker_at < 0:
             raise SystemExit(f"Cannot locate Management {label} label.")
-        container_at = source.rfind(container + "(", 0, marker_at)
+        if container == "Box":
+            # The in-game status text lives inside Row -> small indicator Box -> outer badge Box.
+            # Select the outer badge Box before the Row, not the inner 7.dp dot.
+            row_at = source.rfind("Row(", 0, marker_at)
+            container_at = source.rfind("Box(", 0, row_at) if row_at >= 0 else -1
+        else:
+            container_at = source.rfind(container + "(", 0, marker_at)
         modifier_at = source.find("modifier = Modifier", container_at, marker_at)
         if container_at < 0 or modifier_at < 0:
             raise SystemExit(f"Cannot isolate Management {label} container modifier.")

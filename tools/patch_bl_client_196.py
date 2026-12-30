@@ -1008,6 +1008,12 @@ setting_parts = setting_parts.replace(
     "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
     "color = if (LocalBLAccountDarkGlass.current) Color.White else if (selected) NuxColors.Yellow else NuxColors.DarkGray,"
 )
+setting_parts = replace_once(
+    setting_parts,
+    "tint = tint,",
+    "tint = if (LocalBLAccountDarkGlass.current) Color.White else tint,",
+    "white Settings dialog icon buttons"
+)
 if "BLAccountColors.Primary" not in setting_parts or "Modifier.blHomeGlass(shape, selected)" not in setting_parts:
     raise SystemExit("NuxSettingParts Home glass validation failed.")
 write(setting_parts_path, setting_parts)

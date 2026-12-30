@@ -263,6 +263,37 @@ for token in (
     if token not in game:
         raise SystemExit("Native Minecraft Stretch integration is missing: " + token)
 game_path.write_text(game, encoding="utf-8")
+
+# This one-time 1.2.02 release upgrade is offered only to installations already
+# running 1.2.01. Older builds are intentionally outside the supported upgrade path.
+update_checker_path = JAVA / "core/update/UpdateChecker.kt"
+update_checker = require(update_checker_path)
+cached_anchor = """    fun evaluateCached(context: Context): Result? {
+        val cache = UpdateStore.readCache(context) ?: return null"""
+cached_guard = """    fun evaluateCached(context: Context): Result? {
+        if (currentVersionName(context) != "1.2.01") return Result.UpToDate
+        val cache = UpdateStore.readCache(context) ?: return null"""
+if cached_anchor in update_checker:
+    update_checker = update_checker.replace(cached_anchor, cached_guard, 1)
+elif "if (currentVersionName(context) != \"1.2.01\") return Result.UpToDate" not in update_checker:
+    raise SystemExit("Cannot safely limit cached app updates to installed version 1.2.01.")
+network_anchor = """        val name = currentVersionName(app)
+        val current = currentVersion(name)"""
+network_guard = """        val name = currentVersionName(app)
+        if (name != "1.2.01") return@withContext Result.UpToDate
+        val current = currentVersion(name)"""
+if network_anchor in update_checker:
+    update_checker = update_checker.replace(network_anchor, network_guard, 1)
+elif "if (name != \"1.2.01\") return@withContext Result.UpToDate" not in update_checker:
+    raise SystemExit("Cannot safely limit network app updates to installed version 1.2.01.")
+for token in (
+    'if (currentVersionName(context) != "1.2.01") return Result.UpToDate',
+    'if (name != "1.2.01") return@withContext Result.UpToDate',
+):
+    if token not in update_checker:
+        raise SystemExit("The 1.2.02 update eligibility guard is missing: " + token)
+update_checker_path.write_text(update_checker, encoding="utf-8")
+
 # Confirm that the launcher menu and dashboard still point to the same page key.
 chrome = require(UI / "BLLauncherChrome.kt")
 if '"stretch"' not in chrome or not any(label in chrome for label in ("Растяг", "Настройка растяга")):

@@ -748,7 +748,7 @@ bl_i18n = APP / "src/main/java/com/israadev/nuxlauncher/ui/i18n"
 
 # New BL-owned screen sources are copied into the real Android application module.
 for source_name in ("BLHomeScene.kt", "BLLaunchExperience.kt", "BLDesignSystem.kt",
-                    "BLInstalledVersions.kt"):
+                    "BLInstalledVersions.kt", "BLSpotlightGuide.kt"):
     source = bl_custom / source_name
     if not source.is_file():
         raise SystemExit(f"Missing BL-Client source: {source}")

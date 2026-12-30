@@ -652,10 +652,10 @@ key_picker_path.write_text(key_picker, encoding="utf-8")
 
 # Match the physical macro editor's cards, text, buttons and switches to the active Settings glass theme.
 macro = require(macro_path)
-macro = add_import(macro, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
-macro = add_import(macro, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
-macro = add_import(macro, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
-macro = macro.replace(".background(CardDark, CardShape)", ".background(if (LocalBLAccountDarkGlass.current) BLAccountColors.Card else CardDark, CardShape)")
+macro = macro.replace(
+    ".background(CardDark, CardShape)",
+    ".then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(CardShape) else Modifier.background(CardDark, CardShape))"
+)
 macro = macro.replace(".border(1.dp, LineDark, CardShape)", ".border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.25f) else LineDark, CardShape)")
 macro = macro.replace(".background(FieldDark, FieldShape)", ".background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.08f) else FieldDark, FieldShape)")
 macro = macro.replace(".border(1.dp, LineDark, FieldShape)", ".border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.28f) else LineDark, FieldShape)")
@@ -666,13 +666,6 @@ macro = macro.replace("color = NoteColor\n", "color = if (LocalBLAccountDarkGlas
 macro = macro.replace("color = GoldSoft,", "color = if (LocalBLAccountDarkGlass.current) Color.White else GoldSoft,")
 macro = macro.replace("checkedThumbColor = Ink,", "checkedThumbColor = if (LocalBLAccountDarkGlass.current) Color.White else Ink,")
 macro = macro.replace("checkedTrackColor = Gold,", "checkedTrackColor = if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else Gold,")
-macro = replace_once(
-    macro,
-    """.background(CardDark, CardShape)
-            .border(1.dp, LineDark, CardShape)""",
-    """.then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(CardShape) else Modifier.background(CardDark, CardShape).border(1.dp, LineDark, CardShape))""",
-    "macro info card Home glass"
-)
 write(macro_path, macro)
 
 

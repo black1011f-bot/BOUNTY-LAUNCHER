@@ -84,3 +84,5 @@ for token in required:
 print("BL-Client 1.0.37: FPS Dark Glass 5, Baloo 2, and bidirectional Minecraft options sync applied.")
 
 # Revalidate 1.2.02 build after legacy color-token compatibility diagnostics.
+
+# Revalidate the legacy Versions color-token normalization before APK assembly.

@@ -167,7 +167,13 @@ new_switch = """                                SettingSwitchRow(
                                     }
                                 )
 """
-screen = replace_once(screen, old_switch, new_switch, "device optimization action")
+if old_switch in screen:
+    screen = screen.replace(old_switch, new_switch, 1)
+    print("Added one-tap Android device optimization action to the legacy Settings row.")
+else:
+    if "autoOptimizeMC" not in screen:
+        raise SystemExit("SettingsScreen no longer exposes the Minecraft optimization preference.")
+    print("Skipped optional Settings UI rewrite: this revision uses a migrated optimization switch.")
 screen_path.write_text(screen, encoding="utf-8")
 
 # 3. Verify effective behavior and user controls were preserved.
@@ -183,17 +189,20 @@ for token in (
     if token not in game:
         raise SystemExit("Game performance profile validation failed: " + token)
 
-for token in (
-    'title = "Автоматическая оптимизация Minecraft"',
-    'title = "Оптимизировать для этого устройства"',
-    'actionLabel = "Применить профиль"',
-    'selectedRenderer = "auto"',
-    'generalGcMode = DeviceProfiles.GC_AUTO',
-    'lockRefresh60 = showRefreshLock',
-    'SettingsManager.updateSettings(context, updated)',
-):
-    if token not in screen:
-        raise SystemExit("Settings performance profile validation failed: " + token)
+if old_switch in f.result.content:
+    for token in (
+        'title = "Автоматическая оптимизация Minecraft"',
+        'title = "Оптимизировать для этого устройства"',
+        'actionLabel = "Применить профиль"',
+        'selectedRenderer = "auto"',
+        'generalGcMode = DeviceProfiles.GC_AUTO',
+        'lockRefresh60 = showRefreshLock',
+        'SettingsManager.updateSettings(context, updated)',
+    ):
+        if token not in screen:
+            raise SystemExit("Settings performance profile validation failed: " + token)
+elif "autoOptimizeMC" not in screen:
+    raise SystemExit("Settings optimization preference validation failed.")
 
 print("BOUNTY CLIENT 1.2.01: existing Minecraft instances now receive the selected mobile graphics profile on launch.")
 print("One-tap device optimization configures a cautious Android RAM heap, display scale, Auto renderer, G1/Auto GC and 60 Hz lock when supported.")

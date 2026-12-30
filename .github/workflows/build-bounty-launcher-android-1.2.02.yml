@@ -250,6 +250,12 @@ jobs:
                       print(f"{path}:{i+1}:{line.strip()}")
           PY
 
+      - name: Validate legacy Versions color-token normalization
+        run: python3 -m py_compile tools/prepare_legacy_theme_tokens.py
+
+      - name: Normalize Versions glass tokens for the historical theme migration
+        run: python3 tools/prepare_legacy_theme_tokens.py
+
       - name: Apply BL-Client 1.0.41 global Dark Glass and animated dialogs
         run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_142.py
 

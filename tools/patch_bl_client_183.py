@@ -297,7 +297,7 @@ checks = (
     (settings, ("Adreno GPU Warning Dialog", ".blWindowEnter()")),
     (menu, ("fun BLClientBMenu(", ".blWindowEnter()", "Dialog(")),
     (launch, ("fun BLGuideDialog(", ".blWindowEnter()")),
-    (page, (".amberPop()", "Dialog(onDismissRequest = onDismiss")),
+    (page, (".amberPop()", "Dialog(", "onDismissRequest = onDismiss")),
 )
 for path, tokens in checks:
     source = require(path)

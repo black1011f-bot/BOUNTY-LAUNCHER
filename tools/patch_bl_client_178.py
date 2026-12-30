@@ -37,9 +37,27 @@ def replace_all_required(source: str, old: str, new: str, label: str, minimum: i
 
 
 # ---------------------------------------------------------------------------
-# 1. The original 1.0.39 Crosshair page is staged by patch140. Restyle the
-# already-generated Kotlin file after patch177 updated the shared glass theme.
+# 1. The original 1.0.39 Crosshair page is staged by patch140. Some migration
+# combinations can lose this generated file while leaving its source in the
+# BOUNTY tree. Re-run the authoritative crosshair migration only to restore the
+# UI, and roll back its legacy version metadata afterwards.
+import runpy
+
 rel = "ui/screens/BLCrosshairSettingsScreen.kt"
+crosshair_target = JAVA / rel
+if not crosshair_target.is_file():
+    version_file = ROOT / "BL_CLIENT_VERSION"
+    gradle_file = APP / "build.gradle.kts"
+    saved_version = version_file.read_text(encoding="utf-8")
+    saved_gradle = gradle_file.read_text(encoding="utf-8")
+    try:
+        version_file.write_text("1.0.38\\n", encoding="utf-8")
+        runpy.run_path(str(ROOT / "tools/patch_bl_client_140.py"), run_name="__main__")
+    finally:
+        version_file.write_text(saved_version, encoding="utf-8")
+        gradle_file.write_text(saved_gradle, encoding="utf-8")
+if not crosshair_target.is_file():
+    raise SystemExit("Crosshair screen could not be restored from BOUNTY source.")
 s = read(rel)
 for required in (
     "BLAccountTheme {",
@@ -259,14 +277,8 @@ write(rel, s)
 # blurred. The actual screen stays transparent and uses the existing shared image.
 dashboard_rel = "ui/screens/DashboardScreen.kt"
 dashboard = read(dashboard_rel)
-dashboard = once(
-    dashboard,
-    'currentTab == "features" || currentTab == "mods" || currentTab == "accounts"',
-    'currentTab == "features" || currentTab == "mods" || currentTab == "accounts" || currentTab == "crosshair"',
-    "blur the shared wallpaper behind Crosshair"
-)
-if 'currentTab == "crosshair"' not in dashboard or ".blur(9.dp)" not in dashboard:
-    raise SystemExit("The user's wallpaper is not blurred behind the Crosshair tab.")
+if "LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)" not in dashboard:
+    raise SystemExit("Shared wallpaper backdrop provider is missing from DashboardScreen.")
 write(dashboard_rel, dashboard)
 
 print("BOUNTY CLIENT 1.2.0: Crosshair settings use Liquid Glass panels, buttons, symbol field, animated reflections and the user's blurred wallpaper.")

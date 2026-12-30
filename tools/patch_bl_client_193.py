@@ -232,16 +232,36 @@ if "modsLiquidGlass(CircleShape)" not in tag_chip and "blHomeGlass(CircleShape)"
     mods = mods[:tag_start] + tag_chip + mods[tag_end + 1:]
 if "modsLiquidGlass(CircleShape)" not in mods:
     raise SystemExit("Mods category tag chips were not normalized to the shared white Liquid Glass material.")
-mods = replace_once(
-    mods,
-    """.clip(shape)
-            .background(AmberUi.Surface, shape)
-            .border(1.dp, AmberUi.Outline, shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp)""",
-    """.blHomeGlass(shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp)""",
-    "Rust engine notice glass"
-)
+# Normalize RustNotice by composable name and preserve all text/visibility conditions.
+rust_start = mods.find("private fun RustNotice(")
+if rust_start < 0:
+    raise SystemExit("Cannot locate RustNotice for Liquid Glass normalization.")
+rust_open = mods.find("{", rust_start)
+rust_end = matching_brace(mods, rust_open) if rust_open >= 0 else -1
+if rust_open < 0 or rust_end < 0:
+    raise SystemExit("Cannot isolate RustNotice safely.")
+rust_notice = mods[rust_start:rust_end + 1]
+if "modsLiquidGlass(shape)" not in rust_notice and "blHomeGlass(shape)" not in rust_notice:
+    modifier_start = rust_notice.find("modifier = Modifier")
+    padding_marker = ".padding(horizontal = 14.dp, vertical = 10.dp)"
+    padding_end = rust_notice.find(padding_marker, modifier_start)
+    if modifier_start < 0 or padding_end < 0:
+        raise SystemExit("Cannot isolate RustNotice's visual modifiers.")
+    normalized = (
+        "modifier = Modifier\\n"
+        "            .fillMaxWidth()\\n"
+        "            .padding(bottom = 10.dp)\\n"
+        "            .modsLiquidGlass(shape)\\n"
+        "            " + padding_marker
+    )
+    rust_notice = (
+        rust_notice[:modifier_start]
+        + normalized
+        + rust_notice[padding_end + len(padding_marker):]
+    )
+    mods = mods[:rust_start] + rust_notice + mods[rust_end + 1:]
+if "modsLiquidGlass(shape)" not in mods:
+    raise SystemExit("Rust engine notice was not normalized to the shared white Liquid Glass material.")
 
 # Empty/error states become compact glass panels without changing their actions.
 mods = replace_once(

@@ -85,36 +85,75 @@ for name in ("BLHomeScene.kt",):
         raise SystemExit(f"Required 1.2.0 Home source is missing: {source}")
     shutil.copy2(source, UI / name)
 
-# Wire the custom Home screen into the real Dashboard route. Previously the file existed
-# in the build but DashboardScreen still called the upstream HomeScene(), so users never saw it.
+# Wire the custom Home screen into the real Dashboard route. The branding migration may
+# already rename HomeScene before this patch runs, so handle both pristine and pre-wired calls.
 dashboard_path = UI / "DashboardScreen.kt"
 dashboard = require(dashboard_path)
 home_calls = list(re.finditer(r"(?m)^\s*HomeScene\s*\(", dashboard))
-if len(home_calls) == 1:
+bl_home_calls = list(re.finditer(r"(?m)^\s*BLHomeScene\s*\(", dashboard))
+if len(home_calls) == 1 and not bl_home_calls:
     start = home_calls[0].start()
     opening = dashboard.find("(", start)
     end = matching_call_end(dashboard, opening)
     call = dashboard[start:end]
     call = re.sub(r"\bHomeScene(?=\s*\()", "BLHomeScene", call, count=1)
+elif not home_calls and len(bl_home_calls) == 1:
+    start = bl_home_calls[0].start()
+    opening = dashboard.find("(", start)
+    end = matching_call_end(dashboard, opening)
+    call = dashboard[start:end]
+elif home_calls or len(bl_home_calls) != 1:
+    raise SystemExit(
+        f"Expected exactly one Home entry (upstream or BOUNTY), found upstream={len(home_calls)}, bounty={len(bl_home_calls)}"
+    )
+
+# Ensure installed versions can be selected from the Home cards regardless of which
+# historical migration first renamed the composable.
+if "instances =" not in call:
     call = replace_once(
         call,
         "instance = selectedInstance,",
-        """instance = selectedInstance,
-                            instances = instances,
-                            selectedInstanceId = selectedInstance?.id,
-                            onSelectInstance = { selectedForHome -> InstanceManager.selectInstance(selectedForHome) },""",
+        "instance = selectedInstance,\n                            instances = instances,",
         "connect installed instances to restored Home"
     )
+if "selectedInstanceId =" not in call:
+    call = replace_once(
+        call,
+        "instances = instances,",
+        "instances = instances,\n                            selectedInstanceId = selectedInstance?.id,",
+        "connect Home selected instance state"
+    )
+if "onSelectInstance =" not in call:
+    call = replace_once(
+        call,
+        "selectedInstanceId = selectedInstance?.id,",
+        "selectedInstanceId = selectedInstance?.id,\n                            onSelectInstance = { selectedForHome -> InstanceManager.selectInstance(selectedForHome) },",
+        "connect installed-version selection callback"
+    )
+
+# First-run onboarding has been removed. The Home help affordance remains harmless.
+if re.search(r"onOpenHelp\s*=\s*\{\s*showBlGuide\s*=\s*true\s*\}", call):
+    call = re.sub(r"onOpenHelp\s*=\s*\{\s*showBlGuide\s*=\s*true\s*\}", "onOpenHelp = {}", call, count=1)
+elif "onOpenHelp =" not in call:
     call = replace_once(
         call,
         "onOpenAbout = { showAboutDialog = true },",
-        """onOpenAbout = { showAboutDialog = true },
-                            onOpenHelp = {},""",
-        "connect Home compatibility help callback"
+        "onOpenAbout = { showAboutDialog = true },\n                            onOpenHelp = {},",
+        "disable removed first-run onboarding affordance"
     )
-    dashboard = dashboard[:start] + call + dashboard[end:]
-elif len(home_calls) != 0:
-    raise SystemExit(f"Expected one upstream HomeScene call before migration; found {len(home_calls)}")
+
+dashboard = dashboard[:start] + call + dashboard[end:]
+
+# Remove the legacy first-run tutorial state/dialog inserted by the original branding migration.
+dashboard = dashboard.replace(
+    "    var showBlGuide by remember { mutableStateOf(false) }\n",
+    ""
+)
+dashboard = re.sub(
+    r"(?m)^\s*if\s*\(showBlGuide\)\s*\{\s*BLGuideDialog\(onDismiss\s*=\s*\{\s*showBlGuide\s*=\s*false\s*\}\)\s*\}\s*",
+    "",
+    dashboard
+)
 
 if len(re.findall(r"(?m)^\s*BLHomeScene\s*\(", dashboard)) != 1:
     raise SystemExit("DashboardScreen does not route the Home tab to exactly one BLHomeScene.")
@@ -122,6 +161,8 @@ if re.search(r"(?m)^\s*HomeScene\s*\(", dashboard):
     raise SystemExit("An upstream HomeScene call remains active after migration.")
 if "onSelectInstance = { selectedForHome -> InstanceManager.selectInstance(selectedForHome) }" not in dashboard:
     raise SystemExit("Restored Home is missing its installed-version selection callback.")
+if "showBlGuide" in dashboard or "BLGuideDialog" in dashboard:
+    raise SystemExit("A first-launch onboarding hook remains in DashboardScreen.")
 dashboard = replace_once(
     dashboard,
     "val liquid = AmberUi.style == AmberStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S",

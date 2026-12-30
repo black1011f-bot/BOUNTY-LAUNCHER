@@ -185,7 +185,7 @@ required = (
     "activeTrackColor = Color(0xFF08090B)",
     "inactiveTrackColor = Color(0x3808090B)",
     "SwitchDefaults.colors(",
-    "title = \"Быстрые клавиши Minecraft\"",
+    "\"Быстрые клавиши Minecraft\"",
     "settings.cursorSensitivity",
     "settings.recordQuality",
     "onSendKeycode",

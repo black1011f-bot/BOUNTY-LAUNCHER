@@ -300,13 +300,15 @@ root_pad = mods_tail.find(".padding(start = 14.dp, end = 14.dp, top = 12.dp, bot
 root_fill = mods_tail.find(".fillMaxSize()", 0, root_pad if root_pad >= 0 else None)
 if root_pad < 0 or root_fill < 0:
     raise SystemExit("Cannot locate the root ModsScreen modifier chain.")
-if ".nestedScroll(bountyHeaderScrollConnection)" not in mods_tail[:root_pad]:
-    fill_end = root_fill + len(".fillMaxSize()")
-    mods_tail = (
-        mods_tail[:fill_end]
-        + "\n            .nestedScroll(bountyHeaderScrollConnection)"
-        + mods_tail[fill_end:]
-    )
+# Remove every migrated/duplicate attachment, then put exactly one on
+# the actual root Column modifier chain.
+mods_tail = mods_tail.replace(".nestedScroll(bountyHeaderScrollConnection)", "")
+fill_end = root_fill + len(".fillMaxSize()")
+mods_tail = (
+    mods_tail[:fill_end]
+    + "\n            .nestedScroll(bountyHeaderScrollConnection)"
+    + mods_tail[fill_end:]
+)
 mods = mods_prefix + mods_tail
 if mods.count(".nestedScroll(bountyHeaderScrollConnection)") != 1:
     raise SystemExit("Expected exactly one root ModsScreen nestedScroll attachment.")

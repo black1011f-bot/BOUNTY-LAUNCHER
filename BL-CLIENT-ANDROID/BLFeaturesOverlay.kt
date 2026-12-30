@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.israadev.nuxlauncher.core.settings.BLFeaturePrefs
+import com.israadev.nuxlauncher.ui.screens.blHomeGlass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -186,8 +187,7 @@ private fun CompositionLocalProviderCompat(font: FontFamily, content: @Composabl
 private fun FeatureGlassCard(content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Column(
-        modifier = Modifier.clip(shape).background(Color(0xEE141414))
-            .border(1.dp, Color(0xFFBDBDBD).copy(alpha = 0.26f), shape)
+        modifier = Modifier.blHomeGlass(shape)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
         content = content
@@ -198,11 +198,9 @@ private fun FeatureGlassCard(content: @Composable ColumnScope.() -> Unit) {
 private fun FeatureKeyCap(label: String, active: Boolean) {
     val shape = RoundedCornerShape(5.dp)
     Box(
-        modifier = Modifier.clip(shape)
-            .background(if (active) Color.White else Color(0xFF292929))
-            .border(1.dp, Color(0xFFBDBDBD).copy(alpha = 0.18f), shape)
+        modifier = Modifier.blHomeGlass(shape, selected = active)
             .padding(horizontal = 5.dp, vertical = 3.dp)
     ) {
-        Text(label, color = if (active) Color(0xFF050505) else Color.White, fontSize = 8.sp)
+        Text(label, color = if (active) Color.White else Color.White.copy(alpha = 0.92f), fontSize = 8.sp)
     }
 }

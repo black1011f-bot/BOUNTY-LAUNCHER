@@ -1115,7 +1115,7 @@ if "import com.israadev.nuxlauncher.ui.screens.blHomeGlass" not in nux:
 # and its fill colors were normalized by patch155. Do not expect the pre-migration
 # background/textColor snapshot here; edit only its scoped surface and label color.
 button_start = nux.find("fun NuxButton(")
-button_end = nux.find("\\n}\\n", button_start)
+button_end = nux.find("\n}\n", button_start)
 if button_start < 0 or button_end < 0:
     raise SystemExit("Cannot locate the migrated NuxButton composable.")
 button = nux[button_start:button_end]
@@ -1124,7 +1124,7 @@ if glass_start < 0:
     raise SystemExit("Migrated NuxButton glassOrFill surface is missing.")
 glass_token = "Modifier.blHomeGlass(shape, selected = filled)"
 if glass_token not in button[glass_start:]:
-    glass_end_match = re.search(r"(?m)^    \\}$", button[glass_start:])
+    glass_end_match = re.search(r"(?m)^    }$", button[glass_start:])
     if glass_end_match is None:
         raise SystemExit("Cannot isolate the migrated NuxButton glassOrFill expression.")
     glass_end = glass_start + glass_end_match.end()

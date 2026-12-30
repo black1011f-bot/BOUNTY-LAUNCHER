@@ -270,12 +270,38 @@ screen_path.write_text(screen, encoding="utf-8")
 # 2. Add a clear entry point in Settings > Controls > Keyboard & mouse.
 settings_path = UI / "SettingsScreen.kt"
 settings = require(settings_path)
-settings = replace_once(
-    settings,
-    "    compactNav: Boolean = false,\n    modifier: Modifier = Modifier",
-    "    compactNav: Boolean = false,\n    modifier: Modifier = Modifier,\n    onOpenCrosshair: () -> Unit = {}",
-    "SettingsScreen Crosshair navigation callback"
-)
+# SettingsScreen has been migrated several times; add the optional callback
+# by parsing the current function signature instead of matching a legacy parameter list.
+signature_start = settings.find("fun SettingsScreen(")
+signature_end = settings.find(") {", signature_start) if signature_start >= 0 else -1
+if signature_start < 0 or signature_end < 0:
+    raise SystemExit("Cannot locate the current SettingsScreen function signature.")
+signature = settings[signature_start:signature_end]
+if "onOpenCrosshair:" not in signature:
+    modifier_match = re.search(r"(?m)^[ \t]*modifier:\s*Modifier\s*=\s*Modifier\s*,?\s*$", signature)
+    if modifier_match:
+        insert_at = signature_start + modifier_match.start()
+        indent = re.match(r"[ \t]*", modifier_match.group(0)).group(0)
+        settings = (
+            settings[:insert_at]
+            + indent + "onOpenCrosshair: () -> Unit = {},\n"
+            + settings[insert_at:]
+        )
+    else:
+        # If this source variant has no modifier parameter, append before the function close.
+        before_close = settings[signature_start:signature_end].rstrip()
+        if before_close.endswith("("):
+            separator = ""
+        elif before_close.endswith(","):
+            separator = "\n"
+        else:
+            separator = ",\n"
+        settings = (
+            settings[:signature_end]
+            + separator + "    onOpenCrosshair: () -> Unit = {}\n"
+            + settings[signature_end:]
+        )
+
 settings = replace_once(
     settings,
     """                        SettingsPage("Kontrol › Keyboard & mouse", searching || (section == 1 && controlTab == 1)) {

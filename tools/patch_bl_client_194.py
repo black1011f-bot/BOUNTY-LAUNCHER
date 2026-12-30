@@ -58,44 +58,102 @@ for name, expression, label in (
     ("ButtonBrush", "Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.07f)))", "translucent provider selection brush"),
 ):
     theme = set_theme_value(theme, name, expression, label)
-old_glass = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = false): Modifier {
-    val fill = if (nested) BLAccountColors.Nested else BLAccountColors.Card
-    return clip(shape)
-        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.055f), fill.copy(alpha = 0.98f), fill)), shape)
-        .border(1.dp, BLAccountColors.Border.copy(alpha = 0.28f), shape)
-}"""
-new_glass = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = false): Modifier =
-    this.blHomeGlass(shape, selected = nested)"""
-theme = replace_once(theme, old_glass, new_glass, "delegate account cards to Home backdrop glass")
-theme = replace_once(
-    theme,
-    "    val fill = if (primary) BLAccountColors.Button else BLAccountColors.Nested\n    val label = if (primary) BLAccountColors.ButtonText else BLAccountColors.Primary",
-    "    val label = if (danger) Color(0xFFFF8585) else BLAccountColors.Primary",
-    "account button neutral glass label"
-)
+# Replace the account component helpers by stable function boundaries. The 1.0.41
+# global theme migration may rewrite their internal color literals before this NWC patch.
 theme = add_import(theme, "androidx.compose.ui.draw.alpha")
-theme = replace_once(
+def replace_region(source: str, start_marker: str, end_marker: str, replacement: str, label: str) -> str:
+    start = source.find(start_marker)
+    end = source.find(end_marker, start + len(start_marker)) if start >= 0 else -1
+    if start < 0 or end < 0:
+        raise SystemExit("Cannot locate " + label + " boundaries in BLAccountDarkGlass.kt.")
+    return source[:start] + replacement + "\\n\\n" + source[end:]
+
+glass_helper = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = false): Modifier =
+    this.blHomeGlass(shape, selected = nested)"""
+theme = replace_region(
     theme,
-    """        modifier = modifier.height(if (compact) 38.dp else 44.dp)
-            .clip(shape).background(fill.copy(alpha = if (enabled) 1f else 0.45f), shape)
-            .border(1.dp, BLAccountColors.Border.copy(alpha = if (primary) 0.58f else 0.26f), shape)
-            .clickable(enabled = enabled) { onClick() }""",
-    """        modifier = modifier.height(if (compact) 38.dp else 44.dp)
+    "fun Modifier.blAccountGlass(",
+    "@Composable\\ninternal fun BLAccountButton(",
+    glass_helper,
+    "blAccountGlass"
+)
+
+button_impl = """@Composable
+internal fun BLAccountButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    danger: Boolean = false,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    compact: Boolean = false
+) {
+    val shape = RoundedCornerShape(if (compact) 12.dp else 15.dp)
+    val label = if (danger) Color(0xFFFF8585) else BLAccountColors.Primary
+    Row(
+        modifier = modifier
+            .height(if (compact) 38.dp else 44.dp)
             .blHomeGlass(shape, selected = primary)
             .then(if (danger) Modifier.border(1.dp, Color(0x88FF8585), shape) else Modifier)
             .alpha(if (enabled) 1f else 0.48f)
-            .clickable(enabled = enabled) { onClick() }""",
-    "account action buttons use Home glass"
-)
-theme = replace_once(
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = if (compact) 11.dp else 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = label.copy(alpha = if (enabled) 1f else 0.58f), modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text,
+            color = label.copy(alpha = if (enabled) 1f else 0.58f),
+            fontSize = if (compact) 11.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}"""
+theme = replace_region(
     theme,
-    """        modifier = modifier.size(42.dp).clip(shape).background(BLAccountColors.Nested)
-            .border(1.dp, BLAccountColors.Border.copy(alpha = 0.28f), shape)
-            .clickable(onClick = onClick),""",
-    """        modifier = modifier.size(42.dp).blHomeGlass(shape)
-            .clickable(onClick = onClick),""",
-    "account icon buttons use Home glass"
+    "@Composable\\ninternal fun BLAccountButton(",
+    "@Composable\\ninternal fun BLAccountIconButton(",
+    button_impl,
+    "BLAccountButton"
 )
+
+icon_impl = """@Composable
+internal fun BLAccountIconButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Box(
+        modifier = modifier
+            .size(42.dp)
+            .blHomeGlass(shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = description, tint = BLAccountColors.Primary)
+    }
+}"""
+icon_start = theme.find("@Composable\\ninternal fun BLAccountIconButton(")
+if icon_start < 0:
+    raise SystemExit("Cannot locate BLAccountIconButton in BLAccountDarkGlass.kt.")
+theme = theme[:icon_start] + icon_impl + "\\n"
+
+for token in (
+    "this.blHomeGlass(shape, selected = nested)",
+    ".blHomeGlass(shape, selected = primary)",
+    ".alpha(if (enabled) 1f else 0.48f)",
+    ".blHomeGlass(shape)",
+):
+    if token not in theme:
+        raise SystemExit("Account Home glass helper validation failed: " + token)
 for token in ("this.blHomeGlass(shape, selected = nested)", ".blHomeGlass(shape, selected = primary)", ".alpha(if (enabled) 1f else 0.48f)"):
     if token not in theme:
         raise SystemExit("Account Home glass helper validation failed: " + token)

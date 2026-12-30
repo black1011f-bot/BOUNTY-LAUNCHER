@@ -130,20 +130,63 @@ def unwrap_gui_editor_fast_path(source: str) -> str:
 
 def restyle_editor(source: str) -> str:
     # Main editor canvas stays transparent so the Dashboard's secondary user wallpaper is visible.
-    old_canvas = ".background(if (isIngame) Color.Black.copy(alpha = 0.40f) else Color(0xFF0E0E0E))"
-    new_canvas = ".background(if (isIngame) Color.Black.copy(alpha = 0.18f) else Color.Transparent)"
-    if old_canvas in source:
-        source = replace_once(source, old_canvas, new_canvas, "make the control editor canvas transparent")
-    elif new_canvas in source or "Color.Transparent" in source:
-        # A previous global style migration already removed the opaque editor canvas.
-        # Keep the transparent state and continue with the control-layout safety fixes.
-        print("Management editor canvas is already transparent; preserving its current backdrop.")
+    # Rewrite only the root BoxWithConstraints canvas background; leave card/button surfaces untouched.
+    desired_canvas = "if (isIngame) Color.Black.copy(alpha = 0.18f) else Color.Transparent"
+
+    def matching_parenthesis_end(text: str, opening: int) -> int:
+        depth = 0
+        state = "code"
+        escaped = False
+        i = opening
+        while i < len(text):
+            ch = text[i]
+            if state == "string":
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    state = "code"
+            elif state == "char":
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == "'":
+                    state = "code"
+            else:
+                if ch == '"':
+                    state = "string"
+                elif ch == "'":
+                    state = "char"
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0:
+                        return i + 1
+            i += 1
+        raise SystemExit("Could not match the root editor canvas background call.")
+
+    root_box = source.find("BoxWithConstraints(")
+    modifier_start = source.find("modifier = modifier", root_box)
+    fill_start = source.find(".fillMaxSize()", modifier_start)
+    if root_box < 0 or modifier_start < 0 or fill_start < 0:
+        raise SystemExit("Cannot locate the root Control Editor canvas modifier.")
+    background_start = source.find(".background(", fill_start)
+    if background_start >= 0:
+        opening = source.find("(", background_start)
+        call_end = matching_parenthesis_end(source, opening)
+        current_canvas = source[opening + 1:call_end - 1].strip()
+        if current_canvas != desired_canvas:
+            source = source[:opening + 1] + desired_canvas + source[call_end - 1:]
+            print("Management editor root canvas background normalized to transparent Liquid Glass.")
+        else:
+            print("Management editor root canvas is already using the transparent Liquid Glass background.")
     else:
-        print("Management editor background diagnostic (generated source):")
-        for line_number, line in enumerate(source.splitlines(), 1):
-            if "background(" in line or "fillMaxSize()" in line:
-                print(f"{line_number}: {line.strip()}")
-        raise SystemExit("Control editor canvas is neither the legacy dark surface nor an already-transparent surface.")
+        insert_at = fill_start + len(".fillMaxSize()")
+        source = source[:insert_at] + f".background({desired_canvas})" + source[insert_at:]
+        print("Management editor root canvas received the transparent Liquid Glass background.")
 
     # Keep the editor grid visible against both supplied backgrounds without the old yellow cast.
     source = source.replace(

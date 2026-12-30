@@ -159,7 +159,6 @@ write(model_path, model)
 settings_path = UI / "SettingsScreen.kt"
 settings = require(settings_path)
 settings = add_import(settings, "com.israadev.nuxlauncher.core.device.rememberPhysicalInputAvailability")
-settings = add_import(settings, "com.israadev.nuxlauncher.core.device.PhysicalInputDeviceChecker")
 
 signature = settings.find("@Composable\nfun SettingsScreen(")
 body_start = settings.find("\n) {", signature)
@@ -180,7 +179,6 @@ if "BOUNTY_SETTINGS_LIQUID_SCOPE" not in settings:
     BLAccountTheme {
 """ + settings[body_start:]
         settings = settings.replace(end_marker, "\n    }\n}\n\n/** Keterangan baris info mouse dan keyboard fisik.", 1)
-settings = settings.replace("\\n", "\n") if False else settings
 # The marker may already be inside the Account theme after an earlier partial test.
 if "BLAccountTheme {" not in settings:
     raise SystemExit("Settings Liquid Glass theme wrapper is missing.")

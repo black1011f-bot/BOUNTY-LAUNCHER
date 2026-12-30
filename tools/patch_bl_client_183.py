@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 """BOUNTY CLIENT 1.2.0: consistent entrance motion for dialog and modal windows."""
 from pathlib import Path
 

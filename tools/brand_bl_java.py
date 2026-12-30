@@ -261,7 +261,7 @@ replace(
 replace(
     dashboard,
     '                        HomeScene(\n                            instance = selectedInstance,',
-    '                        BLHomeScene(\n                            instance = selectedInstance,',
+    '                        BLHomeScene(\n                            instance = selectedInstance,\n                            instances = instances,\n                            selectedInstanceId = selectedInstance?.id,\n                            onSelectInstance = { selectedForHome -> InstanceManager.selectInstance(selectedForHome) },',
     "BL home screen entry"
 )
 replace(

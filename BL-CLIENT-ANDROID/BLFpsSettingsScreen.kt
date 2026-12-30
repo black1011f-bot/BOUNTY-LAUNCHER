@@ -3,7 +3,6 @@ package com.israadev.nuxlauncher.ui.screens
 import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -32,9 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -46,29 +43,14 @@ import com.israadev.nuxlauncher.core.settings.BLGraphicsPrefs
 import com.israadev.nuxlauncher.core.settings.SettingsManager
 
 private object BLFpsGlass {
-    val Background = Color(0xFF050505)
-    val Card = Color(0xFF141414)
-    val Nested = Color(0xFF292929)
-    val Border = Color(0xFFBDBDBD)
-    val Primary = Color(0xFFFFFFFF)
-    val Secondary = Color(0xFFBDBDBD)
-    val Button = Color(0xFFFFFFFF)
-    val ButtonText = Color(0xFF050505)
+    // Shared neutral-white palette for sliders, switches and secondary labels.
+    val Nested = Color.White.copy(alpha = 0.075f)
+    val Border = Color.White
+    val Primary = Color.White
+    val Secondary = Color.White.copy(alpha = 0.74f)
+    val Button = Color.White.copy(alpha = 0.16f)
+    val ButtonText = Color.White
 }
-
-private fun Modifier.blFpsGlass(shape: RoundedCornerShape): Modifier = this
-    .clip(shape)
-    .background(
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.035f),
-                BLFpsGlass.Card,
-                BLFpsGlass.Card.copy(alpha = 0.96f)
-            )
-        ),
-        shape
-    )
-    .border(1.dp, BLFpsGlass.Border.copy(alpha = 0.26f), shape)
 
 @Composable
 private fun rememberFpsBaloo2(): FontFamily {
@@ -176,7 +158,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
 
     val fpsFont = rememberFpsBaloo2()
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = fpsFont)) {
-    Column(modifier.fillMaxSize().background(BLFpsGlass.Background)
+    Column(modifier.fillMaxSize()
         .verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -187,7 +169,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
             BLBackAction(onNavigateBack)
         }
 
-        Column(Modifier.fillMaxWidth().blFpsGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.fillMaxWidth().blHomeGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("ПРОФИЛЬ ИГРЫ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 BLFpsChip("Авто", config.preset == "auto") { profile("auto") }
@@ -204,7 +186,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
             }, color = BLFpsGlass.Secondary, fontSize = 10.sp, lineHeight = 14.sp)
         }
 
-        Column(Modifier.fillMaxWidth().blFpsGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().blHomeGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("ЧАСТОТА КАДРОВ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text(if (config.fpsLimit >= 260) "Без ограничения FPS" else "Лимит: ${config.fpsLimit} FPS",
                 color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -223,7 +205,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
                 { updateSystem(settings.copy(resolutionRatio = it.roundToInt().coerceIn(40,125))) }, valueRange = 40f..125f, colors = blFpsSliderColors())
         }
 
-        Column(Modifier.fillMaxWidth().blFpsGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.fillMaxWidth().blHomeGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("ДАЛЬНОСТЬ МИРА", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text("Прорисовка: ${config.renderDistance} чанков", color = Color.White, fontSize = 11.sp)
             Slider(config.renderDistance.toFloat(), { update(config.copy(renderDistance = it.roundToInt().coerceIn(2,32))) }, valueRange = 2f..32f, steps = 29, colors = blFpsSliderColors())
@@ -232,7 +214,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
             Slider(config.simulationDistance.toFloat(), { update(config.copy(simulationDistance = it.roundToInt().coerceIn(5,32))) }, valueRange = 5f..32f, steps = 26, colors = blFpsSliderColors())
         }
 
-        Column(Modifier.fillMaxWidth().blFpsGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.fillMaxWidth().blHomeGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("КАЧЕСТВО ГРАФИКИ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text("Режим", color = BLFpsGlass.Secondary, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -255,7 +237,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
             }
         }
 
-        Column(Modifier.fillMaxWidth().blFpsGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.fillMaxWidth().blHomeGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("ГРАФИЧЕСКИЙ ДВИЖОК", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text("Выбор рендерера и графического API. Эти параметры больше не находятся в общих настройках.",
                 color = BLFpsGlass.Secondary, fontSize = 10.sp, lineHeight = 14.sp)
@@ -304,7 +286,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
             }
         }
 
-        Column(Modifier.fillMaxWidth().blFpsGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.fillMaxWidth().blHomeGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("ЭФФЕКТЫ И ДЕТАЛИ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             BLToggleRow("Мягкое освещение", "Сглаженное освещение блоков.", config.smoothLighting) { update(config.copy(smoothLighting = it)) }
             BLThinDivider()
@@ -322,7 +304,7 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
             Slider(config.biomeBlendRadius.toFloat(), { update(config.copy(biomeBlendRadius = it.roundToInt().coerceIn(0,7))) }, valueRange = 0f..7f, steps = 6, colors = blFpsSliderColors())
         }
 
-        Column(Modifier.fillMaxWidth().blFpsGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.fillMaxWidth().blHomeGlass(shape).padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("ПАМЯТЬ И СИСТЕМА", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text("Память Minecraft: ${settings.ramMb} МБ", color = Color.White, fontSize = 11.sp)
             Slider(settings.ramMb.toFloat().coerceIn(512f,maxRam.toFloat()),
@@ -348,19 +330,14 @@ fun BLFpsSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifie
 private fun BLFpsChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Box(
-        Modifier.clip(shape)
-            .background(if (selected) BLFpsGlass.Button else BLFpsGlass.Nested, shape)
-            .border(
-                1.dp,
-                if (selected) BLFpsGlass.Button else BLFpsGlass.Border.copy(alpha = 0.28f),
-                shape
-            )
+        Modifier
+            .blHomeGlass(shape, selected = selected)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp)
     ) {
         Text(
             label,
-            color = if (selected) BLFpsGlass.ButtonText else BLFpsGlass.Primary,
+            color = Color.White,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -379,12 +356,12 @@ internal fun BLToggleRow(title: String, description: String, checked: Boolean, o
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = BLFpsGlass.ButtonText,
-                checkedTrackColor = BLFpsGlass.Button,
-                checkedBorderColor = BLFpsGlass.Button,
-                uncheckedThumbColor = BLFpsGlass.Secondary,
-                uncheckedTrackColor = BLFpsGlass.Nested,
-                uncheckedBorderColor = BLFpsGlass.Border.copy(alpha = 0.30f)
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color.White.copy(alpha = 0.46f),
+                checkedBorderColor = Color.White.copy(alpha = 0.78f),
+                uncheckedThumbColor = Color.White.copy(alpha = 0.92f),
+                uncheckedTrackColor = Color.White.copy(alpha = 0.14f),
+                uncheckedBorderColor = Color.White.copy(alpha = 0.38f)
             )
         )
     }

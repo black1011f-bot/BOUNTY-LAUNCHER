@@ -44,6 +44,24 @@ def replace_scope(
     if new in scope:
         return source
     count = scope.count(old)
+    if count == 0:
+        if ".blScrollReveal()" in scope:
+            return source
+        # Older revisions may already have converted the card surface while
+        # leaving the row itself unchanged. Attach the reveal after a standalone
+        # fillMaxWidth modifier when that is structurally safe.
+        marker = ".fillMaxWidth()\\n"
+        marker_at = scope.find(marker)
+        if marker_at >= 0:
+            line_start = scope.rfind("\\n", 0, marker_at) + 1
+            prefix = scope[line_start:marker_at]
+            if not prefix.strip():
+                indent = prefix
+                insert_at = marker_at + len(marker)
+                scope = scope[:insert_at] + indent + ".blScrollReveal()\\n" + scope[insert_at:]
+                return source[:start] + scope + source[end:]
+        print(f"Skipped optional scroll reveal for migrated layout: {label}")
+        return source
     if count != 1:
         raise SystemExit(f"{label}: expected one scoped anchor, found {count}")
     return source[:start] + scope.replace(old, new, 1) + source[end:]

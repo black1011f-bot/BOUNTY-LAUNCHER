@@ -262,16 +262,18 @@ def restyle_editor(source: str) -> str:
     )
 
     # Reset confirmation: neutral translucent glass instead of the opaque black/red dialog.
-    source = replace_once(
-        source,
-        "modifier = Modifier.width(320.dp),\n                backgroundColor = Color(0xFF171717),",
-        """modifier = Modifier
+    reset_replacement = """modifier = Modifier
                     .width(320.dp)
                     .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.38f), RoundedCornerShape(16.dp)),
-                backgroundColor = Color.Transparent,""",
-        "make reset confirmation a translucent glass window"
-    )
+                backgroundColor = Color.Transparent,"""
+    if reset_replacement not in source:
+        reset_pattern = re.compile(
+            r'modifier = Modifier\.width\(320\.dp\),\s*backgroundColor = Color\([^\n]+\),'
+        )
+        source, reset_count = reset_pattern.subn(reset_replacement, source, count=1)
+        if reset_count != 1:
+            raise SystemExit("Cannot safely restyle the Management reset confirmation dialog.")
     source = source.replace(
         "Color(0xFFE9E4CC)",
         "Color.White.copy(alpha = 0.82f)"

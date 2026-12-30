@@ -464,6 +464,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.01 renderer-aware Minecraft optimization
         run: python3 tools/patch_bl_client_186.py
 
+      - name: Validate BOUNTY CLIENT restored Home screen patch
+        run: python3 -m py_compile tools/patch_bl_client_187.py
+
+      - name: Restore BOUNTY CLIENT 1.2.0 Home with transparent Liquid Glass
+        run: python3 tools/patch_bl_client_187.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

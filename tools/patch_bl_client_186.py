@@ -239,9 +239,7 @@ if nested_at < 0:
 root_column_at = mods.rfind("Column(", 0, nested_at)
 if root_column_at < 0:
     raise SystemExit("Cannot locate the Column that owns the Mods nested-scroll modifier.")
-line_start = mods.rfind("\\n", 0, root_column_at) + 1
-if mods[line_start:root_column_at].strip():
-    raise SystemExit("The Mods nested-scroll owner Column is not at a stable line boundary.")
+line_start = mods.rfind("\n", 0, root_column_at) + 1
 connection = """    val bountyModsHeaderConnection = remember(headerScrollThreshold) {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -269,7 +267,7 @@ connection = """    val bountyModsHeaderConnection = remember(headerScrollThresh
 
 """
 if "val bountyModsHeaderConnection = remember(" not in mods:
-    mods = mods[:root_column_at] + connection + mods[root_column_at:]
+    mods = mods[:line_start] + connection + mods[line_start:]
 mods, mods_connection_count = re.subn(
     r"\.nestedScroll\(headerScrollConnection\)",
     ".nestedScroll(bountyModsHeaderConnection)",

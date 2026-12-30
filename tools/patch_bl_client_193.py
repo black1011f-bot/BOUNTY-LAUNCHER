@@ -297,24 +297,25 @@ if "modsLiquidGlass(RoundedCornerShape(16.dp))" not in mods:
 installed_start = mods.find("private fun InstalledItemRow(")
 if installed_start < 0:
     raise SystemExit("Cannot locate InstalledItemRow for Liquid Glass normalization.")
-installed_open = mods.find("{", installed_start)
+installed_signature_end = mods.find(") {", installed_start)
+installed_open = installed_signature_end + 2 if installed_signature_end >= 0 else -1
 installed_end = matching_brace(mods, installed_open) if installed_open >= 0 else -1
 if installed_open < 0 or installed_end < 0:
     raise SystemExit("Cannot isolate InstalledItemRow safely.")
 installed_block = mods[installed_start:installed_end + 1]
 if "modsLiquidGlass(shape, selected = item.isEnabled)" not in installed_block and "blHomeGlass(shape, selected = item.isEnabled)" not in installed_block:
     modifier_at = installed_block.find("modifier = Modifier")
-    align_at = installed_block.find("verticalAlignment = Alignment.CenterVertically", modifier_at)
-    if modifier_at < 0 or align_at < 0:
-        raise SystemExit("Cannot isolate InstalledItemRow's surface without touching row actions.")
+    padding_marker = ".padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)"
+    padding_at = installed_block.find(padding_marker, modifier_at)
+    if modifier_at < 0 or padding_at < 0:
+        raise SystemExit("Cannot isolate InstalledItemRow's modifier/padding while preserving row actions.")
     normalized = (
-        "modifier = Modifier\n"
-        "            .fillMaxWidth()\n"
-        "            .modsLiquidGlass(shape, selected = item.isEnabled)\n"
-        "            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),\n"
-        "        "
+        "modifier = Modifier\\n"
+        "            .fillMaxWidth()\\n"
+        "            .modsLiquidGlass(shape, selected = item.isEnabled)\\n"
+        "            " + padding_marker
     )
-    installed_block = installed_block[:modifier_at] + normalized + installed_block[align_at:]
+    installed_block = installed_block[:modifier_at] + normalized + installed_block[padding_at + len(padding_marker):]
     mods = mods[:installed_start] + installed_block + mods[installed_end + 1:]
 if "modsLiquidGlass(shape, selected = item.isEnabled)" not in mods:
     raise SystemExit("Installed Mods/resource rows were not normalized to Liquid Glass.")

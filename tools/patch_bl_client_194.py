@@ -66,9 +66,10 @@ theme = replace_once(
     "    val label = if (danger) Color(0xFFFF8585) else BLAccountColors.Primary",
     "account button neutral glass label"
 )
+theme = add_import(theme, "androidx.compose.ui.draw.alpha")
 theme = replace_once(
     theme,
-    """.modifier = modifier.height(if (compact) 38.dp else 44.dp)
+    """        modifier = modifier.height(if (compact) 38.dp else 44.dp)
             .clip(shape).background(fill.copy(alpha = if (enabled) 1f else 0.45f), shape)
             .border(1.dp, BLAccountColors.Border.copy(alpha = if (primary) 0.58f else 0.26f), shape)
             .clickable(enabled = enabled) { onClick() }""",
@@ -81,7 +82,7 @@ theme = replace_once(
 )
 theme = replace_once(
     theme,
-    """.modifier = modifier.size(42.dp).clip(shape).background(BLAccountColors.Nested)
+    """        modifier = modifier.size(42.dp).clip(shape).background(BLAccountColors.Nested)
             .border(1.dp, BLAccountColors.Border.copy(alpha = 0.28f), shape)
             .clickable(onClick = onClick),""",
     """.modifier = modifier.size(42.dp).blHomeGlass(shape)
@@ -182,6 +183,21 @@ accounts = replace_once(
     "modifier = modifier.background(NuxColors.SurfaceInput),",
     "modifier = modifier.background(Color.White.copy(alpha = 0.12f)),",
     "neutral avatar fallback surface"
+)
+
+# The current-account card must sample the same wallpaper glass, not a solid selected fill.
+accounts = replace_once(
+    accounts,
+    """                if (isCurrent) {
+                    Modifier
+                        .background(BLAccountColors.Card, shape)
+                        .border(1.5.dp, BLAccountColors.OutlineStrong, shape)
+                } else {
+                    Modifier.blAccountGlass(shape)
+                }""",
+    """                if (isCurrent) Modifier.blAccountGlass(shape, nested = true)
+                else Modifier.blAccountGlass(shape)""",
+    "selected account card uses Home glass"
 )
 
 # Provider tabs share one neutral palette; provider identity remains clear from names and labels.

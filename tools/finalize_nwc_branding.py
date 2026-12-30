@@ -453,19 +453,18 @@ if "customWidthPx" not in stretch:
     if count != 1:
         raise SystemExit("Cannot add custom framebuffer dimensions to BLStretchConfig.")
 if "custom_width_px" not in stretch:
-    mode_at = stretch.find("            mode = mode")
-    if mode_at < 0:
-        raise SystemExit("Cannot locate BLStretchPrefs.load() model constructor.")
-    mode_end = stretch.find("\n", mode_at)
-    if mode_end < 0:
-        mode_end = len(stretch)
-    stretch = stretch[:mode_at] + (
-        '            mode = mode,\n'
+    mode_marker = '            mode = p.getString("mode", "free")?.takeIf { it == "free" || it == "proportional" } ?: "free"'
+    if mode_marker not in stretch:
+        raise SystemExit("Cannot locate BLStretchPrefs.load() mode setting.")
+    stretch = stretch.replace(
+        mode_marker,
+        mode_marker + ',\n'
         '            customWidthPx = p.getInt("custom_width_px", -1).takeIf { it in 64..8192 },\n'
-        '            customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }'
-    ) + stretch[mode_end:]
+        '            customHeightPx = p.getInt("custom_height_px", -1).takeIf { it in 64..8192 }',
+        1
+    )
 if '.putInt("custom_width_px"' not in stretch:
-    save_anchor = '.putString("mode", mode)'
+    save_anchor = '.putString("mode", if (config.mode == "proportional") "proportional" else "free")'
     if save_anchor not in stretch:
         raise SystemExit("Cannot locate BLStretchPrefs.save() mode persistence.")
     stretch = stretch.replace(

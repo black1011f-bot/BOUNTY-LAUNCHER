@@ -494,6 +494,12 @@ jobs:
       - name: Apply Home-style Liquid Glass FPS and correct Dashboard routing
         run: python3 tools/patch_bl_client_191.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 BL-Features Liquid Glass and diagnostics patch
+        run: python3 -m py_compile tools/patch_bl_client_192.py
+
+      - name: Apply BOUNTY CLIENT 1.2.01 Home Liquid Glass to BL-Features
+        run: python3 tools/patch_bl_client_192.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

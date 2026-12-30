@@ -530,6 +530,7 @@ b = b.replace(
 )
 
 # Final static checks for all functions that must survive from the 1.0.53 menu.
+# Stretch persistence now flows through onStretchMinecraftChange to GameActivity / SettingsManager; the legacy BLStretchPrefs.save helper is no longer part of the menu API.
 for required in (
     "Назначить клавишу меню",
     "Быстрые клавиши Minecraft",
@@ -539,7 +540,6 @@ for required in (
     "Включить растяг",
     "stretchEnabled",
     "onStretchEnabledChange",
-    "BLStretchPrefs.save(context, next)",
     "Разрешение рендера",
     "Настройки игры",
     "Консоль и логи",

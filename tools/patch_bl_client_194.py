@@ -34,6 +34,15 @@ def add_import(source: str, name: str) -> str:
         raise SystemExit("Package declaration is missing while adding " + line)
     return source[:first + 1] + "\n" + line + "\n" + source[first + 1:]
 
+def replace_optional(source: str, old: str, new: str, label: str) -> str:
+    """Apply a visual tweak when the legacy snapshot still exists; earlier migrations may already restyle it."""
+    count = source.count(old)
+    if count == 0:
+        return source
+    if count != 1:
+        raise SystemExit(f"{label}: expected at most one legacy anchor, found {count}")
+    return source.replace(old, new, 1)
+
 
 # 1. Convert the account-scoped theme to the same sampled white glass material as Home.
 theme_path = UI / "BLAccountDarkGlass.kt"
@@ -585,7 +594,7 @@ microsoft = microsoft.replace(
     "color = Color(0xFF0078D4),",
     "color = if (LocalBLAccountDarkGlass.current) Color.White else Color(0xFF0078D4),"
 )
-microsoft = replace_once(
+microsoft = replace_optional(
     microsoft,
     """.size(32.dp)
                             .background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.14f) else Color(0xFF0078D4).copy(alpha = 0.15f), RoundedCornerShape(8.dp))
@@ -593,7 +602,7 @@ microsoft = replace_once(
     """.size(32.dp).blHomeGlass(RoundedCornerShape(8.dp))""",
     "Microsoft dialog provider icon glass"
 )
-microsoft = replace_once(
+microsoft = replace_optional(
     microsoft,
     """.size(30.dp)
                         .background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.12f) else NuxColors.SurfaceInput, CircleShape)
@@ -601,7 +610,7 @@ microsoft = replace_once(
     """.size(30.dp).blHomeGlass(CircleShape)""",
     "Microsoft dialog close button glass"
 )
-microsoft = replace_once(
+microsoft = replace_optional(
     microsoft,
     """.fillMaxWidth()
                     .background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.10f) else NuxColors.SurfaceInput, RoundedCornerShape(8.dp))
@@ -611,14 +620,14 @@ microsoft = replace_once(
                     .padding(horizontal = 12.dp, vertical = 10.dp)""",
     "Microsoft dialog status panel glass"
 )
-microsoft = replace_once(
+microsoft = replace_optional(
     microsoft,
     """.background(if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.10f) else NuxColors.SurfaceInput, RoundedCornerShape(8.dp))
                     .border(1.dp, if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else Color(0xFF0078D4).copy(alpha = 0.5f), RoundedCornerShape(8.dp))""",
     """.blHomeGlass(RoundedCornerShape(8.dp))""",
     "Microsoft dialog device code glass"
 )
-microsoft = replace_once(
+microsoft = replace_optional(
     microsoft,
     """                color = if (LocalBLAccountDarkGlass.current) Color.White else Color(0xFF0078D4),
                 fontSize = 16.sp,""",
@@ -626,7 +635,7 @@ microsoft = replace_once(
                 fontSize = 16.sp,""",
     "Microsoft device code text palette"
 )
-microsoft = replace_once(
+microsoft = replace_optional(
     microsoft,
     """                backgroundColor = NuxColors.Yellow,
                 cornerRadius = 20.dp,
@@ -669,6 +678,15 @@ microsoft = replace_once(
     // Hentikan polling saat dialog ditutup""",
     "report unexpected Microsoft polling failures"
 )
+for token in (
+    "imageVector = Icons.Outlined.Language",
+    "imageVector = Icons.Outlined.Close",
+    "text = statusText",
+    "deviceCode.userCode",
+    "onClick = openInBrowser",
+):
+    if token not in microsoft:
+        raise SystemExit("Microsoft account dialog control missing: " + token)
 microsoft_path.write_text(microsoft, encoding="utf-8")
 
 for token in ("LocalBLAccountDarkGlass", "blHomeGlass", "accountDarkGlass"):

@@ -1093,8 +1093,8 @@ setting_parts = setting_parts.replace(
     "color = if (LocalBLAccountDarkGlass.current) Color.White else if (selected) NuxColors.Yellow else NuxColors.DarkGray,"
 )
 setting_parts = re.sub(
-    r"(?m)^(\\s*tint\\s*=\\s*)tint,\\s*$",
-    r"\\1if (LocalBLAccountDarkGlass.current) Color.White else tint,",
+    r"(?m)^(\s*tint\s*=\s*)tint,\s*$",
+    r"\1if (LocalBLAccountDarkGlass.current) Color.White else tint,",
     setting_parts,
     count=1
 )

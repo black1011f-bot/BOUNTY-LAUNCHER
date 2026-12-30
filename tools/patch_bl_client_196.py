@@ -647,7 +647,7 @@ if key_picker_state_start < 0:
     key_picker_state_start = picker_signature_end + len(") {")
     if key_picker[key_picker_state_start:key_picker_state_start + 1] == "\\n":
         key_picker_state_start += 1
-key_picker_dialog_start = key_picker.find("\\n    NuxDialog(", key_picker_state_start)
+key_picker_dialog_start = key_picker.find("NuxDialog(", key_picker_state_start)
 if key_picker_dialog_start < 0:
     raise SystemExit("Cannot locate the NuxKeyPickerDialog surface after its state.")
 if key_picker_state_start > key_picker_dialog_start:

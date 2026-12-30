@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""BOUNTY Launcher 1.2.01: Home Liquid Glass for BL-Features and safe diagnostics."""
+"""New World Craft 1.2.02: Home Liquid Glass for BL-Features and safe diagnostics."""
 
 from pathlib import Path
 import re
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "third_party/AmberLauncher/app"
 JAVA = APP / "src/main/java/com/israadev/nuxlauncher"
 UI = JAVA / "ui/screens"
 CONTROL = JAVA / "ui/control"
+CUSTOM = ROOT / "BL-CLIENT-ANDROID"
 
 
 def require(path: Path) -> str:
@@ -17,8 +19,19 @@ def require(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-screen = require(UI / "BLFeaturesScreen.kt")
-overlay = require(CONTROL / "BLFeaturesOverlay.kt")
+# Stage the reviewed NWC feature sources before validating or compiling them.
+# The historical base tree may contain an older opaque screen with no Home glass calls.
+screen_source = require(CUSTOM / "BLFeaturesScreen.kt")
+overlay_source = require(CUSTOM / "BLFeaturesOverlay.kt")
+screen_target = UI / "BLFeaturesScreen.kt"
+overlay_target = CONTROL / "BLFeaturesOverlay.kt"
+screen_target.parent.mkdir(parents=True, exist_ok=True)
+overlay_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(CUSTOM / "BLFeaturesScreen.kt", screen_target)
+shutil.copy2(CUSTOM / "BLFeaturesOverlay.kt", overlay_target)
+
+screen = require(screen_target)
+overlay = require(overlay_target)
 home = require(UI / "BLHomeScene.kt")
 dashboard_path = UI / "DashboardScreen.kt"
 dashboard = require(dashboard_path)

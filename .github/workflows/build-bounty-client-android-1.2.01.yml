@@ -530,6 +530,12 @@ jobs:
       - name: Apply BOUNTY CLIENT 1.2.01 Home-style download and restore progress windows
         run: python3 tools/patch_bl_client_197.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 Minecraft startup Liquid Glass patch
+        run: python3 -m py_compile tools/patch_bl_client_198.py
+
+      - name: Apply Home-style Liquid Glass to the Minecraft startup loading screen
+        run: python3 tools/patch_bl_client_198.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

@@ -459,6 +459,16 @@ new_controls = """                            SettingsGroup("Подключён�
                                 }
                             }"""
 settings = replace_once(settings, old_controls, new_controls, "device-aware keyboard and mouse settings")
+settings = replace_once(
+    settings,
+    "        PhysicalMacroDialog(onDismiss = { showPhysicalMacros = false })",
+    """        PhysicalMacroDialog(
+            onDismiss = { showPhysicalMacros = false },
+            keyboardAvailable = physicalInputs.keyboardConnected,
+            mouseAvailable = physicalInputs.mouseConnected
+        )""",
+    "pass live device availability to physical macro editor"
+)
 
 
 # All direct palette colors on Settings dialogs follow the account-scoped neutral white glass.

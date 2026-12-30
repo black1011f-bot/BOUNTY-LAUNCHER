@@ -133,8 +133,15 @@ s = replace_all_required(
     s,
     ".border(1.dp, Color.White.copy(alpha = if (active) 1f else 0.25f), RoundedCornerShape(10.dp))",
     ".border(1.dp, BLAccountColors.Border.copy(alpha = if (active) 0.72f else 0.28f), RoundedCornerShape(10.dp))",
-    "Crosshair shape/color selector glass borders",
-    minimum=2
+    "Crosshair shape selector glass border",
+    minimum=1
+)
+s = replace_all_required(
+    s,
+    ".border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))",
+    ".border(1.dp, BLAccountColors.Border.copy(alpha = 0.28f), RoundedCornerShape(10.dp))",
+    "Crosshair color selector glass border",
+    minimum=1
 )
 s = replace_all_required(
     s,

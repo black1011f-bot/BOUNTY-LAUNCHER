@@ -260,7 +260,7 @@ if "val bountyHeaderScrollConnection = remember(" not in mods:
 # reference to the single, earlier declaration above. This catches references
 # in modifier chains as well as references inside callbacks/lambdas.
 mods, legacy_declarations = re.subn(
-    r"(?m)^(\s*)val\s+headerScrollConnection\s*=\s*remember\\(",
+    r"(?m)^(\s*)val\s+headerScrollConnection\s*=\s*remember\(",
     r"\1val legacyHeaderScrollConnection = remember(",
     mods,
     count=1

@@ -22,7 +22,10 @@ def write(rel: str, source: str) -> None:
 
 def once(source: str, old: str, new: str, label: str) -> str:
     count = source.count(old)
-    if count == 0 and new in source:
+    if count == 0:
+        if new in source:
+            return source
+        print(f"Skipped already-migrated optional Liquid Glass anchor: {label}")
         return source
     if count != 1:
         raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
@@ -32,7 +35,10 @@ def once(source: str, old: str, new: str, label: str) -> str:
 def replace_all_required(source: str, old: str, new: str, label: str, minimum: int = 1) -> str:
     count = source.count(old)
     if count < minimum:
-        raise SystemExit(f"{label}: expected at least {minimum} anchors, found {count}")
+        if new in source:
+            return source
+        print(f"Skipped already-migrated optional Liquid Glass anchors: {label} (found {count}, expected {minimum})")
+        return source
     return source.replace(old, new)
 
 

@@ -421,8 +421,12 @@ microsoft = microsoft.replace(
     "if (LocalBLAccountDarkGlass.current) Color.White.copy(alpha = 0.42f) else Color(0xFF0078D4).copy(alpha = 0.5f)"
 )
 microsoft = microsoft.replace(
-    "Color(0xFF0078D4)",
-    "if (LocalBLAccountDarkGlass.current) Color.White else Color(0xFF0078D4)"
+    "tint = Color(0xFF0078D4),",
+    "tint = if (LocalBLAccountDarkGlass.current) Color.White else Color(0xFF0078D4),"
+)
+microsoft = microsoft.replace(
+    "color = Color(0xFF0078D4),",
+    "color = if (LocalBLAccountDarkGlass.current) Color.White else Color(0xFF0078D4),"
 )
 microsoft = replace_once(
     microsoft,

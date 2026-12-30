@@ -143,9 +143,22 @@ def write_kotlin(rel: str, source: str) -> None:
 # duplicate local vals and also fixes references which escaped the NuxDialog scope.
 nux_path = JAVA / "ui/components/NuxComponents.kt"
 nux = require(nux_path)
-# Keep patch 177's accountDarkGlass capture inside NuxDialog. Other composables
-# must read the CompositionLocal in their own composable scope; replacing every
-# reference with a local variable breaks the unrelated button/card functions.
+nux_start = nux.find("fun NuxDialog(")
+nux_end = nux.find("fun NuxWindowDialog(", nux_start)
+if nux_start < 0:
+    raise SystemExit("Cannot locate NuxDialog for account glass normalization.")
+if nux_end < 0:
+    nux_end = len(nux)
+nux_dialog = nux[nux_start:nux_end]
+account_decls = list(re.finditer(
+    r"(?m)^\\s*val\\s+accountDarkGlass\\s*=\\s*LocalBLAccountDarkGlass\\.current\\s*\\n",
+    nux_dialog
+))
+# patch139 owns the composable-local capture. patch177 must not add another
+# declaration in the same NuxDialog scope.
+for duplicate in reversed(account_decls[1:]):
+    nux_dialog = nux_dialog[:duplicate.start()] + nux_dialog[duplicate.end():]
+nux = nux[:nux_start] + nux_dialog + nux[nux_end:]
 nux = add_kotlin_import(nux, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
 nux = add_kotlin_import(nux, "androidx.compose.animation.core.animateFloat")
 write_kotlin("ui/components/NuxComponents.kt", nux)
@@ -162,6 +175,29 @@ toolbar_path = JAVA / "ui/screens/ControlEditorToolbar.kt"
 toolbar = require(toolbar_path)
 kept = []
 for line in toolbar.splitlines(keepends=True):
+    if re.match(r"^\\s*(?:private\\s+)?val\\s+(?:Gold|BarLine)\\s*(?::\\s*Color)?\\s*=", line):
+        continue
+    kept.append(line)
+toolbar = "".join(kept)
+imports = list(re.finditer(r"(?m)^import [^\\n]+$", toolbar))
+if not imports:
+    raise SystemExit("Cannot locate imports in ControlEditorToolbar.")
+insert_at = imports[-1].end()
+toolbar = (
+    toolbar[:insert_at]
+    + "\\n\\nprivate val Gold = Color(0xFFBDE8FF)\\n"
+      "private val BarLine = Color(0x88D5F0FF)\\n"
+    + toolbar[insert_at:]
+)
+write_kotlin("ui/screens/ControlEditorToolbar.kt", toolbar)
+
+write_kotlin("ui/dialogs/NuxDownloadProgressDialog.kt", download)
+
+# Replace all existing Gold / BarLine declarations by a single canonical pair.
+toolbar_path = JAVA / "ui/screens/ControlEditorToolbar.kt"
+toolbar = require(toolbar_path)
+kept = []
+for line in toolbar.splitlines(keepends=True):
     if re.match(r"^\s*(?:private\s+)?val\s+(?:Gold|BarLine)\s*(?::\s*Color)?\s*=", line):
         continue
     kept.append(line)
@@ -201,10 +237,9 @@ toolbar = (
 )
 write_kotlin("ui/screens/ControlEditorToolbar.kt", toolbar)
 
-# Give the root ModsScreen container its own in-scope nested-scroll connection.
-# The collapsing-header visibility/distance state is installed by patch 176; bind
-# a distinct connection immediately before the root Column to avoid an unresolved
-# reference if the upstream state block is migrated into a nested helper.
+# patch 176 installs the single scroll state and NestedScrollConnection at
+# the top of ModsScreen. Keep that one connection in the root modifier; creating
+# another listener in a nested Column produced references outside its state scope.
 mods_path = JAVA / "ui/screens/ModsScreen.kt"
 mods = require(mods_path)
 for package in (
@@ -230,17 +265,29 @@ for package in (
 ):
     mods = add_kotlin_import(mods, package)
 
-scroll_modifier = ".nestedScroll(headerScrollConnection)"
-nested_at = mods.find(scroll_modifier)
-if nested_at < 0:
-    raise SystemExit("The collapsing Mods toolbar is missing its nested-scroll modifier.")
-# Use the nearest Column before the modifier. This survives upstream variants
-# that contain several Column(modifier = modifier) helpers in the same source.
-root_column_at = mods.rfind("Column(", 0, nested_at)
-if root_column_at < 0:
-    raise SystemExit("Cannot locate the Column that owns the Mods nested-scroll modifier.")
-line_start = mods.rfind("\n", 0, root_column_at) + 1
-connection = """    val bountyModsHeaderConnection = remember(headerScrollThreshold) {
+mods_function_start = mods.find("fun ModsScreen(")
+root_column_at = mods.find("    Column(\\n        modifier = modifier\\n", mods_function_start)
+if mods_function_start < 0 or root_column_at < 0:
+    raise SystemExit("Cannot locate the root ModsScreen layout.")
+mods_scope = mods[mods_function_start:root_column_at]
+state_anchor = "    val context = LocalContext.current\\n    val scope = rememberCoroutineScope()"
+state_block = """    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var compactHeaderVisible by remember { mutableStateOf(true) }
+    var headerScrollDistance by remember { mutableFloatStateOf(0f) }
+    val headerScrollThreshold = with(LocalDensity.current) { 14.dp.toPx() }
+    val modsGlassTransition = rememberInfiniteTransition(label = "mods-liquid-glass")
+    val modsGlassReflection by modsGlassTransition.animateFloat(
+        initialValue = -0.45f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(6200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "mods-liquid-glass-reflection"
+    )
+    val headerScrollConnection = remember(headerScrollThreshold) {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
@@ -263,19 +310,25 @@ connection = """    val bountyModsHeaderConnection = remember(headerScrollThresh
                 return Offset.Zero
             }
         }
-    }
-
-"""
-if "val bountyModsHeaderConnection = remember(" not in mods:
-    mods = mods[:line_start] + connection + mods[line_start:]
-mods, mods_connection_count = re.subn(
-    r"\.nestedScroll\(headerScrollConnection\)",
-    ".nestedScroll(bountyModsHeaderConnection)",
-    mods,
-    count=1
-)
-if mods_connection_count != 1:
-    raise SystemExit("Cannot bind the root ModsScreen to its local scroll connection.")
+    }"""
+if "val headerScrollConnection = remember(" not in mods_scope:
+    if state_anchor not in mods_scope:
+        raise SystemExit("Cannot find a stable top-level ModsScreen state anchor.")
+    mods = mods.replace(state_anchor, state_block, 1)
+    root_column_at = mods.find("    Column(\\n        modifier = modifier\\n", mods_function_start)
+root_column_end = mods.find(".padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)", root_column_at)
+if root_column_end < 0:
+    raise SystemExit("Cannot locate the root ModsScreen padding.")
+root_modifier = mods[root_column_at:root_column_end]
+if ".nestedScroll(headerScrollConnection)" not in root_modifier:
+    fill_end = root_modifier.find(".fillMaxSize()") + len(".fillMaxSize()")
+    if fill_end == len(".fillMaxSize()") - 1:
+        raise SystemExit("Cannot locate the root ModsScreen fill modifier.")
+    root_modifier = root_modifier[:fill_end] + "\\n            .nestedScroll(headerScrollConnection)" + root_modifier[fill_end:]
+    mods = mods[:root_column_at] + root_modifier + mods[root_column_end:]
+mods = mods.replace(".nestedScroll(bountyModsHeaderConnection)", ".nestedScroll(headerScrollConnection)")
+if "val headerScrollConnection = remember(" not in mods_scope and "val headerScrollConnection = remember(" not in mods[mods_function_start:]:
+    raise SystemExit("ModsScreen header scroll state is not in composable scope.")
 write_kotlin("ui/screens/ModsScreen.kt", mods)
 
 # patch 176's optional blur rewrite targeted a stale HomeBackground call. The
@@ -313,76 +366,15 @@ write_kotlin("BLClientBMenu.kt", menu)
 # Recovery screen: close its outer Box before top-level helper functions.
 crash_path = JAVA / "ui/components/AmberCrashPanel.kt"
 crash = require(crash_path)
-crash_header = "@Composable\nprivate fun CrashHeader("
+crash_header = "@Composable\\nprivate fun CrashHeader("
 if crash.count(crash_header) != 1:
     raise SystemExit("Cannot locate CrashHeader.")
-crash_header_at = crash.find(crash_header)
-# patch 172 adds an outer wallpaper Box around AmberCrashPanel. Determine the
-# actual Kotlin brace depth at the CrashHeader declaration, ignoring comments
-# and string/char literals, then close any still-open local scopes so every
-# recovery helper is a top-level composable (private is not valid for locals).
-depth = 0
-i = 0
-while i < crash_header_at:
-    if crash.startswith("//", i):
-        end = crash.find("\\n", i + 2)
-        i = len(crash) if end < 0 or end >= crash_header_at else end + 1
-        continue
-    if crash.startswith("/*", i):
-        nesting = 1
-        i += 2
-        while i < crash_header_at and nesting > 0:
-            if crash.startswith("/*", i):
-                nesting += 1
-                i += 2
-            elif crash.startswith("*/", i):
-                nesting -= 1
-                i += 2
-            else:
-                i += 1
-        continue
-    if crash.startswith('"""', i):
-        end = crash.find('"""', i + 3)
-        i = crash_header_at if end < 0 or end >= crash_header_at else end + 3
-        continue
-    ch = crash[i]
-    if ch == '"':
-        i += 1
-        while i < crash_header_at:
-            if crash[i] == "\\":
-                i += 2
-            elif crash[i] == '"':
-                i += 1
-                break
-            else:
-                i += 1
-        continue
-    if ch == "'":
-        i += 1
-        while i < crash_header_at:
-            if crash[i] == "\\":
-                i += 2
-            elif crash[i] == "'":
-                i += 1
-                break
-            else:
-                i += 1
-        continue
-    if ch == "{":
-        depth += 1
-    elif ch == "}":
-        depth -= 1
-    i += 1
-
-if depth < 0:
-    raise SystemExit("Crash panel has an unexpected closing-brace imbalance.")
-if depth > 0:
-    closing = ("    }\\n" * depth)
-    crash = crash[:crash_header_at] + closing + crash[crash_header_at:]
-    crash_header_at += len(closing)
-    depth = 0
-if depth != 0:
-    raise SystemExit("Could not close the recovery screen before CrashHeader.")
+# patch172 wraps the old root Column inside Box + inner Column. Its three
+# final braces close inner Column, outer Box, and AmberCrashPanel respectively.
+expected_tail = "\\n    }\\n    }\\n}\\n\\n/** Kolom kiri: penjelasan crash"
+if expected_tail not in crash:
+    raise SystemExit("Recovery Box/Column closing braces differ from the validated patch172 output.")
+write_kotlin("ui/components/AmberCrashPanel.kt", crash)
 
 write_kotlin("ui/components/AmberCrashPanel.kt", crash)
 

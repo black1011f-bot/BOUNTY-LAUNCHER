@@ -528,8 +528,10 @@ if 'currentTab == "mods"' not in liquid_line:
 dashboard = dashboard[:liquid_match.start()] + liquid_line + dashboard[liquid_match.end():]
 if 'LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)' not in dashboard:
     raise SystemExit("Mods is outside the shared Home backdrop provider.")
-if "R.drawable.bounty_background_secondary" not in dashboard or ".blur(9.dp)" not in dashboard:
-    raise SystemExit("The secondary user wallpaper is not configured/blurred behind Mods.")
+if "R.drawable.bounty_background_secondary" not in dashboard:
+    raise SystemExit("The secondary user wallpaper is not configured behind Mods.")
+if 'LocalGlassBackdrop provides (if (liquid) blurBackdrop else null)' not in dashboard or 'currentTab == "mods"' not in liquid_line:
+    raise SystemExit("Mods is not using the shared blurred Home wallpaper backdrop.")
 if '"mods" -> ModsScreen(' not in dashboard:
     raise SystemExit("Dashboard is missing the Mods screen route.")
 

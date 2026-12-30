@@ -104,12 +104,20 @@ end_marker = "\n}\n\n/** Kartu satu akun"
 if sig < 0 or body < 0 or accounts.count(end_marker) != 1:
     raise SystemExit("Cannot safely locate the AccountsScreen scope.")
 if "BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN" not in accounts:
-    body += len("\n) {")
-    accounts = accounts[:body] + """
+    if "BLAccountTheme {" in accounts:
+        # Patch 139 already places this theme around the whole function, including all dialogs.
+        accounts = accounts.replace(
+            "    BLAccountTheme {",
+            "    // BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN: dialogs inherit the account glass theme.\\n    BLAccountTheme {",
+            1
+        )
+    else:
+        body += len("\\n) {")
+        accounts = accounts[:body] + """
     // BOUNTY_ACCOUNT_SCOPE_WHOLE_SCREEN: include every account modal in the same glass theme.
     BLAccountTheme {
 """ + accounts[body:]
-    accounts = accounts.replace(end_marker, "\n    }\n}\n\n/** Kartu satu akun", 1)
+        accounts = accounts.replace(end_marker, "\\n    }\\n}\\n\\n/** Kartu satu akun", 1)
 
 # Retry/refresh must always release its busy state, including thrown network/client exceptions.
 old_refresh = """                            coroutineScope.launch {
@@ -323,7 +331,7 @@ for token in (
 ):
     if token not in accounts:
         raise SystemExit("Accounts safety validation failed: " + token)
-if accounts.count("BLAccountTheme {") < 2:
+if accounts.count("BLAccountTheme {") < 1:
     raise SystemExit("Account modal theme scope was not added around existing content.")
 accounts_path.write_text(accounts, encoding="utf-8")
 

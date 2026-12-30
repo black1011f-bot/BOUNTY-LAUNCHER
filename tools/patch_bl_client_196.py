@@ -995,7 +995,7 @@ game = add_import(game, "com.israadev.nuxlauncher.core.device.PhysicalInputDevic
 game = replace_once(
     game,
     "    private val isControlVisibleState = mutableStateOf(true)\n",
-    "    private val isControlVisibleState = mutableStateOf(true)\n    // True only when a physical keyboard/mouse auto-hid the touch layer; manual hiding is never auto-undone.\n    private var controlsHiddenByPhysicalDevice = false\n",
+    "    private val isControlVisibleState = mutableStateOf(true)\n    // Track the last physical device that actually hid the touch layer.\n    private var controlsHiddenByPhysicalDevice = false\n    private var lastPhysicalHideSource: String? = null\n",
     "track why touch controls were hidden"
 )
 game = replace_once(
@@ -1011,6 +1011,8 @@ game = replace_once(
         val mouseInput = reason.startsWith("mouse fisik")
         if (keyboardInput && !settings.hideTouchControlsOnPhysicalKeyboard) return
         if (mouseInput && !settings.hideTouchControlsOnPhysicalMouse) return
+        if (keyboardInput) lastPhysicalHideSource = "keyboard"
+        if (mouseInput) lastPhysicalHideSource = "mouse"
         if (!isControlVisibleState.value) return
         isControlVisibleState.value = false
         if (keyboardInput || mouseInput) controlsHiddenByPhysicalDevice = true
@@ -1039,11 +1041,14 @@ game = replace_once(
                   inputSettings.hideTouchControlsOnPhysicalKeyboard,
                   inputSettings.hideTouchControlsOnPhysicalMouse
               ) {
-                  val physicalInputStillWarrantsHiddenControls =
-                      (physicalInputs.keyboardConnected && inputSettings.hideTouchControlsOnPhysicalKeyboard) ||
-                          (physicalInputs.mouseConnected && inputSettings.hideTouchControlsOnPhysicalMouse)
+                  val physicalInputStillWarrantsHiddenControls = when (lastPhysicalHideSource) {
+                      "keyboard" -> physicalInputs.keyboardConnected && inputSettings.hideTouchControlsOnPhysicalKeyboard
+                      "mouse" -> physicalInputs.mouseConnected && inputSettings.hideTouchControlsOnPhysicalMouse
+                      else -> false
+                  }
                   if (!physicalInputStillWarrantsHiddenControls && controlsHiddenByPhysicalDevice) {
                       controlsHiddenByPhysicalDevice = false
+                      lastPhysicalHideSource = null
                       isControlVisibleState.value = true
                       try {
                           LoggerBridge.append("▷ [Контрол] Сенсорные кнопки возвращены: физическая клавиатура/мышь отключена или авто-скрытие выключено")
@@ -1075,7 +1080,7 @@ game = replace_once(
 game = replace_once(
     game,
     "                    onToggleControls = { isControlVisible = !isControlVisible },",
-    "                    onToggleControls = { controlsHiddenByPhysicalDevice = false; isControlVisible = !isControlVisible },",
+    "                    onToggleControls = { controlsHiddenByPhysicalDevice = false; lastPhysicalHideSource = null; isControlVisible = !isControlVisible },",
     "manual control visibility overrides auto restore"
 )
 write(game_path, game)

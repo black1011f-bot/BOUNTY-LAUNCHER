@@ -521,6 +521,62 @@ macro = replace_once(
 )
 macro = replace_once(
     macro,
+    "                if (current == null && list != null) {",
+    "                if (current == null && list != null && (keyboardAvailable || mouseAvailable)) {",
+    "hide macro add action without physical input"
+)
+macro = replace_once(
+    macro,
+    """                if (list == null) {
+                    // Daftar sedang dibaca dari berkas (sekejap).
+                } else if (current == null) {
+                    MacroListPage(
+                        list = list,
+                        onOpen = { editingId = it },
+                        onToggle = { id, on -> change(id) { it.copy(enabled = on) } },
+                        onDelete = { id -> edits.update(list.filter { it.macro.id != id }) }
+                    )
+                } else {
+                    MacroEditPage(
+                        entry = current,
+                        onTriggerPick = { pickerMode = "TRIGGER" },
+                        onTriggerClear = { change(current.macro.id) { it.copy(trigger = PhysicalTrigger.NONE) } },
+                        onUpdate = { f -> change(current.macro.id) { it.copy(macro = f(it.macro)) } },
+                        onPickKey = { pickerMode = it },
+                        onOpenBuilder = { builderOpen = true }
+                    )
+                }""",
+    """                if (!keyboardAvailable && !mouseAvailable) {
+                    Text(
+                        text = "Физическая клавиатура и мышь не подключены. Подключи устройство, чтобы добавлять и менять назначения.",
+                        color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.GrayNeutral,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.fillMaxWidth().padding(18.dp)
+                    )
+                } else if (list == null) {
+                    // Daftar sedang dibaca dari berkas (sekejap).
+                } else if (current == null) {
+                    MacroListPage(
+                        list = list,
+                        onOpen = { editingId = it },
+                        onToggle = { id, on -> change(id) { it.copy(enabled = on) } },
+                        onDelete = { id -> edits.update(list.filter { it.macro.id != id }) }
+                    )
+                } else {
+                    MacroEditPage(
+                        entry = current,
+                        onTriggerPick = { pickerMode = "TRIGGER" },
+                        onTriggerClear = { change(current.macro.id) { it.copy(trigger = PhysicalTrigger.NONE) } },
+                        onUpdate = { f -> change(current.macro.id) { it.copy(macro = f(it.macro)) } },
+                        onPickKey = { pickerMode = it },
+                        onOpenBuilder = { builderOpen = true }
+                    )
+                }""",
+    "hide macro list/edit controls after last device disconnects"
+)
+macro = replace_once(
+    macro,
     """            mouseOptions = when {
                 isTrigger -> TRIGGER_MOUSE_OPTIONS
                 !isCombo && !isStep -> OUTPUT_MOUSE_OPTIONS

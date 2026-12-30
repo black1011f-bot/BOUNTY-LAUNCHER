@@ -159,9 +159,6 @@ write(model_path, model)
 settings_path = UI / "SettingsScreen.kt"
 settings = require(settings_path)
 settings = add_import(settings, "com.israadev.nuxlauncher.core.device.rememberPhysicalInputAvailability")
-settings = add_import(settings, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
-settings = add_import(settings, "com.israadev.nuxlauncher.ui.screens.BLAccountTheme")
-settings = add_import(settings, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
 settings = add_import(settings, "com.israadev.nuxlauncher.core.device.PhysicalInputDeviceChecker")
 
 signature = settings.find("@Composable\nfun SettingsScreen(")
@@ -706,9 +703,6 @@ dashboard_path.write_text(dashboard, encoding="utf-8")
 # 5. Adapt the common Settings shell/components to Home's backdrop-sampling glass.
 screen_parts_path = UI / "AmberScreenParts.kt"
 screen_parts = require(screen_parts_path)
-screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
-screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
-screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
 screen_parts = add_import(screen_parts, "androidx.compose.ui.graphics.Shape")
 screen_parts = add_import(screen_parts, "androidx.compose.ui.graphics.Brush")
 

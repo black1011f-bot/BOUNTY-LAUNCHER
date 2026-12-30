@@ -152,15 +152,38 @@ b = replace_scope(
 menu.write_text(b, encoding="utf-8")
 
 # 2. Saved control presets: each preset card reveals inside the vertical preset list.
+# patch173 may already have converted this card to Liquid Glass (shadow/clip/
+# gradient), so attach the reveal to the existing surface instead of requiring
+# the retired Amber.Fill background anchor.
 presets = JAVA / "ui/dialogs/NuxControlPresetsDialog.kt"
-wire(
-    presets,
-    "private fun PresetRow(",
-    "/** Membaca folder preset",
-    ".fillMaxWidth()\n            .background(Amber.Fill, shape)",
-    ".fillMaxWidth()\n            .blScrollReveal()\n            .background(Amber.Fill, shape)",
-    "control preset rows",
-)
+preset_source = add_import(presets)
+preset_start = preset_source.find("private fun PresetRow(")
+preset_end = preset_source.find("/** Membaca folder preset", preset_start)
+if preset_start < 0:
+    raise SystemExit("Control preset row function is missing.")
+if preset_end < 0:
+    preset_end = len(preset_source)
+preset_block = preset_source[preset_start:preset_end]
+if ".blScrollReveal()" not in preset_block:
+    old_preset_surface = ".fillMaxWidth()\n            .background(Amber.Fill, shape)"
+    glass_preset_surface = ".fillMaxWidth()\n            .shadow(16.dp, shape, clip = false)"
+    if old_preset_surface in preset_block:
+        preset_block = preset_block.replace(
+            old_preset_surface,
+            ".fillMaxWidth()\n            .blScrollReveal()\n            .background(Amber.Fill, shape)",
+            1
+        )
+    elif glass_preset_surface in preset_block:
+        preset_block = preset_block.replace(
+            glass_preset_surface,
+            ".fillMaxWidth()\n            .blScrollReveal()\n            .shadow(16.dp, shape, clip = false)",
+            1
+        )
+    else:
+        raise SystemExit("Cannot locate the current card surface in PresetRow.")
+    preset_source = preset_source[:preset_start] + preset_block + preset_source[preset_end:]
+    presets.write_text(preset_source, encoding="utf-8")
+
 
 # 3. Gamepad mapping: animate each mapping row, not the scroll container or touch controls.
 gamepad = JAVA / "ui/dialogs/NuxGamepadMapDialog.kt"

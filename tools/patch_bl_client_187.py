@@ -125,7 +125,7 @@ if "onSelectInstance = { selectedForHome -> InstanceManager.selectInstance(selec
 dashboard = replace_once(
     dashboard,
     "val liquid = AmberUi.style == AmberStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S",
-    'val liquid = (currentTab == "home" || AmberUi.style == AmberStyle.LIQUID) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S',
+    'val liquid = (currentTab == "home" || currentTab == "versions" || AmberUi.style == AmberStyle.LIQUID) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S',
     "enable Liquid Glass backdrop for Home independently of other sections"
 )
 dashboard_path.write_text(dashboard, encoding="utf-8")
@@ -353,7 +353,7 @@ for filename in (
 # keeps the secondary wallpaper for non-Home sections.
 if "HomeBackground(" not in dashboard or 'if (currentTab != "home")' not in dashboard:
     raise SystemExit("Dashboard no longer has the shared wallpaper layer and separate section background route.")
-if 'val liquid = (currentTab == "home" || AmberUi.style == AmberStyle.LIQUID)' not in dashboard:
+if 'val liquid = (currentTab == "home" || currentTab == "versions" || AmberUi.style == AmberStyle.LIQUID)' not in dashboard:
     raise SystemExit("Home does not enable its own blurred Liquid Glass backdrop.")
 if "homeStyle = homeGlass" not in chrome or ".blHomeGlass(RoundedCornerShape(18.dp))" not in chrome:
     raise SystemExit("The Home hamburger popup did not receive the translucent glass material.")

@@ -200,22 +200,26 @@ b = b.replace(
 )
 
 # Reset the menu to Home on each open and cancel any unfinished hotkey capture on close.
-visibility_anchor = """    LaunchedEffect(context) {
-        BLClientBMenuHotkey.load(context)
-    }
-
-    if (!visible) return"""
-visibility_replacement = """    LaunchedEffect(context) {
-        BLClientBMenuHotkey.load(context)
-    }
-    LaunchedEffect(visible) {
+# Earlier patches may move/rename the preceding context effect, so attach this
+# lifecycle observer directly before the visibility guard instead of matching
+# the whole surrounding block.
+if "LaunchedEffect(visible)" not in b:
+    if "var page by remember" not in b or "var waitingForKey by remember" not in b:
+        raise SystemExit("BL-Menu lifecycle state is missing; cannot safely reset its page or key capture.")
+    lifecycle_block = """    LaunchedEffect(visible) {
         if (visible) page = BMenuPage.HOME
         waitingForKey = false
         if (!visible) BLClientBMenuHotkey.cancelCapture()
     }
 
-    if (!visible) return"""
-b = replace_once(b, visibility_anchor, visibility_replacement, "menu lifecycle and hotkey capture cleanup")
+"""
+    guard = re.search(r"(?m)^\s*if\s*\(!visible\)\s*return\s*$", b)
+    if guard:
+        b = b[:guard.start()] + lifecycle_block + b[guard.start():]
+    elif "if (!visible)" in b and "BLClientBMenuHotkey.cancelCapture()" in b:
+        print("BL-Menu already has a migrated visibility cancellation guard.")
+    else:
+        raise SystemExit("Cannot locate the BL-Menu visibility guard for lifecycle cleanup.")
 
 # A single, reusable glass material gives every action/setting card a real translucent
 # gradient, fine reflective rim and depth. The main panel retains its moving reflection.

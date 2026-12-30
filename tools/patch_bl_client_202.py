@@ -198,6 +198,12 @@ def apply_black_slider_colors(source: str, path: Path) -> tuple[str, int]:
             trailing = raw[len(raw.rstrip()):]
             source = source[:start] + leading + "colors = " + BLACK_SLIDER_COLORS + trailing + source[end:]
         else:
+            # Append a colors argument after existing top-level arguments. These values
+            # were previously referenced without being initialized, causing a NameError
+            # whenever a Slider/RangeSlider did not already define colors.
+            body = source[opening + 1:closing]
+            trimmed_body = body.rstrip()
+            needs_comma = bool(trimmed_body) and not trimmed_body.endswith(",")
             insertion_index = opening + 1 + len(trimmed_body)
             trailing = body[len(trimmed_body):]
             if chr(10) in body:
@@ -266,7 +272,7 @@ if sliders_verified == 0:
     raise SystemExit("No Compose sliders were found; global black slider patch did not apply.")
 
 print(
-    f"BOUNTY Launcher 1.2.01: black slider palette applied to {sliders_updated} "
+    f"New World Craft 1.2.02: black slider palette applied to {sliders_updated} "
     f"Slider/RangeSlider controls in {files_changed} Kotlin files; "
     f"{sliders_verified} controls verified across the complete app UI source tree."
 )

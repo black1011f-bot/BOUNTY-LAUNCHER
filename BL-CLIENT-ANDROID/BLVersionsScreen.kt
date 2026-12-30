@@ -58,15 +58,15 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
 
-private val BLVBgPanel = Color(0xD90C1219)
-private val BLVCard = Color(0xE6121921)
-private val BLVCardActive = Color(0xEA202A35)
-private val BLVBorder = Color(0x805B6876)
-private val BLVText = Color(0xFFF4F6F8)
-private val BLVMuted = Color(0xFFB2BCC7)
-private val BLVSoft = Color(0xFFDCE3EA)
-private val BLVAccent = Color(0xFFF0F3F6)
-private val BLVDark = Color(0xFF10161D)
+private val BLVBgPanel = Color.White.copy(alpha = 0.10f)
+private val BLVCard = Color.White.copy(alpha = 0.11f)
+private val BLVCardActive = Color.White.copy(alpha = 0.18f)
+private val BLVBorder = Color.White.copy(alpha = 0.34f)
+private val BLVText = Color.White
+private val BLVMuted = Color.White.copy(alpha = 0.74f)
+private val BLVSoft = Color.White.copy(alpha = 0.88f)
+private val BLVAccent = Color.White.copy(alpha = 0.20f)
+private val BLVDark = Color(0xFF263440)
 
 private enum class BLVCategory(val label: String) {
     ALL("Все"),
@@ -142,16 +142,8 @@ fun BLVersionsPage(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        BLWinterVersionsBackground(Modifier.fillMaxSize())
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color(0xA600050A),
-                    0.48f to Color(0x66050B12),
-                    1f to Color(0xB800050A)
-                )
-            )
-        )
+        // The dashboard draws the user's secondary wallpaper behind this screen.
+        // Leave the canvas clear so the same blurred image remains visible through glass.
         Column(
             modifier = Modifier.fillMaxSize()
                 .padding(start = 15.dp, end = 15.dp, top = 13.dp, bottom = 8.dp),
@@ -163,7 +155,7 @@ fun BLVersionsPage(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "MINECRAFT JAVA  /  БИБЛИОТЕКА",
+                        "BOUNTY LAUNCHER  /  MINECRAFT JAVA",
                         color = BLVMuted,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
@@ -178,10 +170,11 @@ fun BLVersionsPage(
                     )
                 }
                 Surface(
-                    color = BLVBgPanel,
+                    color = Color.Transparent,
                     shape = RoundedCornerShape(12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, BLVBorder),
                     modifier = Modifier.height(42.dp).clickable(onClick = onCreate)
+                        .blHomeGlass(RoundedCornerShape(12.dp))
                 ) {
                     Row(
                         Modifier.padding(horizontal = 12.dp),
@@ -201,7 +194,8 @@ fun BLVersionsPage(
                 )
             } else {
                 Surface(
-                    color = BLVBgPanel,
+                    modifier = Modifier.fillMaxWidth().blHomeGlass(RoundedCornerShape(15.dp)),
+                    color = Color.Transparent,
                     shape = RoundedCornerShape(15.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, BLVBorder)
                 ) {
@@ -316,8 +310,8 @@ fun BLVersionsPage(
 @Composable
 private fun BLVSelectedVersionCard(instance: Instance, onPlay: () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = BLVCardActive,
+        modifier = Modifier.fillMaxWidth().blHomeGlass(RoundedCornerShape(15.dp), selected = true),
+        color = Color.Transparent,
         shape = RoundedCornerShape(15.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xBFD5E0EA))
     ) {
@@ -326,9 +320,13 @@ private fun BLVSelectedVersionCard(instance: Instance, onPlay: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(color = Color(0xFFDFE5EB), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(42.dp)) {
+            Surface(
+                color = Color.Transparent,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(42.dp).blHomeGlass(RoundedCornerShape(10.dp))
+            ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("MC", color = BLVDark, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                    Text("MC", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -338,9 +336,9 @@ private fun BLVSelectedVersionCard(instance: Instance, onPlay: () -> Unit) {
             }
             Button(
                 onClick = onPlay,
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.height(36.dp).blHomeGlass(RoundedCornerShape(9.dp)),
                 shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BLVAccent, contentColor = BLVDark),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Icon(
@@ -358,8 +356,8 @@ private fun BLVSelectedVersionCard(instance: Instance, onPlay: () -> Unit) {
 @Composable
 private fun BLVSearchField(value: String, onValueChange: (String) -> Unit, placeholder: String) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = BLVBgPanel,
+        modifier = Modifier.fillMaxWidth().blHomeGlass(RoundedCornerShape(12.dp)),
+        color = Color.Transparent,
         shape = RoundedCornerShape(12.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, BLVBorder)
     ) {
@@ -393,19 +391,21 @@ private fun BLVSearchField(value: String, onValueChange: (String) -> Unit, place
 
 @Composable
 private fun BLVFilterChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val chipShape = RoundedCornerShape(9.dp)
     Surface(
-        modifier = Modifier.height(34.dp).clickable(onClick = onClick),
-        color = if (selected) BLVAccent else BLVBgPanel,
-        shape = RoundedCornerShape(9.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) BLVAccent else BLVBorder)
+        modifier = Modifier.height(34.dp).clickable(onClick = onClick)
+            .blHomeGlass(chipShape, selected = selected),
+        color = Color.Transparent,
+        shape = chipShape,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Transparent)
     ) {
         Row(
             Modifier.padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(label, color = if (selected) BLVDark else BLVSoft, fontSize = 9.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium)
-            Text(count.toString(), color = if (selected) Color(0xFF49515A) else BLVMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium)
+            Text(count.toString(), color = Color.White.copy(alpha = 0.82f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -419,15 +419,16 @@ private fun BLVInstallChip(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.height(32.dp).clickable(onClick = onClick),
-        color = if (selected) Color(0xBFE1E7EC) else BLVBgPanel,
+        modifier = modifier.height(32.dp).clickable(onClick = onClick)
+            .blHomeGlass(RoundedCornerShape(8.dp), selected = selected),
+        color = Color.Transparent,
         shape = RoundedCornerShape(8.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) BLVAccent else BLVBorder)
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Transparent)
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 "$label  $count",
-                color = if (selected) BLVDark else BLVMuted,
+                color = Color.White.copy(alpha = if (selected) 1f else 0.78f),
                 fontSize = 8.sp,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                 maxLines = 1
@@ -447,10 +448,12 @@ private fun BLVVersionCard(
 ) {
     val category = blvCategory(instance.mcVersion)
     val statusText = if (instance.isDownloaded) "УСТАНОВЛЕНА" else "ОЖИДАЕТ УСТАНОВКИ"
+    val cardShape = RoundedCornerShape(14.dp)
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
-        color = if (selected) BLVCardActive else BLVCard,
-        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect)
+            .blHomeGlass(cardShape, selected = selected),
+        color = Color.Transparent,
+        shape = cardShape,
         border = androidx.compose.foundation.BorderStroke(
             if (selected) 1.3.dp else 1.dp,
             if (selected) Color(0xFFC9D4DF) else BLVBorder
@@ -466,7 +469,7 @@ private fun BLVVersionCard(
                     color = BLVText,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF35414D))
+                    modifier = Modifier.blHomeGlass(RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                 )
                 Spacer(Modifier.width(7.dp))
@@ -488,14 +491,14 @@ private fun BLVVersionCard(
                 Spacer(Modifier.width(7.dp))
                 Text("Minecraft Java Edition", color = BLVMuted, fontSize = 9.sp)
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x665B6876)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
                     onClick = onEdit,
-                    modifier = Modifier.weight(1f).height(35.dp),
+                    modifier = Modifier.weight(1f).height(35.dp).blHomeGlass(RoundedCornerShape(8.dp)),
                     shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BLVBorder),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BLVSoft),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
                 ) {
                     Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(13.dp))
@@ -504,19 +507,19 @@ private fun BLVVersionCard(
                 }
                 OutlinedButton(
                     onClick = onDelete,
-                    modifier = Modifier.height(35.dp),
+                    modifier = Modifier.height(35.dp).blHomeGlass(RoundedCornerShape(8.dp)),
                     shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BLVBorder),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BLVMuted),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(14.dp))
                 }
                 Button(
                     onClick = onPlay,
-                    modifier = Modifier.weight(1.15f).height(35.dp),
+                    modifier = Modifier.weight(1.15f).height(35.dp).blHomeGlass(RoundedCornerShape(8.dp)),
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BLVAccent, contentColor = BLVDark),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)
                 ) {
                     Icon(
@@ -541,8 +544,8 @@ private fun BLVEmptyPanel(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = BLVBgPanel,
+        modifier = modifier.fillMaxWidth().blHomeGlass(RoundedCornerShape(16.dp)),
+        color = Color.Transparent,
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, BLVBorder)
     ) {
@@ -551,8 +554,12 @@ private fun BLVEmptyPanel(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Surface(color = Color(0xFF2C3946), shape = RoundedCornerShape(13.dp)) {
-                Icon(Icons.Outlined.Add, contentDescription = null, tint = BLVText, modifier = Modifier.padding(12.dp).size(22.dp))
+            Surface(
+                color = Color.Transparent,
+                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.blHomeGlass(RoundedCornerShape(13.dp))
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.padding(12.dp).size(22.dp))
             }
             Spacer(Modifier.height(12.dp))
             Text(title, color = BLVText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -562,8 +569,9 @@ private fun BLVEmptyPanel(
             OutlinedButton(
                 onClick = onAction,
                 shape = RoundedCornerShape(9.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, BLVBorder),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = BLVText)
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.34f)),
+                modifier = Modifier.blHomeGlass(RoundedCornerShape(9.dp)),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Color.White)
             ) {
                 Text(action, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
             }

@@ -561,56 +561,46 @@ macro = replace_once(
     "                if (current == null && list != null && (keyboardAvailable || mouseAvailable)) {",
     "hide macro add action without physical input"
 )
-macro = replace_once(
-    macro,
-    """                if (list == null) {
-                    // Daftar sedang dibaca dari berkas (sekejap).
-                } else if (current == null) {
-                    MacroListPage(
-                        list = availableList.orEmpty(),
-                        onOpen = { editingId = it },
-                        onToggle = { id, on -> change(id) { it.copy(enabled = on) } },
-                        onDelete = { id -> edits.update(list.filter { it.macro.id != id }) }
-                    )
-                } else {
-                    MacroEditPage(
-                        entry = current,
-                        onTriggerPick = { pickerMode = "TRIGGER" },
-                        onTriggerClear = { change(current.macro.id) { it.copy(trigger = PhysicalTrigger.NONE) } },
-                        onUpdate = { f -> change(current.macro.id) { it.copy(macro = f(it.macro)) } },
-                        onPickKey = { pickerMode = it },
-                        onOpenBuilder = { builderOpen = true }
-                    )
-                }""",
-    """                if (!keyboardAvailable && !mouseAvailable) {
-                    Text(
-                        text = "Физическая клавиатура и мышь не подключены. Подключи устройство, чтобы добавлять и менять назначения.",
-                        color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.GrayNeutral,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        modifier = Modifier.fillMaxWidth().padding(18.dp)
-                    )
-                } else if (list == null) {
-                    // Daftar sedang dibaca dari berkas (sekejap).
-                } else if (current == null) {
-                    MacroListPage(
-                        list = availableList.orEmpty(),
-                        onOpen = { editingId = it },
-                        onToggle = { id, on -> change(id) { it.copy(enabled = on) } },
-                        onDelete = { id -> edits.update(list.filter { it.macro.id != id }) }
-                    )
-                } else {
-                    MacroEditPage(
-                        entry = current,
-                        onTriggerPick = { pickerMode = "TRIGGER" },
-                        onTriggerClear = { change(current.macro.id) { it.copy(trigger = PhysicalTrigger.NONE) } },
-                        onUpdate = { f -> change(current.macro.id) { it.copy(macro = f(it.macro)) } },
-                        onPickKey = { pickerMode = it },
-                        onOpenBuilder = { builderOpen = true }
-                    )
-                }""",
-    "hide macro list/edit controls after last device disconnects"
-)
+# Earlier UI migrations reflowed the macro list, so avoid a brittle full-block snapshot.
+# Keep the existing loading/list/editor branches, but gate them behind live device presence.
+if "Физическая клавиатура и мышь не подключены. Подключи устройство" not in macro:
+    list_gate = re.search(r"(?m)^([ \t]*)if\s*\(list\s*==\s*null\)\s*\{", macro)
+    if list_gate is None:
+        raise SystemExit("Cannot locate the PhysicalMacroDialog list state branch.")
+    indent = list_gate.group(1)
+    empty_state = (
+        indent + "if (!keyboardAvailable && !mouseAvailable) {\n"
+        + indent + "    Text(\n"
+        + indent + "        text = \"Физическая клавиатура и мышь не подключены. Подключи устройство, чтобы добавлять и менять назначения.\",\n"
+        + indent + "        color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.GrayNeutral,\n"
+        + indent + "        fontSize = 12.sp,\n"
+        + indent + "        lineHeight = 17.sp,\n"
+        + indent + "        modifier = Modifier.fillMaxWidth().padding(18.dp)\n"
+        + indent + "    )\n"
+        + indent + "} else if (list == null) {"
+    )
+    macro = macro[:list_gate.start()] + empty_state + macro[list_gate.end():]
+
+# If the earlier list/editor migration did not replace the list source, apply it
+# only to the MacroListPage argument, preserving the existing callbacks.
+macro_list_call = macro.find("MacroListPage(")
+if macro_list_call >= 0:
+    macro_list_end = macro.find("\n                    )", macro_list_call)
+    if macro_list_end < 0:
+        macro_list_end = macro.find("\n                )", macro_list_call)
+    if macro_list_end < 0:
+        raise SystemExit("Cannot locate the end of MacroListPage arguments.")
+    macro_list_block = macro[macro_list_call:macro_list_end]
+    macro_list_block = re.sub(
+        r"(?m)^(\s*list\s*=\s*)list\s*,\s*$",
+        r"\1availableList.orEmpty(),",
+        macro_list_block,
+        count=1
+    )
+    macro = macro[:macro_list_call] + macro_list_block + macro[macro_list_end:]
+
+if "availableList" not in macro or "Физическая клавиатура и мышь не подключены." not in macro:
+    raise SystemExit("PhysicalMacroDialog device-aware list/editor gate was not installed.")
 macro = replace_once(
     macro,
     """            mouseOptions = when {

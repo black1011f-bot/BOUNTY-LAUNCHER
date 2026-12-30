@@ -198,19 +198,22 @@ def apply_black_slider_colors(source: str, path: Path) -> tuple[str, int]:
             trailing = raw[len(raw.rstrip()):]
             source = source[:start] + leading + "colors = " + BLACK_SLIDER_COLORS + trailing + source[end:]
         else:
-            body = source[opening + 1:closing]
-            trimmed_body = body.rstrip()
-            has_args = bool(trimmed_body)
-            needs_comma = has_args and not trimmed_body.endswith(",")
+            insertion_index = opening + 1 + len(trimmed_body)
+            trailing = body[len(trimmed_body):]
             if chr(10) in body:
-                line_start = source.rfind(chr(10), 0, opening) + 1
-                call_indent = source[line_start:opening]
-                call_indent = call_indent[:len(call_indent) - len(call_indent.lstrip())]
-                param_indent = call_indent + "    "
-                insert = ("," if needs_comma else "") + chr(10) + param_indent + "colors = " + BLACK_SLIDER_COLORS.replace(chr(10), chr(10) + param_indent) + ","
+                last_line = trimmed_body.split(chr(10))[-1]
+                param_indent = last_line[:len(last_line) - len(last_line.lstrip())]
+                if not param_indent:
+                    line_start = source.rfind(chr(10), 0, opening) + 1
+                    call_indent = source[line_start:opening]
+                    call_indent = call_indent[:len(call_indent) - len(call_indent.lstrip())]
+                    param_indent = call_indent + "    "
+                palette = BLACK_SLIDER_COLORS.replace(chr(10), chr(10) + param_indent)
+                insert = ("," if needs_comma else "") + chr(10) + param_indent + "colors = " + palette + ","
             else:
-                insert = (", " if needs_comma else " ") + "colors = " + BLACK_SLIDER_COLORS.replace(chr(10), " ")
-            source = source[:closing] + insert + source[closing:]
+                palette = BLACK_SLIDER_COLORS.replace(chr(10), " ")
+                insert = (", " if needs_comma else " ") + "colors = " + palette
+            source = source[:insertion_index] + insert + trailing + source[closing:]
         changed += 1
 
     if changed:

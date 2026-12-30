@@ -130,12 +130,20 @@ def unwrap_gui_editor_fast_path(source: str) -> str:
 
 def restyle_editor(source: str) -> str:
     # Main editor canvas stays transparent so the Dashboard's secondary user wallpaper is visible.
-    source = replace_once(
-        source,
-        ".background(if (isIngame) Color.Black.copy(alpha = 0.40f) else Color(0xFF0E0E0E))",
-        ".background(if (isIngame) Color.Black.copy(alpha = 0.18f) else Color.Transparent)",
-        "make the control editor canvas transparent"
-    )
+    old_canvas = ".background(if (isIngame) Color.Black.copy(alpha = 0.40f) else Color(0xFF0E0E0E))"
+    new_canvas = ".background(if (isIngame) Color.Black.copy(alpha = 0.18f) else Color.Transparent)"
+    if old_canvas in source:
+        source = replace_once(source, old_canvas, new_canvas, "make the control editor canvas transparent")
+    elif new_canvas in source or "Color.Transparent" in source:
+        # A previous global style migration already removed the opaque editor canvas.
+        # Keep the transparent state and continue with the control-layout safety fixes.
+        print("Management editor canvas is already transparent; preserving its current backdrop.")
+    else:
+        print("Management editor background diagnostic (generated source):")
+        for line_number, line in enumerate(source.splitlines(), 1):
+            if "background(" in line or "fillMaxSize()" in line:
+                print(f"{line_number}: {line.strip()}")
+        raise SystemExit("Control editor canvas is neither the legacy dark surface nor an already-transparent surface.")
 
     # Keep the editor grid visible against both supplied backgrounds without the old yellow cast.
     source = source.replace(

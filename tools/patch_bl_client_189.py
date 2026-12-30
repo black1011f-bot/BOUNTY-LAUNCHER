@@ -282,18 +282,45 @@ def restyle_editor(source: str) -> str:
         "color = Color.White,"
     )
 
-    # Bottom view selector rail, whose previous patch was blue glass rather than Home's white glass.
+    # Bottom view selector rail. Rebuild only this Row's surface chain so prior theme
+    # migrations (dark, blue glass, or already-white glass) cannot hide the anchor.
     marker = "// 3b. Pilih tampilan:"
     section = source.find(marker)
     if section < 0:
         raise SystemExit("Cannot locate the editor view selector.")
-    rail_start = source.find(".shadow(16.dp, RoundedCornerShape(12.dp), clip = false)", section)
+    rail_row = source.find("Row(", section)
+    modifier_start = source.find("modifier = Modifier", rail_row)
+    bottom_padding_anchor = ".padding(bottom = 6.dp)"
+    bottom_padding = source.find(bottom_padding_anchor, modifier_start)
     rail_end_anchor = ".padding(horizontal = 6.dp, vertical = 4.dp),"
-    rail_end = source.find(rail_end_anchor, rail_start)
-    if rail_start >= 0 and rail_end >= 0:
-        source = source[:rail_start] + ".blHomeGlass(RoundedCornerShape(12.dp))\n                    " + rail_end_anchor + source[rail_end + len(rail_end_anchor):]
-    elif ".blHomeGlass(RoundedCornerShape(12.dp))" not in source[section:section + 1200]:
-        raise SystemExit("Cannot identify the previous view selector styling.")
+    rail_end = source.find(rail_end_anchor, bottom_padding if bottom_padding >= 0 else modifier_start)
+    if rail_row < 0 or modifier_start < 0 or bottom_padding < 0 or rail_end < 0:
+        raise SystemExit("Cannot isolate the editor view-selector Row modifier.")
+    selector_chain = source[modifier_start:rail_end]
+    required_rail_glass = ".blHomeGlass(RoundedCornerShape(12.dp))"
+    if required_rail_glass not in selector_chain:
+        surface_tokens = (".shadow(", ".clip(", ".background(", ".drawBehind", ".border(")
+        surface_positions = [
+            selector_chain.find(token, selector_chain.find(bottom_padding_anchor) + len(bottom_padding_anchor))
+            for token in surface_tokens
+        ]
+        surface_positions = [position for position in surface_positions if position >= 0]
+        if surface_positions:
+            surface_start = modifier_start + min(surface_positions)
+            source = (
+                source[:surface_start]
+                + required_rail_glass + "\n                    "
+                + source[rail_end:]
+            )
+        else:
+            source = (
+                source[:rail_end]
+                + required_rail_glass + "\n                    "
+                + source[rail_end:]
+            )
+    selector_chain = source[modifier_start:source.find(rail_end_anchor, modifier_start)]
+    if required_rail_glass not in selector_chain:
+        raise SystemExit("Home glass surface was not applied to the editor view-selector rail.")
 
     # Selected and unselected view chips use the same frosted white glass; the text remains white.
     chip_section = source.find("val chosen = viewMode == viewKey")

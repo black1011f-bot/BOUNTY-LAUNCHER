@@ -173,7 +173,7 @@ if "BOUNTY_SETTINGS_LIQUID_SCOPE" not in settings:
     if "BLAccountTheme {" in settings:
         settings = settings.replace(
             "    BLAccountTheme {",
-            "    // BOUNTY_SETTINGS_LIQUID_SCOPE: all Settings controls and dialogs use Home glass.\\n    BLAccountTheme {",
+            "    // BOUNTY_SETTINGS_LIQUID_SCOPE: all Settings controls and dialogs use Home glass.\n    BLAccountTheme {",
             1
         )
     else:
@@ -471,7 +471,7 @@ for old, new in (
     ("NuxColors.AmberDark", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.AmberDark"),
     ("NuxColors.Amber", "if (LocalBLAccountDarkGlass.current) Color.White else NuxColors.Amber"),
 ):
-    settings = settings.replace(old, new)
+    settings = re.sub(re.escape(old) + r"(?![A-Za-z0-9_])", lambda _: new, settings)
 
 for token in (
     "BOUNTY_SETTINGS_LIQUID_SCOPE",
@@ -531,6 +531,7 @@ screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.BLA
 screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
 screen_parts = add_import(screen_parts, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
 screen_parts = add_import(screen_parts, "androidx.compose.ui.graphics.Shape")
+screen_parts = add_import(screen_parts, "androidx.compose.ui.graphics.Brush")
 
 helper = r'''
 @Composable
@@ -559,6 +560,18 @@ if "private fun Modifier.settingsGlass(" not in screen_parts:
     )
 
 screen_parts = screen_parts.replace(".amberGlass(", ".settingsGlass(")
+screen_parts = screen_parts.replace(
+    ".background(AmberUi.SurfaceRaised, CircleShape)\n                        .border(1.dp, AmberUi.OutlineStrong, CircleShape)",
+    ".settingsGlass(CircleShape, selected = true)"
+)
+screen_parts = screen_parts.replace(
+    ".background(AmberUi.AccentBrush, CircleShape)\n                        .border(1.dp, AmberUi.AccentEdge, CircleShape)",
+    ".settingsGlass(CircleShape, selected = true)"
+)
+screen_parts = screen_parts.replace(
+    ".background(if (filled) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), CircleShape)\n            .border(1.dp, if (danger) AmberUi.Danger.copy(alpha = 0.6f) else if (filled) AmberUi.AccentEdge else AmberUi.OutlineStrong, CircleShape)",
+    ".settingsGlass(CircleShape, selected = filled)\n            .then(if (danger && LocalBLAccountDarkGlass.current) Modifier.border(1.dp, Color(0x88FF8585), CircleShape) else Modifier)"
+)
 color_map = {
     "AmberUi.TextDim": "settingsMutedColor(AmberUi.TextDim)",
     "AmberUi.Text": "settingsTextColor(AmberUi.Text)",
@@ -572,7 +585,7 @@ color_map = {
     "AmberUi.AccentBrush": "settingsAccentBrush(AmberUi.AccentBrush)",
 }
 for old, new in color_map.items():
-    screen_parts = screen_parts.replace(old, new)
+    screen_parts = re.sub(re.escape(old) + r"(?![A-Za-z0-9_])", lambda _: new, screen_parts)
 # Selected surfaces and button fills should be glass, not a solid selected color.
 screen_parts = screen_parts.replace(
     ".background(AmberUi.SurfaceRaised, CircleShape)\n                        .border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.30f) else AmberUi.OutlineStrong, CircleShape)",
@@ -597,7 +610,7 @@ setting_parts = require(setting_parts_path)
 setting_parts = add_import(setting_parts, "com.israadev.nuxlauncher.ui.screens.BLAccountColors")
 setting_parts = add_import(setting_parts, "com.israadev.nuxlauncher.ui.screens.LocalBLAccountDarkGlass")
 setting_parts = add_import(setting_parts, "com.israadev.nuxlauncher.ui.screens.blHomeGlass")
-setting_parts = add_import(setting_parts, "com.israadev.nuxlauncher.ui.theme.amberGlass")
+
 
 setting_helpers = r'''
 @Composable

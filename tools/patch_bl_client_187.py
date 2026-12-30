@@ -171,12 +171,26 @@ if "onSelectInstance = { selectedForHome -> InstanceManager.selectInstance(selec
     raise SystemExit("Restored Home is missing its installed-version selection callback.")
 if "showBlGuide" in dashboard or "BLGuideDialog" in dashboard:
     raise SystemExit("A first-launch onboarding hook remains in DashboardScreen.")
-dashboard = replace_once(
-    dashboard,
-    "val liquid = AmberUi.style == AmberStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S",
-    'val liquid = (currentTab == "home" || currentTab == "versions" || AmberUi.style == AmberStyle.LIQUID) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S',
-    "enable Liquid Glass backdrop for Home independently of other sections"
-)
+liquid_expression = 'val liquid = (currentTab == "home" || currentTab == "versions" || AmberUi.style == AmberStyle.LIQUID) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S'
+legacy_liquid_expression = "val liquid = AmberUi.style == AmberStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S"
+if legacy_liquid_expression in dashboard:
+    dashboard = replace_once(
+        dashboard,
+        legacy_liquid_expression,
+        liquid_expression,
+        "enable Liquid Glass backdrop for Home independently of other sections"
+    )
+elif "val liquid = false" in dashboard:
+    # The historical branding migration disables the upstream Liquid Glass flag.
+    # BOUNTY/NWC Home and Versions require the backdrop regardless of that flag.
+    dashboard = replace_once(
+        dashboard,
+        "val liquid = false",
+        liquid_expression,
+        "restore Home and Versions Liquid Glass after the legacy branding migration"
+    )
+elif liquid_expression not in dashboard:
+    raise SystemExit("Cannot locate Dashboard Liquid Glass flag in either upstream or branded form.")
 dashboard_path.write_text(dashboard, encoding="utf-8")
 
 # Use the user's primary image as the existing full-screen Dashboard wallpaper.

@@ -24,7 +24,7 @@ if not SOURCE.is_file():
 
 source = SOURCE.read_text(encoding="utf-8")
 for name, argb in VALUES.items():
-    pattern = re.compile(rf"(?m)^(private\\s+val\\s+{name}\\s*=\\s*).*$")
+    pattern = re.compile(rf"(?m)^(private\s+val\s+{name}\s*=\s*).*$")
     updated, count = pattern.subn(lambda match: match.group(1) + f"Color({argb})", source, count=1)
     if count != 1:
         raise SystemExit(f"Expected exactly one private color token {name} in BLVersionsScreen.kt; found {count}.")

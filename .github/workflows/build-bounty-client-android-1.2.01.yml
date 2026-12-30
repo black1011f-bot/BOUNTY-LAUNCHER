@@ -470,6 +470,12 @@ jobs:
       - name: Restore BOUNTY CLIENT 1.2.0 Home with transparent Liquid Glass
         run: python3 tools/patch_bl_client_187.py
 
+      - name: Validate BOUNTY CLIENT 1.2.01 Versions Liquid Glass patch
+        run: python3 -m py_compile tools/patch_bl_client_188.py
+
+      - name: Apply Home-style transparent Liquid Glass to Versions and shared wallpaper
+        run: python3 tools/patch_bl_client_188.py
+
       - name: Verify BOUNTY Launcher feature version
         shell: bash
         run: |

@@ -281,9 +281,9 @@ if "modsLiquidGlass(RoundedCornerShape(16.dp))" not in message_block and "blHome
     if width_at < 0 or modifier_at < 0 or padding_at < 0:
         raise SystemExit("Cannot isolate ModsMessage's centered panel surface.")
     normalized = (
-        "modifier = Modifier\\n"
-        "                .widthIn(max = 340.dp)\\n"
-        "                .modsLiquidGlass(RoundedCornerShape(16.dp))\\n"
+        "modifier = Modifier\n"
+        "                .widthIn(max = 340.dp)\n"
+        "                .modsLiquidGlass(RoundedCornerShape(16.dp))\n"
         "                .padding(horizontal = 16.dp, vertical = 14.dp)"
     )
     message_block = message_block[:modifier_at] + normalized + message_block[padding_at + len(padding_marker):]
@@ -307,10 +307,10 @@ if "modsLiquidGlass(shape, selected = item.isEnabled)" not in installed_block an
     if modifier_at < 0 or align_at < 0:
         raise SystemExit("Cannot isolate InstalledItemRow's surface without touching row actions.")
     normalized = (
-        "modifier = Modifier\\n"
-        "            .fillMaxWidth()\\n"
-        "            .modsLiquidGlass(shape, selected = item.isEnabled)\\n"
-        "            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),\\n"
+        "modifier = Modifier\n"
+        "            .fillMaxWidth()\n"
+        "            .modsLiquidGlass(shape, selected = item.isEnabled)\n"
+        "            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),\n"
         "        "
     )
     installed_block = installed_block[:modifier_at] + normalized + installed_block[align_at:]

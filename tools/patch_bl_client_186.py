@@ -230,12 +230,18 @@ for package in (
 ):
     mods = add_kotlin_import(mods, package)
 
-root_column_anchor = "    Column(\n        modifier = modifier\n"
-if mods.count(root_column_anchor) != 1:
-    raise SystemExit("Cannot uniquely locate the root ModsScreen Column.")
-if ".nestedScroll(headerScrollConnection)" not in mods:
+scroll_modifier = ".nestedScroll(headerScrollConnection)"
+nested_at = mods.find(scroll_modifier)
+if nested_at < 0:
     raise SystemExit("The collapsing Mods toolbar is missing its nested-scroll modifier.")
-root_column_at = mods.find(root_column_anchor)
+# Use the nearest Column before the modifier. This survives upstream variants
+# that contain several Column(modifier = modifier) helpers in the same source.
+root_column_at = mods.rfind("Column(", 0, nested_at)
+if root_column_at < 0:
+    raise SystemExit("Cannot locate the Column that owns the Mods nested-scroll modifier.")
+line_start = mods.rfind("\\n", 0, root_column_at) + 1
+if mods[line_start:root_column_at].strip():
+    raise SystemExit("The Mods nested-scroll owner Column is not at a stable line boundary.")
 connection = """    val bountyModsHeaderConnection = remember(headerScrollThreshold) {
         object : NestedScrollConnection {
             override fun onPostScroll(

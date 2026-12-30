@@ -171,21 +171,47 @@ else:
     # its icon/source chips are styled by the selected-source and shared helper rules below.
     print("Pinned ModsScreen has no ring icon-button branch; shared glass chip styling will be used.")
 
-# Selected source tabs use white glass rather than the old blue raised fill.
-old_source_selected = """            .then(
-                if (selected) {
-                    Modifier
-                        .background(AmberUi.SurfaceRaised, CircleShape)
-                        .border(1.dp, AmberUi.OutlineStrong, CircleShape)
-                } else {
-                    Modifier
-                }
-            )"""
-new_source_selected = """            .then(
-                if (selected) Modifier.blHomeGlass(CircleShape, selected = true)
-                else Modifier
-            )"""
-mods = replace_once(mods, old_source_selected, new_source_selected, "selected source chip")
+# Normalize the source selector directly by its stable function name. Older theme
+# migrations may already have rewritten its selected-state modifier, so avoid relying
+# on one historical expression for this UI control.
+source_chip_start = mods.find("private fun ModsSourceChip(")
+if source_chip_start < 0:
+    raise SystemExit("Cannot locate ModsSourceChip for Liquid Glass normalization.")
+source_chip_open = mods.find("{", source_chip_start)
+source_chip_end = matching_brace(mods, source_chip_open) if source_chip_open >= 0 else -1
+if source_chip_open < 0 or source_chip_end < 0:
+    raise SystemExit("Cannot isolate ModsSourceChip safely.")
+source_chip = mods[source_chip_start:source_chip_end + 1]
+modifier_start = source_chip.find("modifier = Modifier")
+click_start = source_chip.find(".clickable", modifier_start)
+padding_start = source_chip.find(".padding(horizontal = 14.dp)", click_start)
+if modifier_start < 0 or click_start < 0 or padding_start < 0:
+    # A previous patch may already have a different padding amount; keep the callback
+    # untouched and recognize an already normalized helper call before failing.
+    if "modsLiquidGlass(CircleShape, selected = selected)" not in source_chip and "blHomeGlass(CircleShape, selected = selected)" not in source_chip:
+        raise SystemExit("Cannot isolate the ModsSourceChip surface without changing its click callback.")
+else:
+    click_end = source_chip.find("\\n", click_start)
+    if click_end < 0:
+        click_end = len(source_chip)
+    click_call = source_chip[click_start:click_end].strip()
+    if not click_call.startswith(".clickable"):
+        raise SystemExit("ModsSourceChip click callback could not be preserved.")
+    modifier_prefix = (
+        "modifier = Modifier\\n"
+        "            .height(40.dp)\\n"
+        "            .modsLiquidGlass(CircleShape, selected = selected)\\n"
+        "            " + click_call + "\\n"
+        "            .padding(horizontal = 14.dp)"
+    )
+    source_chip = (
+        source_chip[:modifier_start]
+        + modifier_prefix
+        + source_chip[padding_start + len(".padding(horizontal = 14.dp)"):]
+    )
+    mods = mods[:source_chip_start] + source_chip + mods[source_chip_end + 1:]
+if "modsLiquidGlass(CircleShape, selected = selected)" not in mods:
+    raise SystemExit("ModsSourceChip was not normalized to the shared white Liquid Glass material.")
 
 # Tag chips and notices.
 mods = replace_once(

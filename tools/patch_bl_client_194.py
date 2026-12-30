@@ -66,14 +66,14 @@ def replace_region(source: str, start_marker: str, end_marker: str, replacement:
     end = source.find(end_marker, start + len(start_marker)) if start >= 0 else -1
     if start < 0 or end < 0:
         raise SystemExit("Cannot locate " + label + " boundaries in BLAccountDarkGlass.kt.")
-    return source[:start] + replacement + "\\n\\n" + source[end:]
+    return source[:start] + replacement + "\n\n" + source[end:]
 
 glass_helper = """fun Modifier.blAccountGlass(shape: Shape, nested: Boolean = false): Modifier =
     this.blHomeGlass(shape, selected = nested)"""
 theme = replace_region(
     theme,
     "fun Modifier.blAccountGlass(",
-    "@Composable\\ninternal fun BLAccountButton(",
+    "@Composable\ninternal fun BLAccountButton(",
     glass_helper,
     "blAccountGlass"
 )
@@ -117,8 +117,8 @@ internal fun BLAccountButton(
 }"""
 theme = replace_region(
     theme,
-    "@Composable\\ninternal fun BLAccountButton(",
-    "@Composable\\ninternal fun BLAccountIconButton(",
+    "@Composable\ninternal fun BLAccountButton(",
+    "@Composable\ninternal fun BLAccountIconButton(",
     button_impl,
     "BLAccountButton"
 )
@@ -141,10 +141,10 @@ internal fun BLAccountIconButton(
         Icon(icon, contentDescription = description, tint = BLAccountColors.Primary)
     }
 }"""
-icon_start = theme.find("@Composable\\ninternal fun BLAccountIconButton(")
+icon_start = theme.find("@Composable\ninternal fun BLAccountIconButton(")
 if icon_start < 0:
     raise SystemExit("Cannot locate BLAccountIconButton in BLAccountDarkGlass.kt.")
-theme = theme[:icon_start] + icon_impl + "\\n"
+theme = theme[:icon_start] + icon_impl + "\n"
 
 for token in (
     "this.blHomeGlass(shape, selected = nested)",

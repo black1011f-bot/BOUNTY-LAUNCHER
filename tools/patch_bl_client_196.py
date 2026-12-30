@@ -1170,7 +1170,7 @@ game = add_import(game, "androidx.compose.runtime.LaunchedEffect")
 # together, unplugging one must not restore touch controls while the other still requires hiding.
 if "private var controlsHiddenByPhysicalKeyboard = false" not in game:
     state_anchor = re.search(
-        r"(?m)^(    private val isControlVisibleState = mutableStateOf\\(true\\))$",
+        r"(?m)^(    private val isControlVisibleState = mutableStateOf\(true\))$",
         game
     )
     if state_anchor is None:
@@ -1179,13 +1179,13 @@ if "private var controlsHiddenByPhysicalKeyboard = false" not in game:
     private var controlsHiddenByPhysicalKeyboard = false
     private var controlsHiddenByPhysicalMouse = false
 """
-    game = game[:state_anchor.end()] + "\\n" + state_fields.rstrip() + game[state_anchor.end():]
+    game = game[:state_anchor.end()] + "\n" + state_fields.rstrip() + game[state_anchor.end():]
 
 # Apply the configured policy only to real physical keyboard/mouse events.
 hide_start = game.find("    private fun hideControlsFor(reason: String) {")
 if hide_start < 0:
     raise SystemExit("Cannot locate GameActivity hideControlsFor function.")
-hide_end_match = re.search(r"(?m)^    }\\s*$", game[hide_start:])
+hide_end_match = re.search(r"(?m)^    }\s*$", game[hide_start:])
 if hide_end_match is None:
     raise SystemExit("Cannot isolate GameActivity hideControlsFor function.")
 hide_end = hide_start + hide_end_match.end()
@@ -1210,13 +1210,13 @@ game = game[:hide_start] + hide_function + game[hide_end:]
 
 # Initialize live device detection once per GameActivity.
 if "PhysicalInputDeviceChecker.initialize(this)" not in game:
-    checker_match = re.search(r"(?m)^(\\s*)PhysicalMouseChecker\\.initChecker\\(this\\)\\s*$", game)
+    checker_match = re.search(r"(?m)^(\s*)PhysicalMouseChecker\.initChecker\(this\)\s*$", game)
     if checker_match is None:
         raise SystemExit("Cannot locate physical mouse detector initialization.")
     indent = checker_match.group(1)
     game = (
         game[:checker_match.end()]
-        + "\\n"
+        + "\n"
         + indent
         + "PhysicalInputDeviceChecker.initialize(this)"
         + game[checker_match.end():]
@@ -1283,8 +1283,8 @@ if 'hideControlsFor("mouse fisik (lapisan sentuh)")' not in mouse_block:
     )
 
 # A manual visibility toggle cancels the automatic restore obligation.
-toggle_pattern = re.compile(r"(?m)^(\\s*)onToggleControls = \\{ isControlVisible = !isControlVisible \\},$")
-toggle_replacement = r"\\1onToggleControls = { controlsHiddenByPhysicalDevice = false; controlsHiddenByPhysicalKeyboard = false; controlsHiddenByPhysicalMouse = false; isControlVisible = !isControlVisible },"
+toggle_pattern = re.compile(r"(?m)^(\s*)onToggleControls = \{ isControlVisible = !isControlVisible \},$")
+toggle_replacement = r"\1onToggleControls = { controlsHiddenByPhysicalDevice = false; controlsHiddenByPhysicalKeyboard = false; controlsHiddenByPhysicalMouse = false; isControlVisible = !isControlVisible },"
 game, toggle_count = toggle_pattern.subn(toggle_replacement, game, count=1)
 if toggle_count == 0 and "controlsHiddenByPhysicalKeyboard = false; controlsHiddenByPhysicalMouse = false; isControlVisible = !isControlVisible" not in game:
     raise SystemExit("Cannot locate manual touch-control visibility toggle.")

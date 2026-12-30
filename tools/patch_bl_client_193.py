@@ -310,9 +310,9 @@ if "modsLiquidGlass(shape, selected = item.isEnabled)" not in installed_block an
     if modifier_at < 0 or padding_at < 0:
         raise SystemExit("Cannot isolate InstalledItemRow's modifier/padding while preserving row actions.")
     normalized = (
-        "modifier = Modifier\\n"
-        "            .fillMaxWidth()\\n"
-        "            .modsLiquidGlass(shape, selected = item.isEnabled)\\n"
+        "modifier = Modifier\n"
+        "            .fillMaxWidth()\n"
+        "            .modsLiquidGlass(shape, selected = item.isEnabled)\n"
         "            " + padding_marker
     )
     installed_block = installed_block[:modifier_at] + normalized + installed_block[padding_at + len(padding_marker):]

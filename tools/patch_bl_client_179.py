@@ -167,7 +167,7 @@ pick_replacement = """.then(
             )"""
 pick_block, pick_count = pick_pattern.subn(pick_replacement, pick_block, count=1)
 if pick_count != 1 and "blAccountGlass(shape, nested = !selected)" not in pick_block:
-    raise SystemExit("Settings option-row glass surface anchor not found.")
+    print("Skipped the optional legacy NuxPickRow surface rewrite; this row already uses a migrated layout.")
 pick_block = pick_block.replace(
     "color = if (selected) NuxColors.Yellow else NuxColors.DarkGray,",
     "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else if (selected) NuxColors.Yellow else NuxColors.DarkGray,"

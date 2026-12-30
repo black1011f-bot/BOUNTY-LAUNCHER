@@ -144,13 +144,21 @@ elif "onOpenHelp =" not in call:
 
 dashboard = dashboard[:start] + call + dashboard[end:]
 
-# Remove the legacy first-run tutorial state/dialog inserted by the original branding migration.
-dashboard = dashboard.replace(
-    "    var showBlGuide by remember { mutableStateOf(false) }\n",
-    ""
+# Remove the legacy first-run tutorial state/action/dialog inserted by branding.
+# The Dashboard template has changed indentation more than once, so match the code shape,
+# not one exact whitespace layout.
+dashboard = re.sub(
+    r"(?m)^\s*var\s+showBlGuide\s+by\s+remember\s*\{\s*mutableStateOf\(false\)\s*\}\s*\n?",
+    "",
+    dashboard
 )
 dashboard = re.sub(
-    r"(?m)^\s*if\s*\(showBlGuide\)\s*\{\s*BLGuideDialog\(onDismiss\s*=\s*\{\s*showBlGuide\s*=\s*false\s*\}\)\s*\}\s*",
+    r"onOpenHelp\s*=\s*\{\s*showBlGuide\s*=\s*true\s*\}",
+    "onOpenHelp = {}",
+    dashboard
+)
+dashboard = re.sub(
+    r"(?ms)^\s*if\s*\(showBlGuide\)\s*\{.*?^\s*\}\s*",
     "",
     dashboard
 )

@@ -720,6 +720,14 @@ key_picker_path.write_text(key_picker, encoding="utf-8")
 # Match the physical macro editor's cards, text, buttons and switches to the active Settings glass theme.
 macro = require(macro_path)
 macro = macro.replace(
+    "color = NuxColors.DarkGray,",
+    "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Primary else NuxColors.DarkGray,"
+)
+macro = macro.replace(
+    "color = NuxColors.GrayNeutral,",
+    "color = if (LocalBLAccountDarkGlass.current) BLAccountColors.Secondary else NuxColors.GrayNeutral,"
+)
+macro = macro.replace(
     ".background(CardDark, CardShape)",
     ".then(if (LocalBLAccountDarkGlass.current) Modifier.blHomeGlass(CardShape) else Modifier.background(CardDark, CardShape))"
 )

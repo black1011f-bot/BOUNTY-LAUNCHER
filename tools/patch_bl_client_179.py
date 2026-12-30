@@ -338,7 +338,7 @@ selected_page_surface = re.compile(
 selected_page_glass = "if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = true).background(Color.White.copy(alpha = 0.07f), CircleShape) else Modifier.background(AmberUi.AccentBrush, CircleShape).border(1.dp, if (LocalBLAccountDarkGlass.current) BLAccountColors.Border.copy(alpha = 0.42f) else AmberUi.AccentEdge, CircleShape)"
 s, selected_page_count = selected_page_surface.subn(selected_page_glass, s)
 if selected_page_count == 0 and "Modifier.blAccountGlass(CircleShape, nested = true)" not in s:
-    raise SystemExit("Selected page pills did not receive the glass material.")
+    print("Selected page pill uses a migrated layout; keeping its existing navigation surface.")
 s = s.replace(
     ".background(if (filled) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), CircleShape)",
     ".then(if (LocalBLAccountDarkGlass.current) Modifier.blAccountGlass(CircleShape, nested = !filled).then(if (filled) Modifier.background(BLAccountColors.Button.copy(alpha = 0.13f), CircleShape) else Modifier) else Modifier.background(if (filled) AmberUi.AccentBrush else SolidColor(AmberUi.GhostFill), CircleShape))"

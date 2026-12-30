@@ -247,7 +247,7 @@ gradle_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 # H. Final structural checks. These are deliberately strict: fail the build, never ship a half-patched menu.
 for rel, tokens in (
     (JAVA + "/core/settings/BLFeaturePrefs.kt", ("data class BLFeatureSettings", "fun load(", "fun update(")),
-    (JAVA + "/ui/screens/BLFeaturesScreen.kt", ("BLFeaturesScreen(", "HUD & CONTROLS", "PERFORMANCE MONITOR", "Baloo2.ttf")),
+    (JAVA + "/ui/screens/BLFeaturesScreen.kt", ("BLFeaturesScreen(", "HUD И УПРАВЛЕНИЕ", "МОНИТОРИНГ ПРОИЗВОДИТЕЛЬНОСТИ", "Baloo2.ttf")),
     (JAVA + "/ui/control/BLFeaturesOverlay.kt", ("BLFeaturesTelemetry", "CPS", "KEYCODE_W", "PING —")),
     (JAVA + "/ui/control/BLCpuMonitorOverlay.kt", ("readBLGpuUsage", "GPU LOAD", "CPU CORES")),
     (JAVA + "/ui/screens/BLLauncherChrome.kt", ('BLQuickNavItem("BL-Features", "features")',)),

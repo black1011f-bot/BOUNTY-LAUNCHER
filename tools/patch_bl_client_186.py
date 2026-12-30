@@ -270,10 +270,20 @@ if "val headerScrollConnection = remember(" not in mods_scope:
 # Attach the new listener at the root Column even when an earlier UI patch
 # removed the old nestedScroll modifier. The state lives immediately above this
 # same Column, so both declaration and use share the ModsScreen composable scope.
-root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
-if root_column_at < 0:
-    raise SystemExit("Cannot relocate the ModsScreen header listener to its root scope.")
-root_header_state = """    var bountyHeaderVisible by remember { mutableStateOf(true) }
+# Declare the final scroll listener before the later import/detail lambdas
+# that reference it. Kotlin local vals are not visible before their declaration.
+active_type_anchor = """    val activeType = if (rustEngine && !HorizonContent.supports(activeTypeState) && activeTypeState != WorldInstaller.ITEM_TYPE) {
+        HorizonContent.TYPE_SHADERS
+    } else {
+        activeTypeState
+    }"""
+active_type_end = mods.find(active_type_anchor, mods_function_start)
+if active_type_end < 0:
+    raise SystemExit("Cannot locate activeType before placing the Mods header listener.")
+insert_at = active_type_end + len(active_type_anchor)
+root_header_state = """ 
+
+    var bountyHeaderVisible by remember { mutableStateOf(true) }
     var bountyHeaderScrollDistance by remember { mutableFloatStateOf(0f) }
     val bountyHeaderScrollThreshold = with(LocalDensity.current) { 14.dp.toPx() }
     LaunchedEffect(activeType, mainMode) {
@@ -307,10 +317,10 @@ root_header_state = """    var bountyHeaderVisible by remember { mutableStateOf(
 
 """
 if "val bountyHeaderScrollConnection = remember(" not in mods:
-    mods = mods[:root_column_at] + root_header_state + mods[root_column_at:]
+    mods = mods[:insert_at] + root_header_state + mods[insert_at:]
 root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
 if root_column_at < 0:
-    raise SystemExit("Cannot relocate the ModsScreen header visibility references.")
+    raise SystemExit("Cannot locate the root ModsScreen Column after relocating the header listener.")
 mods_prefix = mods[:root_column_at]
 mods_tail = mods[root_column_at:]
 mods_tail = mods_tail.replace("compactHeaderVisible", "bountyHeaderVisible")

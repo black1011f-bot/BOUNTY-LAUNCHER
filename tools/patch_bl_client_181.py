@@ -607,7 +607,7 @@ if "onResolutionChange(ratio)" in call_body:
 else:
     # Preserve the live surface resize even when an earlier migration changed
     # whitespace or the SettingsManager receiver in the old callback.
-    live_callback = re.search(r"onResolutionRatioChange\\s*=\\s*\\{\\s*ratio\\s*->.*?\\}", call_body, re.S)
+    live_callback = re.search(r"onResolutionRatioChange\s*=\s*\{\s*ratio\s*->.*?\}", call_body, re.S)
     if live_callback is None:
         raise SystemExit("Cannot locate the BL-Menu resolution callback in GameActivity.")
     call_body = call_body[:live_callback.start()] + new_live_resolution + call_body[live_callback.end():]

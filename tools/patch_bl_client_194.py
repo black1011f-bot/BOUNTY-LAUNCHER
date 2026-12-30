@@ -39,7 +39,7 @@ def add_import(source: str, name: str) -> str:
 theme_path = UI / "BLAccountDarkGlass.kt"
 theme = require(theme_path)
 def set_theme_value(source: str, name: str, expression: str, label: str) -> str:
-    pattern = re.compile(r"(?m)^(\\s*val\\s+" + re.escape(name) + r"\\s*=\\s*).*$")
+    pattern = re.compile(r"(?m)^(\\s*(?:(?:private|internal|public|protected)\\s+)?val\\s+" + re.escape(name) + r"\\s*=\\s*).*$")
     updated, count = pattern.subn(lambda match: match.group(1) + expression, source, count=1)
     if count != 1:
         raise SystemExit(label + ": expected one BLAccountColors." + name + " declaration, found " + str(count))

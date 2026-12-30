@@ -265,11 +265,11 @@ for token in (
 game_path.write_text(game, encoding="utf-8")
 # Confirm that the launcher menu and dashboard still point to the same page key.
 chrome = require(UI / "BLLauncherChrome.kt")
-if '"stretch"' not in chrome or "Настройка растяга" not in chrome:
+if '"stretch"' not in chrome or not any(label in chrome for label in ("Растяг", "Настройка растяга")):
     raise SystemExit("The Stretch navigation item is missing or has lost its Russian label.")
 
 print(
-    "BOUNTY Launcher 1.2.01: Stretch now uses the Home shared wallpaper and white Liquid Glass "
+    "New World Craft 1.2.02: Stretch now uses the Home shared wallpaper and white Liquid Glass "
     "cards, controls, text and borders. Preferences are normalized on load/save, including "
     "proportional mode, and slider values are guarded against invalid floats. Native game "
     "resolution scaling and next-launch application are preserved. No APK was built."

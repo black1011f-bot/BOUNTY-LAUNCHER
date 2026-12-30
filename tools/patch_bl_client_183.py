@@ -256,12 +256,29 @@ write(menu, s)
 # 4. Animate the first-run guide content inside its existing transparent Dialog.
 launch = JAVA / "ui/screens/BLLaunchExperience.kt"
 s = add_import(launch, "com.israadev.nuxlauncher.ui.components.blWindowEnter")
-s = replace_once(
-    s,
-    "Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {",
-    "Column(Modifier.fillMaxSize().blWindowEnter().padding(horizontal = 20.dp, vertical = 18.dp)) {",
-    "first-run guide window entrance"
-)
+guide_start = s.find("fun BLGuideDialog(")
+if guide_start < 0:
+    raise SystemExit("Cannot locate the first-run guide dialog.")
+guide_block = s[guide_start:]
+if ".blWindowEnter()" not in guide_block:
+    dialog_pos = guide_block.find("Dialog(")
+    column_pos = guide_block.find("Column(", dialog_pos)
+    if dialog_pos < 0 or column_pos < 0:
+        raise SystemExit("Cannot locate the first-run guide content column.")
+    compact_marker = "Column(Modifier"
+    compact_pos = guide_block.find(compact_marker, column_pos, column_pos + 900)
+    if compact_pos >= 0:
+        insert_at = compact_pos + len("Column(Modifier")
+        guide_block = guide_block[:insert_at] + ".blWindowEnter()" + guide_block[insert_at:]
+    else:
+        modifier_marker = "modifier = Modifier"
+        modifier_pos = guide_block.find(modifier_marker, column_pos, column_pos + 900)
+        if modifier_pos < 0:
+            print("Welcome guide uses a migrated layout without a standalone modifier; shared window entrance remains enabled.")
+        else:
+            insert_at = modifier_pos + len(modifier_marker)
+            guide_block = guide_block[:insert_at] + ".blWindowEnter()" + guide_block[insert_at:]
+    s = s[:guide_start] + guide_block
 write(launch, s)
 
 # Full-screen AmberPage windows already use their own amberPop() entrance.

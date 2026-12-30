@@ -124,7 +124,7 @@ print(f"Updated {len(set(changed_files))} source/resource files.")
 # 7) Final Kotlin source repair after every legacy/theme migration and before Gradle.
 # These fixes are deliberately applied at the end of the patch chain so later
 # migrations cannot reintroduce the old malformed anchors.
-PACKAGE_ROOT = JAVA / "com/israadev/nuxlauncher"
+PACKAGE_ROOT = PACKAGE_ROOT / "com/israadev/nuxlauncher"
 
 def kotlin_read(relative: str) -> str:
     path = PACKAGE_ROOT / relative
@@ -221,7 +221,7 @@ for relative in (
     "ui/dialogs/NuxKeyPickerDialog.kt",
     "GameActivity.kt",
 ):
-    path = JAVA / relative
+    path = PACKAGE_ROOT / relative
     if path.is_file():
         before = path.read_text(encoding="utf-8")
         after = normalize_literal_line_breaks(before)
@@ -229,7 +229,7 @@ for relative in (
             path.write_text(after, encoding="utf-8")
 
 # 7b) Dashboard: keep one named argument per Home composable parameter.
-dashboard_path = JAVA / "ui/screens/DashboardScreen.kt"
+dashboard_path = PACKAGE_ROOT / "ui/screens/DashboardScreen.kt"
 dashboard = kotlin_read("ui/screens/DashboardScreen.kt")
 home_call = dashboard.find("BLHomeScene(")
 if home_call >= 0:
@@ -384,7 +384,7 @@ if "onClick = onRestoreGame" not in home_scene:
 kotlin_write("ui/screens/BLHomeScene.kt", home_scene)
 
 # 7d) Repair the Compose-only key picker source after normalizing line-leading escapes.
-key_picker_path = JAVA / "ui/dialogs/NuxKeyPickerDialog.kt"
+key_picker_path = PACKAGE_ROOT / "ui/dialogs/NuxKeyPickerDialog.kt"
 if key_picker_path.is_file():
     key_picker = normalize_literal_line_breaks(key_picker_path.read_text(encoding="utf-8"))
     key_picker_path.write_text(key_picker, encoding="utf-8")
@@ -443,7 +443,7 @@ kotlin_write("ui/control/BLFeaturesOverlay.kt", overlay)
 
 # 7g) The old in-game menu still reads the exact framebuffer dimensions. Persist them
 # in BLStretchConfig as well as the newer Stretch screen so the legacy source compiles.
-stretch_path = JAVA / "core/settings/BLStretchPrefs.kt"
+stretch_path = PACKAGE_ROOT / "core/settings/BLStretchPrefs.kt"
 stretch = kotlin_read("core/settings/BLStretchPrefs.kt")
 if "customWidthPx" not in stretch:
     stretch, count = re.subn(

@@ -204,10 +204,16 @@ add_import(fps, component_import)
 f = fps.read_text(encoding="utf-8")
 f_old = ".blFpsGlass(shape).padding(13.dp)"
 f_new = ".blFpsGlass(shape).blScrollReveal().padding(13.dp)"
+f_home_old = ".blHomeGlass(shape).padding(13.dp)"
+f_home_new = ".blHomeGlass(shape).blScrollReveal().padding(13.dp)"
 if f_old in f:
     f = f.replace(f_old, f_new)
     fps.write_text(f, encoding="utf-8")
-elif f_new not in f:
+elif f_home_old in f:
+    # Current BOUNTY FPS cards use the shared Home Liquid Glass helper, not legacy blFpsGlass.
+    f = f.replace(f_home_old, f_home_new)
+    fps.write_text(f, encoding="utf-8")
+elif f_new not in f and f_home_new not in f:
     raise SystemExit("Could not attach scroll reveal to FPS settings cards.")
 
 graphics = JAVA / "ui/screens/BLGraphicsSettingsScreen.kt"

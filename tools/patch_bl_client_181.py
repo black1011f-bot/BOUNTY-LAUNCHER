@@ -481,7 +481,24 @@ new_ratio_slider = """                            BMenuSettingSlider(
                             ) { newValue ->
                                 onResolutionRatioChange(newValue)
                             }"""
-b = replace_once(b, old_ratio_action, new_ratio_slider, "replace the non-live resolution cycle with a real slider")
+if old_ratio_action in b:
+    b = replace_once(b, old_ratio_action, new_ratio_slider, "replace the non-live resolution cycle with a real slider")
+else:
+    display_start = b.find("BMenuPage.DISPLAY -> {")
+    display_end = b.find("BMenuPage.RECORD -> {", display_start)
+    display_block = b[display_start:display_end] if display_start >= 0 and display_end > display_start else ""
+    if "Разрешение рендера" in display_block and "onResolutionRatioChange" in display_block:
+        print("BL-Menu already contains a migrated render-resolution control; preserving its callback.")
+    else:
+        display_anchor = 'BMenuSectionTitle("Экран и растяжение")'
+        if display_anchor not in b:
+            raise SystemExit("Cannot find the BL-Menu display section for a render-resolution slider.")
+        b = replace_once(
+            b,
+            display_anchor,
+            display_anchor + "\\n" + new_ratio_slider,
+            "insert migrated render-resolution slider"
+        )
 
 # The original gyro sensitivity was a five-step cycle. Restore its full 25–400% range.
 old_gyro_action = """                            BMenuAction(

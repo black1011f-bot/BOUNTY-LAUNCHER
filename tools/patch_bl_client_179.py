@@ -430,11 +430,15 @@ s = read(rel)
 # Make BLAccountTheme automatically opt its Settings dialogs into that behavior.
 dialog, start, end = function_block(s, "fun NuxDialog(")
 if "val useLiquidGlassBackdrop = liquidGlassBackdrop || accountDarkGlass" not in dialog:
-    dialog = once(
-        dialog,
-        "    val accountDarkGlass = LocalBLAccountDarkGlass.current\n",
-        "    val accountDarkGlass = LocalBLAccountDarkGlass.current\n    val useLiquidGlassBackdrop = liquidGlassBackdrop || accountDarkGlass\n",
-        "NuxDialog automatic settings blur"
+    anchor = "    val accountDarkGlass = LocalBLAccountDarkGlass.current\n"
+    if anchor not in dialog:
+        raise SystemExit("NuxDialog account glass state is missing.")
+    # patch177 can leave more than one accountDarkGlass reference in migrated
+    # dialog variants. Insert beside the first declaration only.
+    dialog = dialog.replace(
+        anchor,
+        anchor + "    val useLiquidGlassBackdrop = liquidGlassBackdrop || accountDarkGlass\n",
+        1
     )
 dialog = dialog.replace("if (liquidGlassBackdrop)", "if (useLiquidGlassBackdrop)")
 dialog = dialog.replace("accountDarkGlass || liquidGlassBackdrop", "accountDarkGlass || useLiquidGlassBackdrop")

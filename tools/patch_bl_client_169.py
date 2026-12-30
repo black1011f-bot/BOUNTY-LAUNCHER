@@ -77,29 +77,59 @@ def matching_call_end(source: str, opening: int) -> int:
         i += 1
     raise SystemExit("Could not match the root HomeBackground() call.")
 
-if 'currentTab != "home"' not in d:
-    import re
-    matches = list(re.finditer(r"\bHomeBackground\s*\(", d))
-    if len(matches) != 1:
-        raise SystemExit(f"Expected one root HomeBackground() call, found {len(matches)}")
-    open_paren = d.find("(", matches[0].start())
-    call_end = matching_call_end(d, open_paren)
-    secondary_section = """
+# Brand migration replaces the original wallpaper composable with a black root Box.
+# Restore both user-photo slots explicitly so Home and every non-Home route show the supplied image.
+has_secondary = "R.drawable.bounty_background_secondary" in d
+has_primary = "R.drawable.bounty_background_primary" in d
+has_non_home_guard = re.search(r'if\s*\(\s*currentTab\s*!=\s*"home"\s*\)', d) is not None
+
+if not (has_secondary and has_primary and has_non_home_guard):
+    root_black_box = "Box(Modifier.fillMaxSize().background(Color(0xFF080A0D)))"
+    wallpaper_box = """                Box(Modifier.fillMaxSize()) {
+                    if (currentTab != "home") {
+                        Image(
+                            painter = painterResource(id = R.drawable.bounty_background_secondary),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(id = R.drawable.bounty_background_primary),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }"""
+    if root_black_box in d:
+        if d.count(root_black_box) != 1:
+            raise SystemExit(f"Expected one branded Dashboard root background Box, found {d.count(root_black_box)}")
+        d = d.replace(root_black_box, wallpaper_box, 1)
+    else:
+        matches = list(re.finditer(r"\bHomeBackground\s*\(", d))
+        if len(matches) != 1:
+            raise SystemExit(
+                "Cannot restore both user wallpaper routes: expected the branded root Box or one HomeBackground call."
+            )
+        open_paren = d.find("(", matches[0].start())
+        call_end = matching_call_end(d, open_paren)
+        secondary_section = """
                 if (currentTab != "home") {
                     Image(
                         painter = painterResource(id = R.drawable.bounty_background_secondary),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = if (currentTab == "features") {
-                            Modifier.fillMaxSize().blur(9.dp)
-                        } else {
-                            Modifier.fillMaxSize()
-                        }
+                        modifier = Modifier.fillMaxSize()
                     )
                 }"""
-    d = d[:call_end] + secondary_section + d[call_end:]
-if 'currentTab != "home"' not in d:
-    raise SystemExit("The second user wallpaper is not mapped to every non-home section.")
+        d = d[:call_end] + secondary_section + d[call_end:]
+
+if "R.drawable.bounty_background_secondary" not in d or "R.drawable.bounty_background_primary" not in d:
+    raise SystemExit("Dashboard is missing one of the user's two wallpaper resource routes.")
+if not re.search(r'if\s*\(\s*currentTab\s*!=\s*"home"\s*\)', d):
+    raise SystemExit("The user's secondary wallpaper is not restricted to non-Home sections.")
+
 for required_import in (
     "import androidx.compose.foundation.Image",
     "import androidx.compose.ui.layout.ContentScale",

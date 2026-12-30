@@ -370,8 +370,16 @@ def restyle_editor(source: str) -> str:
     def normalize_labeled_surface(marker: str, container: str, click_marker: str | None, label: str) -> None:
         nonlocal source
         marker_at = source.find(marker)
+        if marker_at < 0 and label == "in-game status badge":
+            # The visible text is localized by earlier migrations. Anchor to the
+            # stable visibility condition and its Text composable instead.
+            status_gate = source.find("if (isIngame && !uiHidden && !previewing)")
+            status_text = source.find("Text(", status_gate) if status_gate >= 0 else -1
+            if status_gate >= 0 and status_text >= 0 and status_text - status_gate <= 1800:
+                marker_at = status_text
+                print("Management status badge found through its in-game visibility condition.")
         if marker_at < 0:
-            raise SystemExit(f"Cannot locate Management {label} label.")
+            raise SystemExit(f"Cannot locate Management {label} label or stable visibility anchor.")
         if container == "Box":
             # The in-game status text lives inside Row -> small indicator Box -> outer badge Box.
             # Select the outer badge Box before the Row, not the inner 7.dp dot.

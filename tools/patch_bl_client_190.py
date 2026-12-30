@@ -327,7 +327,7 @@ else:
     item = indent + 'BLQuickNavItem("Растяг", "stretch"),'
     lines.insert(anchor if fps_index is not None else anchor + 1, item)
 
-chrome = "\\n".join(lines) + "\\n"
+chrome = chr(10).join(lines) + chr(10)
 if sum("BLQuickNavItem(" in line and '"stretch"' in line for line in lines) != 1:
     raise SystemExit("The Stretch navigation item could not be normalized to exactly one Russian-labeled route.")
 if 'BLQuickNavItem("Растяг", "stretch")' not in chrome:

@@ -27,7 +27,6 @@ REPLACEMENTS = (
     ("BOUNTY Client", "New World Craft"),
     ("Bounty Client", "New World Craft"),
     ("Bounty Launcher", "New World Craft"),
-    ("BOUNTY", "NWC"),
     ("AmberLauncher", "New World Craft"),
     ("BL-Client", "NWC"),
     ("CLIENT  /  MINECRAFT JAVA", "NEW WORLD CRAFT  /  MINECRAFT JAVA"),
@@ -39,6 +38,8 @@ REPLACEMENTS = (
 def rewrite_visible_text(value: str) -> str:
     for old, new in REPLACEMENTS:
         value = value.replace(old, new)
+    # Replace the standalone legacy word, never internal keys such as BOUNTY_CLIENT.
+    value = re.sub(r"\\bBOUNTY\\b", "NWC", value)
     # Use the compact brand on narrow status/footer labels.
     value = value.replace("NEW WORLD CRAFT  •  ARM64", "NWC  •  ARM64")
     value = value.replace("NEW WORLD CRAFT • ARM64", "NWC • ARM64")

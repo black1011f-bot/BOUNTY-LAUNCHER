@@ -251,20 +251,24 @@ accounts = replace_once(
     "neutral avatar fallback surface"
 )
 
-# The current-account card must sample the same wallpaper glass, not a solid selected fill.
-accounts = replace_once(
-    accounts,
-    """                if (isCurrent) {
-                    Modifier
-                        .background(BLAccountColors.Card, shape)
-                        .border(1.5.dp, BLAccountColors.Border.copy(alpha = 0.34f), shape)
-                } else {
-                    Modifier.blAccountGlass(shape)
-                }""",
-    """                if (isCurrent) Modifier.blAccountGlass(shape, nested = true)
-                else Modifier.blAccountGlass(shape)""",
-    "selected account card uses Home glass"
-)
+# Normalize the account list card by component name. Historical theme migrations
+# change its colors/modifier chain, but its selected state and click handler are stable.
+list_card_start = accounts.find("private fun AccountListCard(")
+list_card_modifier = accounts.find("modifier = Modifier", list_card_start) if list_card_start >= 0 else -1
+list_card_click = accounts.find(".clickable { onClick() }", list_card_modifier) if list_card_modifier >= 0 else -1
+if list_card_start < 0 or list_card_modifier < 0 or list_card_click < 0:
+    if ".blAccountGlass(shape, nested = isCurrent)" not in accounts:
+        raise SystemExit("Cannot safely locate AccountListCard's visual chain while preserving its select callback.")
+else:
+    normalized_list_modifier = (
+        "modifier = Modifier\\n"
+        "            .fillMaxWidth()\\n"
+        "            .blAccountGlass(shape, nested = isCurrent)\\n"
+        "            "
+    )
+    accounts = accounts[:list_card_modifier] + normalized_list_modifier + accounts[list_card_click:]
+if ".blAccountGlass(shape, nested = isCurrent)" not in accounts:
+    raise SystemExit("Selected account list card is not using the shared Home Liquid Glass surface.")
 
 # Provider tabs share one neutral palette; provider identity remains clear from names and labels.
 accounts = replace_once(accounts, "val tintMicrosoft = Color(0xFF6CB6FF)", "val tintMicrosoft = Color.White", "neutral Microsoft accent")

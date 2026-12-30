@@ -697,8 +697,10 @@ for token in ("LocalBLAccountDarkGlass", "blHomeGlass", "accountDarkGlass"):
 for token in ("LocalBLAccountDarkGlass.current", "BLAccountColors.Primary", "Не удалось завершить вход Microsoft."):
     if token not in microsoft:
         raise SystemExit("Microsoft account dialog validation failed: " + token)
+if re.search(r"AccountManager\.selectAccount\(\s*(?:acc|item)\s*\)", accounts) is None:
+    raise SystemExit("Selected-account tap callback is missing.")
+
 for token in (
-    "AccountManager.selectAccount(acc)",
     "AccountManager.addAccount(context, newAcc)",
     "AccountManager.removeAccount(context, target)",
     "onClick = { saveOffline() }",

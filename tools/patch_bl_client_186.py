@@ -267,12 +267,9 @@ if "val headerScrollConnection = remember(" not in mods_scope:
     mods_scope = mods[mods_function_start:root_column_at]
 if "val headerScrollConnection = remember(" not in mods_scope:
     raise SystemExit("ModsScreen header scroll connection is not in composable scope.")
-if ".nestedScroll(headerScrollConnection)" not in mods:
-    raise SystemExit("ModsScreen root no longer attaches its original header scroll listener.")
-
-# Keep the collapsing-header state and its listener immediately beside the
-# root ModsScreen Column. This prevents a legacy patch from leaving the listener
-# in a nested lambda while the root modifier is compiled in the outer scope.
+# Attach the new listener at the root Column even when an earlier UI patch
+# removed the old nestedScroll modifier. The state lives immediately above this
+# same Column, so both declaration and use share the ModsScreen composable scope.
 root_column_at = mods.find("    Column(\n        modifier = modifier\n", mods_function_start)
 if root_column_at < 0:
     raise SystemExit("Cannot relocate the ModsScreen header listener to its root scope.")
@@ -317,14 +314,30 @@ if root_column_at < 0:
 mods_prefix = mods[:root_column_at]
 mods_tail = mods[root_column_at:]
 mods_tail = mods_tail.replace("compactHeaderVisible", "bountyHeaderVisible")
-mods_tail, nested_count = re.subn(
-    r"\.nestedScroll\(headerScrollConnection\)",
-    ".nestedScroll(bountyHeaderScrollConnection)",
-    mods_tail
-)
-if nested_count != 1:
-    raise SystemExit("Expected one root ModsScreen nestedScroll attachment, found " + str(nested_count))
-mods = mods_prefix + mods_tail
+legacy_nested = len(re.findall(r"\.nestedScroll\(headerScrollConnection\)", mods_tail))
+if legacy_nested > 1:
+    raise SystemExit("Unexpected duplicate legacy ModsScreen nestedScroll attachments: " + str(legacy_nested))
+if legacy_nested == 1:
+    mods_tail = re.sub(
+        r"\.nestedScroll\(headerScrollConnection\)",
+        ".nestedScroll(bountyHeaderScrollConnection)",
+        mods_tail,
+        count=1
+    )
+    mods = mods_prefix + mods_tail
+else:
+    # Insert into the root modifier chain after fillMaxSize, before padding.
+    root_pad = mods_tail.find(".padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)")
+    root_fill = mods_tail.find(".fillMaxSize()", 0, root_pad if root_pad >= 0 else None)
+    if root_pad < 0 or root_fill < 0:
+        raise SystemExit("Cannot locate the root ModsScreen modifier chain for nestedScroll.")
+    fill_end = root_fill + len(".fillMaxSize()")
+    mods_tail = (
+        mods_tail[:fill_end]
+        + "\n            .nestedScroll(bountyHeaderScrollConnection)"
+        + mods_tail[fill_end:]
+    )
+    mods = mods_prefix + mods_tail
 if ".nestedScroll(bountyHeaderScrollConnection)" not in mods:
     raise SystemExit("Root ModsScreen listener relocation did not complete.")
 write_kotlin("ui/screens/ModsScreen.kt", mods)

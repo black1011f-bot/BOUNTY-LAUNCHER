@@ -229,6 +229,27 @@ jobs:
       - name: Decode BL-Client 1.0.41 global theme patch
         run: python3 -c "import base64,gzip,pathlib; p=pathlib.Path('tools/patch_bl_client_142.py.gz.b64'); pathlib.Path('tools/patch_bl_client_142.py').write_bytes(gzip.decompress(base64.b64decode(p.read_bytes())))"
 
+      - name: Diagnose legacy global theme color token compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          script = Path("tools/patch_bl_client_142.py").read_text(encoding="utf-8").splitlines()
+          print("=== patch142 BLVText references ===")
+          for i, line in enumerate(script):
+              if "BLVText" in line or "Color token not found" in line:
+                  lo, hi = max(0, i - 6), min(len(script), i + 7)
+                  for j in range(lo, hi):
+                      print(f"{j+1}: {script[j]}")
+                  print("---")
+          print("=== Existing Kotlin color declarations ===")
+          root = Path("third_party/AmberLauncher/app/src/main/java")
+          for path in root.rglob("*.kt"):
+              lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+              for i, line in enumerate(lines):
+                  if any(token in line for token in ("BLText", "BLVText", "val Text", "BMenuText", "VText")):
+                      print(f"{path}:{i+1}:{line.strip()}")
+          PY
+
       - name: Apply BL-Client 1.0.41 global Dark Glass and animated dialogs
         run: GITHUB_REF_NAME=bounty-client-release python3 tools/patch_bl_client_142.py
 

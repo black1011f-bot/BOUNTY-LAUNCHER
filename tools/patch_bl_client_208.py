@@ -132,6 +132,7 @@ private val NWCStrataFont = FontFamily(Font(com.israadev.nuxlauncher.R.font.bl_o
 
 object NWCColors {
     val Background = Color(0xFF0D1011)
+    val BackgroundDeep = Color(0xFF080B0C)
     val BackgroundSoft = Color(0xFF14191A)
     val Rail = Color(0xFF111516)
     val Surface = Color(0xFF1B2021)
@@ -141,6 +142,7 @@ object NWCColors {
     val BorderStrong = Color(0xFF6B5144)
     val Accent = Color(0xFFF0784F)
     val AccentSoft = Color(0xFFFFC5A8)
+    val AccentSecondary = Color(0xFF91C8B2)
     val AccentSecondary = Color(0xFF91C8B2)
     val AccentDark = Color(0xFF23140F)
     val Text = Color(0xFFF0E9DF)

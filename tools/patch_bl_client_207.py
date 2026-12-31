@@ -681,7 +681,7 @@ for page in ("HOME", "CONTROLS", "DISPLAY", "RECORD", "SESSION", "FEATURES"):
     if menu.count("BMenuNavItem(BMenuPage." + page + ",") != 1:
         raise SystemExit("BL-Menu has a duplicate/missing tab: " + page)
 
-(ROOT / "BL_CLIENT_VERSION").write_text("1.2.03\\n", encoding="utf-8")
+# BL_CLIENT_VERSION is versioned in the repository and restored by the release finalizer.
 print("NWC 1.2.03 Aurora UI applied: fresh Home, global palette, generated screens and game menu.")
 print("Preserved all gameplay callbacks and six BL-Menu pages; no duplicate tabs.")
 print("Photo layers removed:", removed_layers, "| photo drawables deleted:", len(removed_resources))

@@ -53,19 +53,20 @@ def set_theme_value(source: str, name: str, expression: str, label: str) -> str:
         # lines. Replace the whole initializer through the next property/object
         # boundary; replacing only its first line leaves an orphan listOf(...).
         pattern = re.compile(
-            r"(?ms)^([ \\t]*(?:(?:private|internal|public|protected)[ \\t]+)?val[ \\t]+ButtonBrush[ \\t]*=[ \\t]*).*?(?=^[ \\t]*(?:val[ \\t]+[A-Za-z_][A-Za-z0-9_]*[ \\t]*=|}[ \\t]*$))"
+            r"(?ms)^([ \t]*(?:(?:private|internal|public|protected)[ \t]+)?val[ \t]+ButtonBrush[ \t]*=[ \t]*).*?(?=^[ \t]*(?:val[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*=|}[ \t]*$))"
         )
         updated, count = pattern.subn(
-            lambda match: match.group(1) + expression + "\\n",
+            lambda match: match.group(1) + expression + "\n",
             source,
             count=1,
         )
     else:
-        pattern = re.compile(r"(?m)^([ \\t]*(?:(?:private|internal|public|protected)[ \\t]+)?val[ \\t]+" + re.escape(name) + r"[ \\t]*=[ \\t]*).*$")
+        pattern = re.compile(r"(?m)^([ \t]*(?:(?:private|internal|public|protected)[ \t]+)?val[ \t]+" + re.escape(name) + r"[ \t]*=[ \t]*).*$")
         updated, count = pattern.subn(lambda match: match.group(1) + expression, source, count=1)
     if count != 1:
         raise SystemExit(label + ": expected one BLAccountColors." + name + " declaration, found " + str(count))
     return updated
+
 
 # The global 1.0.41 theme migration rewrites color literals before the NWC migration.
 # Normalize by constant name rather than depending on those pre-migration literal values.
@@ -182,7 +183,7 @@ for token in ("this.blHomeGlass(shape, selected = nested)", ".blHomeGlass(shape,
 # Ensure the multiline legacy gradient was fully replaced, not truncated mid-expression.
 button_brush_lines = theme.splitlines()
 brush_index = next(
-    (i for i, line in enumerate(button_brush_lines) if re.search(r"\\bval\\s+ButtonBrush\\s*=", line)),
+    (i for i, line in enumerate(button_brush_lines) if re.search(r"\bval\s+ButtonBrush\s*=", line)),
     -1,
 )
 if brush_index < 0:

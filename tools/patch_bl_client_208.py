@@ -663,6 +663,12 @@ fun BLLauncherSidebar(
     modifier: Modifier = Modifier,
     onNavigate: (String) -> Unit
 ) {
+    val selectedRoute = when (currentTab) {
+        "create_instance" -> "versions"
+        "instance_content", "mods" -> "mods"
+        "graphics" -> "fps"
+        else -> currentTab
+    }
     Column(
         modifier.width(width).background(NWCColors.Rail).padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -674,7 +680,7 @@ fun BLLauncherSidebar(
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             NWCNavEntries.forEach { item ->
-                NWCNavRailItem(item, currentTab == item.route) { onNavigate(item.route) }
+                NWCNavRailItem(item, selectedRoute == item.route) { onNavigate(item.route) }
             }
         }
         Text("1.2.04", color = NWCColors.Muted, fontSize = 7.sp, fontWeight = FontWeight.Bold,

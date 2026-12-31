@@ -70,12 +70,12 @@ def matching_kotlin_brace(source: str, opening: int) -> int:
                 i += 3
                 continue
         elif state == "string":
-            if ch == "\\\\":
+            if ch == "\\":
                 i += 1
             elif ch == '"':
                 state = "code"
         elif state == "char":
-            if ch == "\\\\":
+            if ch == "\\":
                 i += 1
             elif ch == "'":
                 state = "code"

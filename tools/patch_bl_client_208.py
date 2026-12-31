@@ -122,13 +122,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val NWCStrataFont = FontFamily(Font(com.israadev.nuxlauncher.R.font.bl_onest))
+private val NWCStrataFont = FontFamily.SansSerif
 
 object NWCColors {
     val Background = Color(0xFF0D1011)

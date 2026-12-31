@@ -142,7 +142,6 @@ object NWCColors {
     val Accent = Color(0xFFF0784F)
     val AccentSoft = Color(0xFFFFC5A8)
     val AccentSecondary = Color(0xFF91C8B2)
-    val AccentSecondary = Color(0xFF91C8B2)
     val AccentDark = Color(0xFF23140F)
     val Text = Color(0xFFF0E9DF)
     val Muted = Color(0xFFB2A89C)

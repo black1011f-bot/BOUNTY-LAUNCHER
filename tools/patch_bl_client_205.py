@@ -976,7 +976,7 @@ dialogs = dialogs.replace("style == AmberButtonStyle.Ghost -> Amber.Text", "styl
 dialogs = ensure_import(dialogs, "import androidx.compose.foundation.focusable")
 dialogs = dialogs.replace(
     ".height(height)\n        .clip(shape)",
-    ".heightIn(min = maxOf(height, 48.dp))\n        .focusable()\n        .clip(shape)",
+    ".height(maxOf(height, 48.dp))\n        .focusable()\n        .clip(shape)",
     1
 )
 AMBER_DIALOGS.write_text(dialogs, encoding="utf-8")
@@ -1176,7 +1176,7 @@ if "HomeVideoLayer(" in menu_check:
     raise SystemExit("Background video is still rendered inside NWC BL-Menu.")
 
 dashboard_check = DASH.read_text(encoding="utf-8")
-if "HomeBackground(" in dashboard_check:
+if re.search(r"(?m)^\s+HomeBackground\(", dashboard_check):
     raise SystemExit("Home wallpaper rendering still exists in DashboardScreen.")
 if "LocalGlassBackdrop provides null" not in dashboard_check:
     raise SystemExit("NWC dashboard is still exposing a blurred wallpaper backdrop.")

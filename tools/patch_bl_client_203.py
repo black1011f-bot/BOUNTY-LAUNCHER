@@ -155,8 +155,8 @@ for name, value in (
     ("BMenuSurface", "0xE6F5F6F8"),
     ("BMenuCard", "0xB8FFFFFF"),
     ("BMenuLine", "0x99FFFFFF"),
-    ("BMenuText", "0xFF171B20"),
-    ("BMenuMuted", "0xFF59616A"),
+    ("BMenuText", "0xFF171717"),
+    ("BMenuMuted", "0xFF595959"),
     ("BMenuSelected", "0xD4E6EAEE"),
 ):
     menu = set_private_color(menu, name, value, required=(name != "BMenuText" and name != "BMenuMuted"))

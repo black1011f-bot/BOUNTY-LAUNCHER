@@ -550,6 +550,16 @@ if page_close <= page_open or page_close >= page_next:
 # removes stale fragments left by earlier localization/theme migrations while
 # preserving the Crosshair entry immediately before the device controls.
 settings = settings[:controls_start] + new_controls + "\n" + settings[page_close:]
+# Older Settings migrations can leave a stray "BL" token immediately before
+# the first physical-device group. Strip only that exact orphaned prefix.
+settings, orphan_bl_count = re.subn(
+    r'(?m)^([ \t]*)BL[ \t]+(?=SettingsGroup\("Подключённые устройства"\))',
+    r'\1',
+    settings,
+    count=1,
+)
+if re.search(r'(?m)^[ \t]*BL[ \t]+SettingsGroup\("Подключённые устройства"\)', settings):
+    raise SystemExit("Orphaned BL token remains before the physical-device SettingsGroup.")
 settings = replace_once(
     settings,
     "        PhysicalMacroDialog(onDismiss = { showPhysicalMacros = false })",

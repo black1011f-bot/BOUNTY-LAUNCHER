@@ -11,10 +11,11 @@ HOME = SCREENS / "BLHomeScene.kt"
 DESIGN = SCREENS / "BLDesignSystem.kt"
 NAV = SCREENS / "BLLauncherChrome.kt"
 VERSIONS = SCREENS / "BLVersionsScreen.kt"
+DASHBOARD = SCREENS / "DashboardScreen.kt"
 MENU = JAVA / "BLClientBMenu.kt"
 VERSION_FILE = ROOT / "BL_CLIENT_VERSION"
 
-for p in (APP, JAVA, SCREENS, HOME, DESIGN, NAV, VERSIONS, MENU, VERSION_FILE):
+for p in (APP, JAVA, SCREENS, HOME, DESIGN, NAV, VERSIONS, DASHBOARD, MENU, VERSION_FILE):
     if not p.exists():
         raise SystemExit("Required NWC source missing: " + str(p))
 
@@ -1011,6 +1012,110 @@ DESIGN.write_text(DESIGN_SOURCE, encoding="utf-8")
 HOME.write_text(HOME_SOURCE, encoding="utf-8")
 NAV.write_text(NAV_SOURCE, encoding="utf-8")
 VERSIONS.write_text(VERSIONS_SOURCE, encoding="utf-8")
+
+# A single new navigation shell surrounds every non-Home page. Home owns its own rail.
+dashboard = DASHBOARD.read_text(encoding="utf-8")
+provider_pos = dashboard.find("LocalChristmasDecor provides christmasDecor")
+when_pos = dashboard.find("when (currentTab)", provider_pos)
+if provider_pos < 0 or when_pos < 0:
+    raise SystemExit("Dashboard currentTab content host was not found.")
+if "NWC STRATA GLOBAL SECTION RAIL" not in dashboard:
+    open_pos = dashboard.find("{", when_pos)
+    if open_pos < 0:
+        raise SystemExit("Dashboard currentTab block is malformed.")
+    depth = 0
+    i = open_pos
+    quote = None
+    triple = False
+    escaped = False
+    line_comment = False
+    block_comment = False
+    close_pos = -1
+    while i < len(dashboard):
+        if line_comment:
+            if dashboard[i] == "\\n":
+                line_comment = False
+            i += 1
+            continue
+        if block_comment:
+            if dashboard.startswith("*/", i):
+                block_comment = False
+                i += 2
+            else:
+                i += 1
+            continue
+        if quote is not None:
+            if triple:
+                if dashboard.startswith('"""', i):
+                    quote = None
+                    triple = False
+                    i += 3
+                else:
+                    i += 1
+                continue
+            ch = dashboard[i]
+            if escaped:
+                escaped = False
+            elif ch == "\\\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            i += 1
+            continue
+        if dashboard.startswith("//", i):
+            line_comment = True
+            i += 2
+            continue
+        if dashboard.startswith("/*", i):
+            block_comment = True
+            i += 2
+            continue
+        if dashboard.startswith('"""', i):
+            quote = '"'
+            triple = True
+            i += 3
+            continue
+        ch = dashboard[i]
+        if ch in ('"', "'"):
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                close_pos = i
+                break
+        i += 1
+    if close_pos < 0:
+        raise SystemExit("Could not match Dashboard currentTab block.")
+    original_when = dashboard[when_pos:close_pos + 1]
+    wrapper = """// NWC STRATA GLOBAL SECTION RAIL
+                Row(Modifier.fillMaxSize()) {
+                    if (currentTab != "home" && !launcherSettings.desktopMode) {
+                        BLLauncherSidebar(
+                            currentTab = currentTab,
+                            width = 76.dp,
+                            modifier = Modifier.fillMaxHeight(),
+                            onNavigate = { destination ->
+                                when (destination) {
+                                    "mods" -> {
+                                        modsInitialType = "mods"
+                                        modsBackTab = "home"
+                                        currentTab = "mods"
+                                    }
+                                    else -> currentTab = destination
+                                }
+                            }
+                        )
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+""" + original_when + """
+                    }
+                }"""
+    dashboard = dashboard[:when_pos] + wrapper + dashboard[close_pos + 1:]
+    DASHBOARD.write_text(dashboard, encoding="utf-8")
+else:
+    raise SystemExit("STRATA section navigation was unexpectedly applied twice.")
 
 # Rebuild the Minecraft overlay content while preserving the original GameActivity parameter contract.
 menu = MENU.read_text(encoding="utf-8")

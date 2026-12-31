@@ -419,7 +419,7 @@ private fun NWCLaunchStage(
     onEdit: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().weight(1f, fill = false),
+        Modifier.fillMaxWidth().heightIn(min = 230.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("01  /  ACTIVE ENVIRONMENT", color = NWCColors.Accent, fontSize = 8.sp,
@@ -1121,7 +1121,6 @@ MENU_BODY = r'''{
                         NWCGMenuTab("Сессия", "05", page == BMenuPage.SESSION, compact) { page = BMenuPage.SESSION }
                         NWCGMenuTab("HUD", "06", page == BMenuPage.FEATURES, compact) { page = BMenuPage.FEATURES }
                     }
-                    NWCGMenuAction("Вернуться в игру", "Закрыть панель", "↗", compact) { onDismiss() }
                 }
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(
@@ -1147,7 +1146,6 @@ MENU_BODY = r'''{
                             Text(instanceName, color = NWCColors.Text, fontSize = 18.sp,
                                 fontWeight = FontWeight.Black, maxLines = 1)
                         }
-                        NWCGMenuAction("Продолжить", "Закрыть меню", "×", compact) { onDismiss() }
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(NWCColors.Border))
                     Column(
@@ -1172,10 +1170,7 @@ MENU_BODY = r'''{
                                     waitingForKey = true
                                     BLClientBMenuHotkey.beginCapture(context) { waitingForKey = false }
                                 }
-                                NWCGMenuAction("Экранная клавиатура", "Открыть клавиатуру Android", "IME", compact) {
-                                    onDismiss(); onRequestKeyboard()
-                                }
-                                NWCGMenuHint("Назначение сохраняется между игровыми сессиями. Клавиши Minecraft остаются доступными.")
+                                                                NWCGMenuHint("Назначение сохраняется между игровыми сессиями. Клавиши Minecraft остаются доступными.")
                             }
                             BMenuPage.CONTROLS -> {
                                 NWCGMenuSection("СЕНСОРНЫЙ И ФИЗИЧЕСКИЙ ВВОД")
@@ -1189,30 +1184,14 @@ MENU_BODY = r'''{
                                 }
                                 NWCGMenuSection("СКОРОСТЬ УКАЗАТЕЛЯ")
                                 NWCGMenuRange("Чувствительность курсора", settings.cursorSensitivity,
-                                    50..300, "$" + settings.cursorSensitivity + "%") { value ->
+                                    50..300, settings.cursorSensitivity.toString() + "%") { value ->
                                     onUpdateSettings { it.copy(cursorSensitivity = value) }
                                 }
                                 NWCGMenuRange("Чувствительность камеры", settings.captureSensitivity,
-                                    50..300, "$" + settings.captureSensitivity + "%") { value ->
+                                    50..300, settings.captureSensitivity.toString() + "%") { value ->
                                     onUpdateSettings { it.copy(captureSensitivity = value) }
                                 }
-                                NWCGMenuSection("ГИРОСКОП")
-                                NWCGMenuToggle("Управление движением", "Поворачивать камеру наклоном телефона",
-                                    gyroEnabled) { onGyroEnabledChange(it) }
-                                NWCGMenuToggle("Инвертировать ось Y", "Изменить направление вертикального движения",
-                                    gyroInvertY) { onGyroInvertYChange(it) }
-                                NWCGMenuRange("Чувствительность", gyroSensitivity.coerceIn(25, 400),
-                                    25..400, gyroSensitivity.toString() + "%") { onGyroSensitivityChange(it) }
-                                NWCGMenuRange("Сглаживание", gyroSmoothing.coerceIn(0, 100),
-                                    0..100, gyroSmoothing.toString() + "%") { onGyroSmoothingChange(it) }
-                                NWCGMenuHint(
-                                    if (gyroSupported) {
-                                        if (gyroSoftware) "Используется программная оценка движения."
-                                        else "Обнаружен физический датчик движения."
-                                    } else "Аппаратный гироскоп не обнаружен на этом устройстве."
-                                )
-                            }
-                            BMenuPage.DISPLAY -> {
+                                BMenuPage.DISPLAY -> {
                                 NWCGMenuSection("ФОРМАТ КАДРА")
                                 NWCGMenuToggle("Режим растяжения", "Масштабировать игровое изображение под экран",
                                     stretchEnabled) { onStretchEnabledChange(it) }
@@ -1227,12 +1206,7 @@ MENU_BODY = r'''{
                                 if (settings.customResolution) {
                                     NWCGMenuHint("Включено пользовательское разрешение. Ползунок масштаба временно отключён.")
                                 }
-                                NWCGMenuSection("ВИДИМОСТЬ")
-                                NWCGMenuToggle("Индикатор FPS", "Показывать счётчик производительности",
-                                    showFpsHud) { onShowFpsHudChange(it) }
-                                NWCGMenuToggle("Закрепить индикатор", "Не скрывать счётчик вместе с сенсорными кнопками",
-                                    fpsPinned) { onFpsPinnedChange(it) }
-                            }
+                                }
                             BMenuPage.RECORD -> {
                                 NWCGMenuSection("ЗАПИСЬ ИГРОВОГО ПРОЦЕССА")
                                 NWCGMenuAction(

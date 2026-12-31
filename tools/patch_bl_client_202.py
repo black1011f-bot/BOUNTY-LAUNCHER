@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BOUNTY Launcher 1.2.01: apply black Material sliders across all launcher screens and dialogs."""
+"""New World Craft 1.2.02: force every Material Slider and RangeSlider component to pure black."""
 
 from pathlib import Path
 import re
@@ -8,14 +8,14 @@ ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "third_party/AmberLauncher/app/src/main/java/com/israadev/nuxlauncher"
 
 BLACK_SLIDER_COLORS = """SliderDefaults.colors(
-        thumbColor = Color(0xFF08090B),
-        activeTrackColor = Color(0xFF08090B),
-        activeTickColor = Color(0xFF08090B),
-        inactiveTrackColor = Color(0x3808090B),
-        inactiveTickColor = Color(0x2208090B),
-        disabledThumbColor = Color(0xFF70777F),
-        disabledActiveTrackColor = Color(0xFF70777F),
-        disabledInactiveTrackColor = Color(0x2270777F)
+        thumbColor = Color(0xFF000000),
+        activeTrackColor = Color(0xFF000000),
+        activeTickColor = Color(0xFF000000),
+        inactiveTrackColor = Color(0xFF000000),
+        inactiveTickColor = Color(0xFF000000),
+        disabledThumbColor = Color(0xFF000000),
+        disabledActiveTrackColor = Color(0xFF000000),
+        disabledInactiveTrackColor = Color(0xFF000000)
     )"""
 
 
@@ -243,9 +243,19 @@ def verify(source: str, path: Path) -> int:
         ]
         if len(colors) != 1 or "SliderDefaults.colors(" not in colors[0]:
             raise SystemExit(f"{name} in {path} does not use the shared black slider palette.")
-        for color in ("thumbColor = Color(0xFF08090B)", "activeTrackColor = Color(0xFF08090B)"):
-            if color not in colors[0]:
-                raise SystemExit(f"{name} in {path} is missing the black control color: {color}")
+        for color_name in (
+            "thumbColor",
+            "activeTrackColor",
+            "activeTickColor",
+            "inactiveTrackColor",
+            "inactiveTickColor",
+            "disabledThumbColor",
+            "disabledActiveTrackColor",
+            "disabledInactiveTrackColor",
+        ):
+            expected = color_name + " = Color(0xFF000000)"
+            if expected not in colors[0]:
+                raise SystemExit(f"{name} in {path} is missing the pure-black slider color: {expected}")
     return len(calls)
 
 

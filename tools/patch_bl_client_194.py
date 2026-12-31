@@ -153,7 +153,7 @@ internal fun BLAccountIconButton(
 icon_start = theme.find("@Composable\ninternal fun BLAccountIconButton(")
 if icon_start < 0:
     raise SystemExit("Cannot locate BLAccountIconButton in BLAccountDarkGlass.kt.")
-theme = theme[:icon_start] + icon_impl + "\n"
+theme = theme[:icon_start].rstrip() + "\n\n" + icon_impl.strip() + "\n"
 
 for token in (
     "this.blHomeGlass(shape, selected = nested)",

@@ -19,7 +19,7 @@ on:
       - "tools/apply_bounty_icon.py"
       - "tools/brand_bl_java.py"
       - "tools/finalize_nwc_branding.py"
-      - ".github/workflows/build-bounty-launcher-android-1.2.03.yml"
+      - ".github/workflows/build-bounty-launcher-android-1.2.02.yml"
   workflow_dispatch:
 
 permissions:

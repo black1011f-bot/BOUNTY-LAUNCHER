@@ -438,11 +438,11 @@ nav = nav.replace(
     'BLQuickNavItem("О клиенте", "about")',
     'BLQuickNavItem("О New World Craft", "about")'
 )
-nav = re.sub(r"(?m)^private val BLNavBlack = Color\([^)]+\\)$", "private val BLNavBlack = Color(0xFF111720)", nav)
-nav = re.sub(r"(?m)^private val BLNavSurface = Color\([^)]+\\)$", "private val BLNavSurface = Color(0xFFD8F36A)", nav)
-nav = re.sub(r"(?m)^private val BLNavLine = Color\([^)]+\\)$", "private val BLNavLine = Color(0xFF344152)", nav)
-nav = re.sub(r"(?m)^private val BLNavWhite = Color\([^)]+\\)$", "private val BLNavWhite = Color(0xFFF4F6F8)", nav)
-nav = re.sub(r"(?m)^private val BLNavMuted = Color\([^)]+\\)$", "private val BLNavMuted = Color(0xFF9DA9B7)", nav)
+nav = re.sub(r"(?m)^private val BLNavBlack = Color\([^)]+\)$", "private val BLNavBlack = Color(0xFF111720)", nav)
+nav = re.sub(r"(?m)^private val BLNavSurface = Color\([^)]+\)$", "private val BLNavSurface = Color(0xFFD8F36A)", nav)
+nav = re.sub(r"(?m)^private val BLNavLine = Color\([^)]+\)$", "private val BLNavLine = Color(0xFF344152)", nav)
+nav = re.sub(r"(?m)^private val BLNavWhite = Color\([^)]+\)$", "private val BLNavWhite = Color(0xFFF4F6F8)", nav)
+nav = re.sub(r"(?m)^private val BLNavMuted = Color\([^)]+\)$", "private val BLNavMuted = Color(0xFF9DA9B7)", nav)
 # Make each nav item a proper focus target and show a small keyboard shortcut.
 nav = nav.replace(
     ".clickable(interactionSource = rowInteraction, indication = null, onClick = onClick),",

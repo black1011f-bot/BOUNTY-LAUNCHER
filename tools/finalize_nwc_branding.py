@@ -698,6 +698,19 @@ launch = kotlin_read("ui/screens/BLLaunchExperience.kt")
 if "animateFloatAsState(" not in launch or "import androidx.compose.animation.core.animateFloatAsState" not in launch:
     raise SystemExit("BLLaunchExperience animation API is incomplete.")
 settings = kotlin_read("ui/screens/SettingsScreen.kt")
+# Final guard for a legacy orphan token that used to survive just before the
+# inserted physical-device controls, producing "Unresolved reference BL".
+settings, orphan_bl_count = re.subn(
+    r'(?m)^([ \t]*)BL[ \t]+(?=SettingsGroup\("Подключённые устройства"\))',
+    r'\1',
+    settings,
+    count=1,
+)
+if re.search(r'(?m)^[ \t]*BL[ \t]+SettingsGroup\("Подключённые устройства"\)', settings):
+    raise SystemExit("Orphaned BL token remains before the connected-device SettingsGroup.")
+if orphan_bl_count:
+    kotlin_write("ui/screens/SettingsScreen.kt", settings)
+    print("Removed one orphaned BL token before the connected-device SettingsGroup.")
 for token in (
     'SettingsGroup("Подключённые устройства")',
     "onOpenGuiEditor",

@@ -1121,6 +1121,7 @@ MENU_BODY = r'''{
                         NWCGMenuTab("Сессия", "05", page == BMenuPage.SESSION, compact) { page = BMenuPage.SESSION }
                         NWCGMenuTab("HUD", "06", page == BMenuPage.FEATURES, compact) { page = BMenuPage.FEATURES }
                     }
+                    NWCGMenuAction("Вернуться в игру", "Закрыть панель управления", "ESC", compact) { onDismiss() }
                 }
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(
@@ -1191,7 +1192,8 @@ MENU_BODY = r'''{
                                     50..300, settings.captureSensitivity.toString() + "%") { value ->
                                     onUpdateSettings { it.copy(captureSensitivity = value) }
                                 }
-                                BMenuPage.DISPLAY -> {
+                            }
+                            BMenuPage.DISPLAY -> {
                                 NWCGMenuSection("ФОРМАТ КАДРА")
                                 NWCGMenuToggle("Режим растяжения", "Масштабировать игровое изображение под экран",
                                     stretchEnabled) { onStretchEnabledChange(it) }

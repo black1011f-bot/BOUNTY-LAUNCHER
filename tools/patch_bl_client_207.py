@@ -660,7 +660,7 @@ if remaining:
     raise SystemExit("Photo references remain:\\n" + "\\n".join(remaining))
 
 home = HOME.read_text(encoding="utf-8")
-for token in ("fun BLHomeScene(", "onPlay()", "onRestoreGame()", "onCreateInstance",
+for token in ("fun BLHomeScene(", "onPlay()", "onRestoreGame", "onCreateInstance",
               "NWCDestination(", "BLNavigationMenu(", "R.drawable.bl_client_icon",
               "NWCGeneratedBackdrop(Modifier.fillMaxSize())"):
     if token not in home:

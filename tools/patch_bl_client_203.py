@@ -162,14 +162,35 @@ for name, value in (
     menu = set_private_color(menu, name, value, required=(name != "BMenuText" and name != "BMenuMuted"))
 
 # Give the menu enough width for six equal tabs on landscape phones and compact tablets.
-menu = re.sub(
-    r"(?m)^(\s*)\.fillMaxHeight\(0\.92f\)\n\s*\.fillMaxWidth\(0\.88f\)\n\s*\.widthIn\(min = 300\.dp, max = 520\.dp\)",
-    lambda m: m.group(1) + ".fillMaxHeight(0.94f)\n"
-              + m.group(1) + ".fillMaxWidth(0.88f)\n"
-              + m.group(1) + ".widthIn(min = 320.dp, max = 640.dp)",
-    menu,
-    count=1,
+panel_width = re.compile(
+    r"(?m)^(?P<indent>[ \t]*)\.fillMaxHeight\([^)]+\)\n"
+    r"(?P=indent)\.fillMaxWidth\([^)]+\)"
+    r"(?:\n(?P=indent)\.widthIn\([^)]+\))?"
 )
+def widen_panel(match: re.Match[str]) -> str:
+    indent = match.group("indent")
+    return (
+        indent + ".fillMaxHeight(0.94f)\n"
+        + indent + ".fillMaxWidth(0.88f)\n"
+        + indent + ".widthIn(min = 320.dp, max = 640.dp)"
+    )
+
+menu, panel_count = panel_width.subn(widen_panel, menu, count=1)
+if panel_count != 1:
+    # Some earlier responsive patches changed only the widthIn argument or moved
+    # it outside the expected modifier chain. Replace its first occurrence safely.
+    width_match = re.search(r"\.widthIn\([^\n]*\)", menu)
+    if width_match:
+        menu = menu[:width_match.start()] + ".widthIn(min = 320.dp, max = 640.dp)" + menu[width_match.end():]
+    else:
+        width_anchor = ".fillMaxWidth(0.88f)"
+        if width_anchor not in menu:
+            raise SystemExit("Cannot locate the generated BL-Menu panel width.")
+        menu = menu.replace(
+            width_anchor,
+            width_anchor + "\n                    .widthIn(min = 320.dp, max = 640.dp)",
+            1,
+        )
 # Dim the live Minecraft scene outside the main card, so pause-screen labels do not
 # compete with the glass settings panel. Taps outside still close the menu.
 menu = menu.replace(

@@ -139,7 +139,7 @@ fun BLHomeScene(
                         .clickable { onNavigate("accounts") },
                     shape = RoundedCornerShape(13.dp),
                     color = Color.Transparent,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
                 ) {
                     Box(Modifier.fillMaxSize().blLiquidGlass(RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.Person, contentDescription = "Аккаунты", tint = Color.White, modifier = Modifier.size(19.dp))

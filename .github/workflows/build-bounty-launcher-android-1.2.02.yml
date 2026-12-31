@@ -603,6 +603,12 @@ jobs:
       - name: Apply New World Craft NWC name across app labels and visible interface text
         run: python3 tools/finalize_nwc_branding.py
 
+      - name: Validate final New World Craft Home and BL-Menu repair
+        run: python3 -m py_compile tools/patch_bl_client_203.py
+
+      - name: Apply final NWC Home redesign, readable in-game glass menu and neutral theme
+        run: python3 tools/patch_bl_client_203.py
+
       - name: Verify New World Craft feature version
         shell: bash
         run: |

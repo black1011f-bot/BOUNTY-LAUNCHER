@@ -1308,7 +1308,7 @@ MENU_BODY = r'''{
                                 NWCGMenuAction(
                                     if (waitingForKey) "Ожидаю нажатие клавиши…" else "Назначить клавишу панели",
                                     "Сейчас назначена: " + KeyEvent.keyCodeToString(keyCode),
-                                    "KEY", compact
+                                    "CFG", compact
                                 ) {
                                     waitingForKey = true
                                     BLClientBMenuHotkey.beginCapture(context) { waitingForKey = false }

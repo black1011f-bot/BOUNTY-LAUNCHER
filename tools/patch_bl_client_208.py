@@ -1018,7 +1018,7 @@ VERSIONS.write_text(VERSIONS_SOURCE, encoding="utf-8")
 
 # A single new navigation shell surrounds every non-Home page. Home owns its own rail.
 dashboard = DASHBOARD.read_text(encoding="utf-8")
-provider_pos = dashboard.find("LocalChristmasDecor provides christmasDecor")
+provider_pos = dashboard.find("LocalGlassBackdrop provides")
 when_pos = dashboard.find("when (currentTab)", provider_pos)
 if provider_pos < 0 or when_pos < 0:
     raise SystemExit("Dashboard currentTab content host was not found.")

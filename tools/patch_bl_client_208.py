@@ -1180,7 +1180,6 @@ for imp in (
     "androidx.compose.ui.input.key.Key",
     "androidx.compose.ui.input.key.KeyEventType",
     "androidx.compose.ui.input.key.onPreviewKeyEvent",
-    "com.israadev.nuxlauncher.ui.screens.NWCGeneratedBackdrop",
     "com.israadev.nuxlauncher.ui.screens.NWCColors"
 ):
     menu = add_import(menu, imp)
@@ -1205,7 +1204,7 @@ MENU_BODY = r'''{
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         BoxWithConstraints(
-            Modifier.fillMaxSize().background(Color(0xD9080A0B))
+            Modifier.fillMaxSize().background(Color(0x99080A0B))
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) false
                     else {
@@ -1227,8 +1226,6 @@ MENU_BODY = r'''{
                 }.focusable(),
             contentAlignment = Alignment.Center
         ) {
-            NWCGeneratedBackdrop(Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color(0xB9080A0B)))
             val compact = maxWidth < 720.dp
             val railWidth = if (compact) 76.dp else 180.dp
             Row(

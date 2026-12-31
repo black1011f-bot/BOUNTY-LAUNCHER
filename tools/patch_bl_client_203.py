@@ -294,10 +294,13 @@ if not string_files:
     raise SystemExit("No Android string resources found for the NWC app label.")
 for path in string_files:
     text = path.read_text(encoding="utf-8")
-    if '<string name="app_name">New World Craft</string>' not in text:
-        if 'name="app_name"' in text:
-            raise SystemExit("Incorrect Android app label remains in " + str(path))
-    if 'name="app_short_name"' in text and '<string name="app_short_name">NWC</string>' not in text:
+    if 'name="app_name"' in text and not re.search(
+        r'<string\\s+name="app_name"[^>]*>New World Craft</string>', text
+    ):
+        raise SystemExit("Incorrect Android app label remains in " + str(path))
+    if 'name="app_short_name"' in text and not re.search(
+        r'<string\\s+name="app_short_name"[^>]*>NWC</string>', text
+    ):
         raise SystemExit("Incorrect NWC short label remains in " + str(path))
 
 for path in sorted(JAVA.rglob("*.kt")):

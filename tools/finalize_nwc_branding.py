@@ -472,11 +472,51 @@ kotlin_write("ui/screens/BLLaunchExperience.kt", launch)
 # extension next to blLiquidGlass so all legacy and new sections resolve one material.
 design = kotlin_read("ui/screens/BLDesignSystem.kt")
 if "fun Modifier.blHomeGlass(" not in design:
+    # Keep this compatibility surface a regular Modifier extension. The upstream
+    # design source can expose a composable glass helper, which cannot be invoked
+    # from non-composable modifier adapters used by legacy sections.
     design += """
 
 /** Shared Home Liquid Glass material used by account, settings and legacy components. */
-fun Modifier.blHomeGlass(shape: Shape, selected: Boolean = false): Modifier =
-    this.blLiquidGlass(shape, selected)
+fun Modifier.blHomeGlass(shape: Shape, selected: Boolean = false): Modifier {
+    val top = if (selected) 0.19f else 0.12f
+    val edge = if (selected) 0.48f else 0.34f
+    return this
+        .shadow(if (selected) 18.dp else 12.dp, shape, clip = false)
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (selected) 0.23f else 0.16f),
+                    Color.White.copy(alpha = 0.055f),
+                    Color(0xFF536B86).copy(alpha = 0.19f)
+                )
+            ),
+            shape
+        )
+        .background(
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.12f),
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.025f),
+                    Color.Transparent
+                )
+            ),
+            shape
+        )
+        .border(
+            1.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = edge),
+                    Color.White.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = 0.24f)
+                )
+            ),
+            shape
+        )
+}
 """
 kotlin_write("ui/screens/BLDesignSystem.kt", design)
 
@@ -612,7 +652,9 @@ final_checks = {
     ),
     "ui/screens/BLDesignSystem.kt": (
         "fun Modifier.blLiquidGlass(",
-        "fun Modifier.blHomeGlass("
+        "fun Modifier.blHomeGlass(",
+        ".shadow(if (selected) 18.dp else 12.dp, shape, clip = false)",
+        "Brush.verticalGradient("
     ),
     "ui/screens/BLHomeScene.kt": (
         "fun BLHomeScene(",
@@ -681,6 +723,33 @@ for relative in (
     source = kotlin_read(relative)
     if re.search(r"(?m)^[ \t]*\\n", source):
         raise SystemExit("A literal backslash-n remains at the start of Kotlin source: " + relative)
+
+# Print the exact generated Kotlin neighborhoods that previously reached
+# Gradle with syntax/type errors. This makes source-level failures diagnosable
+# before the packaging stage and guards the final edits below.
+account_debug = kotlin_read("ui/screens/BLAccountDarkGlass.kt").splitlines()
+print("=== NWC PRE-GRADLE CHECK: BLAccountDarkGlass.kt lines 80-110 ===")
+for line_number in range(80, min(110, len(account_debug)) + 1):
+    if line_number <= len(account_debug):
+        print(f"{line_number}: {account_debug[line_number - 1]}")
+settings_debug = kotlin_read("ui/screens/SettingsScreen.kt").splitlines()
+settings_group_line = next(
+    (i for i, line in enumerate(settings_debug) if 'SettingsGroup("Подключённые устройства")' in line),
+    None
+)
+if settings_group_line is not None:
+    print("=== NWC PRE-GRADLE CHECK: SettingsScreen.kt around connected-device group ===")
+    for index in range(max(0, settings_group_line - 6), min(len(settings_debug), settings_group_line + 9)):
+        print(f"{index + 1}: {settings_debug[index]}")
+design_debug = kotlin_read("ui/screens/BLDesignSystem.kt").splitlines()
+design_alias_line = next(
+    (i for i, line in enumerate(design_debug) if "fun Modifier.blHomeGlass(" in line),
+    None
+)
+if design_alias_line is not None:
+    print("=== NWC PRE-GRADLE CHECK: BLDesignSystem.kt shared Home glass helper ===")
+    for index in range(max(0, design_alias_line - 2), min(len(design_debug), design_alias_line + 35)):
+        print(f"{index + 1}: {design_debug[index]}")
 
 print("NWC 1.2.02 final Kotlin repair passed: Home arguments/background, account glass, input dialog, launch animation, telemetry, Stretch dimensions, device settings and Activity callback scopes.")
 

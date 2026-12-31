@@ -615,6 +615,12 @@ jobs:
       - name: Apply NWC dashboard, all-section glass system and modern in-game BL-Menu
         run: python3 tools/patch_bl_client_204.py
 
+      - name: Validate NWC Neo interface and game menu patch
+        run: python3 -m py_compile tools/patch_bl_client_205.py
+
+      - name: Apply NWC Neo interface, no-wallpaper edition and rebuilt in-game command panel
+        run: python3 tools/patch_bl_client_205.py
+
       - name: Verify New World Craft feature version
         shell: bash
         run: |

@@ -1036,7 +1036,8 @@ for imp in (
     "androidx.compose.ui.input.key.Key",
     "androidx.compose.ui.input.key.KeyEventType",
     "androidx.compose.ui.input.key.onPreviewKeyEvent",
-    "com.israadev.nuxlauncher.ui.screens.NWCGeneratedBackdrop"
+    "com.israadev.nuxlauncher.ui.screens.NWCGeneratedBackdrop",
+    "com.israadev.nuxlauncher.ui.screens.NWCColors"
 ):
     menu = add_import(menu, imp)
 

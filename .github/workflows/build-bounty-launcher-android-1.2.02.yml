@@ -33,7 +33,7 @@ jobs:
   build:
     if: true
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 45
     steps:
       - name: Checkout exact BL-Client release PR head and pinned Java launcher
         uses: actions/checkout@v7
@@ -647,7 +647,7 @@ jobs:
           fi
           cd third_party/AmberLauncher
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleRelease
+          ./gradlew --no-daemon --console=plain --stacktrace :app:assembleRelease
 
       - name: Verify isolated feature-test ARM64 APK
         shell: bash

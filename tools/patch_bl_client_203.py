@@ -249,12 +249,20 @@ MENU.write_text(menu, encoding="utf-8")
 # 4) Normalize the launcher navigation and shared glass helper where old blue constants
 # can survive because they are assembled dynamically outside ordinary string literals.
 nav = NAV.read_text(encoding="utf-8")
-nav = set_private_color(nav, "BLNavBlack", "0xD91B1B1B")
-nav = set_private_color(nav, "BLNavSurface", "0x72FFFFFF")
+nav = set_private_color(nav, "BLNavBlack", "0xE6F5F5F5")
+nav = set_private_color(nav, "BLNavSurface", "0xB8FFFFFF")
 nav = set_private_color(nav, "BLNavLine", "0x77999999")
 nav = set_private_color(nav, "BLNavWhite", "0xFF171717")
 nav = set_private_color(nav, "BLNavMuted", "0xFF5C5C5C")
 nav = nav.replace('"NWC"', '"NEW WORLD CRAFT"')
+nav = nav.replace(
+    "color = if (selected) Color.White else Color(0xFFE0E4E9)",
+    "color = if (selected) Color(0xFF171717) else Color(0xFF5C5C5C)",
+)
+nav = nav.replace(
+    "Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(Color.White)",
+    "Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF171717))",
+)
 NAV.write_text(nav, encoding="utf-8")
 
 design = DESIGN.read_text(encoding="utf-8")

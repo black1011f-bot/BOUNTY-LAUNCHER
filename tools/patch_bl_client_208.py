@@ -1129,9 +1129,13 @@ bg_anchor = """HomeBackground(
 if bg_anchor in dashboard:
     dashboard = dashboard.replace(bg_anchor, "NWCGeneratedBackdrop(Modifier.fillMaxSize())", 1)
 else:
-    # Earlier launcher migration already strips HomeBackground and installs a temporary solid canvas.
-    solid_anchor = "Box(Modifier.fillMaxSize().background(Color(0xFF0B0E13)))"
-    if solid_anchor not in dashboard:
+    # Earlier launcher migrations strip HomeBackground, then normalize the temporary canvas color.
+    solid_anchors = (
+        "Box(Modifier.fillMaxSize().background(Color(0xFF0B0E13)))",
+        "Box(Modifier.fillMaxSize().background(Color(0xFF0D1011)))",
+    )
+    solid_anchor = next((token for token in solid_anchors if token in dashboard), None)
+    if solid_anchor is None:
         raise SystemExit("Dashboard generated-background insertion point was not found.")
     dashboard = dashboard.replace(solid_anchor, "NWCGeneratedBackdrop(Modifier.fillMaxSize())", 1)
 DASHBOARD.write_text(dashboard, encoding="utf-8")

@@ -1036,7 +1036,7 @@ if "NWC STRATA GLOBAL SECTION RAIL" not in dashboard:
     close_pos = -1
     while i < len(dashboard):
         if line_comment:
-            if dashboard[i] == "\\n":
+            if dashboard[i] == "\n":
                 line_comment = False
             i += 1
             continue

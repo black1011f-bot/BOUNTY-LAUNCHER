@@ -609,6 +609,12 @@ jobs:
       - name: Apply final NWC Home redesign, readable in-game glass menu and neutral theme
         run: python3 tools/patch_bl_client_203.py
 
+      - name: Validate full New World Craft modern UI overhaul
+        run: python3 -m py_compile tools/patch_bl_client_204.py
+
+      - name: Apply NWC dashboard, all-section glass system and modern in-game BL-Menu
+        run: python3 tools/patch_bl_client_204.py
+
       - name: Verify New World Craft feature version
         shell: bash
         run: |

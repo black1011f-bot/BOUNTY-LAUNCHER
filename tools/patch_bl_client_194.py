@@ -48,8 +48,21 @@ def replace_optional(source: str, old: str, new: str, label: str) -> str:
 theme_path = UI / "BLAccountDarkGlass.kt"
 theme = require(theme_path)
 def set_theme_value(source: str, name: str, expression: str, label: str) -> str:
-    pattern = re.compile(r"(?m)^(\s*(?:(?:private|internal|public|protected)\s+)?val\s+" + re.escape(name) + r"\s*=\s*).*$")
-    updated, count = pattern.subn(lambda match: match.group(1) + expression, source, count=1)
+    if name == "ButtonBrush":
+        # The legacy account palette declares ButtonBrush across several Kotlin
+        # lines. Replace the whole initializer through the next property/object
+        # boundary; replacing only its first line leaves an orphan listOf(...).
+        pattern = re.compile(
+            r"(?ms)^([ \\t]*(?:(?:private|internal|public|protected)[ \\t]+)?val[ \\t]+ButtonBrush[ \\t]*=[ \\t]*).*?(?=^[ \\t]*(?:val[ \\t]+[A-Za-z_][A-Za-z0-9_]*[ \\t]*=|}[ \\t]*$))"
+        )
+        updated, count = pattern.subn(
+            lambda match: match.group(1) + expression + "\\n",
+            source,
+            count=1,
+        )
+    else:
+        pattern = re.compile(r"(?m)^([ \\t]*(?:(?:private|internal|public|protected)[ \\t]+)?val[ \\t]+" + re.escape(name) + r"[ \\t]*=[ \\t]*).*$")
+        updated, count = pattern.subn(lambda match: match.group(1) + expression, source, count=1)
     if count != 1:
         raise SystemExit(label + ": expected one BLAccountColors." + name + " declaration, found " + str(count))
     return updated
@@ -166,6 +179,24 @@ for token in (
 for token in ("this.blHomeGlass(shape, selected = nested)", ".blHomeGlass(shape, selected = primary)", ".alpha(if (enabled) 1f else 0.48f)"):
     if token not in theme:
         raise SystemExit("Account Home glass helper validation failed: " + token)
+# Ensure the multiline legacy gradient was fully replaced, not truncated mid-expression.
+button_brush_lines = theme.splitlines()
+brush_index = next(
+    (i for i, line in enumerate(button_brush_lines) if re.search(r"\\bval\\s+ButtonBrush\\s*=", line)),
+    -1,
+)
+if brush_index < 0:
+    raise SystemExit("BLAccountColors.ButtonBrush declaration is missing.")
+next_nonempty = next(
+    (line.strip() for line in button_brush_lines[brush_index + 1:] if line.strip()),
+    "",
+)
+if next_nonempty != "}":
+    raise SystemExit("BLAccountColors.ButtonBrush left orphan lines after its initializer.")
+for stale in ("0xB44D7998", "0x88405F79", "0x9930475D"):
+    if stale in theme:
+        raise SystemExit("Old multiline ButtonBrush initializer remains: " + stale)
+
 theme_path.write_text(theme, encoding="utf-8")
 
 

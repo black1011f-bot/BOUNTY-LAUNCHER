@@ -31,6 +31,66 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
     return source.replace(old, new, 1)
 
 
+def matching_kotlin_brace(source: str, opening: int) -> int:
+    """Find a Kotlin block's matching closing brace while skipping comments and literals."""
+    if opening < 0 or opening >= len(source) or source[opening] != "{":
+        raise SystemExit("Invalid Kotlin SettingsPage opening brace.")
+    depth = 0
+    state = "code"
+    i = opening
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "code":
+            if source.startswith('"""', i):
+                state = "raw"
+                i += 3
+                continue
+            if ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "/" and nxt == "/":
+                state = "line"
+                i += 2
+                continue
+            elif ch == "/" and nxt == "*":
+                state = "block"
+                i += 2
+                continue
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return i
+        elif state == "raw":
+            if source.startswith('"""', i):
+                state = "code"
+                i += 3
+                continue
+        elif state == "string":
+            if ch == "\\\\":
+                i += 1
+            elif ch == '"':
+                state = "code"
+        elif state == "char":
+            if ch == "\\\\":
+                i += 1
+            elif ch == "'":
+                state = "code"
+        elif state == "line":
+            if ch == "\n":
+                state = "code"
+        elif state == "block":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 2
+                continue
+        i += 1
+    raise SystemExit("Unclosed SettingsPage Kotlin block.")
+
+
 def add_import(source: str, name: str) -> str:
     line = "import " + name
     if line in source:
@@ -482,9 +542,13 @@ if "onClick = onOpenCrosshair" not in settings[page_content_start:first_group + 
 controls_start = settings.find("SettingsGroup(", first_group + len("SettingsGroup("), page_next)
 if controls_start < 0:
     raise SystemExit("Cannot locate the existing physical keyboard/mouse groups.")
-page_close = settings.rfind("\n                        }", controls_start, page_next)
-if page_close < 0:
-    raise SystemExit("Cannot locate the Keyboard & mouse SettingsPage closing brace.")
+page_open = settings_page_match.end() - 1
+page_close = matching_kotlin_brace(settings, page_open)
+if page_close <= page_open or page_close >= page_next:
+    raise SystemExit("Keyboard & mouse SettingsPage boundaries are inconsistent.")
+# Replace the entire remaining page body structurally, not by indentation. This
+# removes stale fragments left by earlier localization/theme migrations while
+# preserving the Crosshair entry immediately before the device controls.
 settings = settings[:controls_start] + new_controls + "\n" + settings[page_close:]
 settings = replace_once(
     settings,

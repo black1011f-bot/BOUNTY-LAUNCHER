@@ -226,7 +226,11 @@ for relative in (
         before = path.read_text(encoding="utf-8")
         after = normalize_literal_line_breaks(before)
         if relative == "ui/screens/BLAccountDarkGlass.kt":
+            # The legacy account generator may append literal escaped newline tokens.
+            # Remove both one- and two-backslash variants before Kotlin compilation.
             after = after.replace("\\\\n", "\n").replace("\\n", "\n")
+            if "\\n" in after or "\\\\n" in after:
+                raise SystemExit("BLAccountDarkGlass still contains a literal newline escape.")
         if after != before:
             path.write_text(after, encoding="utf-8")
 
@@ -421,6 +425,25 @@ launch = launch_template_path.read_text(encoding="utf-8")
 launch = launch.replace("Bounty Launcher", "New World Craft").replace("BOUNTY CLIENT", "New World Craft")
 kotlin_write("ui/screens/BLLaunchExperience.kt", launch)
 
+# The launch and Home templates share this spotlight-guide controller. Copy it
+# explicitly because it lives in the separate checked-in UI source bundle.
+guide_template = ROOT / "BL-CLIENT-ANDROID/BLSpotlightGuide.kt"
+if not guide_template.is_file():
+    raise SystemExit("Checked-in BLSpotlightGuide source template is missing.")
+kotlin_write("ui/screens/BLSpotlightGuide.kt", guide_template.read_text(encoding="utf-8"))
+
+# Every screen imports blHomeGlass from ui.screens. Keep the compatibility
+# extension next to blLiquidGlass so all legacy and new sections resolve one material.
+design = kotlin_read("ui/screens/BLDesignSystem.kt")
+if "fun Modifier.blHomeGlass(" not in design:
+    design += """
+
+/** Shared Home Liquid Glass material used by account, settings and legacy components. */
+fun Modifier.blHomeGlass(shape: Shape, selected: Boolean = false): Modifier =
+    this.blLiquidGlass(shape, selected)
+"""
+kotlin_write("ui/screens/BLDesignSystem.kt", design)
+
 # 7f) Ensure Minecraft network HUD telemetry is declared inside its owning object.
 overlay = kotlin_read("ui/control/BLFeaturesOverlay.kt")
 overlay = kotlin_add_import(overlay, "kotlinx.coroutines.flow.MutableStateFlow")
@@ -550,6 +573,14 @@ final_checks = {
     "ui/screens/BLAccountDarkGlass.kt": (
         "fun Modifier.blAccountGlass(",
         "BLAccountColors"
+    ),
+    "ui/screens/BLDesignSystem.kt": (
+        "fun Modifier.blLiquidGlass(",
+        "fun Modifier.blHomeGlass("
+    ),
+    "ui/screens/BLSpotlightGuide.kt": (
+        "class BLGuideController(",
+        "fun BLSpotlightGuideOverlay("
     ),
     "ui/screens/BLHomeScene.kt": (
         "fun BLHomeScene(",

@@ -249,6 +249,16 @@ home_scene = home_scene.replace(
     "max = (maxHeight * 0.34f).coerceIn(110.dp, 174.dp)",
     "max = (homeAvailableHeight * 0.34f).coerceIn(110.dp, 174.dp)"
 )
+# Drop only the onboarding overlay callbacks; preserve normal Home layout events.
+home_scene = home_scene.replace("    val guideController = LocalBLGuideController.current\n", "")
+home_scene = re.sub(
+    r'\.onGloballyPositioned \{ guideController\?\.capture\("[^"]+", it\.boundsInRoot\(\)\) \}',
+    "",
+    home_scene
+)
+home_scene = home_scene.replace("        guideController?.let { BLSpotlightGuideOverlay(it) }\n", "")
+if "guideController" in home_scene or "LocalBLGuideController" in home_scene or "BLSpotlightGuideOverlay" in home_scene:
+    raise SystemExit("A first-launch guide dependency remains in BLHomeScene.")
 kotlin_write("ui/screens/BLHomeScene.kt", home_scene)
 
 # 7b) Dashboard: keep one named argument per Home composable parameter.
@@ -423,14 +433,40 @@ if not launch_template_path.is_file():
     raise SystemExit("Checked-in BLLaunchExperience source template is missing.")
 launch = launch_template_path.read_text(encoding="utf-8")
 launch = launch.replace("Bounty Launcher", "New World Craft").replace("BOUNTY CLIENT", "New World Craft")
+launch_function = launch.find("fun BLLaunchExperience(")
+launch_annotation = launch.rfind("@Composable", 0, launch_function)
+launch_open = launch.find("{", launch_function)
+if launch_function < 0 or launch_annotation < 0 or launch_open < 0:
+    raise SystemExit("Cannot locate the checked-in launch experience wrapper.")
+launch_close = kotlin_matching(launch, launch_open)
+launch_wrapper = """@Composable
+fun BLLaunchExperience(content: @Composable () -> Unit) {
+    var splashVisible by rememberSaveable { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        BLSoundEffects.playStartup()
+        delay(1500)
+        splashVisible = false
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        content()
+        AnimatedVisibility(
+            visible = splashVisible,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(280))
+        ) {
+            BLIntroSplash()
+        }
+    }
+}"""
+launch = launch[:launch_annotation] + launch_wrapper + launch[launch_close + 1:]
+if "BLGuideController" in launch or "LocalBLGuideController" in launch:
+    raise SystemExit("A first-launch guide dependency remains in BLLaunchExperience.")
 kotlin_write("ui/screens/BLLaunchExperience.kt", launch)
 
-# The launch and Home templates share this spotlight-guide controller. Copy it
-# explicitly because it lives in the separate checked-in UI source bundle.
-guide_template = ROOT / "BL-CLIENT-ANDROID/BLSpotlightGuide.kt"
-if not guide_template.is_file():
-    raise SystemExit("Checked-in BLSpotlightGuide source template is missing.")
-kotlin_write("ui/screens/BLSpotlightGuide.kt", guide_template.read_text(encoding="utf-8"))
+# First-launch spotlight tutorials are intentionally removed in this version.
+# The Home and app-entry screens must not depend on the deleted guide controller.
 
 # Every screen imports blHomeGlass from ui.screens. Keep the compatibility
 # extension next to blLiquidGlass so all legacy and new sections resolve one material.
@@ -578,10 +614,6 @@ final_checks = {
         "fun Modifier.blLiquidGlass(",
         "fun Modifier.blHomeGlass("
     ),
-    "ui/screens/BLSpotlightGuide.kt": (
-        "class BLGuideController(",
-        "fun BLSpotlightGuideOverlay("
-    ),
     "ui/screens/BLHomeScene.kt": (
         "fun BLHomeScene(",
         "onSelectInstance",
@@ -633,6 +665,11 @@ for token in (
 ):
     if token not in settings:
         raise SystemExit("Full keyboard/mouse Settings page was lost: " + token)
+
+if "LocalBLGuideController" in kotlin_read("ui/screens/BLHomeScene.kt"):
+    raise SystemExit("Home still depends on removed first-launch onboarding.")
+if "BLGuideController" in kotlin_read("ui/screens/BLLaunchExperience.kt"):
+    raise SystemExit("Launch screen still depends on removed first-launch onboarding.")
 
 # Do not leave escaped-newline tokens at the start of generated Kotlin lines.
 for relative in (

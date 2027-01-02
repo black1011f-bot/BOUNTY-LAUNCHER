@@ -955,7 +955,7 @@ for path in UI.rglob("*.kt"):
     # Normalize the family of common surface shapes, but leave circular icons and in-game controls intact.
     shape_sizes = {"30": "20", "28": "20", "26": "18", "24": "18", "22": "16", "21": "14", "20": "16", "17": "13"}
     updated = re.sub(
-        r"RoundedCornerShape\\((30|28|26|24|22|21|20|17)\\.dp\\)",
+        r"RoundedCornerShape\((30|28|26|24|22|21|20|17)\.dp\)",
         lambda m: "RoundedCornerShape(" + shape_sizes[m.group(1)] + ".dp)",
         updated
     )

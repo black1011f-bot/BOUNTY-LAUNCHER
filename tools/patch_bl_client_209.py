@@ -115,93 +115,6 @@ def matching_brace(source: str, opening: int) -> int:
     raise SystemExit("Could not match Kotlin braces.")
 
 
-def matching_paren(source: str, opening: int) -> int:
-    pairs = {"(": ")", "[": "]", "{": "}"}
-    closing = {v: k for k, v in pairs.items()}
-    stack = [pairs[source[opening]]]
-    i = opening + 1
-    quote = None
-    triple = False
-    escaped = False
-    line_comment = False
-    block_comment = False
-    while i < len(source):
-        if line_comment:
-            if source[i] == "\n":
-                line_comment = False
-            i += 1
-            continue
-        if block_comment:
-            if source.startswith("*/", i):
-                block_comment = False
-                i += 2
-            else:
-                i += 1
-            continue
-        if quote is not None:
-            if triple:
-                if source.startswith('"""', i):
-                    quote = None
-                    triple = False
-                    i += 3
-                else:
-                    i += 1
-                continue
-            ch = source[i]
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == quote:
-                quote = None
-            i += 1
-            continue
-        if source.startswith("//", i):
-            line_comment = True
-            i += 2
-            continue
-        if source.startswith("/*", i):
-            block_comment = True
-            i += 2
-            continue
-        if source.startswith('"""', i):
-            quote = '"'
-            triple = True
-            i += 3
-            continue
-        ch = source[i]
-        if ch in ('"', "'"):
-            quote = ch
-        elif ch in pairs:
-            stack.append(pairs[ch])
-        elif ch in closing:
-            if not stack or ch != stack[-1]:
-                raise SystemExit("Mismatched Kotlin delimiter while replacing a composable call.")
-            stack.pop()
-            if not stack:
-                return i
-        i += 1
-    raise SystemExit("Could not match composable call parentheses.")
-
-
-def replace_kotlin_calls(source: str, name: str, replacement: str):
-    marker = name + "("
-    count = 0
-    cursor = 0
-    while True:
-        index = source.find(marker, cursor)
-        if index < 0:
-            break
-        if index > 0 and (source[index - 1].isalnum() or source[index - 1] in "._"):
-            cursor = index + len(marker)
-            continue
-        opening = index + len(name)
-        close = matching_paren(source, opening)
-        source = source[:index] + replacement + source[close + 1:]
-        cursor = index + len(replacement)
-        count += 1
-    return source, count
-
 def replace_function_body(source: str, name: str, body: str) -> str:
     marker = "fun " + name + "("
     start = source.find(marker)
@@ -212,7 +125,7 @@ def replace_function_body(source: str, name: str, body: str) -> str:
         raise SystemExit("Could not locate function body for " + name)
     opening = sig_end + 2
     close = matching_brace(source, opening)
-    return source[:opening] + body + source[close:]
+    return source[:opening] + body + source[close + 1:]
 
 # -----------------------------------------------------------------------------
 # Global visual system: cobalt / periwinkle glass, violet action color, native art.
@@ -1067,6 +980,9 @@ for package in (
     "androidx.compose.ui.res.painterResource",
     "androidx.compose.ui.text.style.TextOverflow",
     "androidx.compose.runtime.saveable.rememberSaveable",
+    "androidx.compose.runtime.mutableStateOf",
+    "androidx.compose.runtime.getValue",
+    "androidx.compose.runtime.setValue",
 ):
     home = add_import(home, package)
 home = replace_function_body(home, "BLHomeScene", HOME_BODY)
@@ -1291,11 +1207,6 @@ DASHBOARD.write_text(dashboard, encoding="utf-8")
 dashboard = DASHBOARD.read_text(encoding="utf-8")
 dashboard = dashboard.replace("if (launcherSettings.snowEnabled) {", "if (false && launcherSettings.snowEnabled) {")
 dashboard = dashboard.replace("if (christmasDecor) {", "if (false && christmasDecor) {")
-dashboard, removed_home_layers = replace_kotlin_calls(
-    dashboard, "HomeBackground", "NWCGeneratedBackdrop(Modifier.fillMaxSize())"
-)
-if removed_home_layers == 0:
-    raise SystemExit("Expected a legacy HomeBackground call to replace, but none was found.")
 DASHBOARD.write_text(dashboard, encoding="utf-8")
 
 # Keep the in-game frame visible behind the overlay and use the exact same LUMINA materials.
@@ -1327,7 +1238,7 @@ GRADLE.write_text(gradle, encoding="utf-8")
 # Guard against the old wallpaper implementation being reintroduced by this patch.
 for path in (DASHBOARD, HOME, SETTINGS):
     content = path.read_text(encoding="utf-8", errors="replace")
-    if "HomeBackground(" in content and path == DASHBOARD:
+    if path == DASHBOARD and re.search(r"(?<!fun )HomeBackground\\s*\\(", content):
         raise SystemExit("Dashboard still calls the photo/video HomeBackground composable.")
     if "SettingBackgroundRow(onChange = onChangeBackground)" in content:
         raise SystemExit("Settings still exposes the wallpaper picker row.")

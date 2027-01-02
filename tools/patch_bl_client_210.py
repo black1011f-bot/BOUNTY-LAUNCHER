@@ -267,6 +267,10 @@ amber_ui = amber_ui.replace(
     'accentOf("lumina", "LUMINA", Color(0xFF936BFF), Color(0xFF5F91F6)),'
 )
 amber_ui = amber_ui.replace(
+    'accentOf("dusk", "Senja", Color(0xFF6B4BD1), Color(0xFFC04B9C))',
+    'accentOf("lumina", "LUMINA", Color(0xFF936BFF), Color(0xFF5F91F6))'
+)
+amber_ui = amber_ui.replace(
     'var style by mutableStateOf(AmberStyle.DEFAULT)',
     'var style by mutableStateOf(AmberStyle.LIQUID)'
 )
@@ -661,7 +665,7 @@ screen_parts = replace_function_body(screen_parts, "AmberFilterPill", r'''{
 screen_parts = replace_function_body(screen_parts, "AmberPillButton", r'''{
     val shape = RoundedCornerShape(13.dp)
     val fill = when {
-        danger && filled -> AmberUi.Danger.copy(alpha = 0.18f)
+        danger && filled -> SolidColor(AmberUi.Danger.copy(alpha = 0.18f))
         filled -> AmberUi.AccentBrush
         else -> SolidColor(AmberUi.SurfaceRaised)
     }
@@ -949,17 +953,12 @@ for path in UI.rglob("*.kt"):
     updated = font_asset.sub("FontFamily.SansSerif", updated)
     updated = updated.replace("FontFamily.Default", "FontFamily.SansSerif")
     # Normalize the family of common surface shapes, but leave circular icons and in-game controls intact.
-    for old, new in (
-        ("RoundedCornerShape(30.dp)", "RoundedCornerShape(20.dp)"),
-        ("RoundedCornerShape(28.dp)", "RoundedCornerShape(20.dp)"),
-        ("RoundedCornerShape(26.dp)", "RoundedCornerShape(18.dp)"),
-        ("RoundedCornerShape(24.dp)", "RoundedCornerShape(18.dp)"),
-        ("RoundedCornerShape(22.dp)", "RoundedCornerShape(16.dp)"),
-        ("RoundedCornerShape(21.dp)", "RoundedCornerShape(14.dp)"),
-        ("RoundedCornerShape(20.dp)", "RoundedCornerShape(16.dp)"),
-        ("RoundedCornerShape(17.dp)", "RoundedCornerShape(13.dp)"),
-    ):
-        updated = updated.replace(old, new)
+    shape_sizes = {"30": "20", "28": "20", "26": "18", "24": "18", "22": "16", "21": "14", "20": "16", "17": "13"}
+    updated = re.sub(
+        r"RoundedCornerShape\\((30|28|26|24|22|21|20|17)\\.dp\\)",
+        lambda m: "RoundedCornerShape(" + shape_sizes[m.group(1)] + ".dp)",
+        updated
+    )
     if updated != source:
         if "FontFamily.SansSerif" in updated and "import androidx.compose.ui.text.font.FontFamily" not in updated:
             updated = add_import(updated, "androidx.compose.ui.text.font.FontFamily")

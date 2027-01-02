@@ -244,7 +244,7 @@ fun NWCGeneratedBackdrop(modifier: Modifier = Modifier) {
 /** Grass block glyph drawn with vector paths, so the APK needs no external icon image. */
 @Composable
 fun NWCGrassBlockIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(48.dp)) {
+    Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val top = Path().apply {
@@ -589,8 +589,8 @@ HOME_BODY = r'''{
                     LuminaPlayButton(
                         if (instance == null) "Выбрать сборку" else "Играть",
                         if (instance == null) "Сначала выбери версию Minecraft" else "Запустить Minecraft Java",
-                        enabled = instance != null
-                    ) { onPlay() }
+                        enabled = true
+                    ) { if (instance == null) onPickInstance() else onPlay() }
                     LuminaFeatureTile("BL-Features", "Дополнительные игровые функции",
                         Icons.Outlined.AutoAwesome) { onNavigate("features") }
                     LuminaFeatureTile("FPS", "Мониторинг и оптимизация",
@@ -634,8 +634,8 @@ HOME_BODY = r'''{
                             if (instance == null) "Выбрать сборку" else "Играть",
                             if (instance == null) "Выбери установленную версию или создай новую" else
                                 if (isReady) "Minecraft Java Edition готова к запуску" else "Подготовить и запустить игру",
-                            enabled = instance != null
-                        ) { onPlay() }
+                            enabled = true
+                        ) { if (instance == null) onPickInstance() else onPlay() }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (account == null) "АККАУНТ НЕ ПОДКЛЮЧЁН" else "АККАУНТ ПОДКЛЮЧЁН",
                                 color = if (account == null) NWCColors.Muted else NWCColors.Success,

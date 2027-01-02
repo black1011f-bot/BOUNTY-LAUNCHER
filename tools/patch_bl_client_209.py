@@ -1238,7 +1238,7 @@ GRADLE.write_text(gradle, encoding="utf-8")
 # Guard against the old wallpaper implementation being reintroduced by this patch.
 for path in (DASHBOARD, HOME, SETTINGS):
     content = path.read_text(encoding="utf-8", errors="replace")
-    if path == DASHBOARD and re.search(r"(?<!fun )HomeBackground\\s*\\(", content):
+    if path == DASHBOARD and re.search(r"(?<!fun )HomeBackground\s*\(", content):
         raise SystemExit("Dashboard still calls the photo/video HomeBackground composable.")
     if "SettingBackgroundRow(onChange = onChangeBackground)" in content:
         raise SystemExit("Settings still exposes the wallpaper picker row.")

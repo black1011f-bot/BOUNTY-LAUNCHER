@@ -615,7 +615,7 @@ HOME_BODY = r'''{
                                     fontSize = 21.sp, fontWeight = FontWeight.Black, maxLines = 1)
                                 Text(
                                     if (instance == null) "Выбери версию Minecraft" else
-                                        ForgeFlavor.label(instance.loader) + "  •  " +
+                                        instance.loader.uppercase() + "  •  " +
                                             (if (instance.isDownloaded) "Установлена" else "Требует установки"),
                                     color = NWCColors.Muted, fontSize = 9.sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -687,6 +687,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
@@ -951,7 +952,7 @@ private fun LuminaVersionMoreMenu(
                 .background(Color(0x477A8FE3)).clickable(onClick = onOpen),
             contentAlignment = Alignment.Center
         ) {
-            Text("⋮", color = NWCColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Icon(Icons.Outlined.MoreVert, contentDescription = "Дополнительные действия", tint = NWCColors.Text)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             DropdownMenuItem(text = { Text("Изменить", color = NWCColors.Text, fontSize = 9.sp) }, onClick = onEdit)
